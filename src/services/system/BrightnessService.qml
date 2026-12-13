@@ -47,6 +47,9 @@ import Quickshell.Io
 //   function setFor(name, v) — a specific output by name
 //   function forScreen(s)    — the entry driving a given ShellScreen
 //   signal changedExternally(real value)
+//   signal writeDone(int raw, bool ok) — a `brightnessctl set` of the internal
+//                                        panel exited (ok: status 0)
+//   bool   writing           — a write of ours is not yet read back
 // ─────────────────────────────────────────────────────────────────────────────
 
 Singleton {
@@ -60,6 +63,7 @@ Singleton {
     readonly property string device: root._device
 
     signal changedExternally(real value)
+    signal writeDone(int raw, bool ok)
 
     property int _raw: 0
     property int _max: 0
@@ -76,6 +80,9 @@ Singleton {
     // for the previous step.
     property bool _writing: false
     property int _pendingRaw: -1
+    readonly property bool writing: root._writing
+    // The next readback resyncs after a failed write and raises no OSD.
+    property bool _quietReload: false
 
     // RIME_BACKLIGHT_DIR is for tests only (tests/run-idle-dim-test.sh points it
     // at a fake tree, with a fake brightnessctl, so a run never touches the
@@ -246,6 +253,8 @@ Singleton {
         onFileChanged: reload()
 
         onLoaded: {
+            const quiet = root._quietReload
+            root._quietReload = false
             const v = parseInt((text() || "").trim())
             if (isNaN(v))
                 return
@@ -264,14 +273,35 @@ Singleton {
                 return
 
             root._raw = v
-            if (root._primed)
+            if (root._primed && !quiet)
                 root.changedExternally(root.value)
         }
     }
 
+    // A failed write (brightnessctl refused, the device went away) used to
+    // leave `_writing` set, so every later readback was ignored, and nothing
+    // said so. Now it is logged, `_writing` is cleared when no newer write is
+    // queued, and the level is read back from the device. A write replaced by
+    // a newer one is killed (exitStatus 1) and reports nothing.
     readonly property Process writeProc: Process {
+        property int _value: -1
         command: []
         running: false
+        onExited: function (exitCode, exitStatus) {
+            if (exitStatus !== 0)
+                return
+            const value = root.writeProc._value
+            if (exitCode !== 0) {
+                console.warn("BrightnessService: brightnessctl set " + value + " failed (exit " + exitCode + ")")
+                if (root._writing && root._pendingRaw === value) {
+                    root._writing = false
+                    root._pendingRaw = -1
+                    root._quietReload = true
+                    root.watcher.reload()
+                }
+            }
+            root.writeDone(value, exitCode === 0)
+        }
     }
 
     readonly property Timer writeDebounce: Timer {
@@ -282,6 +312,7 @@ Singleton {
                 return
             root.writeProc.command = ["brightnessctl", "set", String(root._pendingRaw)]
             root.writeProc.running = false
+            root.writeProc._value = root._pendingRaw
             root.writeProc.running = true
         }
     }

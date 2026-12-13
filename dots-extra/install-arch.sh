@@ -424,6 +424,7 @@ mkdir -p "$USER_DATA" \
 # exact path quickshell is started with, or locking on idle reaches no shell.
 if [[ -e "$HOME/.config/hypr/hypridle.conf" ]]; then
     log_info "hypridle.conf already exists — not overwritten"
+    grep -q 'brightnessctl -r' "$HOME/.config/hypr/hypridle.conf" && log_warn "it still restores brightness with brightnessctl -r, which can leave the screen dim; copy the dim and display-off listeners from $REPO_DIR/src/config/hypridle.conf"
 elif sed "s|/usr/share/rime-shell|$REPO_DIR|g" "$REPO_DIR/src/config/hypridle.conf" \
         > "$HOME/.config/hypr/hypridle.conf"; then
     log_ok "hypridle.conf → $HOME/.config/hypr/ (shell path: $REPO_DIR)"

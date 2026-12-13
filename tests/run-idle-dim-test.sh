@@ -148,6 +148,14 @@ if [[ $restore == 1 ]]; then
 fi
 if [[ "${args[0]:-}" == set ]]; then
     v="${args[1]:-}"
+    # What the Shell's record said when this write arrived: the record must be
+    # on disk before the panel is lowered.
+    rec="$(sed -n 's/.*"raw":\([0-9-]*\).*/\1/p' "${XDG_RUNTIME_DIR:-/nonexistent}/rime-shell/idle-dim.json" 2>/dev/null)"
+    printf 'set %s record=%s\n' "$v" "${rec:-none}" >> "$FAKE_BACKLIGHT/../sets.log"
+    # bctl-fail: refuse, as brightnessctl does without access to the device.
+    [[ -e "$FAKE_BACKLIGHT/../bctl-fail" ]] && { echo "fake brightnessctl: refused" >&2; exit 1; }
+    # bctl-hang: never finish (until the file goes), and never write.
+    while [[ -e "$FAKE_BACKLIGHT/../bctl-hang" ]]; do sleep 0.1; done
     case "$v" in *%) v=$(( max * ${v%\%} / 100 )) ;; esac
     printf '%s\n' "$v" > "$f"
     exit 0
@@ -158,6 +166,12 @@ FAKE
 cat > "$W/bin/_log" <<'FAKE'
 #!/usr/bin/env bash
 printf '%s %s\n' "${0##*/}" "$*" >> "$CALLS_LOG"
+# $WLOPM_FAIL_ON: this many `wlopm --on` calls fail first (a display that
+# would not come back on).
+if [[ "${0##*/}" == wlopm && "${1:-}" == --on && -n "${WLOPM_FAIL_ON:-}" ]]; then
+    n="$(cat "$WLOPM_FAIL_ON" 2>/dev/null || echo 0)"
+    if [[ "$n" -gt 0 ]]; then echo $((n - 1)) > "$WLOPM_FAIL_ON"; exit 1; fi
+fi
 exit 0
 FAKE
 cat > "$W/bin/_stub" <<'FAKE'
@@ -165,7 +179,14 @@ cat > "$W/bin/_stub" <<'FAKE'
 case "$*" in *json*|*-j*) echo "{}" ;; esac
 exit 0
 FAKE
-chmod +x "$W/bin/brightnessctl" "$W/bin/_log" "$W/bin/_stub"
+# sh, slowed down only for the Shell's record writes when $SLOW_RECORD is set:
+# a dim that does not wait for its record then reaches brightnessctl first.
+cat > "$W/bin/sh" <<'FAKE'
+#!/bin/bash
+[[ -n "${SLOW_RECORD:-}" && "$*" == *idle-dim.json* ]] && sleep 0.4
+exec /bin/sh "$@"
+FAKE
+chmod +x "$W/bin/brightnessctl" "$W/bin/_log" "$W/bin/_stub" "$W/bin/sh"
 for n in wlopm loginctl systemctl; do ln -sf "$W/bin/_log" "$W/bin/$n"; done
 for n in rime hyprctl wlr-randr niri matugen xdg-open playerctl wpctl ddcutil \
          pkcheck notify-send swww grim; do
@@ -249,6 +270,11 @@ world_begin() {
     HOST="$tree/.idle-dim-test.qml"
     TREE="$tree"
     QS_N=0
+    export WLOPM_FAIL_ON="$S/wlopm-fail-on"
+    if [[ -n "${SEED_RECORD:-}" ]]; then
+        mkdir -p "$XDG_RUNTIME_DIR/rime-shell"
+        printf '%s\n' "$SEED_RECORD" > "$XDG_RUNTIME_DIR/rime-shell/idle-dim.json"
+    fi
 
     mkdir -p "$S/labwc/labwc"
     cp "$here/labwc-test-rc.xml" "$S/labwc/labwc/rc.xml" 2>/dev/null || true
@@ -320,6 +346,7 @@ wait_for() {
         sleep 0.05
     done
 }
+within() { wait_for "$@" >/dev/null; }
 level_is() { [[ "$(level)" == "$1" ]]; }
 state_is() { [[ "$(state)" == "$1" ]]; }
 hyp_count() { grep -c -x -- "$1" "$HYP_LOG" 2>/dev/null; }
@@ -333,6 +360,14 @@ pulse() {
     gdbus call --session --dest org.freedesktop.ScreenSaver --object-path /org/freedesktop/ScreenSaver \
         --method org.freedesktop.ScreenSaver.Inhibit idle-dim-test pulse >/dev/null 2>&1
 }
+record() { cat "$XDG_RUNTIME_DIR/rime-shell/idle-dim.json" 2>/dev/null; }
+# record_has <text>...: the record holds every one of them.
+record_has() { local r; r="$(record)"; for x in "$@"; do [[ "$r" == *"$x"* ]] || return 1; done; }
+no_record() { [[ ! -e "$XDG_RUNTIME_DIR/rime-shell/idle-dim.json" ]]; }
+shell_raw() { qs -p "$HOST" ipc call idle-dim-test raw 2>/dev/null | tr -d '[:space:]'; }
+sets_has() { grep -qx -- "$1" "$S/sets.log" 2>/dev/null; }
+qs_warned() { grep -qF -- "$1" "$S"/qs.*.log 2>/dev/null; }
+on_count() { grep -c -x "wlopm --on \*" "$CALLS_LOG" 2>/dev/null; }
 saved_raw() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["raw"])' "$XDG_RUNTIME_DIR/rime-shell/idle-dim.json" 2>/dev/null; }
 
 pass=0; fail=0
@@ -361,14 +396,15 @@ dimmed_and_stays() {
 
 # ── the cases ────────────────────────────────────────────────────────────────
 case_a() {
-    world_begin "$1" 700 && hypridle_start || return
+    SLOW_RECORD=1 world_begin "$1" 700 && hypridle_start || return
     dimmed_and_stays || return
     check "the saved level on disk is 700" eval '[[ "$(saved_raw)" == 700 ]]'
+    check "the record said 700 when the dim write reached brightnessctl" sets_has "set 100 record=700"
     key
     local t
     if t=$(wait_for 3 level_is 700); then ok "input → 700 again (${t}s)"; else bad "input → 700 again (level $(level))"; fi
     check "the Shell says awake" state_is awake
-    check "the saved-level file is gone" eval '[[ ! -e "$XDG_RUNTIME_DIR/rime-shell/idle-dim.json" ]]'
+    check "the saved-level file is gone" within 2 no_record
 }
 
 case_b() {
@@ -410,7 +446,7 @@ case_d() {
     world_begin "$1" 700 && hypridle_start || return
     local t
     if t=$(wait_for 9 state_is off); then ok "the display-off stage told the Shell (${t}s)"; else bad "the display-off stage told the Shell (state $(state))"; return; fi
-    check "DpmsControl.sh off ran (wlopm --off)" calls_has "wlopm --off *"
+    check "DpmsControl.sh off ran (wlopm --off)" eval 'wait_for 3 calls_has "wlopm --off *" >/dev/null'
     check "the panel is dimmed under it" level_is 100
     pulse || bad "the inhibit pulse"
     sleep 0.3
@@ -426,17 +462,23 @@ case_d() {
 case_e() {
     world_begin "$1" 700 && hypridle_start || return
     local t
-    if t=$(wait_for 7 level_is 100); then ok "dimmed to 100 (${t}s)"; else bad "dimmed to 100"; return; fi
-    check "the saved level on disk is 700" eval 'wait_for 2 eval "[[ \"\$(saved_raw)\" == 700 ]]" >/dev/null'
+    if t=$(wait_for 9 state_is off); then ok "dimmed, then the display-off stage (${t}s)"; else bad "the display-off stage (state $(state))"; return; fi
+    check "the panel is at 100" level_is 100
+    check "the record holds 700 and the display off" within 2 record_has '"raw":700' '"off":true'
     # Nothing else may wake it: hypridle goes first, then the Shell (SIGTERM).
     stop_pid "$hyp_pid"; hyp_pid=""
     stop_pid "$qs_pid"; qs_pid=""
     check "with the Shell gone the panel is still at 100" level_is 100
+    : > "$CALLS_LOG"
     shell_start || return
     if t=$(wait_for 5 level_is 700); then ok "the restarted Shell put 700 back at start, with no input (${t}s)"
     else bad "the restarted Shell put 700 back at start (level $(level))"; fi
-    check "the saved-level file is gone" eval 'wait_for 2 eval "[[ ! -e \"\$XDG_RUNTIME_DIR/rime-shell/idle-dim.json\" ]]" >/dev/null'
-    check "the restarted Shell says awake" state_is awake
+    check "the restarted Shell still has the display recorded off" state_is off
+    sleep 1.6   # the watcher's first idle, with no input
+    key
+    if t=$(wait_for 3 calls_has "wlopm --on *"); then ok "input → DpmsControl.sh on from the restarted Shell (${t}s)"; else bad "input → DpmsControl.sh on from the restarted Shell"; fi
+    check "the restarted Shell says awake" eval 'wait_for 2 state_is awake >/dev/null'
+    check "the record is gone" eval 'wait_for 2 no_record >/dev/null'
 }
 
 case_f() {
@@ -459,6 +501,22 @@ case_f() {
     local typer=$!
     if t=$(wait_for 4 level_is 700); then ok "steady typing from the dim on → 700 again (${t}s)"; else bad "steady typing from the dim on → 700 again (level $(level))"; fi
     wait "$typer" 2>/dev/null
+    # The worst case: one key in the first half second after arming, then
+    # nothing. The panel may stay dim (the watcher stays armed); the next
+    # input must wake it.
+    sleep 1.2
+    ipc dim
+    if t=$(wait_for 3 level_is 100); then ok "dim a third time → 100 (${t}s)"; else bad "dim a third time → 100"; return; fi
+    key
+    sleep 2.5
+    if [[ "$(level)" == 700 ]]; then
+        echo "  note: one key ~0.1 s after the dim woke it at once"
+    else
+        echo "  note: one key ~0.1 s after the dim left it dim with the watcher armed (the known worst case)"
+        check "the Shell still says dimmed, so the watcher is armed" state_is dimmed
+    fi
+    key
+    if t=$(wait_for 3 level_is 700); then ok "the next input → 700 again (${t}s)"; else bad "the next input → 700 again (level $(level), state $(state))"; fi
 }
 
 case_g() {
@@ -488,6 +546,96 @@ case_h() {
     check "nothing tried to set a level" eval '! grep -q " set" "$S/brightnessctl.log"'
 }
 
+case_i() {   # no backlight, display off, the Shell restarted
+    world_begin "$1" none && hypridle_start || return
+    local t
+    if t=$(wait_for 9 state_is off); then ok "no backlight: display-off reached the Shell (${t}s)"; else bad "no backlight: display-off reached the Shell"; return; fi
+    check "the record holds the display off" within 2 record_has '"off":true'
+    stop_pid "$hyp_pid"; hyp_pid=""
+    stop_pid "$qs_pid"; qs_pid=""
+    : > "$CALLS_LOG"
+    shell_start || return
+    check "the restarted Shell has the display recorded off" state_is off
+    sleep 1.6
+    key
+    if t=$(wait_for 3 calls_has "wlopm --on *"); then ok "input → DpmsControl.sh on (${t}s)"; else bad "input → DpmsControl.sh on"; fi
+    check "the restarted Shell says awake" eval 'wait_for 2 state_is awake >/dev/null'
+}
+
+case_j() {   # DpmsControl.sh on fails once
+    world_begin "$1" 700 && hypridle_start || return
+    echo 1 > "$WLOPM_FAIL_ON"
+    local t
+    if t=$(wait_for 9 state_is off); then ok "the display-off stage (${t}s)"; else bad "the display-off stage"; return; fi
+    pulse || bad "the inhibit pulse"
+    sleep 0.3
+    key
+    if t=$(wait_for 3 eval '[[ "$(on_count)" -ge 1 ]]'); then ok "input → DpmsControl.sh on, which fails (${t}s)"; else bad "input → DpmsControl.sh on"; return; fi
+    sleep 0.3
+    check "after the failure the Shell still says off" state_is off
+    check "the failure was logged once" eval '[[ "$(cat "$S"/qs.*.log | grep -c "DpmsControl.sh on failed")" == 1 ]]'
+    check "the record still holds the display off" record_has '"off":true'
+    sleep 1.6   # the re-armed watcher's first idle
+    key
+    if t=$(wait_for 3 eval '[[ "$(on_count)" -ge 2 ]]'); then ok "the next input tries DpmsControl.sh on again (${t}s)"; else bad "the next input tries DpmsControl.sh on again"; fi
+    check "now the Shell says awake" eval 'wait_for 2 state_is awake >/dev/null'
+    check "and the panel is at 700" level_is 700
+}
+
+case_k() {   # the Shell stops while the restore write is still in flight
+    world_begin "$1" 700 && hypridle_start || return
+    local t
+    if t=$(wait_for 7 level_is 100); then ok "dimmed to 100 (${t}s)"; else bad "dimmed to 100"; return; fi
+    stop_pid "$hyp_pid"; hyp_pid=""
+    : > "$S/bctl-hang"
+    sleep 1.6
+    key
+    if t=$(wait_for 3 sets_has "set 700 record=700"); then ok "input → the restore write started, and hangs (${t}s)"; else bad "input → the restore write started"; return; fi
+    sleep 0.5
+    check "while it is in flight the record still holds 700" eval '[[ "$(saved_raw)" == 700 ]]'
+    stop_pid "$qs_pid"; qs_pid=""
+    rm -f "$S/bctl-hang"
+    check "with the Shell gone the panel is still at 100 and the record holds 700" \
+        eval '[[ "$(level)" == 100 && "$(saved_raw)" == 700 ]]'
+    shell_start || return
+    if t=$(wait_for 5 level_is 700); then ok "the restarted Shell put 700 back (${t}s)"; else bad "the restarted Shell put 700 back (level $(level))"; fi
+    check "then the record is gone" eval 'wait_for 2 no_record >/dev/null'
+}
+
+case_l() {   # brightnessctl refuses every write
+    world_begin "$1" 700 && hypridle_start || return
+    : > "$S/bctl-fail"
+    local t
+    if t=$(wait_for 7 state_is dimmed); then ok "hypridle's dim reached the Shell (${t}s)"; else bad "hypridle's dim reached the Shell"; return; fi
+    check "the refused write was logged" eval 'wait_for 2 qs_warned "brightnessctl set 100 failed" >/dev/null'
+    check "the Shell's level is the panel's real 700 again, not its own 100" eval 'wait_for 2 eval "[[ \"\$(shell_raw)\" == 700 ]]" >/dev/null'
+    check "the panel is at 700" level_is 700
+    check "no dim is claimed: the record is gone" eval 'wait_for 2 no_record >/dev/null'
+    key
+    check "input → awake" eval 'wait_for 3 state_is awake >/dev/null'
+    check "the panel is still at 700" level_is 700
+}
+
+case_m() {   # a record whose panel discovery does not find
+    SEED_RECORD='{"device":"panel","raw":700,"off":false}' world_begin "$1" none || return
+    sleep 1.5
+    check "a Shell that finds no panel keeps the record" eval '[[ "$(saved_raw)" == 700 ]]'
+    stop_pid "$qs_pid"; qs_pid=""
+    mkdir -p "$FAKE_BACKLIGHT/panel"
+    echo 1000 > "$FAKE_BACKLIGHT/panel/max_brightness"
+    echo 100 > "$FAKE_BACKLIGHT/panel/brightness"
+    shell_start || return
+    local t
+    if t=$(wait_for 5 level_is 700); then ok "once the panel is there, the next Shell puts 700 back (${t}s)"; else bad "once the panel is there, the next Shell puts 700 back (level $(level))"; fi
+    check "then the record is gone" eval 'wait_for 2 no_record >/dev/null'
+}
+
+case_n() {   # a record for another panel
+    SEED_RECORD='{"device":"other","raw":700,"off":false}' world_begin "$1" 300 || return
+    check "a record for a different panel is dropped" eval 'wait_for 3 no_record >/dev/null'
+    check "and this panel is left at 300" level_is 300
+}
+
 # run_case <tree> <letter>: one case in its own world, then the OSD check.
 run_case() {
     local tree="$1" c="$2"
@@ -508,7 +656,7 @@ stage() { cp "$here/idle-dim-test.qml" "$1/.idle-dim-test.qml"; }
 # ── the shipped tree ─────────────────────────────────────────────────────────
 stage "$root"
 echo "== the shipped tree"
-for c in ${IDLE_DIM_TEST_CASES:-a b c d e f g h}; do run_case "$root" "$c"; done
+for c in ${IDLE_DIM_TEST_CASES:-a b c d e f g h i j k l m n}; do run_case "$root" "$c"; done
 rm -f "$root/.idle-dim-test.qml"
 real_pass=$pass real_fail=$fail
 
@@ -523,7 +671,7 @@ else
 fi
 
 # A floor on the count, so a run where cases stop early cannot pass by default.
-min_pass=50
+min_pass=90
 [[ -n "${IDLE_DIM_TEST_CASES:-}" ]] && min_pass=1
 if [[ "$real_fail" -ne 0 || "$real_pass" -lt "$min_pass" ]]; then
     echo
@@ -600,7 +748,30 @@ mutant "wake() leaves the display off" "$svc" \
             root._dpmsOn.running = true" d
 mutant "the display-off listener does not tell the Shell" \
     src/config/hypridle.conf \
-    "off; qs -c /usr/share/rime-shell ipc call idle screenOff" "off" d
+    "on-timeout = qs -c /usr/share/rime-shell ipc call idle screenOff; " "on-timeout = " d
+mutant "the display-off state is not in the record" "$svc" \
+    "            \"off\": root.screenIsOff" "            \"off\": false" e i
+mutant "wake() forgets the display is off before it is back on" "$svc" \
+    "        if (root.screenIsOff)
+            root._turnOn()" \
+    "        if (root.screenIsOff) {
+            root.screenIsOff = false
+            root._turnOn()
+        }" j
+mutant "the record is removed before the restore is written" "$svc" \
+    "        root._restoring = root._savedRaw
+        BrightnessService.setRaw(root._savedRaw)" \
+    "        BrightnessService.setRaw(root._savedRaw)
+        root._forget()" k
+mutant "a record is dropped when no panel is found yet" "$svc" \
+    "            return       // no panel found (yet): keep the record" \
+    "        { root._forget(); return }" m
+mutant "the panel is lowered before its record is on disk" "$svc" \
+    "        if (root._dimSeq < 0)
+            root._writeDim()             // no runtime dir: nothing to wait for" \
+    "        root._writeDim()" a
+mutant "a failed brightness write is not noticed" src/services/system/BrightnessService.qml \
+    "            if (exitCode !== 0) {" "            if (false) {" l
 
 echo
 echo "shipped tree: passed=$real_pass failed=0; mutants: killed=$killed survived=$survived not-applied=$unapplied"

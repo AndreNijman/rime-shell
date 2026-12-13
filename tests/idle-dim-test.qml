@@ -1,4 +1,5 @@
 import Quickshell
+import Quickshell.Io
 import QtQuick
 import "./src/services"
 import "./src/state"
@@ -10,12 +11,19 @@ import "./src/state"
 //   * when BrightnessService has finished its start-up lookup ("ready");
 //   * every changedExternally, the signal that raises the brightness OSD. The
 //     Shell's own dim and restore must raise none.
+//   * BrightnessService's own idea of the level (`qs ipc call idle-dim-test raw`),
+//     which must follow the panel again after a refused write.
 // The runner drives everything else (hypridle, input, the fake backlight).
 ShellRoot {
     id: t
 
     property var _ipc: IpcManager
     property var _idleDim: IdleDimService
+
+    IpcHandler {
+        target: "idle-dim-test"
+        function raw(): int { return BrightnessService.raw }
+    }
 
     Connections {
         target: BrightnessService
