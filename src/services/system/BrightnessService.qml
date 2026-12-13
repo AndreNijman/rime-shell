@@ -41,6 +41,8 @@ import Quickshell.Io
 //   bool   available
 //   list   monitors   — per-output entries, each with its own value/setter
 //   function set(v)          — 0..1 on the active monitor, debounced
+//   function setRaw(n)       — raw steps, internal panel only, debounced
+//   bool   discovered        — the start-up panel lookup has finished
 //   function adjust(d)       — relative, on the active monitor
 //   function setFor(name, v) — a specific output by name
 //   function forScreen(s)    — the entry driving a given ShellScreen
@@ -64,13 +66,22 @@ Singleton {
     property string _device: ""
     property bool _primed: false
 
+    // The one `brightnessctl -m` at start has finished, whether or not it found
+    // a panel. IdleDimService waits for this before it restores a level.
+    readonly property bool discovered: root._discovered
+    property bool _discovered: false
+
     // A write we issued is in flight. inotify readback is ignored while this is
     // set, so dragging a slider is never fought by the value the kernel reports
     // for the previous step.
     property bool _writing: false
     property int _pendingRaw: -1
 
-    readonly property string _path: root._device !== "" ? "/sys/class/backlight/" + root._device + "/brightness" : ""
+    // RIME_BACKLIGHT_DIR is for tests only (tests/run-idle-dim-test.sh points it
+    // at a fake tree, with a fake brightnessctl, so a run never touches the
+    // real panel). Read once; nothing in a session sets it.
+    readonly property string _sysDir: Quickshell.env("RIME_BACKLIGHT_DIR") || "/sys/class/backlight"
+    readonly property string _path: root._device !== "" ? root._sysDir + "/" + root._device + "/brightness" : ""
 
     // ── DDC/CI monitors ──────────────────────────────────────────────────────
     // [{ bus, connector, value }] — populated once, on demand.
@@ -206,6 +217,8 @@ Singleton {
     readonly property Process discoverProc: Process {
         command: ["brightnessctl", "-m"]
         running: false
+        onRunningChanged: if (!running)
+            root._discovered = true
         stdout: SplitParser {
             onRead: function (line) {
                 const p = line.split(",")
@@ -331,10 +344,19 @@ Singleton {
             return
         }
 
+        root.setRaw(Math.round(Math.max(0, Math.min(1, v)) * root._max))
+    }
+
+    // The internal panel only, in raw steps, so a saved level comes back
+    // exactly (IdleDimService). Does nothing without an internal panel.
+    function setRaw(n) {
+        if (root._max <= 0)
+            return
+
         // Never allow a hard zero: on most panels that is indistinguishable
         // from the machine being off, and there is no way to see the UI to undo
         // it. Two raw steps is the historical floor.
-        const target = Math.max(2, Math.min(root._max, Math.round(Math.max(0, Math.min(1, v)) * root._max)))
+        const target = Math.max(2, Math.min(root._max, Math.round(n)))
 
         if (target === root._raw && !root._writing)
             return

@@ -17,6 +17,8 @@ singleton LockFileService 1.0 ./system/LockFileService.qml
 singleton LockKeeper 1.0 ./system/LockKeeper.qml
 singleton DiskService 1.0 ./system/DiskService.qml
 singleton BrightnessService 1.0 ./system/BrightnessService.qml
+# The idle dim and the wake-up after it (hypridle calls `qs ipc call idle ...`).
+singleton IdleDimService 1.0 IdleDimService.qml
 DashHome home/DashHome.qml
 singleton NotificationService 1.0 ./notifications/NotificationService.qml
 NotificationList ./notifications/NotificationList.qml
