@@ -65,6 +65,22 @@
 #      behind the Enter would otherwise be submitted with it (measured: PAM
 #      was handed "wrongabc"). tests/run-unlock-release-test.sh drives it.
 #
+#  After review (2026-12):
+#
+#  12. ONLYPAM — a key-up can never unlock. `unlocking = true` is written
+#      only by Lockscreen.release(), release() is called once, from the PAM
+#      success branch, and enterUp() (the key-up path) neither calls
+#      release() nor writes `unlocking` or `locked`. With CANCEL, the
+#      release timer is then the only way to `locked = false`, and only
+#      after PAM success.
+#  13. KEYUP — the key-up handler is connected, and to the submitting key
+#      only: `content`'s Keys.onReleased calls enterUp() exactly when
+#      isSubmitKeyUp(event), which compares the key AND its scan code with
+#      the ones the field recorded at the first Enter press while none was
+#      held (enterDown). Any Enter's
+#      key-up used to end the wait, so a second Enter released the lock
+#      while the submitting one was still held.
+#
 #  Each rule is mutated on a copy to prove it can fail (repo idiom: a mutant
 #  that did not apply is reported as such, never as caught).
 # ─────────────────────────────────────────────────────────────────────────────
@@ -190,6 +206,37 @@ verdict("INPUT",
         and re.search(r'WlrLayershell\.keyboardFocus\s*:\s*WlrKeyboardFocus\.None\b', uc) is not None
         and len(re.findall(r'\bmask\s*:', uc)) == 1,
         "UnlockCurtain must keep an empty input mask and no keyboard focus")
+pam_ok = re.search(r'if\s*\(\s*result\s*===\s*PamResult\.Success\s*\)\s*\{([^}]*)\}', ls)
+release_calls = [(str(f.relative_to(root)), len(re.findall(r'\.release\s*\(\s*\)', "\n".join(l.split("//", 1)[0] for l in f.read_text(errors="replace").split("\n")))))
+                 for f in (root / "src").rglob("*.qml")]
+release_calls = [c for c in release_calls if c[1]]
+unlocking_true = []
+for f in (root / "src").rglob("*.qml"):
+    c = "\n".join(l.split("//", 1)[0] for l in f.read_text(errors="replace").split("\n"))
+    for m in re.finditer(r'\bunlocking\s*=(?!=)\s*true\b', c):
+        unlocking_true.append(str(f.relative_to(root)))
+verdict("ONLYPAM",
+        bool(pam_ok) and re.search(r'sessionLock\.release\(\)', pam_ok.group(1)) is not None
+        and release_calls == [("src/windows/Lockscreen.qml", 1)]
+        and unlocking_true == ["src/windows/Lockscreen.qml"]
+        and re.search(r'^\s*LockState\.unlocking\s*=\s*true\s*;?\s*$', rel_body, re.M) is not None
+        and not re.search(r'release\s*\(|\bunlocking\s*=(?!=)|\blocked\s*=(?!=)', up_body),
+        "only PAM success may call release(), only release() may set unlocking, and enterUp() may do neither "
+        "(release() calls: %s; unlocking = true in: %s)" % (release_calls, unlocking_true))
+sub_body = body(ls, r'function\s+isSubmitKeyUp\s*\(\s*event\s*\)') or ""
+down_body = body(ls, r'function\s+enterDown\s*\(\s*event\s*\)') or ""
+onrel = re.findall(r'Keys\.onReleased\s*:\s*function\s*\(\s*event\s*\)\s*\{([^}]*)\}', ls)
+verdict("KEYUP",
+        [re.sub(r'\s+', ' ', b).strip() for b in onrel] == ["if (sessionLock.isSubmitKeyUp(event)) sessionLock.enterUp()"]
+        and re.search(r'event\.key\s*===\s*sessionLock\._enterKey', sub_body) is not None
+        and re.search(r'event\.nativeScanCode\s*===\s*sessionLock\._enterCode', sub_body) is not None
+        and re.search(r'!\s*event\.isAutoRepeat', sub_body) is not None
+        and re.search(r'_enterKey\s*=\s*event\s*!==\s*null\s*\?\s*event\.key', down_body) is not None
+        and re.search(r'_enterCode\s*=\s*event\s*!==\s*null\s*\?\s*event\.nativeScanCode', down_body) is not None
+        and len(re.findall(r'sessionLock\.enterDown\(event\)', ls)) == 1
+        and re.search(r'&&\s*!\s*sessionLock\.enterHeld\)\s*sessionLock\.enterDown\(event\)', ls) is not None,
+        "the lock's only Keys.onReleased must be `if (sessionLock.isSubmitKeyUp(event)) sessionLock.enterUp()`, "
+        "matching the key and scan code recorded at the press (found: %s)" % onrel)
 fwd = re.findall(r'Keys\.forwardTo\s*:\s*([^\n]+)', ls)
 verdict("CHECKING",
         fwd == ["surface.checking ? [] : [passwordInput]"],
@@ -210,6 +257,8 @@ label() {
         PROMPT)   echo "a correct password releases the lock at once, or at the Enter's key-up (<= 300 ms)" ;;
         INPUT)    echo "the exit over the desktop takes no input (empty mask, no keyboard focus)" ;;
         CHECKING) echo "keys typed while PAM checks reach neither the field nor the password" ;;
+        ONLYPAM)  echo "only PAM success starts a release; a key-up cannot (enterUp writes no lock state)" ;;
+        KEYUP)    echo "the key-up handler is connected, and ends the wait only for the key that submitted" ;;
     esac
 }
 
@@ -219,7 +268,7 @@ while read -r rule verdict detail; do
     [ -n "$rule" ] || continue
     if [ "$verdict" = PASS ]; then ok "$(label "$rule")"; else bad "$(label "$rule") — $detail"; fi
 done <<<"$verdicts"
-[ "$(grep -c . <<<"$verdicts")" -eq 11 ] && ok "all eleven rules were evaluated" || bad "expected eleven verdicts, got: $verdicts"
+[ "$(grep -c . <<<"$verdicts")" -eq 13 ] && ok "all thirteen rules were evaluated" || bad "expected thirteen verdicts, got: $verdicts"
 
 echo "── self-test: can these checks fail? ──"
 MW="$(mktemp -d)"; trap 'rm -rf "$MW"' EXIT INT TERM
@@ -276,6 +325,22 @@ mutant "an exit that takes clicks" src/windows/UnlockCurtain.qml "        mask: 
 " "" INPUT
 mutant "an exit that takes the keyboard" src/windows/UnlockCurtain.qml "WlrKeyboardFocus.None" "WlrKeyboardFocus.OnDemand" INPUT
 mutant "keys forwarded to the field during the check" src/windows/Lockscreen.qml "Keys.forwardTo: surface.checking ? [] : [passwordInput]" "Keys.forwardTo: [passwordInput]" CHECKING
+mutant "a key-up that starts a release" src/windows/Lockscreen.qml "        sessionLock.enterHeld = false
+        if (LockState.unlocking" "        sessionLock.enterHeld = false
+        sessionLock.release()
+        if (LockState.unlocking" ONLYPAM
+mutant "a release from the failure path" src/windows/Lockscreen.qml "surface.fail(\"Wrong password\")" "surface.fail(\"Wrong password\"); sessionLock.release()" ONLYPAM
+mutant "a key-up that marks the release as authenticated" src/windows/Lockscreen.qml "        sessionLock.enterHeld = false
+        if (LockState.unlocking" "        sessionLock.enterHeld = false
+        LockState.unlocking = true
+        if (LockState.unlocking" ONLYPAM
+mutant "the key-up handler disconnected" src/windows/Lockscreen.qml "if (sessionLock.isSubmitKeyUp(event)) sessionLock.enterUp()" "if (sessionLock.isSubmitKeyUp(event)) {}" KEYUP
+mutant "any Enter's key-up ends the wait" src/windows/Lockscreen.qml "if (sessionLock.isSubmitKeyUp(event)) sessionLock.enterUp()" "if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !event.isAutoRepeat) sessionLock.enterUp()" KEYUP
+mutant "the same key on another position ends the wait" src/windows/Lockscreen.qml "
+            && event.key === sessionLock._enterKey && event.nativeScanCode === sessionLock._enterCode" "
+            && event.key === sessionLock._enterKey" KEYUP
+mutant "a second Enter's press taken for the submitting key" src/windows/Lockscreen.qml "
+                                    && !sessionLock.enterHeld)" ")" KEYUP
 mutant "an unlock over IPC" src/state/IpcManager.qml "            // Deliberately does nothing. See note above." "            LockState.unlocking = true" NOUNLOCK
 
 echo

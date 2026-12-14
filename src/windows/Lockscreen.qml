@@ -98,7 +98,7 @@ WlSessionLock {
     // the lock screen on its own.
     // A new lock starts with no Enter held: a key-up lost to a focus change
     // must not make a later release wait out _enterCap.
-    onLockedChanged: if (sessionLock.locked) sessionLock.enterHeld = false
+    onLockedChanged: if (sessionLock.locked) sessionLock.enterDown(null)
 
     Component.onCompleted: {
         LockKeeper.start()
@@ -125,6 +125,23 @@ WlSessionLock {
     // so none of it can reach the desktop.
     readonly property int _enterCap: 300
     property bool enterHeld: false
+    // Which key submitted: Return or keypad Enter (`key`), and which physical
+    // key (`nativeScanCode`). Only ITS key-up ends the wait. Any Enter's would
+    // release while the submitting one was still down, and its key-up would
+    // then reach the app (found by review). A key-up, of any key, can only
+    // shorten the wait after PAM success, never start a release: see enterUp().
+    property int _enterKey: 0
+    property int _enterCode: 0
+    // The field saw Return or keypad Enter go down (null: a new lock, none held).
+    function enterDown(event) {
+        sessionLock.enterHeld = event !== null
+        sessionLock._enterKey = event !== null ? event.key : 0
+        sessionLock._enterCode = event !== null ? event.nativeScanCode : 0
+    }
+    function isSubmitKeyUp(event) {
+        return sessionLock.enterHeld && !event.isAutoRepeat
+            && event.key === sessionLock._enterKey && event.nativeScanCode === sessionLock._enterCode
+    }
     function release() {
         if (!LockState.locked || LockState.unlocking) return
         LockState.unlocking = true
@@ -132,6 +149,13 @@ WlSessionLock {
         sessionLock._release.restart()
     }
     // The submitting Enter came back up (a surface's key handler).
+    //
+    // This cannot unlock anything. It writes only `enterHeld` and the release
+    // timer, and that timer returns unless LockState.unlocking is set, which
+    // only release() does, and only PAM success calls release()
+    // (tests/check-lock-writes.sh, ONLYPAM). Before PAM success it clears
+    // `enterHeld`, so a later release() arms 0 ms instead of _enterCap; after
+    // it, it ends the wait early. Nothing else.
     function enterUp() {
         sessionLock.enterHeld = false
         if (LockState.unlocking && sessionLock._release.running) {
@@ -437,8 +461,7 @@ WlSessionLock {
             // The submitting Enter's key-up, while the field is disabled for
             // the PAM check (tryAuth moves focus here) and after it.
             Keys.onReleased: function(event) {
-                if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !event.isAutoRepeat)
-                    sessionLock.enterUp()
+                if (sessionLock.isSubmitKeyUp(event)) sessionLock.enterUp()
             }
 
             // Wallpaper texture source (hidden; fed into the blur effect).
@@ -769,8 +792,15 @@ WlSessionLock {
                         Keys.onPressed: function(event) {
                             // Not accepted: TextInput still sees it and emits
                             // accepted(). The release waits for its key-up.
-                            if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
-                                sessionLock.enterHeld = true
+                            // Only the first Enter down is recorded: after PAM
+                            // success `content` forwards keys here again, and a
+                            // second Enter pressed during the wait would take
+                            // the submitting one's place (measured: keypad
+                            // Enter, the lock released at its key-up while
+                            // Return was still held).
+                            if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !event.isAutoRepeat
+                                    && !sessionLock.enterHeld)
+                                sessionLock.enterDown(event)
                             if (event.key === Qt.Key_Escape) {
                                 text = ""
                                 event.accepted = true

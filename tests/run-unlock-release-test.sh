@@ -22,7 +22,11 @@
 #  Scenarios: tap (Enter pressed and released at once), hold (Enter held
 #  200 ms), stuck (held 1.2 s: the 300 ms cap), deny (a wrong password), retry
 #  (a wrong password, keys typed while it is being checked, then the right one,
-#  against a pam_exec stack that takes 0.5 s and logs what it was handed).
+#  against a pam_exec stack that takes 0.5 s and logs what it was handed),
+#  kpenter (Return held about 150 ms, keypad Enter pressed and released 60 ms into
+#  it: only the submitting key's key-up may end the wait, or Return's key-up
+#  reaches the app) and kpdeny (the same with a wrong password: no key-up of
+#  any Enter releases a lock whose password was not accepted).
 #  Proved from the probe's side: no character of the password and no Enter
 #  press ever reaches the app; the keys typed after the Enter's key-up do,
 #  while the exit is still playing. From the Shell's side, with times:
@@ -320,7 +324,7 @@ if sc == "retry":
     if got == ["wrong", "right"]:
         ok("PAM was handed exactly the two passwords typed: nothing typed during the check was submitted")
     else: bad("PAM was handed %r, not ['wrong', 'right']" % got)
-if sc == "deny":
+if sc in ("deny", "kpdeny"):
     if not release and not success: ok("a wrong password: the lock holds and nothing was released")
     else: bad("a wrong password released the lock")
     if not [t for t, s in texts if t > t_lock]: ok("a wrong password: nothing typed after it reached the app")
@@ -353,7 +357,7 @@ else: bad("the exit never finished (the curtain stayed up)")
 if sc == "tap":
     if d <= 50: ok("Enter already up: released %d ms after PAM success (limit 50)" % d)
     else: bad("Enter already up: released %d ms after PAM success (limit 50)" % d)
-elif sc == "hold":
+elif sc in ("hold", "kpenter"):
     upa = [u for u in up if u >= ts - 2000]
     if upa:
         measure("Enter key-up -> release: %d ms" % (tr - upa[-1]))
@@ -389,6 +393,8 @@ suite() {   # suite <tree-src> <label> — sets SUITE_PASS SUITE_FAIL
                 "hold|permit|-k Shift_L -s 50 -d 25 hunter -P Return -s 200 -p Return --then -d 25 zzz" \
                 "stuck|permit|-k Shift_L -s 50 -d 25 hunter -P Return -s 1200 -p Return --then -d 25 zzz" \
                 "deny|deny|-k Shift_L -s 50 -d 25 hunter -k Return -s 400 -d 25 zzz" \
+                "kpenter|permit|-k Shift_L -s 50 -d 25 hunter -P Return -s 60 -k KP_Enter -s 60 -p Return --then -d 25 zzz" \
+                "kpdeny|deny|-k Shift_L -s 50 -d 25 hunter -P Return -s 60 -k KP_Enter -s 60 -p Return -s 400 -d 25 zzz" \
                 "retry|check|-k Shift_L -s 50 -d 25 wrong -k Return -s 150 -d 25 abc -s 900 -d 25 right -k Return --then -d 25 zzz"; do
         local sc="${spec%%|*}" rest="${spec#*|}"
         local mode="${rest%%|*}" args="${rest#*|}"
@@ -409,7 +415,7 @@ if [[ -n "${UNLOCK_TEST_TREE:-}" ]]; then
     echo; echo "RESULT: unlock-release against $tree_src: passed=$real_pass failed=$real_fail (mutants not run)"
     [[ "$real_fail" -eq 0 ]]; exit
 fi
-if [[ "$real_fail" -ne 0 || "$real_pass" -lt 23 ]]; then
+if [[ "$real_fail" -ne 0 || "$real_pass" -lt 41 ]]; then
     echo; echo "RESULT: unlock-release: passed=$real_pass failed=$real_fail — the shipped tree fails"
     exit 1
 fi
@@ -464,6 +470,19 @@ mutant "the key-up is lost while PAM checks (focus left on the disabled field)" 
 mutant "keys typed during the check reach the field (forwarded to it while disabled)" \
     "retry: PAM was handed" "$L" \
     "Keys.forwardTo: surface.checking ? [] : [passwordInput]" "Keys.forwardTo: [passwordInput]"
+# A second Enter (keypad Enter here) released during the wait for the
+# submitting one: before the review fix any Enter's key-up ended the wait.
+mutant "any Enter's key-up ends the wait (not only the submitting key's)" \
+    "kpenter: the held Enter's key-up reached the app" "$L" \
+    "if (sessionLock.isSubmitKeyUp(event)) sessionLock.enterUp()" \
+    "if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !event.isAutoRepeat) sessionLock.enterUp()"
+mutant "a second Enter's press taken for the submitting key" \
+    "kpenter: the held Enter's key-up reached the app" "$L" \
+    "
+                                    && !sessionLock.enterHeld)" ")"
+mutant "the key-up handler disconnected (the release waits out the cap)" \
+    "hold: the lock never saw the Enter come back up" "$L" \
+    "if (sessionLock.isSubmitKeyUp(event)) sessionLock.enterUp()" "if (sessionLock.isSubmitKeyUp(event)) {}"
 mutant "the exit takes the keyboard (the curtain with keyboard focus)" \
     "no key reached the app before the exit had finished" src/windows/UnlockCurtain.qml \
     "WlrLayershell.keyboardFocus: WlrKeyboardFocus.None" "WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive"
