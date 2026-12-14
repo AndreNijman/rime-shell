@@ -11,9 +11,10 @@ import "agentpolicy.js" as Policy
 //
 // Separate from AgentService, which polls the runtime for what is RUNNING. This
 // one owns a single file and a single decision, and the two have different
-// costs: AgentService forks `rime agent list` every two seconds while somebody
-// is looking, and this reads one small JSON file when it changes and never
-// otherwise. Folding a settings read into a poller would have made it a poll.
+// costs: once the runtime has started, AgentService runs `rime agent list`
+// every two seconds while somebody is looking (before that, it checks for the
+// runtime's directory and runs nothing), and this reads one small JSON file
+// when it changes and never otherwise. Folding a settings read into a poller would have made it a poll.
 //
 // ── WHY THE RUNTIME'S OWN CONFIGURATION FILE ────────────────────────────────
 //

@@ -41,7 +41,9 @@ QtObject {
     property var sessions: []          // SessionInfo records, newest last
     property var requests: []          // pending privilege requests
     property bool daemonUp: false
-    property bool everChecked: false   // false until the first poll returns
+    // False until the first poll returns, or until the first tick finds no
+    // runtime directory (then it is known to be down without a poll; _tick).
+    property bool everChecked: false
 
     readonly property int liveCount:
         sessions.filter(function(s) { return _isLive(s) }).length
