@@ -105,7 +105,8 @@ QtObject {
         screenShader:         true,
         nightLight:           true,
         keyboardLayouts:     true,
-        motion:               true
+        motion:               true,
+        launchEvent:          true
     })
 
     property bool windowsWanted: false
@@ -750,6 +751,12 @@ QtObject {
     // ── Actions ───────────────────────────────────────────────────────────────
     function focusWorkspace(ref) {
         Hyprland.dispatch(`hl.dsp.focus({ workspace = ${root._luaStr(ref)} })`)
+    }
+
+    // The custom event Rime's app launches post (`custom>>rime-launch` on
+    // socket2), over the Hyprland socket Quickshell already holds: no process.
+    function announceLaunch() {
+        Hyprland.dispatch(`hl.dsp.event("rime-launch")`)
     }
 
     function toggleSpecialWorkspace(name) {

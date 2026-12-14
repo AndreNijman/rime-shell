@@ -1024,6 +1024,16 @@ QtObject {
                                    + e.dispatcher + " " + (e.arg || ""))
                         continue
                     }
+                } else if (e.type === "exec" && e.k.indexOf("app-") === 0) {
+                    // An app launch posts Hyprland's custom event rime-launch
+                    // first, then execs: `rime ui hypr-boost` answers the event
+                    // with its bounded UI boost, so the app's start-up runs
+                    // boosted on battery (rimed/rime/src/ui.rs, LAUNCH_EVENT).
+                    // The same form as rime-os's rime/keybindings.lua, which
+                    // these binds replace.
+                    expression = "function() hl.dispatch(hl.dsp.event(\"rime-launch\")) "
+                                 + "hl.dispatch(hl.dsp.exec_cmd("
+                                 + root._luaStr(root._luaCommand(e.command)) + ")) end"
                 } else if (e.type === "exec") {
                     expression = "hl.dsp.exec_cmd(" + root._luaStr(root._luaCommand(e.command)) + ")"
                 } else {

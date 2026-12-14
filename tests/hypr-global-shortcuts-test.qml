@@ -88,6 +88,20 @@ ShellRoot {
 
         check("an unknown shortcut name is refused", IpcManager.toggleTarget("rime-no-such-target") === false)
 
+        // App launches post Hyprland's custom event rime-launch, then exec:
+        // rime ui hypr-boost boosts the app's start-up on it.
+        for (const k of ["app-terminal", "app-browser", "app-files"]) {
+            const kb = KeybindService.keybinds[k]
+            const combo = kb.mods + " + " + kb.key
+            const line = binds.filter(function (l) { return l.indexOf('hl.bind("' + combo + '"') === 0 })[0] || ""
+            check(k + " posts rime-launch before its exec",
+                  /^hl\.bind\("[^"]+", function\(\) hl\.dispatch\(hl\.dsp\.event\("rime-launch"\)\) hl\.dispatch\(hl\.dsp\.exec_cmd\("[^"]+"\)\) end\)$/.test(line))
+        }
+        check("other exec binds are left as they were",
+              binds.filter(function (l) { return l.indexOf("rime-launch") >= 0 }).length === 3)
+        check("off Hyprland, announcing a launch is a capability answer of false",
+              CompositorService.announceLaunch() === false)
+
         Popups.dashboardOpen = false
         const opened = IpcManager.toggleTarget("dashboard-launcher")
         check("a launcher press opens the Dashboard on the Apps page",
