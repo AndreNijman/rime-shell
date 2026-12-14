@@ -21,7 +21,10 @@ import "../src/services/home"
 //             tests/fixtures/uptime-p-procps-4.0.6.txt, and the live card matches
 //             that pipeline run beside it when the host has the same procps. It
 //             is re-read the moment the card is shown and not at all while its
-//             window is hidden. The runner counts every `uptime` the card runs.
+//             window is hidden.
+//   page      both cards also stop when their page is hidden inside a window
+//             that stays open, as when the Dashboard switches away from Home:
+//             an Item's `visible` reads false under a hidden parent. The runner counts every `uptime` the card runs.
 // ─────────────────────────────────────────────────────────────────────────────
 
 ShellRoot {
@@ -64,10 +67,16 @@ ShellRoot {
         visible: true
         color: "#101010"
 
-        CalendarCard {
-            id: cal
+        // The Dashboard's page: hidden when another page is chosen while the
+        // window stays open (LazyPage sets its own `visible`).
+        Item {
+            id: calPage
             anchors.fill: parent
-            nowOverride: new Date(2026, 11, 14, 23, 59, 40).getTime()
+            CalendarCard {
+                id: cal
+                anchors.fill: parent
+                nowOverride: new Date(2026, 11, 14, 23, 59, 40).getTime()
+            }
         }
     }
 
@@ -78,9 +87,13 @@ ShellRoot {
         visible: true
         color: "#101010"
 
-        ProfileCard {
-            id: prof
+        Item {
+            id: profPage
             anchors.fill: parent
+            ProfileCard {
+                id: prof
+                anchors.fill: parent
+            }
         }
     }
 
@@ -186,6 +199,18 @@ ShellRoot {
                 if (!cal._live && ++root.waited < 20) break
                 root.check("reopened on the same day, the month the user navigated to is kept",
                            cal._month === 1 && cal._year === 2027, (cal._month + 1) + "/" + cal._year)
+                calPage.visible = false     // another Dashboard page; the window stays open
+                root.step = 7
+                break
+            case 7:
+                root.check("on another page of an open window the card is off screen and its timer stops",
+                           cal._live === false && root.calTimer.running === false,
+                           "_live=" + cal._live + " timer running=" + root.calTimer.running)
+                calPage.visible = true
+                root.step = 8
+                break
+            case 8:
+                root.check("and back on its page it is on screen again", cal._live === true, "_live=" + cal._live)
                 root.step = 10
                 break
 
@@ -250,8 +275,15 @@ ShellRoot {
                     root.check("the live card says what the old pipeline says now: \"" + root.pipeOut + "\"",
                                prof._uptime === root.pipeOut, "card \"" + prof._uptime + "\"")
                 }
-                root.finish()
+                profPage.visible = false    // another Dashboard page; the window stays open
+                root.step = 16
+                break
             }
+            case 16:
+                root.check("on another page of an open window the profile card stops refreshing",
+                           prof._live === false && root.profTimer.running === false,
+                           "_live=" + prof._live + " timer running=" + root.profTimer.running)
+                root.finish()
             }
         }
     }
