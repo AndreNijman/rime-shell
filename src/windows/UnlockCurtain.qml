@@ -34,8 +34,8 @@ import "lockpour.js" as Pour
 // so clicks and keys reach the windows under it while it plays. It maps only
 // once the compositor has engaged the lock (LockState.curtainArmed), so it
 // never covers a desktop that was not locked, and it moves only after a
-// successful authentication has released the lock. It drops itself when the
-// retrace has finished.
+// successful authentication has released the lock. The curtain comes down
+// when every output's retrace has finished (LockState.retraceEnded).
 // ─────────────────────────────────────────────────────────────────────────────
 Variants {
     model: Quickshell.screens
@@ -85,6 +85,7 @@ Variants {
             target: LockState
             function onLockedChanged() {
                 if (!LockState.locked && LockState.curtain) {
+                    win._began()
                     win._pending = true
                     win._releasedAt = Date.now()
                     win.leave = win._kick
@@ -96,6 +97,7 @@ Variants {
                     startGuard.stop()
                     leaveAnim.stop()
                     win.leave = 0
+                    win._ended()
                 }
             }
             // A lock asked for while this is still retracing: out of the way
@@ -106,9 +108,25 @@ Variants {
                     startGuard.stop()
                     leaveAnim.stop()
                     win.leave = 1
+                    win._ended()
                 }
             }
         }
+        // This output's retrace, counted in LockState so that the shared
+        // curtain comes down when the LAST output has finished, not the first.
+        property bool _counted: false
+        function _began() {
+            if (win._counted) return
+            win._counted = true
+            LockState.retraceBegan()
+        }
+        function _ended() {
+            if (!win._counted) return
+            win._counted = false
+            LockState.retraceEnded()
+        }
+        // An output unplugged mid-retrace must not hold the others' curtain up.
+        Component.onDestruction: win._ended()
         Connections {
             target: win._pending ? content.Window.window : null
             ignoreUnknownSignals: true
@@ -154,7 +172,7 @@ Variants {
             // Under Reduce Motion the shade, the clock and the card fade.
             duration: win._still ? Motion.fadeIn : Motion.hero
             easing.type: Easing.Linear
-            onFinished: if (!LockState.locked) LockState.curtain = false
+            onFinished: win._ended()
         }
 
         Item {

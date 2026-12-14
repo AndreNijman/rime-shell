@@ -66,5 +66,10 @@ mutant "a new lock stays armed on the last lock's engagement" \
 mutant "a lock the compositor ended keeps its curtain" \
     test_a_lock_the_compositor_ended_takes_the_curtain_down \
     "if (root.lockSecure && root.locked) root._engaged = true" "if (false) root._engaged = true"
+mutant "the first output to finish takes the curtain down" test_the_curtain_waits_for_every_output \
+    "if (root._retraces === 0 && !root.locked) root.curtain = false" "if (!root.locked) root.curtain = false"
+mutant "a count left over from an exit cut short" test_a_lock_mid_exit_starts_the_count_afresh \
+    "        root._retraces = 0
+" ""
 [[ "$missed" -eq 0 ]] || { echo "RESULT: $missed mutant(s) not killed by their case"; exit 1; }
-echo "RESULT: a fresh lock waits at most ~120 ms for its picture and always ends locked; a repeated request, a lock during the unlock release and a lock with no capture are immediate; a late or stale picture never appears; the curtain survives a late release of the last lock ($killed mutants killed)"
+echo "RESULT: a fresh lock waits at most ~120 ms for its picture and always ends locked; a repeated request, a lock during the unlock release and a lock with no capture are immediate; a late or stale picture never appears; the curtain survives a late release of the last lock and waits for every output ($killed mutants killed)"

@@ -38,8 +38,8 @@ QtObject {
     //              and retraces the arrival over the live desktop, taking no
     //              input (windows/UnlockCurtain.qml). Raised as the lock
     //              engages — not at the unlock — so it has long had its first
-    //              frame by the time it is needed; it drops itself once the
-    //              retrace has finished.
+    //              frame by the time it is needed; it comes down once every
+    //              output's retrace has finished (retraceEnded).
     property bool unlocking: false
     property bool curtain: false
     // A new lock disarms the curtain until the compositor engages it. A lock
@@ -53,6 +53,7 @@ QtObject {
         root.unlocking = false
         root.curtain = true
         root._engaged = false
+        root._retraces = 0
         root.curtainArmed = false
     }
 
@@ -77,6 +78,18 @@ QtObject {
         if (!root.lockSecure && root.locked && !root.unlocking && root._engaged) root.curtain = false
     }
     onCurtainChanged: if (!root.curtain) root.curtainArmed = false
+
+    // The exit plays on every output at once, each on its own clock
+    // (UnlockCurtain): one output's first frame after the release can come
+    // well after another's. The curtain is shared, so it comes down only when
+    // the last output has finished; the first one to finish used to take it
+    // down for all of them (found by review).
+    property int _retraces: 0
+    function retraceBegan() { root._retraces += 1 }
+    function retraceEnded() {
+        root._retraces = Math.max(0, root._retraces - 1)
+        if (root._retraces === 0 && !root.locked) root.curtain = false
+    }
 
     // ── The ONE way to ask for a lock ───────────────────────────────────────
     // Every lock request (IPC — hypridle's lock_cmd, before_sleep and idle —

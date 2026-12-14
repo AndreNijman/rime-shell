@@ -175,6 +175,40 @@ TestCase {
         compare(s.curtain, false, "no curtain left over a live desktop")
     }
 
+    // Every output plays the exit on its own clock (UnlockCurtain). The shared
+    // curtain comes down when the last has finished, not the first (found by
+    // review: the other outputs' exits were cut off).
+    function test_the_curtain_waits_for_every_output() {
+        var s = make()
+        s.lock()
+        s.lockSecure = true
+        s.locked = false
+        s.retraceBegan()            // two outputs
+        s.retraceBegan()
+        s.retraceEnded()
+        compare(s.curtain, true, "one output still retracing: the curtain stays up")
+        s.retraceEnded()
+        compare(s.curtain, false, "the last output finished: the curtain comes down")
+    }
+
+    // An exit cut short by a new lock leaves no count behind for the next.
+    function test_a_lock_mid_exit_starts_the_count_afresh() {
+        var s = make()
+        s.lock()
+        s.lockSecure = true
+        s.locked = false
+        s.retraceBegan()
+        s.retraceBegan()
+        s.lock()                    // a lock during the exit
+        compare(s.curtain, true)
+        s.lockSecure = false
+        s.lockSecure = true
+        s.locked = false
+        s.retraceBegan()
+        s.retraceEnded()
+        compare(s.curtain, false, "the new exit's one output ends it")
+    }
+
     function test_every_lock_asks_afresh() {
         var s = make({ captureEnabled: true })
         var got = requests(s)

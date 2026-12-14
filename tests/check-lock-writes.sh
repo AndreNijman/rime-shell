@@ -80,6 +80,9 @@
 #      held (enterDown). Any Enter's
 #      key-up used to end the wait, so a second Enter released the lock
 #      while the submitting one was still held.
+#  14. EXIT — UnlockCurtain never takes the shared curtain down itself: each
+#      output reports its retrace to LockState (retraceBegan/retraceEnded),
+#      which takes it down when the last has ended.
 #
 #  Each rule is mutated on a copy to prove it can fail (repo idiom: a mutant
 #  that did not apply is reported as such, never as caught).
@@ -237,6 +240,13 @@ verdict("KEYUP",
         and re.search(r'&&\s*!\s*sessionLock\.enterHeld\)\s*sessionLock\.enterDown\(event\)', ls) is not None,
         "the lock's only Keys.onReleased must be `if (sessionLock.isSubmitKeyUp(event)) sessionLock.enterUp()`, "
         "matching the key and scan code recorded at the press (found: %s)" % onrel)
+verdict("EXIT",
+        uc != "" and not re.search(r'LockState\s*\.\s*curtain\s*=(?!=)', uc)
+        and len(re.findall(r'LockState\.retraceBegan\(\)', uc)) == 1
+        and len(re.findall(r'LockState\.retraceEnded\(\)', uc)) == 1
+        and re.search(r'onFinished\s*:\s*win\._ended\(\)', uc) is not None
+        and re.search(r'Component\.onDestruction\s*:\s*win\._ended\(\)', uc) is not None,
+        "UnlockCurtain must report its retrace to LockState and never write LockState.curtain itself")
 fwd = re.findall(r'Keys\.forwardTo\s*:\s*([^\n]+)', ls)
 verdict("CHECKING",
         fwd == ["surface.checking ? [] : [passwordInput]"],
@@ -259,6 +269,7 @@ label() {
         CHECKING) echo "keys typed while PAM checks reach neither the field nor the password" ;;
         ONLYPAM)  echo "only PAM success starts a release; a key-up cannot (enterUp writes no lock state)" ;;
         KEYUP)    echo "the key-up handler is connected, and ends the wait only for the key that submitted" ;;
+        EXIT)     echo "the curtain comes down when the last output's exit has finished, not the first" ;;
     esac
 }
 
@@ -268,7 +279,7 @@ while read -r rule verdict detail; do
     [ -n "$rule" ] || continue
     if [ "$verdict" = PASS ]; then ok "$(label "$rule")"; else bad "$(label "$rule") — $detail"; fi
 done <<<"$verdicts"
-[ "$(grep -c . <<<"$verdicts")" -eq 13 ] && ok "all thirteen rules were evaluated" || bad "expected thirteen verdicts, got: $verdicts"
+[ "$(grep -c . <<<"$verdicts")" -eq 14 ] && ok "all fourteen rules were evaluated" || bad "expected fourteen verdicts, got: $verdicts"
 
 echo "── self-test: can these checks fail? ──"
 MW="$(mktemp -d)"; trap 'rm -rf "$MW"' EXIT INT TERM
@@ -341,6 +352,9 @@ mutant "the same key on another position ends the wait" src/windows/Lockscreen.q
             && event.key === sessionLock._enterKey" KEYUP
 mutant "a second Enter's press taken for the submitting key" src/windows/Lockscreen.qml "
                                     && !sessionLock.enterHeld)" ")" KEYUP
+mutant "the first output to finish takes the curtain down" src/windows/UnlockCurtain.qml "onFinished: win._ended()" "onFinished: { win._ended(); if (!LockState.locked) LockState.curtain = false }" EXIT
+mutant "an unplugged output holds the curtain up" src/windows/UnlockCurtain.qml "        Component.onDestruction: win._ended()
+" "" EXIT
 mutant "an unlock over IPC" src/state/IpcManager.qml "            // Deliberately does nothing. See note above." "            LockState.unlocking = true" NOUNLOCK
 
 echo
