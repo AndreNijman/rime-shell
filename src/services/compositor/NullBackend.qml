@@ -47,7 +47,8 @@ QtObject {
         screenShader:         false,
         nightLight:           false,
         keyboardLayouts:     false,
-        motion:               false
+        motion:               false,
+        launchEvent:          false
     })
 
     // Demand, pushed in by CompositorService. Nothing here costs anything, so

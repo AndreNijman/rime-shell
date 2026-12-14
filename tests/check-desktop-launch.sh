@@ -205,5 +205,17 @@ else
 fi
 
 echo
+# The launch is announced to the compositor before the program is started:
+# on Hyprland that is the rime-launch event rime ui hypr-boost boosts on. Its
+# order inside launch() is what matters, so the two lines are compared by
+# position in the function, comments left out.
+exec_qml="$root/src/services/DesktopExec.qml"
+body="$(sed -n '/^    function launch(entry) {/,/^    }/p' "$exec_qml" | grep -v '^[[:space:]]*//')"
+ann="$(grep -n 'CompositorService.announceLaunch()' <<<"$body" | head -n1 | cut -d: -f1)"
+ex="$(grep -n 'Quickshell.execDetached\|entry.execute()' <<<"$body" | head -n1 | cut -d: -f1)"
+[ -n "$ann" ] && [ -n "$ex" ] && [ "$ann" -lt "$ex" ] \
+    && ok "DesktopExec.launch announces the launch before it starts anything" \
+    || bad "DesktopExec.launch announces the launch before it starts anything (announce at ${ann:-none}, first start at ${ex:-none})"
+
 echo "passed=$pass failed=$fail"
 [ "$fail" -eq 0 ]

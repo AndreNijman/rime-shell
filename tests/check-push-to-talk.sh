@@ -18,9 +18,12 @@
 #     Floating", and the three artefacts are generated three different ways:
 #     `_genLua()` writes Hyprland Lua, `_genKdl()` writes niri KDL, and
 #     `_applyLabwc()` hands the model to rime-os's
-#     /usr/libexec/rime-labwc-keybinds. The first two emit
-#     `qs -p <shell> ipc call <action-id> toggle` for any entry with NO `type`
-#     field. The labwc generator is an ALLOWLIST: an action id absent from its
+#     /usr/libexec/rime-labwc-keybinds. For any entry with NO `type` field the
+#     Lua binds `hl.dsp.global("rime-shell:<action-id>")`, which reaches the
+#     same IPC toggle through HyprlandBackend's GlobalShortcut, and the KDL
+#     spawns src/scripts/shell-ipc.sh <path-id> <action-id> (the same call over
+#     the shell's socket, falling back to `qs ipc call`). The labwc generator is
+#     an ALLOWLIST: an action id absent from its
 #     VERBS dict and carrying no `type` is skipped, and its `exec` arm
 #     substitutes only $terminal/$browser/$fileManager — so an entry written as
 #     `type: "exec", command: "$qsIpc voice-ptt toggle"` reaches Hyprland and
@@ -194,19 +197,32 @@ want "no two _defaults entries claim the same combo" \
 # interpolates the id into something that is no longer an ipc call.
 keybind_code() { grep -vE '^[[:space:]]*//' "$keybinds"; }
 
-lua_call='exec_cmd(\"qs -p \" .. shell .. \" ipc call "'
-lua_key='+ e.k + " toggle\")"'
-kdl_call='"qs" "-p" "'
-kdl_key='" "ipc" "call" "'\'' + _kdlStr(e.k) + '\''" "toggle";'
+# On Hyprland the untyped arm is a global shortcut rather than a `qs ipc call`
+# process (one process start per press); HyprlandBackend.qml registers one
+# GlobalShortcut per untyped action and hands the press to the same
+# IpcHandler.toggle(). Behaviour: tests/run-hypr-global-shortcuts-test.sh.
+lua_call='expression = "hl.dsp.global("'
+lua_key='root._luaStr(root.globalAppId + ":" + e.k)'
+kdl_call='spawn "bash" "'\'' + _kdlStr(sd + "/src/scripts/shell-ipc.sh")'
+kdl_key='root.ipcPathId + '\''" "'\'' + _kdlStr(e.k) + '\''";'
 
-want "_genLua's untyped arm still builds a qs ipc call" \
+want "_genLua's untyped arm still builds a global shortcut bind" \
     grep -qF "$lua_call" < <(keybind_code)
 want "_genLua's untyped arm still interpolates the action id it toggles" \
     grep -qF "$lua_key" < <(keybind_code)
+want "every untyped action is a global shortcut name" \
+    grep -qF 'globalShortcutNames: Object.keys(root._defaults)' < <(keybind_code)
+hypr="$root/src/services/compositor/HyprlandBackend.qml"
+want "HyprlandBackend registers a GlobalShortcut for each of those names" \
+    grep -qF 'model: KeybindService.globalShortcutNames' "$hypr"
+want "  under the app id the binds use" \
+    grep -qF 'appid: KeybindService.globalAppId' "$hypr"
+want "  and a press reaches the action's IPC toggle" \
+    grep -qF 'onPressed: IpcManager.toggleTarget(modelData)' "$hypr"
 
-want "_genKdl's untyped arm still spawns qs" \
+want "_genKdl's untyped arm still spawns the shell's IPC client" \
     grep -qF "$kdl_call" < <(keybind_code)
-want "_genKdl's untyped arm still spawns ipc call <action> toggle" \
+want "_genKdl's untyped arm still hands it the action id it toggles" \
     grep -qF "$kdl_key" < <(keybind_code)
 
 want "_applyLabwc still hands the model to rime-labwc-keybinds" \

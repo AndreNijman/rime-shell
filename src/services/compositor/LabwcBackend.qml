@@ -86,7 +86,8 @@ QtObject {
         // note — one `true` when it does.
         nightLight:           true,
         keyboardLayouts:     false,
-        motion:               false
+        motion:               false,
+        launchEvent:          false
     })
 
     // Both feeds are protocol objects the compositor pushes. Nothing polls, so

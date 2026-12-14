@@ -181,7 +181,8 @@ QtObject {
         screenShader:         false,   // can run a fullscreen fragment shader
         nightLight:           false,   // has a colour-temperature shifter
         keyboardLayouts:      false,   // can list the loaded keyboard layouts and switch between them
-        motion:               false    // its animations can follow the shell's Motion
+        motion:               false,   // its animations can follow the shell's Motion
+        launchEvent:          false    // something boosts an app's start-up on an event Rime posts
     })
 
     readonly property var can: {
@@ -382,6 +383,11 @@ QtObject {
     }
 
     function toggleOverview()           { return root._act("overview", "toggleOverview", []) }
+    // Tell the compositor an app is about to start (DesktopExec, before the
+    // exec). On Hyprland that is the custom event rime-launch, which
+    // `rime ui hypr-boost` answers with its bounded UI boost; elsewhere there
+    // is no watcher to tell, and this is a capability answer of false.
+    function announceLaunch()           { return root._act("launchEvent", "announceLaunch", []) }
 
     // ── Window previews (the workspace overview) ──────────────────────────────
     // { <window handle>: <what a ScreencopyView captures> } — the handles are
