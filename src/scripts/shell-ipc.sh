@@ -79,12 +79,28 @@ qstring "$target"
 qstring toggle
 message+='\x00\x00\x00\x00'   # no arguments
 
+# The key a keybind carries is the one its generator computed from the path it
+# knew the shell by. A shell started from another spelling of that path (NixOS's
+# profile path where the seeded config was written with /usr/share) is filed
+# under another key: then the key is computed once from where this script sits,
+# <shell>/src/scripts, which is the spelling the keybind used (one md5sum).
+deliver() {
+    local sock
+    for sock in "${XDG_RUNTIME_DIR}/quickshell/by-path/$1"/*/ipc.sock; do
+        [ -S "$sock" ] || continue
+        # shellcheck disable=SC2059  # the format IS the message, built above from checked characters
+        if printf "$message" | socat -u STDIN "UNIX-CONNECT:${sock}" 2>/dev/null; then
+            exit 0
+        fi
+    done
+}
 shopt -s nullglob
-for sock in "${XDG_RUNTIME_DIR}/quickshell/by-path/${pathid}"/*/ipc.sock; do
-    [ -S "$sock" ] || continue
-    # shellcheck disable=SC2059  # the format IS the message, built above from checked characters
-    if printf "$message" | socat -u STDIN "UNIX-CONNECT:${sock}" 2>/dev/null; then
-        exit 0
-    fi
-done
+deliver "$pathid"
+if [ ! -d "${XDG_RUNTIME_DIR}/quickshell/by-path/${pathid}" ]; then
+    here="${BASH_SOURCE[0]%/*}"
+    case "$here" in /*) ;; *) here="$PWD/$here" ;; esac
+    own="$(printf '%s' "${here%/src/scripts}/shell.qml" | md5sum 2>/dev/null)"
+    own="${own%% *}"
+    [ -n "$own" ] && [ "$own" != "$pathid" ] && deliver "$own"
+fi
 fallback

@@ -98,18 +98,27 @@ sleep 0.3
     && ok "a target outside [A-Za-z0-9_-] is refused (exit 2), nothing sent, no fallback" \
     || bad "a bad target is refused (rc $rc, toggles $(toggles), qs calls $(calls))"
 
-# 4. Wrong path id, and no runtime dir: the old command, unchanged.
+# 4. A key that names no instance (the keybind was written for another
+# spelling of the shell's path): the script works the key out from where it
+# sits and delivers anyway.
+before=$(toggles)
 "${ENV[@]}" bash "$S/src/scripts/shell-ipc.sh" 0123456789abcdef0123456789abcdef dashboard-launcher
+wait_toggles $((before + 1))
+[ "$(toggles)" = $((before + 1)) ] && [ "$(calls)" = 0 ] \
+    && ok "a key that names no instance is worked out from the script's own place, and delivered" \
+    || bad "a stale key is worked out from the script's place (toggles $(toggles), qs calls $(calls))"
+
+# 5. No runtime dir: the old command, unchanged.
 env -i HOME="$W/home" PATH="$W/bin:/usr/bin:/bin" bash "$S/src/scripts/shell-ipc.sh" "$pathid" dashboard-launcher
-[ "$(calls)" = 2 ] && [ "$(sed -n 1p "$W/qs-calls")" = "qs -p $S ipc call dashboard-launcher toggle" ] \
-    && ok "no instance for the path id, or no runtime dir: falls back to qs -p <shell> ipc call <target> toggle" \
+[ "$(calls)" = 1 ] && [ "$(sed -n 1p "$W/qs-calls")" = "qs -p $S ipc call dashboard-launcher toggle" ] \
+    && ok "no runtime dir: falls back to qs -p <shell> ipc call <target> toggle" \
     || bad "fallbacks (calls: $(cat "$W/qs-calls" 2>/dev/null | tr '\n' '|'))"
 
-# 5. A dead instance's socket stays behind and refuses: fall back.
+# 6. A dead instance's socket stays behind and refuses: fall back.
 kill "$qs_pid"; wait "$qs_pid" 2>/dev/null; qs_pid=""
 socks=("$W/run/quickshell/by-path/$pathid"/*/ipc.sock)
 "${ENV[@]}" bash "$S/src/scripts/shell-ipc.sh" "$pathid" dashboard-launcher
-[ -S "${socks[0]}" ] && [ "$(calls)" = 3 ] \
+[ -S "${socks[0]}" ] && [ "$(calls)" = 2 ] \
     && ok "a dead instance's leftover socket refuses, and it falls back" \
     || bad "dead instance (socket left: $([ -S "${socks[0]}" ] && echo yes || echo no), qs calls $(calls))"
 
