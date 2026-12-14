@@ -415,7 +415,9 @@ else:
 # ── the keyboard-only route in ───────────────────────────────────────────────
 # A lock screen that needs a click to put focus in the field is a lockout for
 # anyone who cannot aim a pointer. These two are what make the click optional.
-emit('KEYS_FORWARD', 1 if re.search(r'Keys\.forwardTo\s*:\s*\[\s*passwordInput\s*\]', M) else 0)
+# The forward is off while PAM checks (check-lock-writes.sh CHECKING); the
+# keyboard route is the forward whenever the field can take text.
+emit('KEYS_FORWARD', 1 if re.search(r'Keys\.forwardTo\s*:\s*(?:surface\.checking\s*\?\s*\[\s*\]\s*:\s*)?\[\s*passwordInput\s*\]', M) else 0)
 
 # Counted by whether a POINTER is needed to take the route, not by how many
 # routes there are. Three sites exist and one of them is inside the

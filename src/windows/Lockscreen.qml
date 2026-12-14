@@ -223,8 +223,8 @@ WlSessionLock {
             // The field is disabled while PAM checks, and a disabled item
             // receives no keys: the submitting Enter's key-up, which the
             // release waits for, would be lost and the release would wait
-            // out _enterCap. `content` sees it (Keys.onReleased) and still
-            // forwards every other key to the field.
+            // out _enterCap. `content` sees it (Keys.onReleased) and drops
+            // every other key until the check is over (Keys.forwardTo).
             content.forceActiveFocus()
             // start() returns false if the PAM conversation can't begin
             // (e.g. service file missing) — surface that instead of hanging.
@@ -429,8 +429,11 @@ WlSessionLock {
             anchors.fill: parent
             focus: true
 
-            // Any stray keystroke lands in the password field.
-            Keys.forwardTo: [passwordInput]
+            // Any stray keystroke lands in the password field, except while
+            // PAM checks: a disabled TextInput still inserts what is sent to
+            // it, and the password is handed to PAM when PAM asks for it,
+            // which can be after keys typed behind the Enter have arrived.
+            Keys.forwardTo: surface.checking ? [] : [passwordInput]
             // The submitting Enter's key-up, while the field is disabled for
             // the PAM check (tryAuth moves focus here) and after it.
             Keys.onReleased: function(event) {

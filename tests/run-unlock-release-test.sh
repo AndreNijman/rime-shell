@@ -120,9 +120,15 @@ printf '%s\\n' "\$pw" >> "$to/pam.d/received"
 sleep 0.5
 [ "\$pw" = right ]
 CHECK
-        chmod +x "$to/pam.d/check-pw"
-        printf 'auth required pam_exec.so expose_authtok quiet %s\naccount required pam_permit.so\n' \
-            "$to/pam.d/check-pw" > "$to/pam.d/system-auth"
+        # PAM asks for the password only 0.4 s after the check starts, after
+        # the keys typed during the check have arrived: a Shell that lets
+        # them into the field submits them as part of the password. Measured
+        # on a loaded machine without this: the Shell's response came late
+        # on its own and PAM was handed "wrongabc".
+        printf '#!/bin/sh\nsleep 0.4\n' > "$to/pam.d/slow-prompt"
+        chmod +x "$to/pam.d/check-pw" "$to/pam.d/slow-prompt"
+        printf 'auth required pam_exec.so quiet %s\nauth required pam_exec.so expose_authtok quiet %s\naccount required pam_permit.so\n' \
+            "$to/pam.d/slow-prompt" "$to/pam.d/check-pw" > "$to/pam.d/system-auth"
     else
         printf 'auth required pam_%s.so\naccount required pam_permit.so\n' "$mode" > "$to/pam.d/system-auth"
     fi
@@ -424,6 +430,8 @@ mutant "the key-up is lost while PAM checks (focus left on the disabled field)" 
 # The curtain's empty input mask (pointer pass-through) is pinned statically by
 # tests/check-lock-writes.sh (INPUT): this runner has no virtual pointer, and a
 # mutant without the mask survived here (keys never depended on it).
+mutant "keys typed during the check reach the field (forwarded to it while disabled)" "$L" \
+    "Keys.forwardTo: surface.checking ? [] : [passwordInput]" "Keys.forwardTo: [passwordInput]"
 mutant "the exit takes the keyboard (the curtain with keyboard focus)" src/windows/UnlockCurtain.qml \
     "WlrLayershell.keyboardFocus: WlrKeyboardFocus.None" "WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive"
 

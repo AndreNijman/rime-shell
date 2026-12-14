@@ -58,6 +58,13 @@
 #      the keyboard half; nothing here can drive a pointer, so the mask is
 #      pinned here.
 #
+#  11. CHECKING — while PAM checks a password, keys go nowhere: the focus
+#      holder (`content`, which sees the Enter's key-up) forwards to the field
+#      only when not checking. A disabled TextInput still inserts what is sent
+#      to it, and the password is read when PAM asks for it, so keys typed
+#      behind the Enter would otherwise be submitted with it (measured: PAM
+#      was handed "wrongabc"). tests/run-unlock-release-test.sh drives it.
+#
 #  Each rule is mutated on a copy to prove it can fail (repo idiom: a mutant
 #  that did not apply is reported as such, never as caught).
 # ─────────────────────────────────────────────────────────────────────────────
@@ -183,6 +190,10 @@ verdict("INPUT",
         and re.search(r'WlrLayershell\.keyboardFocus\s*:\s*WlrKeyboardFocus\.None\b', uc) is not None
         and len(re.findall(r'\bmask\s*:', uc)) == 1,
         "UnlockCurtain must keep an empty input mask and no keyboard focus")
+fwd = re.findall(r'Keys\.forwardTo\s*:\s*([^\n]+)', ls)
+verdict("CHECKING",
+        fwd == ["surface.checking ? [] : [passwordInput]"],
+        "the lock's Keys.forwardTo must be `surface.checking ? [] : [passwordInput]` (found: %s)" % fwd)
 PY
 }
 
@@ -198,6 +209,7 @@ label() {
         RELOADS)  echo "only LockKeeper reloads or touches the file watcher, and never while a lock is held" ;;
         PROMPT)   echo "a correct password releases the lock at once, or at the Enter's key-up (<= 300 ms)" ;;
         INPUT)    echo "the exit over the desktop takes no input (empty mask, no keyboard focus)" ;;
+        CHECKING) echo "keys typed while PAM checks reach neither the field nor the password" ;;
     esac
 }
 
@@ -207,7 +219,7 @@ while read -r rule verdict detail; do
     [ -n "$rule" ] || continue
     if [ "$verdict" = PASS ]; then ok "$(label "$rule")"; else bad "$(label "$rule") — $detail"; fi
 done <<<"$verdicts"
-[ "$(grep -c . <<<"$verdicts")" -eq 10 ] && ok "all ten rules were evaluated" || bad "expected ten verdicts, got: $verdicts"
+[ "$(grep -c . <<<"$verdicts")" -eq 11 ] && ok "all eleven rules were evaluated" || bad "expected eleven verdicts, got: $verdicts"
 
 echo "── self-test: can these checks fail? ──"
 MW="$(mktemp -d)"; trap 'rm -rf "$MW"' EXIT INT TERM
@@ -263,6 +275,7 @@ mutant "a long wait for the key-up" src/windows/Lockscreen.qml "readonly propert
 mutant "an exit that takes clicks" src/windows/UnlockCurtain.qml "        mask: Region {}
 " "" INPUT
 mutant "an exit that takes the keyboard" src/windows/UnlockCurtain.qml "WlrKeyboardFocus.None" "WlrKeyboardFocus.OnDemand" INPUT
+mutant "keys forwarded to the field during the check" src/windows/Lockscreen.qml "Keys.forwardTo: surface.checking ? [] : [passwordInput]" "Keys.forwardTo: [passwordInput]" CHECKING
 mutant "an unlock over IPC" src/state/IpcManager.qml "            // Deliberately does nothing. See note above." "            LockState.unlocking = true" NOUNLOCK
 
 echo

@@ -393,8 +393,8 @@ mutate L12 "$LOCK" \
 
 # L13 — typing before clicking goes nowhere.
 mutate L13 "$LOCK" \
-    '            Keys.forwardTo: [passwordInput]' \
-    '            Keys.forwardTo: []' \
+    '            Keys.forwardTo: surface.checking ? [] : [passwordInput]' \
+    '            Keys.forwardTo: surface.checking ? [] : []' \
     "stray keystrokes are forwarded to the field"
 
 # L14 — ONE of the two keyboard routes to focus is deleted, leaving the
