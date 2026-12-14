@@ -415,7 +415,9 @@ else:
 # ── the keyboard-only route in ───────────────────────────────────────────────
 # A lock screen that needs a click to put focus in the field is a lockout for
 # anyone who cannot aim a pointer. These two are what make the click optional.
-emit('KEYS_FORWARD', 1 if re.search(r'Keys\.forwardTo\s*:\s*\[\s*passwordInput\s*\]', M) else 0)
+# The forward is off while PAM checks (check-lock-writes.sh CHECKING); the
+# keyboard route is the forward whenever the field can take text.
+emit('KEYS_FORWARD', 1 if re.search(r'Keys\.forwardTo\s*:\s*(?:surface\.checking\s*\?\s*\[\s*\]\s*:\s*)?\[\s*passwordInput\s*\]', M) else 0)
 
 # Counted by whether a POINTER is needed to take the route, not by how many
 # routes there are. Three sites exist and one of them is inside the
@@ -431,6 +433,51 @@ for m in re.finditer(r'passwordInput\.forceActiveFocus\s*\(', M):
         ff_nonpointer += 1
 emit('FORCE_FOCUS', ff_total)
 emit('FORCE_FOCUS_NONPOINTER', ff_nonpointer)
+
+# ...and by WHICH route. A pointer-free count is still a count: the field also
+# takes focus back after a refused password (fail()), so with that fourth site
+# "at least two" survived deleting the creation route or the re-show route.
+# The two ways onto a lock screen are named here and each must grab focus
+# itself: the surface being created (Component.onCompleted) and a surface
+# Quickshell shows again for a later lock (onVisibleChanged).
+HANDLER = re.compile(r'(?<![\w.])((?:Component\.)?on[A-Z]\w*)\s*:')
+
+
+def statement_end(i):
+    """End of the handler statement starting at `i`: a block, an expression,
+    or an if/else chain. Stops at the enclosing object's closing brace."""
+    depth, seen = 0, False
+    while i < len(M):
+        c = M[i]
+        if c in '{(':
+            depth += 1
+        elif c in '})':
+            depth -= 1
+            if depth < 0:
+                return i
+        elif c == '\n' and depth == 0 and seen:
+            if not M[i:].lstrip().startswith('else'):
+                return i
+        if not c.isspace():
+            seen = True
+        i += 1
+    return i
+
+
+def handler_of(pos):
+    """The signal handler whose statement contains `pos`, or ''."""
+    name = ''
+    for m in HANDLER.finditer(M, 0, pos):
+        if pos < statement_end(m.end()):
+            name = m.group(1)
+    return name
+
+
+routes = set()
+for m in re.finditer(r'passwordInput\.forceActiveFocus\s*\(', M):
+    routes.add(handler_of(m.start()))
+emit('FOCUS_ON_CREATE', 1 if 'Component.onCompleted' in routes else 0)
+emit('FOCUS_ON_RESHOW', 1 if 'onVisibleChanged' in routes else 0)
 
 # ── saying it, not merely publishing it ──────────────────────────────────────
 # A description that follows `hasError` puts the state in the accessibility
@@ -638,15 +685,15 @@ else
     bad "stray keystrokes are forwarded to the field (Keys.forwardTo)" \
         "typing before clicking would go nowhere"
 fi
-# Counted by route, not by total. Three sites exist and one of them is the
-# click-anywhere MouseArea, so "at least two sites" was satisfied by deleting
-# either keyboard route — the assertion would have survived the regression it
-# was written to catch. Self-test 5 proves the distinction is real.
-if [ "$(f FORCE_FOCUS_NONPOINTER)" -ge 2 ] 2>/dev/null; then
-    ok "the field takes focus without a pointer, on both routes ($(f FORCE_FOCUS_NONPOINTER) of $(f FORCE_FOCUS) sites need no click)"
+# Judged by route, not by total. One site is the click-anywhere MouseArea and
+# one is fail() handing focus back after a refusal, so any count of sites was
+# satisfied with either keyboard route deleted, the regression it was written
+# to catch. Self-tests 5 and 6 prove the distinctions are real.
+if [ "$(f FOCUS_ON_CREATE)" = "1" ] && [ "$(f FOCUS_ON_RESHOW)" = "1" ]; then
+    ok "the field takes focus without a pointer, on both routes (created, and shown again; $(f FORCE_FOCUS_NONPOINTER) of $(f FORCE_FOCUS) sites need no click)"
 else
     bad "the field takes focus without a pointer, on both routes" \
-        "only $(f FORCE_FOCUS_NONPOINTER) of $(f FORCE_FOCUS) forceActiveFocus site(s) are outside a pointer handler; the click-to-refocus MouseArea must never be the only way in"
+        "on creation: $(f FOCUS_ON_CREATE), on being shown again: $(f FOCUS_ON_RESHOW); the click-to-refocus MouseArea must never be the only way in"
 fi
 
 # ── saying it ────────────────────────────────────────────────────────────────
@@ -848,6 +895,40 @@ if [ "$(f FORCE_FOCUS)" = "1" ] && [ "$(f FORCE_FOCUS_NONPOINTER)" = "0" ]; then
 else
     st_fail "a focus grab that only a CLICK causes is not counted as a keyboard route" \
             "total=$(f FORCE_FOCUS) nonpointer=$(f FORCE_FOCUS_NONPOINTER); a mouse-only lock screen would read as reachable"
+fi
+
+# 6. Two keyboard-reachable grabs that are not the two routes. The creation
+#    route is there; the re-show route's handler is there too, but it is a
+#    function called from it, not the handler, that grabs focus, and fail()
+#    grabs it again. Counting would score this 3 of 4 and green.
+cat >"$W/routes.qml" <<'QML'
+import QtQuick
+Item {
+    id: surface
+    function fail(msg) {
+        passwordInput.forceActiveFocus()
+    }
+    function arrive() { surface.enter = 0 }
+    TextInput { id: passwordInput }
+    MouseArea { onClicked: passwordInput.forceActiveFocus() }
+    Component.onCompleted: {
+        passwordInput.forceActiveFocus()
+    }
+    onVisibleChanged: if (!visible) {
+        surface.capture = ""
+    } else {
+        surface.arrive()
+    }
+    onEnterChanged: passwordInput.forceActiveFocus()
+}
+QML
+facts "$W/routes.qml"
+if [ "$(f FOCUS_ON_CREATE)" = "1" ] && [ "$(f FOCUS_ON_RESHOW)" = "0" ] \
+   && [ "$(f FORCE_FOCUS_NONPOINTER)" = "3" ]; then
+    st_pass "a focus grab is credited to the route whose handler holds it, not counted"
+else
+    st_fail "a focus grab is credited to the route whose handler holds it, not counted" \
+            "create=$(f FOCUS_ON_CREATE) reshow=$(f FOCUS_ON_RESHOW) nonpointer=$(f FORCE_FOCUS_NONPOINTER)"
 fi
 
 printf '\ncheck-lockscreen-a11y: passed=%d failed=%d skipped=%d\n' "$pass" "$fail" "$skip"

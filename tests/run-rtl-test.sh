@@ -693,9 +693,10 @@ win_mirrored="$(grep -rlE '^\s*PanelWindow\b|^\s*FloatingWindow\b' "$root/src" 2
                  | xargs -r grep -l 'LayoutMirroring' | wc -l)"
 # 16 since UI/UX Phase 9b and 17 since Phase 10: QuickControl and ArchMenu
 # became PanelWindows spanning their strips (both were PopupWindows placed by
-# an anchor rectangle). 18 since Fluid F3: UnlockCurtain, the desktop wallpaper
-# that fades the desktop back in after an unlock (it draws one Image — nothing
-# in it has a reading direction). 19 since 2026-09-29: popups/Overview.qml, the
+# an anchor rectangle). 18 since Fluid F3: UnlockCurtain, the unlock's exit
+# over the desktop (since 2026-12 the lock's backdrop, clock and card, all
+# centred like the lock screen it continues; nothing in it reads in a
+# direction). 19 since 2026-09-29: popups/Overview.qml, the
 # workspace overview (SUPER+Tab). Its caption and the workspace order DO have a
 # reading direction, and like every other root here it does not mirror yet.
 # 18 again since 2026-10-10: the update popup window left with the shell's own

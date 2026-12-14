@@ -48,6 +48,9 @@ ShellRoot {
     readonly property Timer exitSoon: Timer { interval: 300; onTriggered: Qt.exit(0) }
 
     Lockscreen { id: lock }
+    // The unlock's exit, as the Shell has it (shell.qml): a reload after the
+    // unlock must wait for it to finish.
+    UnlockCurtain {}
 
     // Carries a run across an in-process reload.
     PersistentProperties {
@@ -56,6 +59,10 @@ ShellRoot {
         property int gen: 0
         property string step: ""
         property bool everLocked: false
+        // When this run's release and the end of its exit (the curtain coming
+        // down) happened, for the deferred reload's check.
+        property real releasedAt: 0
+        property real exitEndedAt: 0
         onLoaded: t.afterLoad()
     }
 
@@ -100,6 +107,13 @@ ShellRoot {
         function onSecureStateChanged() {
             t.say("secure=" + lock.secure)
             if (lock.secure && !t.mustBeLocked && !t.released) { t.mustBeLocked = true; t.say("mark locked") }
+        }
+    }
+    Connections {
+        target: LockState
+        function onLockedChanged() { if (!LockState.locked) keep.releasedAt = Date.now() }
+        function onCurtainChanged() {
+            if (!LockState.curtain && !LockState.locked) { keep.exitEndedAt = Date.now(); t.say("mark exit-ended") }
         }
     }
     property bool released: false
@@ -238,12 +252,18 @@ ShellRoot {
         case "files": return t.touchSelf()
         case "request": return t.requestWhileLocked()
         case "unlocking":
+            // The submitting Enter still down: the release waits for its
+            // key-up (at most Lockscreen._enterCap). That wait is the release
+            // window a reload can land in; with Enter already up there is
+            // none, the lock lets go at once.
+            lock.enterHeld = true
             lock.release()
             t.check("premise: the password was accepted and the release is running",
                     LockState.unlocking && LockState.locked)
             t.say("mark accepted")
             return t.reloadRaw(false)
         case "unlocking-request":
+            lock.enterHeld = true     // as above: a release still waiting
             t.authenticate()
             t.check("premise: the release is running", LockState.unlocking && LockState.locked)
             t.check("LockKeeper.reload() during the release waits (returns false)", LockKeeper.reload(false) === false)
@@ -283,6 +303,7 @@ ShellRoot {
 
     // After the authenticated release: one reload, in this process, unlocked.
     function expectDeferredReload() {
+        keep.exitEndedAt = 0
         keep.gen = 0
         keep.step = "awaiting-deferred"
         t.waitFor(function () { return false }, 4000, function () {
@@ -297,6 +318,10 @@ ShellRoot {
         t.say("mark new-generation step=" + keep.step)
         if (keep.step === "awaiting-deferred") {
             t.ok("the deferred reload ran after the unlock")
+            t.check("the deferred reload waited for the unlock's exit to finish (exit ended "
+                    + (keep.exitEndedAt > 0 ? (keep.exitEndedAt - keep.releasedAt) + " ms after the release"
+                                            : "never") + ")",
+                    keep.releasedAt > 0 && keep.exitEndedAt >= keep.releasedAt)
             t.check("the new generation came up unlocked", LockState.locked === false && !lock.secure)
             t.check("Quickshell's file watcher is back on", Quickshell.watchFiles === true)
             return t.pause(1500, function () {
