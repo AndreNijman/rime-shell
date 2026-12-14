@@ -87,7 +87,8 @@ ShellRoot {
         "windows", "windowGeometry", "outputGeometry",
         "windowFocus", "windowMove", "windowClose", "windowPreview",
         "overview", "accentBorder", "gaps", "tilingLayout",
-        "keyboardInterception", "screenShader", "nightLight", "keyboardLayouts", "motion"
+        "keyboardInterception", "screenShader", "nightLight", "keyboardLayouts", "motion",
+        "launchEvent"
     ]
 
     // The product names, duplicated on purpose for the same reason as the
@@ -239,7 +240,8 @@ ShellRoot {
                 ["screenShader",         function () { return CompositorService.setScreenShader("") }],
                 ["nightLight",           function () { return CompositorService.setNightLight(true) }],
                 ["keyboardLayouts",      function () { return CompositorService.switchKeyboardLayout("next") }],
-                ["motion",               function () { return CompositorService.syncMotion() }]
+                ["motion",               function () { return CompositorService.syncMotion() }],
+                ["launchEvent",          function () { return CompositorService.announceLaunch() }]
             ]
 
             let refusedCount  = 0

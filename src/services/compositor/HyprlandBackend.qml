@@ -105,7 +105,8 @@ QtObject {
         screenShader:         true,
         nightLight:           true,
         keyboardLayouts:     true,
-        motion:               true
+        motion:               true,
+        launchEvent:          true
     })
 
     property bool windowsWanted: false
@@ -141,6 +142,31 @@ QtObject {
     // reset`, Hyprland stays in RimeShell_clean and EVERY KEY falls through to
     // the shell until Hyprland is restarted. A wallpaper apply landing while
     // focus mode is mid-write is the mundane version: gaps half-applied.
+    // ── Shell keybinds as global shortcuts ───────────────────────────────────
+    // One GlobalShortcut per shell IPC toggle (KeybindService.globalShortcutNames),
+    // so the keybinds _genLua writes as `hl.dsp.global("rime-shell:<name>")`
+    // reach the shell over the Wayland connection it already holds. The exec
+    // form they replace, `qs -p <shell> ipc call <name> toggle`, started a second
+    // quickshell process per press (26 ms for `qs --version` alone on a 12th-gen
+    // i7). A press calls the IpcHandler.toggle() that IPC call reached
+    // (IpcManager.toggleTarget). Here because this file is the one place
+    // `import Quickshell.Hyprland` is loaded, and only on Hyprland.
+    //
+    // One shell per session registers these: rime-shell-autostart starts the
+    // shell with `quickshell -n`, which refuses a second instance of this
+    // config by Quickshell's own instance lock. Two shells started by hand
+    // without -n would both register, and Hyprland hands a press to both.
+    property Instantiator _shellShortcuts: Instantiator {
+        model: KeybindService.globalShortcutNames
+        delegate: GlobalShortcut {
+            required property string modelData
+            appid: KeybindService.globalAppId
+            name: modelData
+            description: "Rime Shell: " + modelData
+            onPressed: IpcManager.toggleTarget(modelData)
+        }
+    }
+
     property Process _accentProc: Process { command: []; running: false }
     property Process _gapsWriteProc: Process {
         command: []; running: false
@@ -725,6 +751,12 @@ QtObject {
     // ── Actions ───────────────────────────────────────────────────────────────
     function focusWorkspace(ref) {
         Hyprland.dispatch(`hl.dsp.focus({ workspace = ${root._luaStr(ref)} })`)
+    }
+
+    // The custom event Rime's app launches post (`custom>>rime-launch` on
+    // socket2), over the Hyprland socket Quickshell already holds: no process.
+    function announceLaunch() {
+        Hyprland.dispatch(`hl.dsp.event("rime-launch")`)
     }
 
     function toggleSpecialWorkspace(name) {

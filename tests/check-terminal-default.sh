@@ -45,10 +45,14 @@ static_checks() {   # static_checks <tree> — prints one FAIL line per finding
             echo "$f names an emulator (or \$TERMINAL) as the default: $(code "$r/$f" | grep -nE '"(alacritty|ghostty)"|\$\{TERMINAL:-|exec "\$name"' | head -1)"
         fi
     done
-    code "$r/src/services/config_tab/KeybindService.qml" | grep -F '.replace("$terminal",    "xdg-terminal-exec")' >/dev/null \
-        || echo "the Hyprland keybind generator does not resolve \$terminal to xdg-terminal-exec"
-    code "$r/src/services/config_tab/KeybindService.qml" | grep -F '"$terminal":    "xdg-terminal-exec"' >/dev/null \
-        || echo "the niri keybind generator does not resolve \$terminal to xdg-terminal-exec"
+    # The keybinds go through rime-os's rime-open-terminal, which runs
+    # xdg-terminal-exec whenever it does not reuse a running terminal.
+    code "$r/src/services/config_tab/KeybindService.qml" | grep -F '.replace("$terminal",    "/usr/libexec/rime-open-terminal")' >/dev/null \
+        || echo "the Hyprland keybind generator does not resolve \$terminal to rime-open-terminal"
+    code "$r/src/services/config_tab/KeybindService.qml" | grep -F '"$terminal":    "/usr/libexec/rime-open-terminal"' >/dev/null \
+        || echo "the niri keybind generator does not resolve \$terminal to rime-open-terminal"
+    code "$r/src/scripts/rime-terminal.sh" | grep -F 'exec /usr/libexec/rime-open-terminal' >/dev/null \
+        || echo "rime-terminal.sh with no command does not hand over to rime-open-terminal"
     code "$r/src/popups/ContextMenu.qml" | grep -F '/src/scripts/rime-terminal.sh"' >/dev/null \
         || echo "the desktop menu's Terminal does not use rime-terminal.sh"
     code "$r/src/popups/WifiTab.qml" | grep -F '/src/scripts/rime-terminal.sh", "nmtui"' >/dev/null \
@@ -213,7 +217,9 @@ if have xdg-terminal-exec; then'
 mutant "Ghostty launched -e without --gtk-single-instance=false" src/scripts/rime-terminal.sh \
     'ghostty) exec "$bin" --gtk-single-instance=false -e "$@" ;;' 'ghostty) exec "$bin" -e "$@" ;;'
 mutant "SUPER+T hardcoded to alacritty again (Hyprland)" src/services/config_tab/KeybindService.qml \
-    '.replace("$terminal",    "xdg-terminal-exec")' '.replace("$terminal",    "alacritty")'
+    '.replace("$terminal",    "/usr/libexec/rime-open-terminal")' '.replace("$terminal",    "alacritty")'
+mutant "rime-terminal.sh with no command skips rime-open-terminal" src/scripts/rime-terminal.sh \
+    'exec /usr/libexec/rime-open-terminal' ':'
 mutant "the desktop menu back to \${TERMINAL:-alacritty}" src/popups/ContextMenu.qml \
     'proc.exec(["sh", Quickshell.shellDir + "/src/scripts/rime-terminal.sh"])' 'proc.exec(["sh", "-c", "${TERMINAL:-alacritty}"])'
 mutant "SearchRun keeps its own emulator list" src/scripts/SearchRun.sh \

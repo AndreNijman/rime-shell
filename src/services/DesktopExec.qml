@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import "../"
 
 // ─────────────────────────────────────────────────────────────────────────────
 // DesktopExec — launch a DesktopEntry the way its own file asked to be launched.
@@ -83,6 +84,13 @@ Singleton {
     function launch(entry) {
         if (!entry)
             return false
+
+        // Before the exec: on Hyprland this posts the custom event
+        // rime-launch, which `rime ui hypr-boost` answers with the bounded UI
+        // boost, so the app's start-up runs boosted on battery. It goes over
+        // the Hyprland socket the shell already holds; elsewhere it is a
+        // capability answer of false and costs nothing.
+        CompositorService.announceLaunch()
 
         // entry.command is the Exec line already parsed into argv with the
         // field codes removed — measured, not assumed: an entry reading

@@ -59,6 +59,34 @@ QtObject {
         }
     }
 
+    // ── The same toggles, without a process per press (Hyprland) ─────────────
+    // A keybind used to reach every handler below as `qs -p <shell> ipc call
+    // <target> toggle`: a second quickshell process per press, 26 ms of it just
+    // starting the binary. On Hyprland the generated keybinds now send
+    // `hl.dsp.global("rime-shell:<target>")` instead, and the GlobalShortcuts in
+    // services/compositor/HyprlandBackend.qml (loaded only there) turn each
+    // press into toggleTarget(<target>), which calls the handler `qs ipc call`
+    // would have. niri and labwc keep the IPC call; nothing changes for them.
+    function ipcToggleHandler(name) {
+        for (const k in root) {
+            const h = root[k]
+            if (h && typeof h === "object" && h.target === name
+                    && typeof h.toggle === "function")
+                return h
+        }
+        return null
+    }
+
+    function toggleTarget(name) {
+        const h = root.ipcToggleHandler(name)
+        if (h === null) {
+            console.warn("IpcManager: no IPC toggle for the shortcut " + name)
+            return false
+        }
+        h.toggle()
+        return true
+    }
+
     // Keyboard layout: `qs ipc call keyboard-layout next|prev` (bind it to a key
     // on a compositor with no layout-switch binding of its own).
     property var keyboardLayout: IpcHandler {

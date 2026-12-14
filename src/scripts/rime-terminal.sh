@@ -27,6 +27,13 @@
 
 have() { command -v "$1" >/dev/null 2>&1; }
 
+# "Open a terminal" with nothing to run (the desktop menu's Terminal): the
+# image's rime-open-terminal, the same as SUPER+T: a new window in the user's
+# terminal when it already runs in this session, else xdg-terminal-exec.
+if [ "$#" -eq 0 ] && [ -x /usr/libexec/rime-open-terminal ]; then
+    exec /usr/libexec/rime-open-terminal
+fi
+
 if have xdg-terminal-exec; then
     exec xdg-terminal-exec "$@"
 fi

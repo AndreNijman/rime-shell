@@ -77,7 +77,8 @@ QtObject {
         // day it ships, this is the one line that changes.
         nightLight:           true,
         keyboardLayouts:     false,
-        motion:               false
+        motion:               false,
+        launchEvent:          false
     })
 
     // Nothing here costs anything — the event stream runs for the workspace
