@@ -238,12 +238,18 @@ ShellRoot {
         case "files": return t.touchSelf()
         case "request": return t.requestWhileLocked()
         case "unlocking":
+            // The submitting Enter still down: the release waits for its
+            // key-up (at most Lockscreen._enterCap). That wait is the release
+            // window a reload can land in; with Enter already up there is
+            // none, the lock lets go at once.
+            lock.enterHeld = true
             lock.release()
             t.check("premise: the password was accepted and the release is running",
                     LockState.unlocking && LockState.locked)
             t.say("mark accepted")
             return t.reloadRaw(false)
         case "unlocking-request":
+            lock.enterHeld = true     // as above: a release still waiting
             t.authenticate()
             t.check("premise: the release is running", LockState.unlocking && LockState.locked)
             t.check("LockKeeper.reload() during the release waits (returns false)", LockKeeper.reload(false) === false)

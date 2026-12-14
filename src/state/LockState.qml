@@ -26,22 +26,32 @@ QtObject {
     // lock when it was reloaded, killed or restarted (LockKeeper).
     property bool locked: false
 
-    // ── The unlock, as motion (2026-09-26) ──────────────────────────────────
+    // ── The unlock, as motion (2026-09-26; released at once since 2026-12) ──
     // Presentation only; neither of these unlocks anything. Both are set by
     // Lockscreen.qml's PAM-success path, which is still the one writer of
-    // `locked = false` — it now releases the lock a beat later, once the lock
-    // UI has played its exit (see Lockscreen.release()).
-    //   unlocking  auth passed; the lock UI is leaving (the clock lifts, the
-    //              field fades, the wallpaper sharpens back into the desktop's)
-    //   curtain    the desktop wallpaper, mapped over everything BEHIND the
-    //              lock so that, when the lock lets go, the desktop does not
-    //              pop in: windows and bar fade in from under it
-    //              (windows/UnlockCurtain.qml). Raised as the lock engages —
-    //              not at the unlock — so it has long had its first frame by
-    //              the time it is needed; it drops itself once it has faded.
+    // `locked = false`. It releases the lock as soon as the password is
+    // accepted, or when the Enter that submitted it comes back up if it is
+    // still held (at most 300 ms; see Lockscreen.release()).
+    //   unlocking  auth passed; the release is waiting for that key-up
+    //   curtain    the lock's own look, mapped over everything BEHIND the lock
+    //              so that, when the lock lets go, the same picture is there
+    //              and retraces the arrival over the live desktop, taking no
+    //              input (windows/UnlockCurtain.qml). Raised as the lock
+    //              engages — not at the unlock — so it has long had its first
+    //              frame by the time it is needed; it drops itself once the
+    //              retrace has finished.
     property bool unlocking: false
     property bool curtain: false
-    onLockedChanged: if (root.locked) { root.unlocking = false; root.curtain = true }
+    // A new lock disarms the curtain until the compositor engages it. A lock
+    // asked for while the last unlock's exit is still playing finds the curtain
+    // raised and armed from that lock; left armed, it would draw the lock's look
+    // (password card included) over a desktop that is not locked yet, and keep
+    // it there, taking no input, if this lock never engaged.
+    onLockedChanged: if (root.locked) {
+        root.unlocking = false
+        root.curtain = true
+        if (!root.lockSecure) root.curtainArmed = false
+    }
 
     // The curtain may only cover the desktop once the compositor has actually
     // engaged the lock (Lockscreen mirrors ext-session-lock's `secure` here):
@@ -63,12 +73,13 @@ QtObject {
     // ── The ONE way to ask for a lock ───────────────────────────────────────
     // Every lock request (IPC — hypridle's lock_cmd, before_sleep and idle —
     // and the power menu) comes through here, not by writing `locked`. A
-    // correct password now releases the lock a beat later (the exit plays
-    // first), and during that beat `locked` is still true: a bare
-    // `locked = true` changed nothing and was LOST, and the release timer then
-    // unlocked anyway — so a lid closed within ~240 ms of Enter would suspend
-    // and resume UNLOCKED (found by review, 2026-09-26). Cancelling the
-    // release is what makes a lock asked for in that window hold.
+    // correct password may release the lock a beat later (while the Enter
+    // that submitted it is still held), and during that beat `locked` is
+    // still true: a bare `locked = true` changed nothing and was LOST, and the
+    // release timer then unlocked anyway — so a lid closed just after Enter
+    // would suspend and resume UNLOCKED (found by review, 2026-09-26).
+    // Cancelling the release is what makes a lock asked for in that window
+    // hold.
     //
     // It no longer engages in the same instant (2026-09-27): the lock screen's
     // first frame is the desktop as it was, which then recedes into the lock
@@ -130,11 +141,6 @@ QtObject {
     property bool captureEnabled: false
     property bool capturing: false
     property var captures: ({})
-    // Outputs whose unlock runs the pour backwards over that picture (set by
-    // each lock surface as the unlock starts): UnlockCurtain stands down there,
-    // because the lock's last frame already is the desktop. Emptied whenever a
-    // lock engages, a cancelled release included.
-    property var revealScreens: ({})
     property int captureSeq: 0
     signal captureRequested(int seq)
 
@@ -150,7 +156,6 @@ QtObject {
     function _engage() {
         root.capturing = false
         root._captureCap.stop()
-        root.revealScreens = ({})
         root.locked = true
     }
     property Timer _captureCap: Timer {

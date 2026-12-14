@@ -109,24 +109,37 @@ TestCase {
         compare(got.length, 0)
     }
 
-    // The unlock that runs the pour backwards over the lock's picture tells
-    // UnlockCurtain to stand down on that output (revealScreens). That must
-    // never outlive the unlock it was for.
-    function test_a_lock_that_engages_forgets_any_reveal() {
-        var s = make()
-        s.revealScreens = { "eDP-1": true }
-        s.lock()
-        compare(Object.keys(s.revealScreens).length, 0, "a fresh lock starts with the curtain armed everywhere")
-    }
-
-    function test_a_lock_during_the_release_rearms_the_curtain() {
+    // A lock during the release (the Enter-up wait) keeps the session locked
+    // and the curtain raised for the next unlock.
+    function test_a_lock_during_the_release_keeps_the_curtain() {
         var s = make()
         s.lock()
         s.unlocking = true
-        s.revealScreens = { "eDP-1": true }
         s.lock()
         compare(s.locked, true)
-        compare(Object.keys(s.revealScreens).length, 0, "the cancelled unlock's reveal is gone with it")
+        compare(s.unlocking, false)
+        compare(s.curtain, true, "the curtain is still raised for the next unlock")
+    }
+
+    // The curtain draws the lock's look. A lock asked for while the last
+    // unlock's exit is still playing (curtain raised and armed) must not have
+    // it drawn until the compositor has engaged the new lock.
+    function test_a_lock_during_the_exit_is_not_armed_until_engaged() {
+        var s = make()
+        s.lock()
+        s.lockSecure = true
+        compare(s.curtainArmed, true, "premise: armed once the compositor engaged the first lock")
+        s.unlocking = true          // Lockscreen.release(), then its timer:
+        s.unlocking = false
+        s.locked = false
+        s.lockSecure = false
+        compare(s.curtain, true, "premise: the exit is still playing on the curtain")
+        compare(s.curtainArmed, true, "premise: still armed from the first lock")
+        s.lock()
+        compare(s.locked, true)
+        compare(s.curtainArmed, false, "not armed: the compositor has not engaged this lock")
+        s.lockSecure = true
+        compare(s.curtainArmed, true, "armed again once it has")
     }
 
     function test_every_lock_asks_afresh() {

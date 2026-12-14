@@ -2,9 +2,10 @@
 # ─────────────────────────────────────────────────────────────────────────────
 #  check-lock-writes.sh — who may lock the session, and who may unlock it.
 #
-#  Since 2026-09-26 a correct password releases the lock a beat LATER (the
-#  lock UI plays its exit first, Lockscreen.release()), and during that beat
-#  LockState.locked is still true. A bare `LockState.locked = true` then
+#  Since 2026-09-26 a correct password can release the lock a beat LATER
+#  (Lockscreen.release(): until 2026-12 the lock UI played its exit first, for
+#  640 ms; now only while the submitting Enter is still held, at most 300 ms),
+#  and during that beat LockState.locked is still true. A bare `LockState.locked = true` then
 #  changes nothing — a lock asked for in that window (hypridle's
 #  before_sleep_cmd, a lid closed just after Enter) was LOST and the release
 #  unlocked anyway. So:
@@ -43,6 +44,19 @@
 #   8. RELOADS — nothing in src/ calls Quickshell.reload() or sets
 #      Quickshell.watchFiles except LockKeeper, whose reload() defers while a
 #      lock is held or being taken, and whose after-unlock reload re-checks.
+#
+#  Since 2026-12 the release is PROMPT, because input is held until it:
+#
+#   9. PROMPT — Lockscreen.release() arms the release timer with 0 ms, or
+#      with _enterCap (at most 300 ms) only while the submitting Enter is
+#      still held, and the Enter's key-up re-arms it with 0 ms. The exit's
+#      motion plays on UnlockCurtain, after the lock has let go.
+#
+#  10. INPUT — UnlockCurtain, which plays the exit over a desktop that already
+#      has the session back, takes no input: an empty input mask (clicks pass
+#      through) and no keyboard focus. tests/run-unlock-release-test.sh drives
+#      the keyboard half; nothing here can drive a pointer, so the mask is
+#      pinned here.
 #
 #  Each rule is mutated on a copy to prove it can fail (repo idiom: a mutant
 #  that did not apply is reported as such, never as caught).
@@ -152,6 +166,23 @@ verdict("RELOADS", set(reload_calls) <= {keeper} and set(watch_writes) <= {keepe
         and after_trig is not None,
         "only LockKeeper may reload or set watchFiles, its reload() must defer while holding, and its "
         "after-unlock reload must re-check (reload: %s; watchFiles: %s)" % (reload_calls, watch_writes))
+rel_body = body(ls, r'function\s+release\s*\(\s*\)') or ""
+up_body = body(ls, r'function\s+enterUp\s*\(\s*\)') or ""
+cap = re.search(r'readonly\s+property\s+int\s+_enterCap\s*:\s*(\d+)', ls)
+arm = re.findall(r'_release\.interval\s*=\s*([^\n;]+)', rel_body)
+verdict("PROMPT",
+        bool(cap) and int(cap.group(1)) <= 300
+        and arm == ["sessionLock.enterHeld ? sessionLock._enterCap : 0"]
+        and re.search(r'_release\.interval\s*=\s*0\b', up_body) is not None
+        and re.search(r'_release\.start\(\)', up_body) is not None,
+        "release() must arm 0 ms, or _enterCap (<= 300) while Enter is held, and enterUp() must re-arm 0 ms "
+        "(release() arms: %s)" % arm)
+uc = code("src/windows/UnlockCurtain.qml") if (root / "src/windows/UnlockCurtain.qml").exists() else ""
+verdict("INPUT",
+        re.search(r'^\s*mask\s*:\s*Region\s*\{\s*\}\s*$', uc, re.M) is not None
+        and re.search(r'WlrLayershell\.keyboardFocus\s*:\s*WlrKeyboardFocus\.None\b', uc) is not None
+        and len(re.findall(r'\bmask\s*:', uc)) == 1,
+        "UnlockCurtain must keep an empty input mask and no keyboard focus")
 PY
 }
 
@@ -165,6 +196,8 @@ label() {
         NOUNLOCK) echo "the IPC unlock() is still a no-op" ;;
         RESUME)   echo "resume() cancels a release and engages at once, unconditionally; only LockKeeper calls it" ;;
         RELOADS)  echo "only LockKeeper reloads or touches the file watcher, and never while a lock is held" ;;
+        PROMPT)   echo "a correct password releases the lock at once, or at the Enter's key-up (<= 300 ms)" ;;
+        INPUT)    echo "the exit over the desktop takes no input (empty mask, no keyboard focus)" ;;
     esac
 }
 
@@ -174,7 +207,7 @@ while read -r rule verdict detail; do
     [ -n "$rule" ] || continue
     if [ "$verdict" = PASS ]; then ok "$(label "$rule")"; else bad "$(label "$rule") — $detail"; fi
 done <<<"$verdicts"
-[ "$(grep -c . <<<"$verdicts")" -eq 8 ] && ok "all eight rules were evaluated" || bad "expected eight verdicts, got: $verdicts"
+[ "$(grep -c . <<<"$verdicts")" -eq 10 ] && ok "all ten rules were evaluated" || bad "expected ten verdicts, got: $verdicts"
 
 echo "── self-test: can these checks fail? ──"
 MW="$(mktemp -d)"; trap 'rm -rf "$MW"' EXIT INT TERM
@@ -198,8 +231,8 @@ mutant "lock() not cancelling" src/state/LockState.qml "        root.unlocking =
         root.lockStarting()" "        root.lockStarting()" CANCEL
 mutant "a lock while locked waiting for a picture" src/state/LockState.qml "if (root.locked || root.capturing ||" "if (root.capturing ||" IMMEDIATE
 mutant "a second request made to wait" src/state/LockState.qml "if (root.locked || root.capturing ||" "if (root.locked ||" IMMEDIATE
-mutant "an engage with a condition" src/state/LockState.qml "        root.revealScreens = ({})
-        root.locked = true" "        root.revealScreens = ({})
+mutant "an engage with a condition" src/state/LockState.qml "        root._captureCap.stop()
+        root.locked = true" "        root._captureCap.stop()
         if (root.captureSeq > 0) root.locked = true" IMMEDIATE
 mutant "an unbounded wait" src/state/LockState.qml "interval: 120" "interval: 5000" BOUNDED
 mutant "a cap that does not engage" src/state/LockState.qml "onTriggered: root._engage()" "onTriggered: {}" BOUNDED
@@ -223,6 +256,13 @@ mutant "a reload() that does not defer" src/services/system/LockKeeper.qml "    
             root._pending = true" RELOADS
 mutant "an after-unlock reload that does not re-check" src/services/system/LockKeeper.qml "        onTriggered: {
             if (root.holding) return" "        onTriggered: {" RELOADS
+mutant "the exit played on the lock again (the 640 ms hold)" src/windows/Lockscreen.qml "sessionLock._release.interval = sessionLock.enterHeld ? sessionLock._enterCap : 0" "sessionLock._release.interval = Math.max(1, Motion.hero)" PROMPT
+mutant "a key-up that does not release" src/windows/Lockscreen.qml "            sessionLock._release.interval = 0
+            sessionLock._release.start()" "            sessionLock._release.start()" PROMPT
+mutant "a long wait for the key-up" src/windows/Lockscreen.qml "readonly property int _enterCap: 300" "readonly property int _enterCap: 640" PROMPT
+mutant "an exit that takes clicks" src/windows/UnlockCurtain.qml "        mask: Region {}
+" "" INPUT
+mutant "an exit that takes the keyboard" src/windows/UnlockCurtain.qml "WlrKeyboardFocus.None" "WlrKeyboardFocus.OnDemand" INPUT
 mutant "an unlock over IPC" src/state/IpcManager.qml "            // Deliberately does nothing. See note above." "            LockState.unlocking = true" NOUNLOCK
 
 echo

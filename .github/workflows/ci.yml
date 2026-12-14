@@ -2901,6 +2901,30 @@ jobs:
           # the proof is the local run in the PR.
           ./tests/run-reload-lock-test.sh
 
+      - name: A correct password gives the desktop its keys at once, driven for real
+        run: |
+          # Until 2026-12 the lock screen played its exit on the lock surface
+          # and held every key and click for 640 ms after a correct password.
+          # This drives the shipped Lockscreen and UnlockCurtain, in a copy of
+          # the tree that authenticates against a private pam_permit/pam_deny
+          # directory, on a private headless labwc beside an out-of-process
+          # probe window that a virtual keyboard types "hunter", Enter, "zzz"
+          # at. Asserted from the probe: no character of the password and no
+          # Enter press reaches the app, and the keys typed after the Enter's
+          # key-up do, while the exit is still playing; from the Shell: the
+          # release comes within 50 ms of PAM success with Enter already up,
+          # at the key-up when it is held, by 300 ms when it stays down, and
+          # never for a wrong password; a wrong password, keys typed during
+          # its check, then the right one hand PAM exactly the two passwords
+          # (a pam_exec stack). Four mutants must fail.
+          # UNLOCK_TEST_COMPOSITOR=hyprland runs the same in a nested Hyprland.
+          #
+          # Skips cleanly without quickshell, labwc and wtype, which this
+          # runner does not install: the proof is the local run in the PR.
+          # The timing rule itself is pinned statically by
+          # tests/check-lock-writes.sh (PROMPT), which runs above.
+          ./tests/run-unlock-release-test.sh
+
       - name: Every settings page, built and asked what it is
         run: |
           # Criterion 1 of the settings regression harness: every page, not a
