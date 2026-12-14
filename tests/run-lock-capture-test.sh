@@ -28,4 +28,43 @@ grep -q 'is not a type\|module .* is not installed' <<<"$out" && { echo "RESULT:
 passed="$(sed -n 's/^Totals: \([0-9]*\) passed.*/\1/p' <<<"$out")"
 [[ -n "$passed" && "$passed" -ge 10 ]] || { echo "RESULT: too few assertions ran (${passed:-0})"; exit 1; }
 [[ $rc -eq 0 ]] || { echo "RESULT: failing assertions"; exit 1; }
-echo "RESULT: a fresh lock waits at most ~120 ms for its picture and always ends locked; a repeated request, a lock during the unlock release and a lock with no capture are immediate; a late or stale picture never appears"
+
+# ── mutants: each must fail the ONE case aimed at it ─────────────────────────
+# A mutant counts as killed only when qmltestrunner reports that case FAIL.
+killed=0; missed=0
+mutant() {   # mutant <label> <test function that must fail> <old> <new>
+    local label="$1" target="$2"
+    grep -v '^pragma Singleton' "$root/src/state/LockState.qml" > "$stage/LockStateUnderTest.qml"
+    if ! python3 - "$stage/LockStateUnderTest.qml" "$3" "$4" <<'PY'
+import sys
+p, old, new = sys.argv[1:4]
+s = open(p).read()
+if s.count(old) != 1: sys.exit(3)
+open(p, "w").write(s.replace(old, new, 1))
+PY
+    then echo "  FAIL  mutant '$label': the mutation did not apply"; missed=$((missed + 1)); return; fi
+    local mout
+    mout="$(QT_QPA_PLATFORM=offscreen timeout 120 "$runner" -platform offscreen -input "$stage/lock-capture-test.qml" 2>&1)"
+    if grep -qE "^FAIL!  : ([a-z]+::)?LockCapture::$target\(\)" <<<"$mout"; then
+        echo "  PASS  mutant '$label': killed by $target"; killed=$((killed + 1))
+    else
+        echo "  FAIL  mutant '$label': not killed by $target"
+        grep '^FAIL!' <<<"$mout" | head -3 | sed 's/^/          /'
+        missed=$((missed + 1))
+    fi
+}
+mutant "a late release of the last lock takes the next curtain down" \
+    test_a_late_release_of_the_last_lock_keeps_the_next_curtain \
+    "root.locked && !root.unlocking && root._engaged) root.curtain = false" \
+    "root.locked && !root.unlocking) root.curtain = false"
+mutant "a new lock stays armed on the last lock's engagement" \
+    test_a_late_release_of_the_last_lock_keeps_the_next_curtain \
+    "        root.curtainArmed = false
+    }" \
+    "        if (!root.lockSecure) root.curtainArmed = false
+    }"
+mutant "a lock the compositor ended keeps its curtain" \
+    test_a_lock_the_compositor_ended_takes_the_curtain_down \
+    "if (root.lockSecure && root.locked) root._engaged = true" "if (false) root._engaged = true"
+[[ "$missed" -eq 0 ]] || { echo "RESULT: $missed mutant(s) not killed by their case"; exit 1; }
+echo "RESULT: a fresh lock waits at most ~120 ms for its picture and always ends locked; a repeated request, a lock during the unlock release and a lock with no capture are immediate; a late or stale picture never appears; the curtain survives a late release of the last lock ($killed mutants killed)"

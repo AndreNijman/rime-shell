@@ -46,11 +46,14 @@ QtObject {
     // asked for while the last unlock's exit is still playing finds the curtain
     // raised and armed from that lock; left armed, it would draw the lock's look
     // (password card included) over a desktop that is not locked yet, and keep
-    // it there, taking no input, if this lock never engaged.
+    // it there, taking no input, if this lock never engaged. Always, even with
+    // `lockSecure` still true: then that is the LAST lock's, whose release the
+    // compositor has not confirmed yet (found by review), not this one's.
     onLockedChanged: if (root.locked) {
         root.unlocking = false
         root.curtain = true
-        if (!root.lockSecure) root.curtainArmed = false
+        root._engaged = false
+        root.curtainArmed = false
     }
 
     // The curtain may only cover the desktop once the compositor has actually
@@ -61,12 +64,17 @@ QtObject {
     // come down in.
     property bool lockSecure: false
     property bool curtainArmed: false
+    // The compositor has engaged THIS lock (`lockSecure` came up while it was
+    // asked for). A `lockSecure = false` before that is the previous lock's
+    // release arriving late, and says nothing about this one.
+    property bool _engaged: false
     onLockSecureChanged: {
+        if (root.lockSecure && root.locked) root._engaged = true
         if (root.lockSecure && root.curtain) root.curtainArmed = true
         // The compositor ended a lock it had engaged (ext-session-lock lets it)
         // while the shell still believes it locked: the curtain must not stay
         // over a live desktop with nothing to take it down.
-        if (!root.lockSecure && root.locked && !root.unlocking) root.curtain = false
+        if (!root.lockSecure && root.locked && !root.unlocking && root._engaged) root.curtain = false
     }
     onCurtainChanged: if (!root.curtain) root.curtainArmed = false
 

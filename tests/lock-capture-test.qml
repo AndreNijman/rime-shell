@@ -142,6 +142,39 @@ TestCase {
         compare(s.curtainArmed, true, "armed again once it has")
     }
 
+    // A lock asked for after the release but before the compositor has
+    // confirmed it (`lockSecure` still true): the confirmation that then
+    // arrives is the LAST lock's. It must neither take down this lock's
+    // curtain nor leave it armed before this lock is engaged (found by review:
+    // the next unlock then had no exit and the desktop appeared at once).
+    function test_a_late_release_of_the_last_lock_keeps_the_next_curtain() {
+        var s = make()
+        s.lock()
+        s.lockSecure = true
+        s.unlocking = true          // Lockscreen.release(), then its timer:
+        s.unlocking = false
+        s.locked = false
+        compare(s.lockSecure, true, "premise: the compositor has not confirmed the release yet")
+        s.lock()
+        compare(s.locked, true)
+        compare(s.curtainArmed, false, "not armed: the compositor has not engaged this lock")
+        s.lockSecure = false        // the last lock's release, arriving late
+        compare(s.curtain, true, "the curtain stays raised for this lock's unlock")
+        s.lockSecure = true         // this lock engages
+        compare(s.curtainArmed, true, "armed once this lock is engaged")
+    }
+
+    // The rule that late confirmation must not break: a lock the compositor
+    // engaged and then ended on its own still takes the curtain down.
+    function test_a_lock_the_compositor_ended_takes_the_curtain_down() {
+        var s = make()
+        s.lock()
+        s.lockSecure = true
+        s.lockSecure = false
+        compare(s.locked, true, "premise: the shell still believes it locked")
+        compare(s.curtain, false, "no curtain left over a live desktop")
+    }
+
     function test_every_lock_asks_afresh() {
         var s = make({ captureEnabled: true })
         var got = requests(s)
