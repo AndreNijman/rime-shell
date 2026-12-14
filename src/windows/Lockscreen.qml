@@ -560,7 +560,11 @@ WlSessionLock {
                         GradientStop { position: 1.0; color: Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 1.0) }
                     }
                 }
-                // Blurred + dimmed wallpaper.
+                // Blurred + dimmed wallpaper. autoPaddingEnabled is off so the
+                // blur samples the wallpaper's own edge pixels: with the default
+                // padding it blurred against transparent pixels off the screen,
+                // the outer ~48 px faded out and the gradient above showed
+                // through as a light frame (white with a white accent).
                 MultiEffect {
                     anchors.fill: parent
                     source:       wallImg
@@ -568,6 +572,7 @@ WlSessionLock {
                     blurEnabled:  true
                     blur:         1.0
                     blurMax:      48
+                    autoPaddingEnabled: false
                     brightness:  -0.30
                     saturation:  -0.10
                 }

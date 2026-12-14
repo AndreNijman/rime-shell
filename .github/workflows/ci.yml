@@ -2846,6 +2846,27 @@ jobs:
           # runner does not install: the proof is the local run in the PR.
           ./tests/run-lock-file-test.sh
 
+      # The lock's blurred wallpaper sits over a fallback gradient whose bottom
+      # colour is the accent. With MultiEffect's default padding the blur faded
+      # out over the outer ~48 px and the gradient showed through: a frame round
+      # every output, white with a #ffffff accent. The pixels need quickshell,
+      # which this runner cannot install (AUR), so what runs here is the fix
+      # itself: every full-screen blur in src/windows sets
+      # autoPaddingEnabled: false, at least one is found, and a copy with the
+      # line removed, or commented out, is caught.
+      - name: The lock screen's blur keeps its edges (autoPaddingEnabled)
+        run: ./tests/check-lockscreen-blur-padding.sh
+
+      # The same defect read off the pixels: the whole shell locked over IPC on
+      # a private headless labwc with a flat wallpaper and that accent; every
+      # pixel of the outermost rows and columns must be the wallpaper as the
+      # lock dims it. With the old Lockscreen.qml the bottom corners read 121
+      # levels off. On this runner it does NOT run (no quickshell): it says so
+      # and raises a warning annotation rather than passing silently. The
+      # pixels are measured in CI by rime-os's NixOS VM check greet-lock-edges.
+      - name: The lock screen has no light frame at its edges, driven for real (NOT RUN without quickshell)
+        run: ./tests/run-lockscreen-edges-test.sh
+
       - name: The idle dim comes back even when hypridle loses its on-resume, driven for real
         run: |
           # hypridle 0.1.8 recreates its idle notifications when an inhibitor
