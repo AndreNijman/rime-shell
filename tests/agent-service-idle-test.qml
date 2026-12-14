@@ -47,10 +47,11 @@ ShellRoot {
     readonly property string sock: base + "/rime-agentd/control.sock"
 
     FileView { id: rimeLog; path: Quickshell.env("RIME_LOG") || ""; blockLoading: true; blockAllReads: true; printErrors: false }
-    function calls() {
+    function callsOf(re) {
         rimeLog.reload()
-        return String(rimeLog.text()).split("\n").filter(l => /^rime (agent list|request pending)/.test(l)).length
+        return String(rimeLog.text()).split("\n").filter(l => re.test(l)).length
     }
+    function calls() { return callsOf(/^rime (agent list|request pending)/) }
 
     // The runtime's socket, held open for as long as this runs.
     Process {
@@ -113,7 +114,9 @@ ShellRoot {
                 if (!AgentService.daemonUp && ++root.waited < 40) break
                 root.check("when the runtime starts, the service asks rime and sees it up",
                            AgentService.daemonUp === true, "daemonUp=" + AgentService.daemonUp)
-                root.check("both commands ran", root.calls() >= 2, root.calls() + " calls")
+                const lists = root.callsOf(/^rime agent list /), pend = root.callsOf(/^rime request pending /)
+                root.check("both commands ran: rime agent list and rime request pending",
+                           lists >= 1 && pend >= 1, lists + " agent list, " + pend + " request pending")
                 listener.running = false
                 rmsock.running = true
                 root.waited = 0
