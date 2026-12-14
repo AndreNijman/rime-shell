@@ -846,7 +846,7 @@ QtObject {
 
     function _luaCommand(command) {
         return String(command)
-            .replace("$terminal",    "xdg-terminal-exec")
+            .replace("$terminal",    "/usr/libexec/rime-open-terminal")
             .replace("$browser",     "/usr/libexec/rime-open-browser")
             .replace("$fileManager", "thunar")
             .replace("$qsIpc",       "qs -p " + root._shellDir + " ipc call")
@@ -1150,7 +1150,9 @@ QtObject {
     readonly property var _niriApps: ({
         // Not a terminal name either: the user's default terminal, which
         // Settings → Misc → Default terminal writes (xdg-terminals.list).
-        "$terminal":    "xdg-terminal-exec",
+        // rime-os's rime-open-terminal asks it for a new window when it
+        // already runs in this session, and otherwise runs xdg-terminal-exec.
+        "$terminal":    "/usr/libexec/rime-open-terminal",
         // Not a browser name: opens whichever browser the user has set as
         // default, the same reason hyprland.conf and labwc's rc.xml stopped
         // naming one.
