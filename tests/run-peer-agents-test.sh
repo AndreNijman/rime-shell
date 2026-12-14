@@ -273,6 +273,12 @@ phase() {
     : > "$CALLS"
     rm -f "$W/slow-agents" "$W/spare-shares" "$W/times.log"
     seed "$name"
+    # The runtime's directory, which rime-agentd creates when it starts.
+    # AgentService runs `rime agent list` only once it exists, so it is there
+    # in every scene where the stub answers as a running runtime, and absent
+    # in "down" (a runtime that never started in this session).
+    rm -rf "$XDG_RUNTIME_DIR/rime-agentd"
+    [[ "$name" != down ]] && mkdir -p "$XDG_RUNTIME_DIR/rime-agentd"
 
     echo
     echo "── $name ────────────────────────────────────────────────"

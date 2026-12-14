@@ -467,6 +467,15 @@ jobs:
           # Needs a compositor and skips cleanly without one.
           ./tests/run-home-cards-test.sh
 
+      - name: AgentService runs rime only once the agent runtime has started
+        run: |
+          # The runtime is opt-in, and the shell ran `rime agent list` and
+          # `rime request pending` every fifteen seconds on machines where it
+          # never started. A fake rime on PATH counts every call while the
+          # runtime's directory is absent, then appears, then its daemon stops
+          # and starts again. Needs a compositor and skips cleanly without one.
+          ./tests/run-agent-service-idle-test.sh
+
       - name: Assert telemetry services stay lazy and refcounted
         run: |
           # These invariants are the whole reason the shell no longer forks at

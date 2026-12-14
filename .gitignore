@@ -15,6 +15,7 @@
 /.update-indicator-test.qml
 /.reload-lock-test.qml
 /.home-cards-test.qml
+/.agent-service-idle-test.qml
 # Written by the image build beside the installed shell; staged by
 # tests/run-updates-page-test.sh for the length of its run.
 /.rime-shell-commit
