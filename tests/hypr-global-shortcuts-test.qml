@@ -95,7 +95,7 @@ ShellRoot {
             const combo = kb.mods + " + " + kb.key
             const line = binds.filter(function (l) { return l.indexOf('hl.bind("' + combo + '"') === 0 })[0] || ""
             check(k + " posts rime-launch before its exec",
-                  /^hl\.bind\("[^"]+", function\(\) hl\.dispatch\(hl\.dsp\.event\("rime-launch"\)\) hl\.dispatch\(hl\.dsp\.exec_cmd\("[^"]+"\)\) end\)$/.test(line))
+                  /^hl\.bind\("[^"]+", function\(\) pcall\(function\(\) hl\.dispatch\(hl\.dsp\.event\("rime-launch"\)\) end\) hl\.dispatch\(hl\.dsp\.exec_cmd\("[^"]+"\)\) end\)$/.test(line))
         }
         check("other exec binds are left as they were",
               binds.filter(function (l) { return l.indexOf("rime-launch") >= 0 }).length === 3)

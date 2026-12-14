@@ -1031,7 +1031,9 @@ QtObject {
                     // boosted on battery (rimed/rime/src/ui.rs, LAUNCH_EVENT).
                     // The same form as rime-os's rime/keybindings.lua, which
                     // these binds replace.
-                    expression = "function() hl.dispatch(hl.dsp.event(\"rime-launch\")) "
+                    // Under pcall: a Hyprland without hl.dsp.event still
+                    // starts the app.
+                    expression = "function() pcall(function() hl.dispatch(hl.dsp.event(\"rime-launch\")) end) "
                                  + "hl.dispatch(hl.dsp.exec_cmd("
                                  + root._luaStr(root._luaCommand(e.command)) + ")) end"
                 } else if (e.type === "exec") {
