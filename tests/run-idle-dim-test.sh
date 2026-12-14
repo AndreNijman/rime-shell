@@ -731,21 +731,21 @@ mutant "the wake watcher is never armed" "$svc" \
         root._sawIdle = false" \
     "        return
         root._sawIdle = false" b
-mutant "no restore at start" "$svc" \
-    "        else if (usable)
-            BrightnessService.setRaw(raw)" \
-    "        else if (false)
-            BrightnessService.setRaw(raw)" e
+# The start-up restore runs from two places (completion and BrightnessService's
+# discovery), so the mutant takes away what both need: the record's level.
+mutant "no restore at start: the record's level is not read" "$svc" \
+    "                    root._savedRaw = v.raw" \
+    "                    root._savedRaw = -1" e
 mutant "input before the watcher's first idle is not seen" "$svc" \
     "            if (root._armed && !root._sawIdle)
                 root.wake()" \
     "            if (false)
                 root.wake()" f
 mutant "wake() leaves the display off" "$svc" \
-    "        if (wasOff)
-            root._dpmsOn.running = true" \
+    "        if (root.screenIsOff)
+            root._turnOn()" \
     "        if (false)
-            root._dpmsOn.running = true" d
+            root._turnOn()" d
 mutant "the display-off listener does not tell the Shell" \
     src/config/hypridle.conf \
     "on-timeout = qs -c /usr/share/rime-shell ipc call idle screenOff; " "on-timeout = " d
