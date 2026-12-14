@@ -2840,6 +2840,21 @@ jobs:
           # runner does not install: the proof is the local run in the PR.
           ./tests/run-lock-file-test.sh
 
+      - name: The lock screen has no light frame at its edges, driven for real
+        run: |
+          # The lock's blurred wallpaper sits over a fallback gradient whose
+          # bottom colour is the accent. With MultiEffect's default padding the
+          # blur faded out over the outer ~48 px and the gradient showed
+          # through: a frame round every output, white with a #ffffff accent.
+          # This locks the whole shell over IPC on a private headless labwc
+          # with a flat wallpaper and that accent, and asserts every pixel of
+          # the outermost rows and columns is the backdrop's colour. With the
+          # old Lockscreen.qml the bottom corners read 121 levels off.
+          #
+          # Skips cleanly without quickshell or a compositor, which this
+          # runner does not install: the proof is the local run in the PR.
+          ./tests/run-lockscreen-edges-test.sh
+
       - name: The idle dim comes back even when hypridle loses its on-resume, driven for real
         run: |
           # hypridle 0.1.8 recreates its idle notifications when an inhibitor
