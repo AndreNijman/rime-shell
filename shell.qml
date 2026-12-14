@@ -136,6 +136,11 @@ ShellRoot {
             // computer as a touchpad, whether or not a notch is on screen.
             property var _touchpad: TouchpadService
 
+            // And again: a Shell started while the panel was dimmed for idle
+            // puts the saved level back (IdleDimService). Nothing else runs
+            // until hypridle calls it.
+            property var _idleDim: IdleDimService
+
             // Must exist at startup for the same kind of reason: a display transaction
             // the previous shell left open has to be settled whether or not anybody
             // opens the Display page. Enumeration stays on demand — this costs one

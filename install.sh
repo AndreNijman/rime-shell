@@ -119,7 +119,7 @@ BACKUP_DIR="$HOME/.config.backup-${BACKUP_TS}-rime-shell"
 mkdir -p "$BACKUP_DIR"
 
 if [[ -d "$HYPR_DIR" ]]; then
-    cp -r "$HYPR_DIR" "$BACKUP_DIR/"
+    cp -R "$HYPR_DIR" "$BACKUP_DIR/"
     log_ok "Backed up: ~/.config/hypr → $BACKUP_DIR"
 else
     log_warn "$HOME/.config/hypr not found — nothing to back up."

@@ -661,6 +661,21 @@ QtObject {
         }
     }
 
+    // The idle dim (services/IdleDimService.qml). hypridle decides when
+    // the session is idle and calls these from src/config/hypridle.conf:
+    // `qs ipc call idle dim | screenOff | wake`. The Shell restores the panel
+    // itself when the person comes back, because hypridle can lose its own
+    // on-resume. `state()` is "awake", "dimmed" or "off".
+    property var idle: IpcHandler {
+        target: "idle"
+        function dim() { IdleDimService.dim() }
+        function screenOff() { IdleDimService.screenOff() }
+        function wake() { IdleDimService.wake() }
+        function state(): string {
+            return IdleDimService.idleState
+        }
+    }
+
     // Exposed independently so caffeine's actual inhibitor can be tested and
     // automated without opening the dashboard.
     property var caffeine: IpcHandler {

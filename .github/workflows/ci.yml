@@ -2819,6 +2819,28 @@ jobs:
           # runner does not install: the proof is the local run in the PR.
           ./tests/run-lock-file-test.sh
 
+      - name: The idle dim comes back even when hypridle loses its on-resume, driven for real
+        run: |
+          # hypridle 0.1.8 recreates its idle notifications when an inhibitor
+          # is taken and released while the session is idle, so a listener
+          # that already fired never runs its on-resume: the panel stayed at
+          # 10% after the person came back. The Shell (IdleDimService) now
+          # dims and restores the panel itself. This runs the real hypridle
+          # with the shipped dim and display-off listeners (3 s / 5 s) on a
+          # private headless labwc and asserts the exact level comes back
+          # after an inhibit pulse, after a second dim, after a Shell restart,
+          # and for input in the first second; that the display is turned
+          # back on; that a dim panel is never raised; and that the Shell's
+          # own writes raise no OSD. The old brightnessctl -s / -r conf, a
+          # display-off listener that does not tell the Shell, and five
+          # mutants of the service must each fail.
+          #
+          # brightnessctl, wlopm, loginctl and systemctl are stubs over a fake
+          # backlight tree; the real panel is compared before and after.
+          # Skips cleanly without quickshell, labwc, hypridle or wtype, which
+          # this runner does not install: the proof is the local run in the PR.
+          ./tests/run-idle-dim-test.sh
+
       - name: A phone used as a touchpad shows in the notch with a Stop, driven for real
         run: |
           # TouchpadService reads $XDG_RUNTIME_DIR/rime-remote/input.json,
