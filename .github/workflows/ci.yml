@@ -762,6 +762,9 @@ jobs:
           ./tests/run-niri-keybinds-test.sh
           # The window switcher's generated binds; skips without a compositor.
           ./tests/run-switcher-keybinds-test.sh
+          # The untyped shell actions as Hyprland global shortcuts, and the
+          # IPC toggle each one reaches; skips without a compositor.
+          ./tests/run-hypr-global-shortcuts-test.sh
 
       - name: Compositor facade behavioural test
         run: |

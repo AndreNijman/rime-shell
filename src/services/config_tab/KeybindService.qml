@@ -831,6 +831,15 @@ QtObject {
     // default browser and every other session honoured it. `$terminal` is the
     // same idea for terminals: xdg-terminal-exec opens the user's default
     // (Settings → Misc → Default terminal), never a named emulator.
+    // The Hyprland global-shortcut app id the untyped (IPC toggle) actions are
+    // bound under, and the actions themselves: every default with no `type`.
+    // _genLua binds `hl.dsp.global("rime-shell:<action>")` for exactly these,
+    // and services/compositor/HyprlandBackend.qml registers a GlobalShortcut
+    // for exactly these, so the two cannot list different actions.
+    readonly property string globalAppId: "rime-shell"
+    readonly property var globalShortcutNames: Object.keys(root._defaults)
+        .filter(function (k) { return !root._defaults[k].type }).sort()
+
     function _luaCommand(command) {
         return String(command)
             .replace("$terminal",    "xdg-terminal-exec")
@@ -1014,8 +1023,20 @@ QtObject {
                 } else if (e.type === "exec") {
                     expression = "hl.dsp.exec_cmd(" + root._luaStr(root._luaCommand(e.command)) + ")"
                 } else {
-                    expression = "hl.dsp.exec_cmd(\"qs -p \" .. shell .. \" ipc call "
-                                 + e.k + " toggle\")"
+                    // A Hyprland global shortcut, not `exec_cmd("qs -p … ipc
+                    // call <k> toggle")`. The exec form started a second
+                    // quickshell process on every press only to deliver one IPC
+                    // call: `qs --version` alone takes 26 ms on a 12th-gen i7,
+                    // and the call took 33-46 ms of the 36-90 ms from the
+                    // keypress to the launcher taking keys (measured on a
+                    // headless compositor, 2026-12-14). `global` sends the press
+                    // over the Wayland socket the shell already holds, to the
+                    // GlobalShortcut services/compositor/HyprlandBackend.qml
+                    // registers for every name in globalShortcutNames, which
+                    // calls the same IpcHandler.toggle() the exec form reached. niri and
+                    // labwc have no such protocol and keep the IPC call.
+                    expression = "hl.dsp.global("
+                                 + root._luaStr(root.globalAppId + ":" + e.k) + ")"
                 }
 
                 // `repeat` is hyprlang's bindel: repeats while held AND fires
