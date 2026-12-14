@@ -125,12 +125,41 @@ Singleton {
     }
 
     onHoldingChanged: {
-        if (root.holding) { root._gate(); return }
+        if (root.holding) { root._exitWait = false; root._exitCap.stop(); root._gate(); return }
         // The lock is over. The record first: a reload from here on must not
         // lock again.
         root._write(false, false)
+        // The unlock's exit is still playing on UnlockCurtain (from the
+        // release, about Motion.hero plus its first frame: 810-1056 ms
+        // measured in labwc), over a desktop that already has the session
+        // back. A reload, asked for during the lock or brought on by a file
+        // changed then, would destroy it mid-way (found by review). So the
+        // watcher and the reload wait for the curtain to come down, at most
+        // _exitCap: a curtain that never comes down (no UnlockCurtain loaded,
+        // as in the reload suite) only delays them.
+        if (LockState.curtain === true) {
+            root._exitWait = true
+            root._exitCap.restart()
+            return
+        }
+        root._afterExit()
+    }
+    property bool _exitWait: false
+    function _afterExit() {
+        root._exitWait = false
+        root._exitCap.stop()
+        if (root.holding) return
         Quickshell.watchFiles = true
         root._after.restart()
+    }
+    readonly property Connections _exit: Connections {
+        target: LockState
+        function onCurtainChanged() { if (root._exitWait && !LockState.curtain) root._afterExit() }
+    }
+    readonly property Timer _exitCap: Timer {
+        interval: 2000
+        repeat: false
+        onTriggered: if (root._exitWait) root._afterExit()
     }
 
     // After the unlock: the reload asked for during the lock, or one for files

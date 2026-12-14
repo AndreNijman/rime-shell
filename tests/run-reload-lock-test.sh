@@ -371,7 +371,14 @@ PY
     local -a list; read -r -a list <<<"$scs"
     suite "$M" "${list[@]}" > "$M/out.txt" 2>&1
     cleanup_tree "$M"
-    if [[ "$SUITE_FAIL" -ne 0 ]]; then
+    # With MUT_TARGET set, only a FAIL line containing it is a kill; red for
+    # another reason is MISSCORED and fails the run.
+    if [[ -n "${MUT_TARGET:-}" ]] && ! grep -E '^ *FAIL  ' "$M/out.txt" | grep -qF -- "$MUT_TARGET"; then
+        if [[ "$SUITE_FAIL" -ne 0 ]]; then echo "  FAIL  mutant '$label': MISSCORED, red but not on \"$MUT_TARGET\""
+        else echo "  FAIL  mutant '$label': SURVIVED ($SUITE_PASS passed)"; fi
+        grep -E "^ *FAIL" "$M/out.txt" | head -3 | sed 's/^/          /'
+        survived=$((survived + 1))
+    elif [[ "$SUITE_FAIL" -ne 0 ]]; then
         echo "  PASS  mutant '$label': killed ($SUITE_FAIL failed)"
         grep -E "^ *FAIL" "$M/out.txt" | head -3 | sed 's/^/          /'
         killed=$((killed + 1))
@@ -399,6 +406,11 @@ mutant "LockKeeper.reload() does not wait for the unlock" "request unlocking-req
 mutant "nothing reloads after the unlock" "files request" \
     "$K" "        root._after.restart()
 " ""
+# Found by review: the reload ran 500 ms after the unlock, while the exit
+# (about 650 ms from the release) was still playing on UnlockCurtain.
+MUT_TARGET="the deferred reload waited for the unlock's exit to finish" \
+mutant "a queued reload does not wait for the unlock's exit" "files request" \
+    "$K" "        if (LockState.curtain === true) {" "        if (false) {"
 mutant "the record is honoured on any compositor" "foreign" \
     "$K" " || rec.compositor !== root.compositor) return" ") return"
 
