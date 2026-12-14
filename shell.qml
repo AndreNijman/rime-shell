@@ -212,7 +212,7 @@ ShellRoot {
             // engages (windows/LockCapture.qml).
             LockCapture {}
             Lockscreen {}
-            // The desktop fading back in after an unlock (windows/UnlockCurtain.qml).
+            // The unlock's exit over the live desktop (windows/UnlockCurtain.qml).
             UnlockCurtain {}
         }
     }
