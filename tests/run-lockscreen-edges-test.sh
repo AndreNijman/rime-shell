@@ -21,6 +21,9 @@
 #  paint the whole output in the wallpaper's dimmed colour is the lock: the
 #  interior checks below are also the proof that the lock is up.
 #
+#  The backdrop itself must be the wallpaper as the lock dims it, (0,8,38):
+#  clean edges round some other uniform fill prove nothing about the wallpaper.
+#
 #  Needs quickshell, grim, python3 and labwc; SKIPs (status 0, nothing
 #  measured) without them, which is what it does on the CI runner (no
 #  quickshell there).
@@ -108,7 +111,10 @@ frame="$HEADLESS_W/frame.ppm"
 grim -t ppm "$frame" 2>"$HEADLESS_W/grim.log" || {
     bad "grim read the locked output" "$(head -c 300 "$HEADLESS_W/grim.log")"; totals; exit 1; }
 # RIME_LOCK_EDGES_FRAME=<path>: keep the measured frame (PPM) for a person to look at.
-[ -n "${RIME_LOCK_EDGES_FRAME:-}" ] && cp "$frame" "$RIME_LOCK_EDGES_FRAME"
+if [ -n "${RIME_LOCK_EDGES_FRAME:-}" ]; then
+    cp "$frame" "$RIME_LOCK_EDGES_FRAME" || {
+        bad "the frame was saved to $RIME_LOCK_EDGES_FRAME"; totals; exit 1; }
+fi
 
 M="$(python3 - "$frame" <<'PY'
 import re, sys
@@ -145,8 +151,16 @@ PY
 )" || { bad "the frame could be read"; totals; exit 1; }
 printf '%s\n' "$M" | sed 's/^/      /'
 
+# "size WxH ref R G B spread S": line() drops the leading "size ", so the
+# fields are the size, the label ref, three numbers, the label spread, a number.
 line() { printf '%s\n' "$M" | sed -n "s/^$1 //p" | head -1; }
-read -r _ _ r g b _ spread <<<"$(line size)"
+read -r _ l_ref r g b l_spread spread <<<"$(line size)"
+# Labels where they belong and numbers where numbers belong, or nothing below
+# is judged: a changed summary line must fail here, not compare a label.
+parsed=1
+[ "$l_ref $l_spread" = "ref spread" ] || parsed=0
+for v in "$r" "$g" "$b" "$spread"; do case "$v" in ''|*[!0-9]*) parsed=0 ;; esac; done
+[ "$parsed" = 1 ] || { bad "the measurement's summary line parses" "$(line size)"; totals; exit 1; }
 
 # The fallback gradient runs from near-black at the top to #ffffff at the
 # bottom: had it painted these points, the top and bottom pairs would differ by
@@ -155,9 +169,19 @@ read -r _ _ r g b _ spread <<<"$(line size)"
     || bad "the blurred wallpaper painted the backdrop" "interior points differ by $spread"
 [ "$b" -gt "$r" ] && ok "the backdrop is the wallpaper's hue (blue $b > red $r)" \
     || bad "the backdrop is the wallpaper's hue" "($r,$g,$b)"
+# And it is THIS wallpaper as the lock dims it: (40,90,140) through brightness
+# -0.30, saturation -0.10 and the 0.35 black scrim reads (0,8,38), on a GPU and
+# on llvmpipe. Any other uniform fill would have clean edges too.
+near() { local d=$(( $1 - $2 )); [ "${d#-}" -le 6 ]; }
+if near "$r" 0 && near "$g" 8 && near "$b" 38; then
+    ok "the backdrop is the wallpaper as the lock dims it (($r,$g,$b) within 6 of (0,8,38))"
+else
+    bad "the backdrop is the wallpaper as the lock dims it" "($r,$g,$b), want (0,8,38) within 6"
+fi
 
 for e in top bottom left right; do
     read -r d xy p <<<"$(line "edge $e")"
+    case "$d" in ''|*[!0-9]*) bad "the $e edge's measurement parses" "$(line "edge $e")"; continue ;; esac
     if [ "$d" -le 4 ]; then
         ok "$e edge: every pixel within 4 levels of the backdrop (worst $d)"
     else
