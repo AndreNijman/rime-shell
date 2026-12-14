@@ -24,9 +24,12 @@
 #  The backdrop itself must be the wallpaper as the lock dims it, (0,8,38):
 #  clean edges round some other uniform fill prove nothing about the wallpaper.
 #
-#  Needs quickshell, grim, python3 and labwc; SKIPs (status 0, nothing
-#  measured) without them, which is what it does on the CI runner (no
-#  quickshell there).
+#  Needs quickshell, grim, python3 and labwc. Without them it does not run and
+#  says NOT RUN (status 0); under GitHub Actions it also raises a warning
+#  annotation, because the CI runner has no quickshell and a green tick there
+#  measures nothing. What CI here proves instead is
+#  tests/check-lockscreen-blur-padding.sh; rime-os's NixOS VM check
+#  greet-lock-edges measures the shipped lock's pixels.
 # ─────────────────────────────────────────────────────────────────────────────
 set -uo pipefail
 
@@ -39,7 +42,12 @@ bad() { echo "  FAIL $1${2:+  — $2}"; fail=$((fail + 1)); }
 totals() { printf '\nlockscreen-edges: passed=%d failed=%d\n' "$pass" "$fail"; }
 
 for tool in quickshell grim python3 labwc; do
-    command -v "$tool" >/dev/null 2>&1 || { echo "SKIP: $tool not installed; nothing was measured"; exit 0; }
+    command -v "$tool" >/dev/null 2>&1 && continue
+    echo "NOT RUN: $tool is not installed; nothing was measured (this is not a pass)"
+    if [ -n "${GITHUB_ACTIONS:-}" ]; then
+        echo "::warning title=Lock screen edges NOT RUN::$tool is not installed, so no pixel was measured. tests/check-lockscreen-blur-padding.sh is the check that ran."
+    fi
+    exit 0
 done
 for f in "$root/src/windows/Lockscreen.qml" "$root/shell.qml"; do
     [ -f "$f" ] || { echo "FATAL: this tree has no ${f#"$root/"}" >&2; exit 2; }
