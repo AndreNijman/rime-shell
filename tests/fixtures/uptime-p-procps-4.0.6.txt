@@ -1,0 +1,28 @@
+# seconds of uptime|what `uptime -p | sed 's/up //' | sed 's/ hours\?/h/' | sed 's/ minutes\?/m/' | sed 's/ days\?/d/' | sed 's/, / /g'` printed
+# Measured with procps-ng 4.0.6 (the bootc image's), each value set through a time
+# namespace's CLOCK_BOOTTIME offset (unshare --time --boottime), which /proc/uptime follows.
+10|0m
+50|0m
+90|1m
+150|2m
+3570|59m
+3630|1h 0m
+3690|1h 1m
+7230|2h 0m
+86430|1d 0m
+86490|1d 1m
+90090|1d 1h 1m
+172830|2d 0m
+604830|1 week 0m
+608430|1 week 1h 0m
+694830|1 week 1d 1h 0m
+1209630|2 weeks 0m
+4838430|8 weeks 0m
+31449630|52 weeks 0m
+31536030|1 year 0m
+31622430|1 year 1d 0m
+63072030|2 years 0m
+315360030|1 decade 0m
+315446430|1 decade 1d 0m
+630720030|2 decades 0m
+662256030|2 decades 1 year 0m

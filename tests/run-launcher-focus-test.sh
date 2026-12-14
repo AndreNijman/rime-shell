@@ -18,6 +18,9 @@
 #    settled     closed, opened again once the close has finished
 #    from home   opened on Home, then switched to the launcher
 #
+#  and the shell's log has no "Binding loop detected" line: the fresh open
+#  creates the launcher already summoned, which logged one for selectedRow.
+#
 #  REDUCE_MOTION=true runs it with Reduce Motion on (CI runs both), minus the
 #  first open's assertion: under Reduce Motion the session's first open gives
 #  the field the keys but never starts the search (`onScreen` stays false), so
@@ -123,6 +126,11 @@ type_launch "${rounds[i]}" "switched to from Home"; i=$((i + 1))
 grep -E "ReferenceError|TypeError" "$log" | grep -iE "AppLauncher|Dashboard|LazyPage" >/dev/null \
     && bad "script errors: $(grep -E 'ReferenceError|TypeError' "$log" | grep -iE 'AppLauncher|Dashboard|LazyPage' | head -3 | tr '\n' '|')" \
     || ok "no script error from the Dashboard or the launcher"
+# The first open creates the launcher already summoned, which is where
+# onSelIndexChanged used to evaluate selectedRow mid-change.
+loops="$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep 'Binding loop detected' || true)"
+[ -z "$loops" ] && ok "no binding loop logged across every open" \
+    || bad "binding loops: $(head -2 <<<"$loops" | tr '\n' '|')"
 
 echo "RESULT: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

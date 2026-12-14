@@ -25,6 +25,11 @@ StatCard {
     ]
     readonly property var _dowNames: ["Su","Mo","Tu","We","Th","Fr","Sa"]
 
+    // Tests only: a Date (or epoch ms) read instead of the wall clock, so a
+    // test can cross midnight without changing the system clock. Null in the
+    // shell.
+    property var nowOverride: null
+
     Component.onCompleted: {
         _syncToday(true)
     }
@@ -34,7 +39,7 @@ StatCard {
     // can never leave "today" at the date the session started. Navigation is
     // only reset to the current month when the day actually changes.
     function _syncToday(force) {
-        var now = new Date()
+        var now = root.nowOverride !== null ? new Date(root.nowOverride) : new Date()
         var d = now.getDate(), m = now.getMonth(), y = now.getFullYear()
         if (!force && d === _today && m === _todayMonth && y === _todayYear)
             return
@@ -45,8 +50,11 @@ StatCard {
 
     // On screen = this item and its window are both visible. A hidden page
     // (LazyPage) or a closed dashboard stops the timer and re-reads the date
-    // the moment it is shown again.
-    readonly property bool _live: visible && window !== null && window.visible
+    // the moment it is shown again. The window is the attached Window.window:
+    // an Item has no `window` of its own, and reading one threw a
+    // ReferenceError on every open, so `_live` never became true and neither
+    // the timer nor the re-read on show ever ran.
+    readonly property bool _live: visible && (root.Window.window ? root.Window.window.visible : false)
     on_LiveChanged: if (_live) _syncToday(false)
 
     function _rebuild() {

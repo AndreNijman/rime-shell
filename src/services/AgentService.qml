@@ -29,7 +29,9 @@ import "notifybus.js" as NotifyBus
 // The control protocol has no push channel, so this polls, at two rates: fast
 // while something is looking (a held ServiceRef), slow otherwise. It never
 // stops, because a notification has to arrive when nothing is on screen — that
-// is the whole point of one.
+// is the whole point of one. But it runs `rime` only once the runtime has
+// started in this session: before that, the answer is already known (see
+// _tick).
 // ──────────────────────────────────────────────────────────────────────────────
 
 QtObject {
@@ -39,7 +41,9 @@ QtObject {
     property var sessions: []          // SessionInfo records, newest last
     property var requests: []          // pending privilege requests
     property bool daemonUp: false
-    property bool everChecked: false   // false until the first poll returns
+    // False until the first poll returns, or until the first tick finds no
+    // runtime directory (then it is known to be down without a poll; _tick).
+    property bool everChecked: false
 
     readonly property int liveCount:
         sessions.filter(function(s) { return _isLive(s) }).length
@@ -56,18 +60,74 @@ QtObject {
     // differently-named counter cannot be used with it, and a hand-rolled
     // counter at each call site is exactly the drift ServiceRef exists to stop.
     property int refCount: 0
-    onRefCountChanged: if (refCount > 0) root.refresh()
+    onRefCountChanged: if (refCount > 0) root._tick()
 
     // Unlike most services this one never stops entirely. Notifications have to
     // arrive whether or not anything is on screen — "an agent finished while I
     // was in a browser" is the common case, not the edge one — so zero refs
     // means SLOW, not off. The cost at rest is one `rime agent list` and one
-    // `rime request pending` every fifteen seconds.
+    // `rime request pending` every fifteen seconds once the runtime has
+    // started in this session, and a file check every fifteen seconds before.
     readonly property int _interval: refCount > 0 ? 2000 : 15000
 
     function refresh() {
         if (!_sessionProc.running) { _sessionBuf = ""; _sessionProc.running = true }
         if (!_requestProc.running) { _requestBuf = ""; _requestProc.running = true }
+    }
+
+    // ── The runtime check ─────────────────────────────────────────────────────
+    // `rime agent list` and `rime request pending` both only connect to the
+    // runtime's control socket, which rime-agentd creates in its own directory,
+    // $XDG_RUNTIME_DIR/rime-agentd, when it starts; nothing else creates that
+    // directory. The runtime is opt-in, so on most machines it never starts,
+    // and the shell ran both commands every fifteen seconds for an answer that
+    // could only be "not running". Each tick now asks the file system first,
+    // with no process: no directory records exactly what that failed poll
+    // recorded (checked, runtime down, last lists kept), and a directory polls
+    // as before. The directory outlives a stopped daemon (it goes with the
+    // session's runtime directory), so after a stop the polls fail as they
+    // always did. A daemon started later is seen on the next tick, as before.
+    // The CLI still does all the talking: this only looks for a directory.
+    // The directory the CLI uses: $XDG_RUNTIME_DIR, or /run/user/<uid> when
+    // that is unset or empty (rime-agent-core paths::runtime_dir). The uid is
+    // this process's real one, read once from /proc/self/status.
+    property var _procStatus: FileView { path: "/proc/self/status"; blockLoading: true; printErrors: false }
+    readonly property string _runtimeDir: {
+        const dir = Quickshell.env("XDG_RUNTIME_DIR")
+        if (dir) return dir + "/rime-agentd"
+        const uid = String(root._procStatus.text()).match(/^Uid:\s+(\d+)/m)
+        return uid ? "/run/user/" + uid[1] + "/rime-agentd" : ""
+    }
+    property bool _checking: false
+
+    function _tick() {
+        // Only if /proc/self/status could not be read: nothing to look for,
+        // so it asks, as it always did.
+        if (root._runtimeDir === "") { root.refresh(); return }
+        root._checking = true
+        root._runtimeDirFile.reload()
+    }
+
+    function _noRuntime() {
+        root.everChecked = true
+        root.daemonUp = false
+    }
+
+    property var _runtimeDirFile: FileView {
+        path: root._runtimeDir
+        printErrors: false
+        // A directory is not a file, so "it is there" arrives as a failure too.
+        onLoadFailed: function(error) {
+            if (!root._checking) return
+            root._checking = false
+            if (error === FileViewError.FileNotFound) root._noRuntime()
+            else root.refresh()
+        }
+        onLoaded: {
+            if (!root._checking) return
+            root._checking = false
+            root.refresh()
+        }
     }
 
     property string _sessionBuf: ""
@@ -78,7 +138,7 @@ QtObject {
         repeat:   true
         running:  true
         triggeredOnStart: true
-        onTriggered: root.refresh()
+        onTriggered: root._tick()
     }
 
     property var _sessionProc: Process {

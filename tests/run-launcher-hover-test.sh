@@ -49,5 +49,13 @@ fi
     && ok "moving the pointer onto row 2 selects it" \
     || bad "moving the pointer onto row 2 left row $(probe moved.sel) selected"
 
+[ "$(probe down.sel)" = "3" ] \
+    && ok "Down from row 2 selects row 3" \
+    || bad "Down from row 2 left row $(probe down.sel) selected"
+
+[ "$(probe up.sel)" = "1" ] \
+    && ok "Up twice from row 3 selects row 1" \
+    || bad "Up twice from row 3 left row $(probe up.sel) selected"
+
 echo "--- $pass passed, $fail failed ---"
 [ "$fail" -eq 0 ]

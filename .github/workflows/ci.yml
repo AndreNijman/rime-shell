@@ -455,6 +455,27 @@ jobs:
           # Needs a compositor and skips cleanly without one.
           ./tests/run-launcher-hover-test.sh
 
+      - name: The Dashboard Home's cards follow the date and stay quiet when hidden
+        run: |
+          # The calendar read an Item's `window`, which does not exist: every
+          # open threw a ReferenceError, so its re-sync never ran and "today"
+          # stayed at the day the card was created. The real card in a window
+          # that is hidden and shown, with an injected date crossing midnight.
+          # The profile card reads /proc/uptime only while it is shown, and
+          # must say what `uptime -p | sed …` said (procps-ng 4.0.6, recorded
+          # in tests/fixtures) without running a process.
+          # Needs a compositor and skips cleanly without one.
+          ./tests/run-home-cards-test.sh
+
+      - name: AgentService runs rime only once the agent runtime has started
+        run: |
+          # The runtime is opt-in, and the shell ran `rime agent list` and
+          # `rime request pending` every fifteen seconds on machines where it
+          # never started. A fake rime on PATH counts every call while the
+          # runtime's directory is absent, then appears, then its daemon stops
+          # and starts again. Needs a compositor and skips cleanly without one.
+          ./tests/run-agent-service-idle-test.sh
+
       - name: Assert telemetry services stay lazy and refcounted
         run: |
           # These invariants are the whole reason the shell no longer forks at

@@ -26,9 +26,10 @@
 #  disabling asks for one.
 #
 #  A fake `rime` goes first on PATH too. AgentService polls `rime agent list`
-#  and `rime request pending` from the moment it is instantiated, and a test
-#  that reads the developer's live sessions is a test whose result depends on
-#  what he happens to be running.
+#  and `rime request pending` once the agent runtime's directory exists under
+#  XDG_RUNTIME_DIR (the harness's own, where it does not), and a test that
+#  reads the developer's live sessions is a test whose result depends on what
+#  he happens to be running.
 #
 #  ── AND ITS OWN CONFIG ROOT ─────────────────────────────────────────────────
 #
