@@ -23,6 +23,9 @@ import "../src/services"
 //   down      the daemon stops (the socket goes, its directory stays, as it
 //             does): the runtime reads as down, and the service keeps asking
 //   again     so a daemon started again is seen
+//
+// The runner runs it twice: with the harness's XDG_RUNTIME_DIR, and with it
+// unset, where the service and the CLI both fall back to /run/user/<uid>.
 // ─────────────────────────────────────────────────────────────────────────────
 
 ShellRoot {
@@ -35,7 +38,13 @@ ShellRoot {
         else      { root.failed++; console.log("  FAIL  " + name + (detail !== undefined ? " (" + detail + ")" : "")) }
     }
 
-    readonly property string sock: Quickshell.env("XDG_RUNTIME_DIR") + "/rime-agentd/control.sock"
+    // Where the CLI looks: $XDG_RUNTIME_DIR, or /run/user/<uid> without it.
+    // The runner's second pass unsets it, inside a namespace whose /run/user
+    // is its own tmpfs (and whose uid is 0), so the fallback is exercised
+    // without going near the session's real runtime directory.
+    readonly property string base: Quickshell.env("XDG_RUNTIME_DIR")
+                                   || ("/run/user/" + Quickshell.env("EXPECT_UID"))
+    readonly property string sock: base + "/rime-agentd/control.sock"
 
     FileView { id: rimeLog; path: Quickshell.env("RIME_LOG") || ""; blockLoading: true; blockAllReads: true; printErrors: false }
     function calls() {
@@ -69,6 +78,8 @@ ShellRoot {
             if (root.ticks > 400) { root.check("the test finished in time", false, "stuck at step " + root.step); root.finish(); return }
             switch (root.step) {
             case 0:
+                root.check("the service looks for the runtime where the CLI does: " + root.base + "/rime-agentd",
+                           AgentService._runtimeDir === root.base + "/rime-agentd", AgentService._runtimeDir)
                 AgentService._timer.interval = 200
                 root.waited = 0
                 root.step = 1

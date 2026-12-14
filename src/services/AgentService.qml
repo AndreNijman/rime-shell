@@ -88,15 +88,21 @@ QtObject {
     // session's runtime directory), so after a stop the polls fail as they
     // always did. A daemon started later is seen on the next tick, as before.
     // The CLI still does all the talking: this only looks for a directory.
+    // The directory the CLI uses: $XDG_RUNTIME_DIR, or /run/user/<uid> when
+    // that is unset or empty (rime-agent-core paths::runtime_dir). The uid is
+    // this process's real one, read once from /proc/self/status.
+    property var _procStatus: FileView { path: "/proc/self/status"; blockLoading: true; printErrors: false }
     readonly property string _runtimeDir: {
         const dir = Quickshell.env("XDG_RUNTIME_DIR")
-        return dir ? dir + "/rime-agentd" : ""
+        if (dir) return dir + "/rime-agentd"
+        const uid = String(root._procStatus.text()).match(/^Uid:\s+(\d+)/m)
+        return uid ? "/run/user/" + uid[1] + "/rime-agentd" : ""
     }
     property bool _checking: false
 
     function _tick() {
-        // No runtime directory: the CLI falls back to /run/user/<uid>, which
-        // this cannot name, so it just asks.
+        // Only if /proc/self/status could not be read: nothing to look for,
+        // so it asks, as it always did.
         if (root._runtimeDir === "") { root.refresh(); return }
         root._checking = true
         root._runtimeDirFile.reload()
