@@ -400,14 +400,23 @@ mutate L13 "$LOCK" \
 # L14 — ONE of the two keyboard routes to focus is deleted, leaving the
 #       click-anywhere MouseArea and one handler. The suite's first draft
 #       counted sites and required two, so this mutant SURVIVED it: three sites
-#       minus one is still two. It is caught now because the count asks whether
-#       a pointer causes each grab.
+#       minus one is still two. Counting only the grabs no pointer causes
+#       survived it again once fail() handed focus back after a refusal (four
+#       sites, three without a click). It is caught now because each route is
+#       named: the grab must be in that route's own handler.
 #       (Since Fluid F3 the creation route is a block that also starts the
 #       arrival: the anchor is its forceActiveFocus line, told apart from the
 #       re-show route's by the line after it.)
 mutate L14 "$LOCK" \
     $'            passwordInput.forceActiveFocus()\n            surface._presentGuard.restart()' \
     $'            // passwordInput.forceActiveFocus()\n            surface._presentGuard.restart()' \
+    "the field takes focus without a pointer, on both routes"
+
+# L14b — the other route: a surface Quickshell shows again for a later lock
+#        arrives without taking focus.
+mutate L14b "$LOCK" \
+    $'            surface._takeCapture()\n            passwordInput.forceActiveFocus()\n            enterAnim.stop()' \
+    $'            surface._takeCapture()\n            // passwordInput.forceActiveFocus()\n            enterAnim.stop()' \
     "the field takes focus without a pointer, on both routes"
 
 # L15 — the refusal stops being announced. Note the mutant is a COMMENT: the
