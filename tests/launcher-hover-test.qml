@@ -18,6 +18,7 @@ import "../src/services"
 //            destroyed and recreated under it. Selection must follow the
 //            keyboard's rule (first result), not the pointer.
 //   moved  — the pointer really moves onto row 2. Selection must follow it.
+//   keys   — from there Down moves the selection one row and Up two back.
 // ─────────────────────────────────────────────────────────────────────────────
 
 ShellRoot {
@@ -103,6 +104,13 @@ ShellRoot {
                 }
                 case 10:
                     win.report("moved.sel", slot.item.selIndex)
+                    // The keys from there: Down moves one row, Up two.
+                    win.input().forceActiveFocus()
+                    tc.keyClick(Qt.Key_Down)
+                    win.report("down.sel", slot.item.selIndex)
+                    tc.keyClick(Qt.Key_Up)
+                    tc.keyClick(Qt.Key_Up)
+                    win.report("up.sel", slot.item.selIndex)
                     Qt.quit()
                 }
             }

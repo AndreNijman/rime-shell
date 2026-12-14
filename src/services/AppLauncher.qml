@@ -198,7 +198,14 @@ Item {
     // whatever now sits at that index is a coincidence.
     property string _anchorId: ""
 
-    onSelIndexChanged: root._anchorId = Search.rowId(root.selectedRow)
+    // Reads `filtered`, not the `selectedRow` binding. On a page created
+    // already summoned, _arrive() sets selIndex before `filtered` has its
+    // first value; reading selectedRow here evaluated it, its read of
+    // `filtered` fired onFilteredChanged, and _reanchor() wrote selIndex while
+    // selectedRow was still evaluating: "Binding loop detected" on every
+    // first open. The row is the same one either way.
+    onSelIndexChanged: root._anchorId = Search.rowId(
+        (root.selIndex >= 0 && root.selIndex < root.filtered.length) ? root.filtered[root.selIndex] : null)
 
     onFilteredChanged: root._reanchor()
 
