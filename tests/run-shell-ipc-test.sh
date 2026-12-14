@@ -20,6 +20,10 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/.." && pwd)"
+# A private session bus, as every runner that starts a Qt process has: the
+# quickshell below runs offscreen, and its env -i already leaves the desktop's
+# bus unnamed, but the convention is checked by check-headless-runners.sh.
+. "$here/lib/private-bus.sh"
 for t in quickshell socat python3 md5sum; do
     command -v "$t" >/dev/null 2>&1 || { echo "SKIP  $t not installed"; exit 0; }
 done
