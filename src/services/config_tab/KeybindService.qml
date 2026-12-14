@@ -837,6 +837,10 @@ QtObject {
     // and services/compositor/HyprlandBackend.qml registers a GlobalShortcut
     // for exactly these, so the two cannot list different actions.
     readonly property string globalAppId: "rime-shell"
+    // Quickshell's key for this config's running instances
+    // ($XDG_RUNTIME_DIR/quickshell/by-path/<this>): the md5 of shell.qml's
+    // absolute path. src/scripts/shell-ipc.sh takes it from the keybind.
+    readonly property string ipcPathId: Qt.md5(root._shellDir + "/shell.qml")
     readonly property var globalShortcutNames: Object.keys(root._defaults)
         .filter(function (k) { return !root._defaults[k].type }).sort()
 
@@ -1236,10 +1240,15 @@ QtObject {
                     continue
                 }
 
-                // No type: a shell IPC toggle.
-                // spawn tokens: qs -p <shell> ipc call <action> toggle
-                var spawn = 'spawn "qs" "-p" "' + _kdlStr(sd) +
-                            '" "ipc" "call" "' + _kdlStr(e.k) + '" "toggle";'
+                // No type: a shell IPC toggle, written to the shell's own IPC
+                // socket by src/scripts/shell-ipc.sh rather than by starting
+                // `qs -p <shell> ipc call <action> toggle` (a Qt binary, 26 ms
+                // before it does anything; 33-46 ms per press). The script
+                // finds the socket under by-path/<md5 of shell.qml's path>,
+                // Quickshell's own key, computed here once instead of per press,
+                // and falls back to the qs call when it cannot deliver.
+                var spawn = 'spawn "bash" "' + _kdlStr(sd + "/src/scripts/shell-ipc.sh") +
+                            '" "' + root.ipcPathId + '" "' + _kdlStr(e.k) + '";'
                 lines.push("    " + combo + " { " + spawn + " }")
             }
             lines.push("")

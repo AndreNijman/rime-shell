@@ -765,6 +765,9 @@ jobs:
           # The untyped shell actions as Hyprland global shortcuts, and the
           # IPC toggle each one reaches; skips without a compositor.
           ./tests/run-hypr-global-shortcuts-test.sh
+          # niri's and labwc's shell binds write the toggle to the shell's IPC
+          # socket (src/scripts/shell-ipc.sh); skips without quickshell or socat.
+          ./tests/run-shell-ipc-test.sh
 
       - name: Compositor facade behavioural test
         run: |
