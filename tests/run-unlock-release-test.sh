@@ -16,7 +16,8 @@
 #      real lock screen is ever involved;
 #    * a headless labwc in a private runtime dir, an out-of-process probe
 #      window with a focused text field (what an app sees), and a virtual
-#      keyboard (wtype) that types "hunter", Enter, then "zzz".
+#      keyboard (wtype) that types "hunter", Enter, then, once the app has
+#      the keyboard again, "zzz".
 #
 #  Scenarios: tap (Enter pressed and released at once), hold (Enter held
 #  200 ms), stuck (held 1.2 s: the 300 ms cap), deny (a wrong password), retry
@@ -239,8 +240,32 @@ scenario() {
     pids+=("$!")
     for _ in $(seq 1 100); do grep -q "UR [0-9]* mark locked" "$log" && break; sleep 0.1; done
     sleep 1.2                        # the arrival has played; the field has focus
+    # Arguments after `--then` are typed by a second wtype once the app has
+    # the keyboard again. Typed on a fixed delay after the Enter instead, on
+    # a loaded machine they reached the compositor while the lock still held
+    # the keyboard (the Shell processed the key-up up to 190 ms after wtype
+    # sent it, measured), so the lock got them and the app got "zz" or "".
+    # That is the lock doing its job, and it said nothing about the release.
+    local first=() later=() a seen=0
+    for a in "$@"; do
+        if [[ "$a" == --then ]]; then seen=1
+        elif (( seen )); then later+=("$a")
+        else first+=("$a"); fi
+    done
     echo "TYPE $(date +%s%3N) start" >> "$S/type.log"
-    wtype "$@" 2>> "$S/type.log"
+    wtype "${first[@]}" 2>> "$S/type.log"
+    if (( ${#later[@]} )); then
+        # The app is active again: its last focus line says so. A lock that
+        # never lets go, or an exit that keeps the keyboard, times out here
+        # (3 s) and the keys go wherever the keyboard is.
+        for _ in $(seq 1 300); do
+            [[ "$(grep -o 'PROBE [0-9]* active [a-z]*' "$S/probe.log" | tail -1)" == *"active true" ]] \
+                && grep -q "UR [0-9]* locked false" "$log" && break
+            sleep 0.01
+        done
+        echo "TYPE $(date +%s%3N) then" >> "$S/type.log"
+        wtype "${later[@]}" 2>> "$S/type.log"
+    fi
     echo "TYPE $(date +%s%3N) end" >> "$S/type.log"
     for _ in $(seq 1 100); do grep -q "UR [0-9]* done" "$log" && break; sleep 0.1; done
     for p in "${pids[@]}"; do stop_pid "$p"; done
@@ -310,11 +335,9 @@ measure("PAM success -> release: %d ms" % d)
 if unsecure: measure("release -> compositor unlocked (secure=false): %d ms" % (unsecure[0] - tr))
 after = [(t, s) for t, s in texts if t >= tr]
 final = texts[-1][1] if texts else ""
-# At least one, not all three: twice in labwc (both in `hold`, once on a loaded
-# machine) the app got "zz"; the cause is not established. The old 640 ms hold
-# lost all three every time.
+# All three: they are typed once the app is active again (`--then`).
 nz = final.count("z")
-if after and nz >= 1 and set(final) <= {"z"}:
+if after and nz == 3 and set(final) <= {"z"}:
     ok("the keys typed after the Enter's key-up reached the app (%d of 3, the first %d ms after the release)"
        % (nz, after[0][0] - tr))
 else: bad("the keys typed after the Enter's key-up did not reach the app (app text %r)" % final)
@@ -362,11 +385,11 @@ suite() {   # suite <tree-src> <label> — sets SUITE_PASS SUITE_FAIL
     # Shift_L first, as run-reload-lock-test.sh does. Observed: the retry case
     # lost the "w" of "wrong" without it, and once more with it on a loaded
     # machine; the cause is not established.
-    for spec in "tap|permit|-k Shift_L -s 50 -d 25 hunter -k Return -s 40 -d 25 zzz" \
-                "hold|permit|-k Shift_L -s 50 -d 25 hunter -P Return -s 200 -p Return -s 40 -d 25 zzz" \
-                "stuck|permit|-k Shift_L -s 50 -d 25 hunter -P Return -s 1200 -p Return -s 40 -d 25 zzz" \
+    for spec in "tap|permit|-k Shift_L -s 50 -d 25 hunter -k Return --then -d 25 zzz" \
+                "hold|permit|-k Shift_L -s 50 -d 25 hunter -P Return -s 200 -p Return --then -d 25 zzz" \
+                "stuck|permit|-k Shift_L -s 50 -d 25 hunter -P Return -s 1200 -p Return --then -d 25 zzz" \
                 "deny|deny|-k Shift_L -s 50 -d 25 hunter -k Return -s 400 -d 25 zzz" \
-                "retry|check|-k Shift_L -s 50 -d 25 wrong -k Return -s 150 -d 25 abc -s 900 -d 25 right -k Return -s 800 -d 25 zzz"; do
+                "retry|check|-k Shift_L -s 50 -d 25 wrong -k Return -s 150 -d 25 abc -s 900 -d 25 right -k Return --then -d 25 zzz"; do
         local sc="${spec%%|*}" rest="${spec#*|}"
         local mode="${rest%%|*}" args="${rest#*|}"
         # shellcheck disable=SC2086  # the wtype argument list, split on purpose
@@ -395,9 +418,12 @@ fi
 # ── mutants: each must make the suite fail ──────────────────────────────────
 echo
 echo "== mutants (each must fail)"
-killed=0; survived=0; unapplied=0
-mutant() {   # mutant <label> <file> <old> <new>
-    local label="$1" M; M="$(mktemp -d "$W/mut.XXXX")"
+killed=0; survived=0; unapplied=0; misscored=0
+# A mutant is killed only when the assertion aimed at it fails: a red suite
+# for some other reason (a flaky key, a slow frame) is MISSCORED, not a kill.
+mutant() {   # mutant <label> <text of the FAIL line that must appear> <file> <old> <new>
+    local label="$1" target="$2" M; M="$(mktemp -d "$W/mut.XXXX")"
+    shift
     cp -r "$root/src" "$M/src"
     if ! python3 - "$M/$2" "$3" "$4" <<'PY'
 import sys
@@ -408,37 +434,44 @@ open(p, "w").write(s.replace(old, new, 1))
 PY
     then echo "  FAIL  mutant '$label': the mutation did not apply"; unapplied=$((unapplied + 1)); return; fi
     suite "$M" "$label" > "$M/out.txt" 2>&1
-    if [[ "$SUITE_FAIL" -ne 0 ]]; then
-        echo "  PASS  mutant '$label': killed ($SUITE_FAIL failed)"
+    if grep -E '^ *FAIL  ' "$M/out.txt" | grep -qF -- "$target"; then
+        echo "  PASS  mutant '$label': killed by \"$target\" ($SUITE_FAIL failed)"
         grep -E "^ *FAIL" "$M/out.txt" | head -3 | sed 's/^/          /'
         killed=$((killed + 1))
+    elif [[ "$SUITE_FAIL" -ne 0 ]]; then
+        echo "  FAIL  mutant '$label': MISSCORED, red but not on \"$target\""
+        grep -E "^ *FAIL" "$M/out.txt" | head -3 | sed 's/^/          /'
+        misscored=$((misscored + 1))
     else
         echo "  FAIL  mutant '$label': SURVIVED ($SUITE_PASS passed)"
         survived=$((survived + 1))
     fi
 }
 L=src/windows/Lockscreen.qml
-mutant "the exit played on the lock again (the 640 ms hold)" "$L" \
+mutant "the exit played on the lock again (the 640 ms hold)" "tap: Enter already up: released" "$L" \
     "sessionLock._release.interval = sessionLock.enterHeld ? sessionLock._enterCap : 0" \
     "sessionLock._release.interval = Math.max(1, Motion.hero)"
-mutant "no wait for the Enter's key-up" "$L" \
+mutant "no wait for the Enter's key-up" "hold: the held Enter's key-up reached the app" "$L" \
     "sessionLock._release.interval = sessionLock.enterHeld ? sessionLock._enterCap : 0" \
     "sessionLock._release.interval = 0"
-mutant "the key-up is lost while PAM checks (focus left on the disabled field)" "$L" \
+mutant "the key-up is lost while PAM checks (focus left on the disabled field)" \
+    "tap: Enter already up: released" "$L" \
     "            content.forceActiveFocus()
 " ""
 # The curtain's empty input mask (pointer pass-through) is pinned statically by
 # tests/check-lock-writes.sh (INPUT): this runner has no virtual pointer, and a
 # mutant without the mask survived here (keys never depended on it).
-mutant "keys typed during the check reach the field (forwarded to it while disabled)" "$L" \
+mutant "keys typed during the check reach the field (forwarded to it while disabled)" \
+    "retry: PAM was handed" "$L" \
     "Keys.forwardTo: surface.checking ? [] : [passwordInput]" "Keys.forwardTo: [passwordInput]"
-mutant "the exit takes the keyboard (the curtain with keyboard focus)" src/windows/UnlockCurtain.qml \
+mutant "the exit takes the keyboard (the curtain with keyboard focus)" \
+    "no key reached the app before the exit had finished" src/windows/UnlockCurtain.qml \
     "WlrLayershell.keyboardFocus: WlrKeyboardFocus.None" "WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive"
 
 echo
-echo "shipped tree: passed=$real_pass failed=0; mutants: killed=$killed survived=$survived not-applied=$unapplied"
-if [[ "$survived" -ne 0 || "$unapplied" -ne 0 ]]; then
-    echo "RESULT: unlock-release: a mutant survived or did not apply"
+echo "shipped tree: passed=$real_pass failed=0; mutants: killed=$killed survived=$survived misscored=$misscored not-applied=$unapplied"
+if [[ "$survived" -ne 0 || "$misscored" -ne 0 || "$unapplied" -ne 0 ]]; then
+    echo "RESULT: unlock-release: a mutant survived, was caught by the wrong assertion, or did not apply"
     exit 1
 fi
 echo "RESULT: unlock-release: passed=$real_pass failed=0, $killed mutants killed — a correct password gives"
