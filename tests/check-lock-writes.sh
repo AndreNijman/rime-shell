@@ -83,6 +83,9 @@
 #  14. EXIT — UnlockCurtain never takes the shared curtain down itself: each
 #      output reports its retrace to LockState (retraceBegan/retraceEnded),
 #      which takes it down when the last has ended.
+#  15. EDGES — UnlockCurtain's blurred wallpaper has autoPaddingEnabled off,
+#      as the lock surface's: with the default padding the blur fades out at
+#      the screen's edge and the gradient under it shows as a light frame.
 #
 #  Each rule is mutated on a copy to prove it can fail (repo idiom: a mutant
 #  that did not apply is reported as such, never as caught).
@@ -247,6 +250,10 @@ verdict("EXIT",
         and re.search(r'onFinished\s*:\s*win\._ended\(\)', uc) is not None
         and re.search(r'Component\.onDestruction\s*:\s*win\._ended\(\)', uc) is not None,
         "UnlockCurtain must report its retrace to LockState and never write LockState.curtain itself")
+blurs = [b for b in re.findall(r'MultiEffect\s*\{([^}]*)\}', uc) if re.search(r'blurEnabled\s*:\s*true', b)]
+verdict("EDGES",
+        bool(blurs) and all(re.search(r'autoPaddingEnabled\s*:\s*false', b) for b in blurs),
+        "every blurred MultiEffect in UnlockCurtain must set autoPaddingEnabled: false (%d blurred)" % len(blurs))
 fwd = re.findall(r'Keys\.forwardTo\s*:\s*([^\n]+)', ls)
 verdict("CHECKING",
         fwd == ["surface.checking ? [] : [passwordInput]"],
@@ -270,6 +277,7 @@ label() {
         ONLYPAM)  echo "only PAM success starts a release; a key-up cannot (enterUp writes no lock state)" ;;
         KEYUP)    echo "the key-up handler is connected, and ends the wait only for the key that submitted" ;;
         EXIT)     echo "the curtain comes down when the last output's exit has finished, not the first" ;;
+        EDGES)    echo "the exit's blurred backdrop has no padding (no light frame at the screen edge)" ;;
     esac
 }
 
@@ -279,7 +287,7 @@ while read -r rule verdict detail; do
     [ -n "$rule" ] || continue
     if [ "$verdict" = PASS ]; then ok "$(label "$rule")"; else bad "$(label "$rule") — $detail"; fi
 done <<<"$verdicts"
-[ "$(grep -c . <<<"$verdicts")" -eq 14 ] && ok "all fourteen rules were evaluated" || bad "expected fourteen verdicts, got: $verdicts"
+[ "$(grep -c . <<<"$verdicts")" -eq 15 ] && ok "all fifteen rules were evaluated" || bad "expected fifteen verdicts, got: $verdicts"
 
 echo "── self-test: can these checks fail? ──"
 MW="$(mktemp -d)"; trap 'rm -rf "$MW"' EXIT INT TERM
@@ -355,6 +363,8 @@ mutant "a second Enter's press taken for the submitting key" src/windows/Lockscr
 mutant "the first output to finish takes the curtain down" src/windows/UnlockCurtain.qml "onFinished: win._ended()" "onFinished: { win._ended(); if (!LockState.locked) LockState.curtain = false }" EXIT
 mutant "an unplugged output holds the curtain up" src/windows/UnlockCurtain.qml "        Component.onDestruction: win._ended()
 " "" EXIT
+mutant "the exit's blur padded again" src/windows/UnlockCurtain.qml "                    autoPaddingEnabled: false
+" "" EDGES
 mutant "an unlock over IPC" src/state/IpcManager.qml "            // Deliberately does nothing. See note above." "            LockState.unlocking = true" NOUNLOCK
 
 echo

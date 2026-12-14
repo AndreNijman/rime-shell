@@ -242,6 +242,11 @@ Variants {
                     blurEnabled:  true
                     blur:         1.0
                     blurMax:      48
+                    // As on the lock surface: with the default padding the
+                    // blur fades out over the outer ~48 px against transparent
+                    // pixels off the screen, and the gradient under it shows
+                    // through as a light frame (bright with a light accent).
+                    autoPaddingEnabled: false
                     brightness:  -0.30
                     saturation:  -0.10
                 }
