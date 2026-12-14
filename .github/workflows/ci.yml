@@ -461,6 +461,9 @@ jobs:
           # open threw a ReferenceError, so its re-sync never ran and "today"
           # stayed at the day the card was created. The real card in a window
           # that is hidden and shown, with an injected date crossing midnight.
+          # The profile card reads /proc/uptime only while it is shown, and
+          # must say what `uptime -p | sed …` said (procps-ng 4.0.6, recorded
+          # in tests/fixtures) without running a process.
           # Needs a compositor and skips cleanly without one.
           ./tests/run-home-cards-test.sh
 

@@ -36,25 +36,44 @@ StatCard {
         }
     }
 
-    Process {
-        id: uptimeProc
-        command: ["bash", "-c",
-            "uptime -p | sed 's/up //' | sed 's/ hours\\?/h/' | " +
-            "sed 's/ minutes\\?/m/' | sed 's/ days\\?/d/' | sed 's/, / /g'"]
-        running: false
-        stdout: SplitParser {
-            onRead: function(line) {
-                if (line.trim() !== "") root._uptime = line.trim()
-            }
+    // Uptime is read from /proc/uptime. It was `uptime -p` piped through four
+    // seds, seven processes every minute for as long as the shell ran once the
+    // Dashboard had opened (the page stays loaded). Now it is a file read, made
+    // only while the card is on screen and again the moment it is shown.
+    readonly property bool _live: visible && (root.Window.window ? root.Window.window.visible : false)
+    on_LiveChanged: if (_live) uptimeFile.reload()
+
+    // The text `uptime -p | sed …` printed with procps-ng 4.0.6: decades,
+    // years and weeks spelled out, then d, h, and minutes always ("1h 0m",
+    // "0m"). Each unit is taken whole from what the larger ones left.
+    function _prettyUptime(seconds) {
+        let s = Math.floor(seconds)
+        const parts = []
+        const units = [[315360000, " decade"], [31536000, " year"], [604800, " week"],
+                       [86400, "d"], [3600, "h"]]
+        for (const u of units) {
+            const n = Math.floor(s / u[0])
+            s -= n * u[0]
+            if (n > 0)
+                parts.push(n + u[1] + (u[1].charAt(0) === " " && n > 1 ? "s" : ""))
+        }
+        parts.push(Math.floor(s / 60) + "m")
+        return parts.join(" ")
+    }
+
+    FileView {
+        id: uptimeFile
+        path: "/proc/uptime"
+        onLoaded: {
+            const secs = parseFloat(text())
+            if (!isNaN(secs)) root._uptime = root._prettyUptime(secs)
         }
     }
 
     Timer {
-        interval: 60000; running: true; repeat: true
-        onTriggered: { uptimeProc.running = false; uptimeProc.running = true }
+        interval: 60000; running: root._live; repeat: true
+        onTriggered: uptimeFile.reload()
     }
-
-    Component.onCompleted: uptimeProc.running = true
 
     Row {
         anchors {

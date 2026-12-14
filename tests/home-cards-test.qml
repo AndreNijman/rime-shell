@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import "../src/services/home"
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -15,6 +16,12 @@ import "../src/services/home"
 //             is shown again on a later day. The date comes from the card's
 //             nowOverride; the timer is the card's own, shortened in place.
 //             A month the user navigated to is kept while the day is unchanged.
+//   profile   uptime comes from /proc/uptime, never from a process: the text
+//             matches what `uptime -p | sed …` printed for every value in
+//             tests/fixtures/uptime-p-procps-4.0.6.txt, and the live card matches
+//             that pipeline run beside it when the host has the same procps. It
+//             is re-read the moment the card is shown and not at all while its
+//             window is hidden. The runner counts every `uptime` the card runs.
 // ─────────────────────────────────────────────────────────────────────────────
 
 ShellRoot {
@@ -64,10 +71,54 @@ ShellRoot {
         }
     }
 
+    FloatingWindow {
+        id: profWin
+        implicitWidth: 360
+        implicitHeight: 120
+        visible: true
+        color: "#101010"
+
+        ProfileCard {
+            id: prof
+            anchors.fill: parent
+        }
+    }
+
+    // procps 4.0.6's `uptime -p`, after the card's old seds, for fixed uptimes.
+    FileView {
+        id: table
+        path: Quickshell.env("HOME_CARDS_UPTIME_TABLE") || ""
+        blockLoading: true
+    }
+
+    // The card's old pipeline, run here as the reference. UPTIME_BIN is the
+    // real binary by absolute path: the runner counts every `uptime` reached
+    // through PATH, which is how the card would run one.
+    property string pipeOut: ""
+    property string pipeVersion: ""
+    property bool pipeDone: false
+    Process {
+        id: pipe
+        command: ["sh", "-c",
+            "\"$UPTIME_BIN\" -V | sed 's/.* //'; " +
+            "\"$UPTIME_BIN\" -p | sed 's/up //' | sed 's/ hours\\?/h/' | " +
+            "sed 's/ minutes\\?/m/' | sed 's/ days\\?/d/' | sed 's/, / /g'"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const l = text.trim().split("\n")
+                root.pipeVersion = l[0] || ""
+                root.pipeOut = l[1] || ""
+                root.pipeDone = true
+            }
+        }
+    }
+
     property int step: 0
     property int ticks: 0
     property var calTimer: null
+    property var profTimer: null
     property int waited: 0
+    property int tries: 0
 
     Timer {
         interval: 100; repeat: true; running: true
@@ -135,7 +186,72 @@ ShellRoot {
                 if (!cal._live && ++root.waited < 20) break
                 root.check("reopened on the same day, the month the user navigated to is kept",
                            cal._month === 1 && cal._year === 2027, (cal._month + 1) + "/" + cal._year)
+                root.step = 10
+                break
+
+            // ── profile ──────────────────────────────────────────────────────
+            case 10: {
+                const lines = String(table.text()).split("\n").filter(l => l !== "" && l.charAt(0) !== "#")
+                let bad = []
+                for (const l of lines) {
+                    const i = l.indexOf("|")
+                    const got = prof._prettyUptime(parseFloat(l.slice(0, i)))
+                    if (got !== l.slice(i + 1)) bad.push(l.slice(0, i) + " s: \"" + got + "\" not \"" + l.slice(i + 1) + "\"")
+                }
+                root.check("uptime reads as `uptime -p | sed …` printed for all " + lines.length + " fixture values",
+                           lines.length >= 20 && bad.length === 0, lines.length + " values; " + bad.slice(0, 3).join("; "))
+                root.check("the card has read an uptime without starting a process", prof._uptime !== "", "\"" + prof._uptime + "\"")
+                root.check("and counts as on screen while its window is shown", prof._live === true, "_live=" + prof._live)
+                root.profTimer = root.cardTimer(prof, 60000)
+                root.check("its 60 s refresh runs while it is on screen", root.profTimer !== null && root.profTimer.running === true)
+                if (!root.profTimer) { root.finish(); return }
+                root.profTimer.interval = 200
+                root.step = 11
+                break
+            }
+            case 11:    // the reference pipeline, then a fresh read by the card
+                root.pipeDone = false
+                pipe.running = true
+                root.step = 12
+                break
+            case 12:
+                if (!root.pipeDone) break
+                profWin.visible = false
+                root.step = 13
+                break
+            case 13:
+                prof._uptime = "stale"
+                root.waited = 0
+                root.step = 14
+                break
+            case 14:    // hidden: three refresh periods pass with nothing read
+                if (++root.waited < 6) break
+                root.check("nothing reads uptime while the card is hidden",
+                           prof._uptime === "stale" && root.profTimer.running === false,
+                           "\"" + prof._uptime + "\", timer running=" + root.profTimer.running)
+                // Back to the card's own minute, so only the read on show can
+                // replace "stale" in the next 300 ms.
+                root.profTimer.interval = 60000
+                profWin.visible = true
+                root.waited = 0
+                root.step = 15
+                break
+            case 15: {  // shown: re-read at once, not on the next minute
+                if (prof._uptime === "stale" && ++root.waited < 3) break
+                if (root.tries === 0)
+                    root.check("shown again, the card re-reads uptime at once", prof._uptime !== "stale", "\"" + prof._uptime + "\"")
+                if (root.pipeVersion !== "4.0.6") {
+                    console.log("  NOTE  the host's uptime is procps-ng " + root.pipeVersion
+                                + ", not 4.0.6; the live comparison is the fixture's job here")
+                } else if (prof._uptime !== root.pipeOut && ++root.tries < 3) {
+                    root.step = 11      // a minute turned over between the two reads
+                    break
+                } else {
+                    root.check("the live card says what the old pipeline says now: \"" + root.pipeOut + "\"",
+                               prof._uptime === root.pipeOut, "card \"" + prof._uptime + "\"")
+                }
                 root.finish()
+            }
             }
         }
     }
