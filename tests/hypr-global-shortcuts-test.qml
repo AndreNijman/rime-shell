@@ -52,11 +52,16 @@ ShellRoot {
         check("the launcher is one of them", names.indexOf("dashboard-launcher") >= 0)
         check("the app id is rime-shell", KeybindService.globalAppId === "rime-shell")
 
+        // The harness runs on the defaults (no saved keybinds.json), and every
+        // default names a key: an action with none, or missing from the model,
+        // is a failure here, not something to skip.
         const missing = []
         for (const n of names) {
             const kb = KeybindService.keybinds[n]
-            if (!kb || !kb.key)
+            if (!kb || !kb.key) {
+                missing.push(n + " (no key)")
                 continue
+            }
             const combo = kb.mods ? kb.mods + " + " + kb.key : kb.key
             const want = 'hl.bind("' + combo + '", hl.dsp.global("rime-shell:' + n + '"))'
             if (binds.indexOf(want) < 0)

@@ -150,6 +150,11 @@ QtObject {
     // i7). A press calls the IpcHandler.toggle() that IPC call reached
     // (IpcManager.toggleTarget). Here because this file is the one place
     // `import Quickshell.Hyprland` is loaded, and only on Hyprland.
+    //
+    // One shell per session registers these: rime-shell-autostart starts the
+    // shell with `quickshell -n`, which refuses a second instance of this
+    // config by Quickshell's own instance lock. Two shells started by hand
+    // without -n would both register, and Hyprland hands a press to both.
     property Instantiator _shellShortcuts: Instantiator {
         model: KeybindService.globalShortcutNames
         delegate: GlobalShortcut {
