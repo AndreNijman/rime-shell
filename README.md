@@ -42,7 +42,10 @@ The standard desktop shell of Rime OS: a modular Wayland shell built with Quicks
   header and resize it from any edge. Paste or drop pictures and files into
   it: a picture is copied into the note, a file shows as a chip that opens it.
   The note, its pictures and the pad's place are kept across restarts
-  (`~/.local/state/rime-shell/notepad/`, the note 0600). Save writes plain
+  (`~/.local/state/rime-shell/notepad/`, the note 0600), written within
+  100 ms of an edit. Log Out, Shut Down, Reboot and Suspend from the shell's
+  power menu write it first; a session ended another way (SIGTERM) can lose
+  the last 100 ms of typing. Save writes plain
   text, or one `.html` page with the pictures inside it when the note has
   any; Open reads such a page back with its pictures (any other file opens as
   plain text). Copy and Clear (undo with Ctrl+Z), Ctrl+S and Ctrl+O. A note
