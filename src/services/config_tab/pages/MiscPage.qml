@@ -295,7 +295,7 @@ CfgScroll {
         Text {
             width:    parent.width
             // The old wording printed `Compositor.detected`, a raw id, and named
-            // only niri as the degrading target — which left a Floating user
+            // only niri as the degrading target — which left a labwc user
             // reading a sentence about two compositors that were not theirs and
             // said nothing true about their own.
             //
@@ -306,7 +306,7 @@ CfgScroll {
             // screenShader and specialWorkspace are Hyprland's alone; overview
             // is niri's alone; windowMove is false on labwc only; nightLight is
             // true on all three, so it is deliberately NOT listed as degrading.
-            text:     "This tells the shell which compositor it is talking to. It does not switch compositor or change how windows are arranged: that is the session you pick at login, and the layout button in the bar. Auto follows what Rime detects at login; a pin only applies while that compositor is the one running. Tiling is the only one the shell can give window gaps, an accent border, a layout indicator, a shader filter and a special workspace. Scrolling has an overview the other two do not. On Floating the shell cannot move a window to another workspace."
+            text:     "This tells the shell which compositor it is talking to. It does not switch compositor or change how windows are arranged: that is the session you pick at login, and the layout button in the bar. Auto follows what Rime detects at login; a pin only applies while that compositor is the one running. Hyprland is the only one the shell can give window gaps, an accent border, a layout indicator, a shader filter and a special workspace. niri has an overview the other two do not. On labwc the shell cannot move a window to another workspace."
             font.pixelSize: theme.typeCaption
             color:    Theme.textSecondary
             wrapMode: Text.WordWrap
@@ -327,16 +327,16 @@ CfgScroll {
                 //
                 // labwc was missing from this list entirely while
                 // isValidName() has always accepted it and CompositorService
-                // has always loaded LabwcBackend.qml. So a Floating user could
+                // has always loaded LabwcBackend.qml. So a labwc user could
                 // not pin their own compositor here at all, and an override set
                 // by hand in config_Provider.json left this control with no
                 // option matching its own `value` — nothing highlighted, and no
                 // way back to Auto except another hand edit.
                 options: [
                     { value: "auto",     label: "Auto"      },
-                    { value: "hyprland", label: "Tiling"    },
-                    { value: "niri",     label: "Scrolling" },
-                    { value: "labwc",    label: "Floating"  }
+                    { value: "hyprland", label: "Hyprland"  },
+                    { value: "niri",     label: "niri"      },
+                    { value: "labwc",    label: "labwc"     }
                 ]
                 // An ignored pin is not in effect, so Auto is what is running
                 // and Auto is what is lit; the note below says why. Choosing

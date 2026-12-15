@@ -11,7 +11,7 @@ import "../"
 //
 // Replaces the compositor's own root menu. On labwc that menu is Openbox-derived
 // and looks it, which was the loudest remaining "this is a fallback" signal in
-// the Floating session; the compositor menus on Hyprland and niri are absent
+// the labwc session; the compositor menus on Hyprland and niri are absent
 // entirely. One QML surface serves all three, so the menu is the same object
 // everywhere rather than three things that drift.
 //

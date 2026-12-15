@@ -6,7 +6,7 @@ import "../../"
 import "boxes.js" as Boxes
 
 // ─── LabwcBackend ─────────────────────────────────────────────────────────────
-// CompositorService's labwc adapter — Rime Floating.
+// CompositorService's labwc adapter: the labwc session.
 //
 // labwc has no IPC socket and never will: that is a design decision upstream,
 // not a gap. It is controllable only through Wayland protocols, so this backend
