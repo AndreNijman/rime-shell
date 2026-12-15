@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import Quickshell
 import Quickshell.Widgets
 import Quickshell.Services.Mpris
 import Quickshell.Io
@@ -7,6 +8,7 @@ import "../../"
 import "../../components"
 import "../../services/home/."
 import "../../services/terminals.js" as Terms
+import "../../services/compositor/title.js" as Title
 import "../../services/players.js" as Players
 
 // CenterContent — scrollable dynamic island carousel.
@@ -51,19 +53,17 @@ Item {
 	readonly property string artUrl:    player?.trackArtUrl ?? ""
 
 	// ── Focused application name ──────────────────────────────────────────────
-	// The notch shows which app has focus. Which is genuinely three different
-	// questions underneath — Hyprland's initialTitle, niri's app_id, labwc's
-	// foreign-toplevel app id — and CompositorService is where those three live
-	// now. This used to be a hyprctl Process plus a raw-event listener plus a
-	// separate NiriService mirror, right here in a view file, and it showed the
-	// application on Hyprland but the raw window title on niri.
-	//
-	// Capitalised for display: "kitty" -> "Kitty". A known terminal's app id is
-	// named instead (terminals.js): niri and labwc report Ghostty's reverse-DNS
-	// id, which capitalised read "Com.mitchellh.ghostty".
+	// The notch shows which app has focus. Every compositor reports the app id
+	// (Hyprland's class, niri's app_id, labwc's foreign-toplevel app id) through
+	// CompositorService, and the name comes from that app's desktop entry:
+	// "helium" -> "Helium", "org.gnome.Nautilus" -> "Files". A known terminal is
+	// named from terminals.js, and an app with no desktop entry shows its id.
 	readonly property string activeTitle: {
-		const n = Terms.displayName(CompositorService.focusedAppName)
-		return (n && n !== "") ? n.charAt(0).toUpperCase() + n.slice(1) : "Desktop"
+		const id = CompositorService.focusedAppName
+		DesktopEntries.applications.values   // look again when the app list changes
+		const e = (id && id !== "Desktop") ? DesktopEntries.heuristicLookup(id) : null
+		const term = Terms.keyForAppId(id) !== "" ? Terms.displayName(id) : ""
+		return Title.appLabel(id, e ? e.name : "", term)
 	}
 
 	// Tracking the focused window costs a hyprctl call per raw event on
