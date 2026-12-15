@@ -28,14 +28,23 @@ import "../services/notepad.js" as Note
 // the pad lands on `outside`, which lets go of the keyboard
 // (tests/check-exclusive-focus.sh holds every surface to that).
 //
-// RESTING: after that click the pad stays where it is, takes no keys, and its
-// input region is the pad alone, so everything around it is the desktop
-// again. A click on the pad, or the shortcut, gives it the keys back. This is
-// also the state files can be dragged into it in: while the pad holds the
-// pointer, no drag from another window can start.
+// RESTING: after that click the pad stays where it is and takes no keys, and
+// the window shrinks to the pad (and the room its shadow needs): no surface
+// covers the rest of the output, so nothing there is composited for it or
+// can be taken by it. A press on the pad, or the shortcut, gives it the keys
+// back; that press only does that (the window grows back to the output under
+// it, and a drag or a click begun across the change would land somewhere
+// else). This is also the state files can be dragged into it in: while the
+// pad holds the pointer, no drag from another window can start. A resting
+// pad unmaps while a fullscreen window covers its output, as the bar does
+// (TopBar.qml): it is on the overlay layer, which is above a fullscreen game.
 //
 // Escape, the close button and the shortcut while holding close it. Closing
 // keeps the text; it is written to disk as it closes.
+//
+// Until NotepadState has read the saved note the pad shows it is waiting and
+// takes no typing; if the note could not be read it says why, offers to try
+// again, and writes nothing.
 //
 // ── Cost ────────────────────────────────────────────────────────────────────
 //
@@ -52,12 +61,21 @@ PanelWindow {
     DialogLifecycle { id: life; name: "notepad"; open: NotepadState.open }
 
     color: "transparent"
-    visible: life.mapped
+    visible: life.mapped && !(life.open && !root.grabbing && ShellState.fullscreenCovers(NotepadState.effectiveScreen))
 
+    // The whole output while holding (see the header); the pad while resting.
+    // Closing or closed it is the whole output again (and takes no input):
+    // the window is only ever resized while it is mapped, because a layer
+    // surface that was shrunk as it unmapped came back at the small size.
     anchors.top: true
     anchors.left: true
-    anchors.right: true
-    anchors.bottom: true
+    anchors.right: root.grabbing || !life.open
+    anchors.bottom: root.grabbing || !life.open
+    readonly property bool full: root.grabbing || !life.open
+    margins.left: root.full ? 0 : root.restX
+    margins.top: root.full ? 0 : root.restY
+    implicitWidth: root.padW + 2 * root.shade
+    implicitHeight: root.padH + 2 * root.shade
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "rime-notepad"
@@ -107,20 +125,30 @@ PanelWindow {
     // ── Place and size ───────────────────────────────────────────────────────
     readonly property var minSize: ({ w: theme.px(420), h: theme.px(240) })
     readonly property int edgeMargin: theme.px(8)
+    // The pad, in the output's coordinates.
+    property int padX: 0
+    property int padY: 0
+    property int padW: root.minSize.w
+    property int padH: root.minSize.h
+    // Room around a resting pad for its shadow, and where that window starts.
+    readonly property int shade: theme.px(28)
+    readonly property int restX: Math.max(0, root.padX - root.shade)
+    readonly property int restY: Math.max(0, root.padY - root.shade)
+    readonly property int areaW: root.screen ? root.screen.width : 0
+    readonly property int areaH: root.screen ? root.screen.height : 0
 
     function place() {
-        if (root.width < 2 || root.height < 2) return
-        const r = Note.clampRect(NotepadState.view, { w: root.width, h: root.height }, root.minSize, root.edgeMargin)
-        card.x = r.x; card.y = r.y; card.width = r.w; card.height = r.h
+        if (root.areaW < 2 || root.areaH < 2) return
+        const r = Note.clampRect(NotepadState.view, { w: root.areaW, h: root.areaH }, root.minSize, root.edgeMargin)
+        root.padX = r.x; root.padY = r.y; root.padW = r.w; root.padH = r.h
     }
     function remember() {
-        NotepadState.setView({ x: Math.round(card.x), y: Math.round(card.y),
-                               w: Math.round(card.width), h: Math.round(card.height) })
+        NotepadState.setView({ x: root.padX, y: root.padY, w: root.padW, h: root.padH })
     }
     // A monitor change (a different resolution, a different output) puts it
     // back on screen.
-    onWidthChanged: if (life.open) root.place()
-    onHeightChanged: if (life.open) root.place()
+    onAreaWChanged: if (life.open) root.place()
+    onAreaHChanged: if (life.open) root.place()
 
     // ── The note, kept in step with NotepadState ─────────────────────────────
     // At most 250 ms behind the editor, then written at once (NotepadState):
@@ -134,6 +162,13 @@ PanelWindow {
         if (!syncTimer.running) return
         syncTimer.stop()
         NotepadState.commitNote(editor.model())
+    }
+    // A reload or the shell exiting destroys the window: an edit still inside
+    // its 250 ms goes to disk now.
+    Component.onDestruction: {
+        if (!syncTimer.running) return
+        syncTimer.stop()
+        NotepadState.flushNow(editor.model())
     }
 
     // ── Prompts and the status line ──────────────────────────────────────────
@@ -167,8 +202,10 @@ PanelWindow {
     function askSave() {
         root.prompt = "save"
         root.promptError = ""
-        field.text = Note.shortPath(root.lastPath !== "" ? root.lastPath
-                                    : root._docs() + "/" + Note.defaultFileName(new Date()), root.home)
+        const m = editor.model()
+        const base = root.lastPath !== "" ? root.lastPath
+                   : root._docs() + "/" + Note.defaultFileName(new Date(), Note.saveExt(m))
+        field.text = Note.shortPath(Note.offerName(base, m), root.home)
         Qt.callLater(function () {
             field.forceActiveFocus()
             // The name selected, not the folder: typing replaces it.
@@ -191,6 +228,7 @@ PanelWindow {
     function _fieldPath() { return Note.resolvePath(field.text, root.home, root._docs()) }
 
     function commitPrompt() {
+        if (!NotepadState.ready) return
         const p = root._fieldPath()
         if (p === "") { root.promptError = "Type a file name."; return }
         root.pendingPath = p
@@ -199,6 +237,7 @@ PanelWindow {
         probe.running = true
     }
 
+    property var pendingProbe: null
     Process {
         id: probe
         property string mode: ""
@@ -206,11 +245,12 @@ PanelWindow {
             onStreamFinished: {
                 const pr = Note.parseProbe(String(this.text))
                 const p = root.pendingPath
+                root.pendingProbe = pr
                 if (probe.mode === "save") {
                     const d = Note.saveDecision(p, pr)
                     if (d.action === "refuse") root.promptError = d.reason
                     else if (d.action === "confirm") { root.prompt = "overwrite"; root.promptError = d.reason; confirmBtn.forceActiveFocus() }
-                    else root.writeFile(p)
+                    else root.writeFile(p, "new")
                 } else if (probe.mode === "open") {
                     const d = Note.openDecision(p, pr)
                     if (d.action === "refuse") root.promptError = d.reason
@@ -226,44 +266,123 @@ PanelWindow {
     }
 
     function confirmPrompt() {
-        if (root.prompt === "overwrite") root.writeFile(root.pendingPath)
+        if (root.prompt === "overwrite") root.writeFile(root.pendingPath, "replace")
         else if (root.prompt === "replace") root.readFile(root.pendingPath)
     }
 
-    function writeFile(p) {
+    // ── Save: plain text, or a page with the pictures in it ──────────────────
+    // The helper writes it (src/scripts/notepad.sh): the pictures' base64 is
+    // made there, never in this process, and a new file is created
+    // exclusively, so one that appeared since the question is not replaced.
+    function writeFile(p, mode) {
         root.sync()
         const m = editor.model()
-        saveFile.target = p
-        saveFile.pictures = m.objects.some(function (o) { return o.type === "image" })
-        saveFile.path = p
-        saveFile.setText(Note.exportText(m))
+        const f = Note.saveFormat(p, m)
+        saveProc.target = p
+        saveProc.mode = mode
+        saveProc.format = f.format
+        saveProc.dropsPictures = f.dropsPictures
+        saveProc.pictures = m.objects.filter(function (o) { return o.type === "image" }).length
+        saveProc.everything = Note.savedEverything(m, f.format)
+        saveProc.payload = f.format === "page" ? Note.pageSkeleton(m) : Note.exportText(m)
+        saveProc.command = f.format === "page"
+            ? ["bash", NotepadState.helper, "save-html", NotepadState.imageDir, p, mode]
+            : ["bash", NotepadState.helper, "save-text", p, mode]
+        saveProc.running = true
+        savingTimer.restart()
     }
-    FileView {
-        id: saveFile
+    Timer { id: savingTimer; interval: 200; onTriggered: if (saveProc.running) root.say("Saving…") }
+    Process {
+        id: saveProc
         property string target: ""
-        property bool pictures: false
-        preload: false
-        atomicWrites: true
-        watchChanges: false
-        printErrors: false
-        onSaved: {
-            root.lastPath = saveFile.target
-            root.prompt = ""
-            NotepadState.savedSinceEdit = true
-            editor.focusText()
-            root.say("Saved to " + Note.shortPath(saveFile.target, root.home)
-                     + (saveFile.pictures ? ". Pictures are not included." : ""))
+        property string mode: ""
+        property string format: ""
+        property bool dropsPictures: false
+        property int pictures: 0
+        property bool everything: false
+        property string payload: ""
+        stdinEnabled: true
+        onStarted: {
+            saveProc.write(saveProc.payload)
+            saveProc.stdinEnabled = false
         }
-        onSaveFailed: function (error) {
-            if (root.prompt === "overwrite") root.prompt = "save"
-            root.promptError = "Could not save: " + error
+        onExited: { saveProc.payload = ""; saveProc.stdinEnabled = true; savingTimer.stop() }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const r = Note.parseSaved(String(this.text))
+                const where = Note.shortPath(saveProc.target, root.home)
+                if (r.exists) {
+                    root.prompt = "overwrite"
+                    root.promptError = Note.baseName(saveProc.target) + " already exists. Replace it?"
+                    confirmBtn.forceActiveFocus()
+                    return
+                }
+                if (!r.ok) {
+                    if (root.prompt === "overwrite") root.prompt = "save"
+                    root.promptError = "Could not save: " + r.reason
+                    return
+                }
+                root.lastPath = saveProc.target
+                root.prompt = ""
+                NotepadState.savedSinceEdit = saveProc.everything
+                editor.focusText()
+                if (saveProc.dropsPictures)
+                    root.say("Saved to " + where + " as text. Pictures were left out; save as .html to keep them.")
+                else if (saveProc.format === "page" && saveProc.pictures > 0)
+                    root.say("Saved to " + where + " with " + saveProc.pictures + (saveProc.pictures === 1 ? " picture." : " pictures."))
+                else root.say("Saved to " + where)
+            }
         }
     }
 
+    // ── Open: a text file, or a saved page with its pictures ─────────────────
     function readFile(p) {
+        root.pendingPath = p
+        if (Note.openDecision(p, root.pendingProbe || Note.parseProbe("")).action === "page") {
+            importProc.target = p
+            importProc.command = ["bash", NotepadState.helper, "import-html", NotepadState.imageDir, p,
+                                  String(Note.IMAGE_CAP), String(Note.IMPORT_CAP), String(Note.PAGE_TEXT_CAP)]
+            importProc.running = true
+            return
+        }
+        root._readText(p)
+    }
+    function _readText(p) {
+        const d = Note.openDecision(p, root.pendingProbe || Note.parseProbe(""), true)
+        if (d.action === "refuse") { root.prompt = "open"; root.promptError = d.reason; return }
         openFile.target = p
         if (openFile.path === p) openFile.reload()
         else openFile.path = p
+    }
+    function _opened(p, pictures) {
+        root.sync()
+        NotepadState.commitNote(editor.model())
+        NotepadState.savedSinceEdit = true
+        root.lastPath = p
+        root.prompt = ""
+        editor.focusText()
+        root.say("Opened " + Note.shortPath(p, root.home)
+                 + (pictures > 0 ? " with " + pictures + (pictures === 1 ? " picture" : " pictures") : "")
+                 + ". Ctrl+Z puts the old note back.")
+    }
+    Process {
+        id: importProc
+        property string target: ""
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const p = importProc.target
+                const r = Note.parseImport(String(this.text), p)
+                if (r.kind === "page") {
+                    editor.replaceModel(r.model)
+                    root._opened(p, r.model.objects.length)
+                } else if (r.kind === "text") {
+                    root._readText(p)
+                } else {
+                    root.prompt = "open"
+                    root.promptError = r.reason
+                }
+            }
+        }
     }
     FileView {
         id: openFile
@@ -273,19 +392,13 @@ PanelWindow {
         onLoaded: {
             if (openFile.target === "") return
             editor.replaceText(openFile.text())
-            root.sync()
-            NotepadState.commitNote(editor.model())
-            NotepadState.savedSinceEdit = true
-            root.lastPath = openFile.target
-            root.prompt = ""
-            editor.focusText()
-            root.say("Opened " + Note.shortPath(openFile.target, root.home) + ". Ctrl+Z puts the old note back.")
+            root._opened(openFile.target, 0)
             openFile.target = ""
         }
         onLoadFailed: function (error) {
             if (openFile.target === "") return
             root.prompt = "open"
-            root.promptError = "Could not open: " + error
+            root.promptError = "Could not open: " + FileViewError.toString(error)
             openFile.target = ""
         }
     }
@@ -310,22 +423,44 @@ PanelWindow {
     // Deleted here, when the window is built (the first open after the shell
     // starts) and never later. While the editor lives, undo can bring a
     // deleted picture back, so its file must still be there.
+    // Only after a clean read of the note (Note.gcAllowed), against every
+    // object the editor knows, and never a file newer than the listing: a
+    // picture stored while it was read belongs to a paste still arriving.
     Process {
         id: gcList
+        property real since: 0
         command: ["bash", NotepadState.helper, "list", NotepadState.imageDir]
         stdout: StdioCollector {
             onStreamFinished: {
-                const v = Note.gcVictims(String(this.text).split("\n"), NotepadState.note.objects)
+                const known = Object.keys(editor.registry).map(function (k) { return editor.registry[k] })
+                const v = Note.gcVictims(Note.parseListing(String(this.text)), known, gcList.since)
                 if (v.length > 0)
                     Quickshell.execDetached(["bash", NotepadState.helper, "remove", NotepadState.imageDir].concat(v))
             }
         }
     }
 
-    Component.onCompleted: {
+    // The note goes into the editor once NotepadState has read it.
+    property bool _started: false
+    function _start() {
+        if (root._started || !NotepadState.ready) return
+        root._started = true
         editor.loadModel(NotepadState.note)
-        gcList.running = true
         root.place()
+        root._takeFocus()
+        if (Note.gcAllowed(NotepadState.loadState, NotepadState.unreadableCopies)) {
+            gcList.since = Math.floor(Date.now() / 1000)
+            gcList.running = true
+        }
+    }
+    Connections {
+        target: NotepadState
+        function onReadyChanged() { root._start() }
+    }
+
+    Component.onCompleted: {
+        root.place()
+        root._start()
         root._takeFocus()
     }
 
@@ -334,7 +469,10 @@ PanelWindow {
 
     Rectangle {
         id: card
-        width: root.minSize.w; height: root.minSize.h
+        x: root.padX - (root.full ? 0 : root.restX)
+        y: root.padY - (root.full ? 0 : root.restY)
+        width: root.padW
+        height: root.padH
         radius: theme.radiusL
         color: Theme.background
         border.color: NotepadState.holding ? Theme.outlineStrong : Theme.outlineSoft
@@ -353,21 +491,23 @@ PanelWindow {
             anchors { top: parent.top; left: parent.left; right: parent.right }
             height: theme.controlProminent + theme.spaceS
 
+            // Only while holding: the window is the whole output then, so a
+            // point in it is a point on the output.
             MouseArea {
                 id: dragArea
                 anchors.fill: parent
+                enabled: root.grabbing
                 cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
                 property point start
                 property point origin
                 onPressed: function (m) {
-                    NotepadState.hold()
                     start = mapToItem(root.contentItem, m.x, m.y)
-                    origin = Qt.point(card.x, card.y)
+                    origin = Qt.point(root.padX, root.padY)
                 }
                 onPositionChanged: function (m) {
                     const p = mapToItem(root.contentItem, m.x, m.y)
-                    card.x = Math.max(0, Math.min(root.width - card.width, origin.x + p.x - start.x))
-                    card.y = Math.max(0, Math.min(root.height - card.height, origin.y + p.y - start.y))
+                    root.padX = Math.round(Math.max(0, Math.min(root.areaW - root.padW, origin.x + p.x - start.x)))
+                    root.padY = Math.round(Math.max(0, Math.min(root.areaH - root.padH, origin.y + p.y - start.y)))
                 }
                 onReleased: root.remember()
             }
@@ -385,10 +525,10 @@ PanelWindow {
                 anchors { right: parent.right; rightMargin: theme.spaceS; verticalCenter: parent.verticalCenter }
                 spacing: theme.spaceXS
 
-                CfgButton { id: openBtn; label: "Open";  Accessible.name: "Open file";    anchors.verticalCenter: parent.verticalCenter; onClicked: root.askOpen() }
+                CfgButton { id: openBtn; label: "Open";  Accessible.name: "Open file";    anchors.verticalCenter: parent.verticalCenter; enabled: NotepadState.ready; onClicked: root.askOpen() }
                 CfgButton { label: "Save";  Accessible.name: "Save to file"; anchors.verticalCenter: parent.verticalCenter; onClicked: root.askSave() }
                 CfgButton { label: "Copy";  Accessible.name: editor.hasSelection ? "Copy selection" : "Copy note"; anchors.verticalCenter: parent.verticalCenter; onClicked: root.copy() }
-                CfgButton { label: "Clear"; Accessible.name: "Clear note";   anchors.verticalCenter: parent.verticalCenter; enabled: !editor.empty; onClicked: root.clear() }
+                CfgButton { label: "Clear"; Accessible.name: "Clear note";   anchors.verticalCenter: parent.verticalCenter; enabled: !editor.empty && NotepadState.ready; onClicked: root.clear() }
                 Item { width: theme.spaceXS; height: 1 }
                 RimeIconButton {
                     glyph: "󰛖"
@@ -515,6 +655,7 @@ PanelWindow {
                         Text {
                             anchors { left: parent.left; leftMargin: theme.spaceS; right: parent.right; rightMargin: theme.spaceS; verticalCenter: parent.verticalCenter }
                             text: (row.fileIsDir ? "󰉋  " : "󰈔  ") + row.fileName
+                            textFormat: Text.PlainText
                             elide: Text.ElideMiddle
                             font.family: Theme.fontUi
                             font.pixelSize: theme.typeBodySmall
@@ -532,6 +673,7 @@ PanelWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - (confirmRow.visible ? confirmRow.width + parent.spacing : 0)
                         text: root.promptError
+                        textFormat: Text.PlainText
                         wrapMode: Text.WordWrap
                         font.family: Theme.fontUi
                         font.pixelSize: theme.typeBodySmall
@@ -549,11 +691,50 @@ PanelWindow {
             }
         }
 
+        // ── What is wrong with the saved note, until it is put right ─────────
+        Rectangle {
+            id: noticeBar
+            readonly property string text: NotepadState.loadState === "loading" ? "Reading the saved note…"
+                : NotepadState.loadState === "error"
+                    ? "The saved note could not be read (" + NotepadState.loadError + "). Nothing is saved until it can be."
+                : NotepadState.saveError !== ""
+                    ? "Not saved: " + NotepadState.saveError + ". Trying again."
+                : ""
+            anchors { top: promptBar.bottom; topMargin: visible ? theme.spaceS : 0
+                      left: parent.left; right: parent.right; leftMargin: theme.spaceS; rightMargin: theme.spaceS }
+            visible: noticeBar.text !== ""
+            height: visible ? Math.max(noticeText.implicitHeight, retryBtn.visible ? retryBtn.height : 0) + 2 * theme.spaceS : 0
+            radius: theme.radiusM
+            color: Theme.surfaceRaised
+            Text {
+                id: noticeText
+                objectName: "notepadNotice"
+                anchors { left: parent.left; right: retryBtn.visible ? retryBtn.left : parent.right
+                          verticalCenter: parent.verticalCenter; margins: theme.spaceS }
+                text: noticeBar.text
+                textFormat: Text.PlainText
+                wrapMode: Text.WordWrap
+                font.family: Theme.fontUi
+                font.pixelSize: theme.typeBodySmall
+                color: NotepadState.loadState === "loading" ? Theme.textSecondary : Theme.danger
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: noticeBar.text
+            }
+            CfgButton {
+                id: retryBtn
+                anchors { right: parent.right; rightMargin: theme.spaceS; verticalCenter: parent.verticalCenter }
+                visible: NotepadState.loadState === "error"
+                label: "Try again"
+                onClicked: NotepadState.load()
+            }
+        }
+
         // ── The text ─────────────────────────────────────────────────────────
         NotepadEditor {
             id: editor
             theme: root.theme
-            anchors { top: promptBar.bottom; topMargin: root.prompt !== "" ? theme.spaceS : 0
+            readOnly: !NotepadState.ready
+            anchors { top: noticeBar.bottom; topMargin: root.prompt !== "" || noticeBar.visible ? theme.spaceS : 0
                       left: parent.left; right: parent.right; bottom: footer.top
                       leftMargin: theme.spaceL; rightMargin: theme.spaceS }
             mono: NotepadState.view.mono
@@ -592,6 +773,7 @@ PanelWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.min(implicitWidth, footer.width - countText.width - theme.spaceL - (undoBtn.visible ? undoBtn.width + theme.spaceS : 0))
                     text: root.status
+                    textFormat: Text.PlainText
                     elide: Text.ElideLeft
                     font.family: Theme.fontUi
                     font.pixelSize: theme.typeCaption
@@ -628,32 +810,33 @@ PanelWindow {
                 width: isCorner ? corner : (modelData.l || modelData.r ? edge : card.width - 2 * corner)
                 height: isCorner ? corner : (modelData.t || modelData.b ? edge : card.height - 2 * corner)
                 z: 10
+                enabled: root.grabbing
                 cursorShape: modelData.c
                 property point start
                 property var origin
                 onPressed: function (m) {
-                    NotepadState.hold()
                     start = mapToItem(root.contentItem, m.x, m.y)
-                    origin = { x: card.x, y: card.y, w: card.width, h: card.height }
+                    origin = { x: root.padX, y: root.padY, w: root.padW, h: root.padH }
                 }
                 onPositionChanged: function (m) {
                     const p = mapToItem(root.contentItem, m.x, m.y)
                     const r = Note.resizeRect(origin, modelData, p.x - start.x, p.y - start.y,
-                                              { w: root.width, h: root.height }, root.minSize)
-                    card.x = r.x; card.y = r.y; card.width = r.w; card.height = r.h
+                                              { w: root.areaW, h: root.areaH }, root.minSize)
+                    root.padX = r.x; root.padY = r.y; root.padW = r.w; root.padH = r.h
                 }
                 onReleased: root.remember()
             }
         }
 
         // Resting, a press anywhere on the pad gives it the keyboard back, and
-        // the press goes on to whatever is under it.
+        // does only that: the window grows to the whole output under the
+        // pointer, so a click or a drag begun now would land elsewhere.
         MouseArea {
             anchors.fill: parent
             z: 20
             enabled: NotepadState.open && !NotepadState.holding
             acceptedButtons: Qt.AllButtons
-            onPressed: function (m) { NotepadState.hold(); m.accepted = false }
+            onPressed: function (m) { NotepadState.hold(); m.accepted = true }
         }
     }
 }

@@ -23,10 +23,15 @@ import "../services/notepad.js" as Note
 // over it that is a real button, with a name a screen reader reads and a
 // click that opens the file.
 //
-// The overlays follow the text through positionToRectangle(). Their list is
-// rebuilt only when the NUMBER of objects changes (nothing in this editor can
-// reorder objects without adding or removing one); otherwise an edit moves
-// them, which is a handful of rectangle lookups.
+// The overlays follow the text through positionToRectangle(). Which object is
+// where is read back from the TextEdit's HTML (each placeholder's id is in its
+// source) whenever the number of objects changes AND after every edit that can
+// put one object where another was without changing the number: an insert
+// over a selection (a picture pasted over a selected picture), an Open, an
+// undo or a redo (Note.needIds). Any other edit only moves them, which is a
+// handful of rectangle lookups. A U+FFFC typed or committed by an input
+// method is not an object, and is taken out again (it would pair with the
+// wrong one).
 //
 // ── What comes in from outside ──────────────────────────────────────────────
 //
@@ -45,6 +50,8 @@ Item {
     property bool wrap: true
     property string imageDir: ""
     property string helper: ""
+    // Until the saved note is read (or when it could not be), nothing goes in.
+    property bool readOnly: false
 
     readonly property alias textItem: te
     readonly property bool hasSelection: te.selectionEnd > te.selectionStart
@@ -58,7 +65,7 @@ Item {
     signal toolbarRequested()
 
     function focusText() { te.forceActiveFocus() }
-    function undo() { te.undo() }
+    function undo() { root._undo() }
 
     // ── The document ─────────────────────────────────────────────────────────
     // Every object ever placed in this editor, by id. Never shrinks while the
@@ -97,21 +104,26 @@ Item {
 
     // Replace everything with `model` (start-up, or after the window is
     // rebuilt). Not undoable, and not meant to be: there is nothing before it.
+    // Loading is not an edit: it does not say `edited`, so nothing is written.
     function loadModel(model) {
         root.registry = ({})
         root._nextId = 1
         root._ids = []
         root._count = 0
         const fileIds = []
+        root._loading = true
         te.text = Note.toHtml(model, function (o) {
             const id = root._register(o)
             if (o.type === "file") fileIds.push(id)
             return root._tag(id)
         })
+        root._loading = false
         te.cursorPosition = te.length
+        root._structural = true
         root._scan()
         root._checkFiles(fileIds)
     }
+    property bool _loading: false
 
     // What the editor holds, as the saved model.
     function model() {
@@ -136,14 +148,21 @@ Item {
     property var positions: ({})   // id -> document position
     property int layoutTick: 0
 
+    // Set by every edit that can replace one object with another.
+    property bool _structural: false
+
     function _scan() {
-        if (root._nextId === 1) return         // nothing was ever placed
+        // Nothing was ever placed: no overlay to move. (A stray U+FFFC in such
+        // a note is dropped by fromEditor when it is saved.)
+        if (root._nextId === 1 && !root._structural) return
         const s = te.getText(0, te.length)
         const pos = []
         for (let i = s.indexOf(Note.OBJ); i >= 0; i = s.indexOf(Note.OBJ, i + 1)) pos.push(i)
-        if (pos.length !== root._count) {
+        if (Note.needIds(root._count, pos.length, root._structural)) {
+            root._structural = false
             root._ids = Note.objectIds(te.text)
             root._count = pos.length
+            if (root._ids.length < pos.length && root._dropStray(pos)) return
         }
         const m = {}
         const n = Math.min(pos.length, root._ids.length)
@@ -153,6 +172,21 @@ Item {
     }
     function _rescan() { Qt.callLater(root._scan) }
 
+    // Object characters that are not placeholders: typed (an input method can
+    // commit U+FFFC) rather than placed. Each is removed, last first.
+    function _dropStray(pos) {
+        let dropped = 0
+        for (let k = pos.length - 1; k >= 0; k--) {
+            if (te.getFormattedText(pos[k], pos[k] + 1).indexOf("<img") >= 0) continue
+            te.remove(pos[k], pos[k] + 1)
+            dropped++
+        }
+        if (dropped === 0) return false
+        root._structural = true
+        root._scan()
+        return true
+    }
+
     // ── Inserting ────────────────────────────────────────────────────────────
     function _insertHtml(html) {
         if (root.hasSelection) te.remove(te.selectionStart, te.selectionEnd)
@@ -160,10 +194,12 @@ Item {
         const before = te.length
         te.insert(at, html)
         te.cursorPosition = Math.min(te.length, at + (te.length - before))
+        root._structural = true
         root._scan()
     }
 
     function insertText(text) {
+        if (root.readOnly) return
         const t = Note.cleanText(text)
         if (t === "") return
         root._insertHtml(Note.insertHtml(t))
@@ -183,13 +219,44 @@ Item {
         root._scan()
     }
 
-    // Open file: the pad's text becomes the file's. Undoable.
+    // Open file: the note becomes the file's (text, or a saved page with its
+    // pictures). ONE Ctrl+Z puts the old note back: TextEdit would record a
+    // remove and an insert as two steps, and the first would leave (and save)
+    // an empty note. So the text is replaced whole, which starts a new undo
+    // history, and the note from before is kept here; Ctrl+Z with nothing
+    // left to undo in TextEdit brings it back.
+    property var _beforeReplace: null
     function replaceText(text) {
-        te.remove(0, te.length)
-        const t = Note.cleanText(text)
-        if (t !== "") te.insert(0, Note.textHtml(t))
+        root.replaceModel({ text: Note.cleanText(text), objects: [] })
+    }
+    function replaceModel(model) {
+        root._beforeReplace = root.model()
+        root._setModel(model)
+    }
+    function _setModel(model) {
+        const fileIds = []
+        te.text = Note.toHtml(model, function (o) {
+            const id = root._register(o)
+            if (o.type === "file") fileIds.push(id)
+            return root._tag(id)
+        })
         te.cursorPosition = 0
+        root._structural = true
         root._scan()
+        root._checkFiles(fileIds)
+    }
+    // Undo, from the key or the footer's button.
+    function _undo() {
+        if (!te.canUndo && root._beforeReplace) {
+            const m = root._beforeReplace
+            root._beforeReplace = null
+            root._setModel(m)
+            te.cursorPosition = te.length
+            return true
+        }
+        root._structural = true
+        te.undo()
+        return true
     }
 
     // ── Paths, pictures and files from outside ───────────────────────────────
@@ -199,6 +266,7 @@ Item {
     property bool _busy: false
 
     function addPaths(paths) {
+        if (root.readOnly) return
         for (let i = 0; i < paths.length; i++)
             root._queue.push({ kind: Note.isImageName(paths[i]) ? "image" : "file", path: paths[i] })
         root._next()
@@ -208,6 +276,13 @@ Item {
         if (root._busy) return
         const job = root._queue.shift()
         if (!job) return
+        if (job.kind === "stored") {
+            // A pasted picture, already stored: in line behind a drop that
+            // is still being sized, never instead of it.
+            root._busy = true
+            root._stored(job.line)
+            return
+        }
         if (job.kind === "file") {
             root.insertFile(job.path)
             root._next()
@@ -260,8 +335,8 @@ Item {
 
     // Ctrl+V. The helper answers with what the clipboard holds.
     function paste() {
-        if (pasteProc.running) return
-        pasteProc.command = ["bash", root.helper, "paste", root.imageDir, String(Note.IMAGE_CAP)]
+        if (pasteProc.running || root.readOnly) return
+        pasteProc.command = ["bash", root.helper, "paste", root.imageDir, String(Note.IMAGE_CAP), String(Note.TEXT_CAP)]
         pasteProc.running = true
     }
     Process {
@@ -274,9 +349,10 @@ Item {
                 const rest = nl < 0 ? "" : all.slice(nl + 1)
                 if (head === "text") root.insertText(rest)
                 else if (head === "files") root.addPaths(Note.parseUriList(rest))
+                else if (head.indexOf("big-text ") === 0) root.notice(Note.pasteTextCheck(Number(head.slice(9))).reason)
                 else if (head.indexOf("image ") === 0 || head.indexOf("big ") === 0 || head === "error") {
-                    root._busy = true
-                    root._stored(head)
+                    root._queue.push({ kind: "stored", line: head })
+                    root._next()
                 }
             }
         }
@@ -357,7 +433,7 @@ Item {
                 if (!o) return
                 o.missing = String(this.text).trim() !== "1"
                 root.regTick++
-                if (o.missing) { root.notice(o.name + " is no longer there"); return }
+                if (o.missing) { root.notice(o.name + " is no longer there or cannot be read"); return }
                 Quickshell.execDetached(["xdg-open", o.path])
             }
         }
@@ -402,6 +478,7 @@ Item {
             width: root.wrap ? flick.width : Math.max(flick.width, implicitWidth)
             height: Math.max(flick.height, implicitHeight)
             textFormat: TextEdit.RichText
+            readOnly: root.readOnly
             wrapMode: root.wrap ? TextEdit.Wrap : TextEdit.NoWrap
             font.family: root.mono ? Theme.fontMono : Theme.fontUi
             font.pixelSize: root.mono ? root.theme.typeMono : root.theme.typeBody
@@ -417,7 +494,11 @@ Item {
             Accessible.name: "Note"
 
             onCursorRectangleChanged: flick.ensureVisible(cursorRectangle)
-            onTextChanged: root.edited()
+            onTextChanged: {
+                if (root._loading) return
+                if (root._structural) root._rescan()
+                root.edited()
+            }
             onLengthChanged: root._rescan()
             onContentHeightChanged: root._rescan()
             onWidthChanged: root._rescan()
@@ -427,6 +508,20 @@ Item {
                 InputModality.key(event)
                 const ctrl = (event.modifiers & Qt.ControlModifier) !== 0
                 const shift = (event.modifiers & Qt.ShiftModifier) !== 0
+                if (event.matches(StandardKey.Undo)) {
+                    root._undo()
+                    event.accepted = true
+                    return
+                }
+                if (event.matches(StandardKey.Redo)) {
+                    // TextEdit does the redo; it can swap one object for another.
+                    root._structural = true
+                    return
+                }
+                if (event.text === Note.OBJ) {
+                    event.accepted = true      // not an object; see _dropStray
+                    return
+                }
                 if (event.matches(StandardKey.Paste) || (ctrl && shift && event.key === Qt.Key_V)) {
                     root.paste()
                 } else if (event.matches(StandardKey.Copy)) {
@@ -534,6 +629,7 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width - root.theme.px(18) - parent.spacing
                                 text: ov.isImage || !ov.obj ? "" : ov.obj.name
+                                textFormat: Text.PlainText
                                 elide: Text.ElideMiddle
                                 font.family: Theme.fontUi
                                 font.pixelSize: root.theme.typeBodySmall

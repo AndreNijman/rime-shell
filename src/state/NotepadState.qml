@@ -28,9 +28,27 @@ import "../services/notepad.js" as Note
 // batches keystrokes that long), not 250 ms after the typing stops: a
 // debounce that restarts on every key would never write while somebody types
 // without pausing, and a shell killed then would lose all of it. A change of
-// the pad's place or size waits 300 ms the same way. Every write is FileView's atomic write (a temporary file renamed over
-// the old one), so a kill mid-write leaves the previous note, not half of
-// one. Closing the pad and the shell going away write at once.
+// the pad's place or size waits 300 ms the same way. Every write goes to a
+// temporary file in the same directory, renamed over the old one (the
+// helper's `save-text … replace 600`), so a kill mid-write leaves the
+// previous note, not half of one, and the file is 0600. Closing the pad
+// writes at once; the window and the shell going away write synchronously
+// (FileView, blocking), because nothing runs after them.
+//
+// A write that fails keeps the note unsaved: it is tried again after 1, 2,
+// 4… seconds (at most 30) while the pad is open, and the pad says "Not
+// saved" with the reason until one succeeds. Nothing is written when nothing
+// changed, so opening the pad writes nothing.
+//
+// ── Reading it ──────────────────────────────────────────────────────────────
+//
+// The first open reads the file through the helper, which tells "not there"
+// (a new, empty note) from "could not be read". A note that could not be read
+// is never written over: the pad shows why, takes no typing, and offers to
+// try again. A file that does not parse is copied aside, byte for byte, as
+// notepad.json.unreadable-<time> (never over an earlier copy) before anything
+// is written in its place; while such a copy exists, stored pictures are not
+// garbage-collected, because the note that used them is in it.
 // ─────────────────────────────────────────────────────────────────────────────
 QtObject {
     id: root
@@ -70,12 +88,20 @@ QtObject {
     readonly property string helper: Quickshell.shellDir + "/src/scripts/notepad.sh"
 
     // ── The note ─────────────────────────────────────────────────────────────
-    property bool loaded: false
+    // "" (not read yet), "loading", "ok", "missing" (a new note), "corrupt"
+    // (did not parse; a copy was kept), "error" (could not be read).
+    property string loadState: ""
+    property string loadError: ""
+    property int unreadableCopies: 0
+    readonly property bool ready: root.loadState === "ok" || root.loadState === "missing" || root.loadState === "corrupt"
+    readonly property bool writable: root.ready
     property var note: ({ text: "", objects: [] })
     property var view: Note.defaultView()
-    // True once the note was written to a file or read from one and not
-    // edited since: Open file asks before replacing it otherwise.
+    // True once everything in the note is in a file the user saved or opened,
+    // and not edited since: Open file asks before replacing it otherwise.
     property bool savedSinceEdit: false
+    // Why the last write of the note failed; "" once one succeeds.
+    property string saveError: ""
 
     // ── Open and close ───────────────────────────────────────────────────────
     function openAt(screen) {
@@ -84,6 +110,7 @@ QtObject {
         root.built = true
         root.open = true
         root.holding = true
+        if (root.saveError !== "") root.flush()
     }
 
     function close() {
@@ -91,6 +118,7 @@ QtObject {
         root.open = false
         root.holding = false
         root.flush()
+        retryTimer.stop()
     }
 
     // The shortcut: open it where the user is; give the keys back to a pad
@@ -104,74 +132,151 @@ QtObject {
     function hold()    { if (root.open) root.holding = true }
     function letGo() { root.holding = false }
 
-    // ── Reading and writing ──────────────────────────────────────────────────
+    // ── Reading ──────────────────────────────────────────────────────────────
     function load() {
-        if (root.loaded) return
-        root.loaded = true
-        // 0700 before the first write lands in it.
-        Quickshell.execDetached(["sh", "-c", "mkdir -p \"$1\" && chmod 700 \"$1\"", "sh", root.dir])
-        stateFile.path = root.statePath
-        // blockLoading: text() waits for the read. A file that is not there
-        // yet reads as "", which is an empty note.
-        const raw = stateFile.text() || ""
-        const r = Note.parseState(raw)
-        if (r.corrupt) {
-            // Kept beside it rather than written over: one bad byte must not
-            // cost the note.
-            badCopy.path = root.statePath + ".unreadable"
-            badCopy.setText(raw)
-            console.warn("NotepadState: " + root.statePath + " did not parse; kept it as notepad.json.unreadable")
-        }
-        root.note = r.state.note
-        root.view = r.state.view
+        if (root.loadState === "loading" || root.ready) return
+        root.loadState = "loading"
+        root.loadError = ""
+        readProc.command = ["bash", root.helper, "read-state", root.dir, root.statePath]
+        readProc.running = true
     }
 
+    property Process readProc: Process {
+        stdout: StdioCollector { onStreamFinished: root._read(String(this.text)) }
+    }
+
+    function _read(out) {
+        const r = Note.parseReadState(out)
+        root.unreadableCopies = r.copies
+        if (r.kind === "error") {
+            root.loadState = "error"
+            root.loadError = r.reason
+            return
+        }
+        const p = Note.parseState(r.raw)
+        root.note = p.state.note
+        root.view = p.state.view
+        // What is on disk now, as this would write it: no write until it differs.
+        root._lastWritten = Note.serializeState(p.state)
+        if (!p.corrupt) {
+            root.loadState = r.kind
+            return
+        }
+        // Kept aside, byte for byte, before anything may be written over it.
+        keepProc.command = ["bash", root.helper, "keep-unreadable", root.statePath]
+        keepProc.running = true
+    }
+
+    property Process keepProc: Process {
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const line = String(this.text).split("\n")[0]
+                if (line.indexOf("ok ") === 0) {
+                    root.unreadableCopies += 1
+                    root._lastWritten = ""
+                    root.loadState = "corrupt"
+                    console.warn("NotepadState: " + root.statePath + " did not parse; kept it as " + line.slice(3))
+                } else {
+                    root.loadState = "error"
+                    root.loadError = "it did not parse, and a copy of it could not be kept"
+                }
+            }
+        }
+    }
+
+    // ── Writing ──────────────────────────────────────────────────────────────
     // The editor's note, written now (windows/Notepad.qml already waited up
     // to 250 ms to batch keystrokes).
     function commitNote(model) {
         root.note = model
-        root._dirty = true
         root.flush()
     }
 
     function setView(patch) {
         root.view = Object.assign({}, root.view, patch)
-        root._schedule()
-    }
-
-    property bool _dirty: false
-    function _schedule() {
-        root._dirty = true
         if (!writeTimer.running) writeTimer.start()
     }
 
+    property string _lastWritten: ""
+    property string _inflight: ""
+    property bool _again: false
+    property int _attempt: 0
+
     function flush() {
         writeTimer.stop()
-        if (!root._dirty || !root.loaded) return
-        root._dirty = false
-        stateFile.setText(Note.serializeState({ note: root.note, view: root.view }))
+        if (!root.writable) return
+        const s = Note.serializeState({ note: root.note, view: root.view })
+        if (s === root._lastWritten) return
+        if (writeProc.running) { root._again = true; return }
+        root._inflight = s
+        writeProc.command = ["bash", root.helper, "save-text", root.statePath, "replace", "600"]
+        writeProc.running = true
     }
 
     property Timer writeTimer: Timer {
         interval: 300
         onTriggered: root.flush()
     }
+    property Timer retryTimer: Timer {
+        onTriggered: root.flush()
+    }
 
+    property Process writeProc: Process {
+        stdinEnabled: true
+        onStarted: {
+            writeProc.write(root._inflight)
+            writeProc.stdinEnabled = false
+        }
+        stdout: StdioCollector { onStreamFinished: root._wrote(String(this.text)) }
+        onExited: {
+            writeProc.stdinEnabled = true
+            if (root._again) { root._again = false; root.flush() }
+        }
+    }
+
+    function _wrote(out) {
+        const r = Note.parseSaved(out)
+        if (r.ok) {
+            root._lastWritten = root._inflight
+            root._attempt = 0
+            root.saveError = ""
+            retryTimer.stop()
+            return
+        }
+        root._again = false
+        root._attempt += 1
+        root.saveError = r.reason
+        console.warn("NotepadState: the note was not written: " + r.reason)
+        if (root.open) {
+            retryTimer.interval = Note.retryDelay(root._attempt)
+            retryTimer.restart()
+        }
+    }
+
+    // Only for the last write, which has to finish before the process does.
     property FileView stateFile: FileView {
-        // Empty until the first open: no read at shell start.
         path: ""
-        blockLoading: true
+        preload: false
         atomicWrites: true
+        blockWrites: true
         watchChanges: false
         printErrors: false
-        onSaveFailed: function (error) { console.warn("NotepadState: the note was not written: " + error) }
     }
-    property FileView badCopy: FileView { path: ""; printErrors: false; watchChanges: false }
+
+    // The window going away (a reload, the shell exiting): its last edit, on
+    // disk now and synchronously, because nothing will run after this.
+    function flushNow(model) {
+        if (model) root.note = model
+        writeTimer.stop()
+        if (!root.writable) return
+        const s = Note.serializeState({ note: root.note, view: root.view })
+        if (s === root._lastWritten) return
+        stateFile.path = root.statePath
+        stateFile.setText(s)
+        root._lastWritten = s
+    }
 
     // A reload or the shell exiting: whatever is pending goes to disk now, and
     // synchronously, because nothing will run after this.
-    Component.onDestruction: {
-        stateFile.blockWrites = true
-        root.flush()
-    }
+    Component.onDestruction: root.flushNow(null)
 }

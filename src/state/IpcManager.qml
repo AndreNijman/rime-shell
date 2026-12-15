@@ -590,6 +590,15 @@ QtObject {
         function state(): string {
             return NotepadState.open ? (NotepadState.holding ? "open" : "resting") : "closed"
         }
+        // Whether the note is safely on disk: "saved", "unsaved: <why>" (a
+        // write failed and is being retried), "unreadable: <why>" (the saved
+        // note could not be read, so nothing is written), "loading", or ""
+        // before the first open.
+        function saved(): string {
+            if (NotepadState.loadState === "error") return "unreadable: " + NotepadState.loadError
+            if (NotepadState.saveError !== "") return "unsaved: " + NotepadState.saveError
+            return NotepadState.ready ? "saved" : NotepadState.loadState
+        }
     }
 
     property var wallpaper: IpcHandler {

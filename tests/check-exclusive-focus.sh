@@ -78,8 +78,14 @@ for f in sorted((root / "src").rglob("*.qml")):
     gated = set(re.findall(r"!\s*((?:\w+\.)*\w+)\.parked\b", kf.group(1)))
     for prop, ref in re.findall(r"readonly\s+property\s+bool\s+(\w+)\s*:\s*((?:\w+\.)*\w+)\.mapped\s*$", src, re.M):
         if re.search(r"\broot\." + prop + r"\b", kf.group(1)): gated.add(ref)
+    # An edge anchored by `root.grabbing` counts when the keyboard is held by
+    # exactly that (`root.grabbing ? WlrKeyboardFocus.Exclusive`): the window
+    # covers the output whenever it has the keys (the notepad, which shrinks
+    # to its pad when it lets go).
+    grab_driven = re.match(r"\s*root\.grabbing\s*\?\s*WlrKeyboardFocus\.Exclusive", kf.group(1)) is not None
     def edge(e):
-        m = re.search(r"\banchors\." + e + r":\s*(true\b|!\s*((?:\w+\.)*\w+)\.parked\b)", src)
+        m = re.search(r"\banchors\." + e + r":\s*(true\b|!\s*((?:\w+\.)*\w+)\.parked\b|root\.grabbing(?:\s*\|\|[^\n&]*)?$)", src, re.M)
+        if m and m.group(1).startswith("root.grabbing"): return grab_driven
         if m: return m.group(1) == "true" or m.group(2) in gated
         return re.search(r"\banchors\s*\{[^}]*\b" + e + r":\s*true", src) is not None
     edges = all(edge(e) for e in ("top", "bottom", "left", "right"))
@@ -182,6 +188,8 @@ mutant "a notepad that keeps the keyboard while resting" src/windows/Notepad.qml
        "WlrLayershell.keyboardFocus: root.grabbing ? WlrKeyboardFocus.Exclusive" \
        "WlrLayershell.keyboardFocus: NotepadState.open ? WlrKeyboardFocus.Exclusive" \
        GRAB:src/windows/Notepad.qml
+mutant "a notepad that shrinks to its pad while it still holds the keys" src/windows/Notepad.qml \
+       "anchors.right: root.grabbing || !life.open" "anchors.right: root.grabbing && root.dragging" FULLSCREEN:src/windows/Notepad.qml
 mutant "a notepad holding the keys with only its pad taking input" src/windows/Notepad.qml \
        "mask: Region { item: root.grabbing ? outside : (life.open ? card : null) }" \
        "mask: Region { item: card }" INPUT:src/windows/Notepad.qml
