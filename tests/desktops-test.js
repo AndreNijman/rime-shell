@@ -64,11 +64,11 @@ is("installing one already there names this system", D.variantAfter(catalogue(["
 is("KDE beside GNOME needs the two-desktop floor", D.floorText(catalogue(["gnome"]), "kde"),
    "Needs a disk of at least 20 GB");
 is("KDE beside GNOME adds what the pair costs over GNOME alone", D.sizeText(catalogue(["gnome"]), "kde"),
-   "adds about 2.4 GB on disk");
-is("COSMIC beside both", D.sizeText(catalogue(["gnome", "kde"]), "cosmic"), "adds about 2.3 GB on disk");
+   "Adds about 2.4 GB on disk");
+is("COSMIC beside both", D.sizeText(catalogue(["gnome", "kde"]), "cosmic"), "Adds about 2.3 GB on disk");
 is("an installed desktop says what it takes beside the others", D.sizeText(catalogue(["gnome", "kde"]), "gnome"),
-   "takes about 1.1 GB on disk");
-is("one desktop on a plain system", D.sizeText(catalogue([]), "gnome"), "adds about 1.1 GB on disk");
+   "Takes about 1.1 GB on disk");
+is("one desktop on a plain system", D.sizeText(catalogue([]), "gnome"), "Adds about 1.1 GB on disk");
 is("a combination with no published floor shows no floor", D.floorText(catalogue(["gaming", "gnome"]), "kde"), "");
 is("... and no size", D.sizeText(catalogue(["gaming", "gnome"]), "kde"), "");
 is("no floors at all shows nothing", D.sizeText({ features: catalogue([]).features }, "gnome"), "");

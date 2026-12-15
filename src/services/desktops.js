@@ -77,9 +77,10 @@ function floorText(cat, id) {
 
 // What a desktop costs on disk: the difference between the floor store sizes of
 // the system with it and the system without it, everything else as it is now.
-// Not installed: "adds about X GB on disk". Installed: "takes about X GB on
+// Not installed: "Adds about X GB on disk". Installed: "Takes about X GB on
 // disk" (removing it does not return the space at once: the old system stays
-// until Rime prunes it). Empty when either floor is missing.
+// until Rime prunes it). Empty when either floor is missing. A sentence of its
+// own: the page joins the row's sentences with ". ".
 function sizeText(cat, id) {
     var installed = inSystem(cat).indexOf(id) >= 0
     var withIt = floorOf(cat, variantAfter(cat, "install", id))
@@ -89,7 +90,7 @@ function sizeText(cat, id) {
     var bytes = withIt.store_bytes - without.store_bytes
     if (bytes <= 0)
         return ""
-    return (installed ? "takes about " : "adds about ") + (bytes / 1e9).toFixed(1) + " GB on disk"
+    return (installed ? "Takes about " : "Adds about ") + (bytes / 1e9).toFixed(1) + " GB on disk"
 }
 
 if (typeof module !== "undefined" && module.exports)

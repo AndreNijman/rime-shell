@@ -111,13 +111,13 @@ ShellRoot {
         root.check("three desktops are listed, and not Gaming", gnome && kde && cosmic && root.row("Gaming") === null)
         root.eq("GNOME is installed", gnome ? gnome.status : "", "Installed")
         root.eq("GNOME offers Remove", root.buttonIn(gnome) ? root.buttonIn(gnome).label : "", "Remove")
-        root.check("GNOME says what it takes beside the others",
-                   gnome && gnome.description.indexOf("takes about 1.1 GB on disk") >= 0, gnome ? gnome.description : "")
+        root.eq("GNOME's description is in sentences", gnome ? gnome.description : "",
+                "The GNOME desktop. Takes about 1.1 GB on disk")
 
         // The refusal that was here: "GNOME is installed: remove it first".
         root.eq("KDE Plasma is not refused beside GNOME", kde ? kde.disabledReason : "(no row)", "")
         root.check("KDE Plasma's figures are those of the system with both",
-                   kde && kde.description.indexOf("adds about 2.4 GB on disk") >= 0
+                   kde && kde.description.indexOf("Adds about 2.4 GB on disk") >= 0
                        && kde.description.indexOf("Needs a disk of at least 20 GB") >= 0, kde ? kde.description : "")
         root.check("COSMIC beside GNOME has no published floor, so no figure",
                    cosmic && cosmic.description.indexOf("GB") < 0 && cosmic.disabledReason === "",

@@ -1,9 +1,9 @@
 {
   "features": {
-    "cosmic": { "group": "desktop", "title": "COSMIC", "summary": "the COSMIC desktop", "switch": "/var/lib/rime/switch/rime-feature@cosmic.target.on", "in_system": false },
+    "cosmic": { "group": "desktop", "title": "COSMIC", "summary": "The COSMIC desktop", "switch": "/var/lib/rime/switch/rime-feature@cosmic.target.on", "in_system": false },
     "gaming": { "group": "system", "title": "Gaming", "summary": "Steam and Gaming Mode", "switch": "/var/lib/rime/switch/rime-feature@gaming.target.on", "in_system": false },
-    "gnome": { "group": "desktop", "title": "GNOME", "summary": "the GNOME desktop", "switch": "/var/lib/rime/switch/rime-feature@gnome.target.on", "in_system": true },
-    "kde": { "group": "desktop", "title": "KDE Plasma", "summary": "the KDE Plasma desktop", "switch": "/var/lib/rime/switch/rime-feature@kde.target.on", "in_system": false }
+    "gnome": { "group": "desktop", "title": "GNOME", "summary": "The GNOME desktop", "switch": "/var/lib/rime/switch/rime-feature@gnome.target.on", "in_system": true },
+    "kde": { "group": "desktop", "title": "KDE Plasma", "summary": "The KDE Plasma desktop", "switch": "/var/lib/rime/switch/rime-feature@kde.target.on", "in_system": false }
   },
   "floors": {
     "plain": { "disk_gb": 16, "store_bytes": 10000000000 },
