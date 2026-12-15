@@ -124,10 +124,13 @@ CfgScroll {
             color: Theme.subtext
         }
 
+        // Why only the first desktop added, or the last removed, goes live: every desktop enables accounts-daemon,
+        // whose unit names the whole system's packages, so between two systems with a desktop it restarts, and a
+        // restart of it waits for the next boot (rime-os docs/nixos/desktops.md §3.5).
         Text {
             width: parent.width
             visible: root.desktops.length > 0
-            text: "Rime's own sessions stay, and you can install any of these beside each other. Adding or removing a desktop usually takes effect at the next restart. Only the first one you add can appear at the login screen as soon as you log out, and while someone is logged in to GNOME, KDE Plasma or COSMIC every change waits for the restart. Each row says what happened."
+            text: "Rime's own sessions stay, and you can install any of these beside each other. Adding or removing a desktop usually takes effect at the next restart. Only adding the first one, or removing the last, can reach the login screen as soon as you log out, and while someone is logged in to GNOME, KDE Plasma or COSMIC every change waits for the restart. Each row says what happened."
             wrapMode: Text.WordWrap
             font.pixelSize: theme.typeCaption
             color: Theme.subtext
