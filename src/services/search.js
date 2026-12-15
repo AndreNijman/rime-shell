@@ -1036,6 +1036,12 @@ var ACTION_IDS = (function () {
 // argv" check has to know that rather than treating it as an omission.
 var COMPOSITOR_ACTIONS = ["window.close"];
 
+// The actions that can end this shell (SIGTERM runs no QML) or a machine that
+// may not wake: SearchService writes the notepad's last edit before them, as
+// the power menu does (NotepadState.beforePower).
+var WRITES_NOTE_FIRST = ["session.suspend", "session.logout", "system.reboot", "system.shutdown"];
+function writesNoteFirst(id) { return WRITES_NOTE_FIRST.indexOf(id) >= 0; }
+
 // actionArgv(id, arg, ctx) → array, or null when it cannot be built.
 //
 // Returns null rather than a partial command for every reason it might fail: an
@@ -1823,6 +1829,8 @@ if (typeof module !== "undefined" && module.exports)
         rowsFrom: rowsFrom,
         merge: merge,
         actionArgv: actionArgv,
+        writesNoteFirst: writesNoteFirst,
+        WRITES_NOTE_FIRST: WRITES_NOTE_FIRST,
         actionPreview: actionPreview,
         resolveArgv: resolveArgv,
         commitDecision: commitDecision,

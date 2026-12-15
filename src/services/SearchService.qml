@@ -399,7 +399,14 @@ QtObject {
             return false
         root._actionProc.command = argv
         root._actionProc.running = false
-        root._actionProc.running = true
+        // Suspend, Log out, Restart and Shut down: the notepad's last edit
+        // goes to disk first, as from the power menu (at most 200 ms; the
+        // action runs whatever the notepad does).
+        let ran = false
+        const run = function () { if (ran) return; ran = true; root._actionProc.running = true }
+        if (!Search.writesNoteFirst(row.action)) { run(); return true }
+        try { NotepadState.beforePower(run) }
+        catch (e) { console.warn("SearchService: the notepad was not written first: " + e); run() }
         return true
     }
 

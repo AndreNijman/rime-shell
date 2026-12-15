@@ -60,6 +60,11 @@ QtObject {
         "wallpaper-toggle":   { mods: "SUPER + SHIFT", key: "W",      label: "Wallpaper",            group: "Popups"         },
         "clipboard-toggle":   { mods: "SUPER",        key: "V",      label: "Clipboard",            group: "Popups"         },
         "context-menu":       { mods: "SUPER + SHIFT", key: "M",      label: "Desktop Menu",         group: "Popups"         },
+        // The notepad (windows/Notepad.qml). N for note, beside SUPER+N's
+        // notifications. Untyped, so it is the shell's own IPC on all three
+        // sessions like the entries around it; free in the shell's table, in
+        // rime-os's own Hyprland binds and in niri's default config.
+        "notepad-toggle":     { mods: "SUPER + SHIFT", key: "N",      label: "Notepad",              group: "Popups"         },
         "wifi-toggle":        { mods: "SUPER + ALT",   key: "W",      label: "Network: Wi-Fi",       group: "Network Tabs"   },
         "bluetooth-toggle":   { mods: "SUPER + ALT",   key: "B",      label: "Network: Bluetooth",   group: "Network Tabs"   },
         "vpn-toggle":         { mods: "SUPER + ALT",   key: "G",      label: "Network: VPN",         group: "Network Tabs"   },

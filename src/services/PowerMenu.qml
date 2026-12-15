@@ -204,8 +204,15 @@ Column {
         switch (action) {
             case "suspend": runner.pendingCmd = ["bash", Quickshell.shellDir + "/src/scripts/PowerControl.sh", "suspend"]; break
         }
-        runner.running = true
         Popups.archMenuOpen = false
+        // A machine that never wakes (a flat battery) keeps the notepad's last
+        // edit: written first, for at most 200 ms, and suspend runs whatever
+        // the notepad does.
+        let ran = false
+        const run = function () { if (ran) return; ran = true; runner.running = true }
+        if (action !== "suspend") { run(); return }
+        try { NotepadState.beforePower(run) }
+        catch (e) { console.warn("PowerMenu: the notepad was not written first: " + e); run() }
     }
 
     function activate(entry) {
