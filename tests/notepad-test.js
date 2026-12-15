@@ -15,7 +15,17 @@
 //      image directory, a relative file path);
 //    * garbage collection only ever picks stored pictures nothing refers to,
 //      and never a name that is not a stored picture;
-//    * the pad is put back on screen whatever the saved place and the screen.
+//    * the pad is put back on screen whatever the saved place and the screen;
+//    * a saved page (.html) round-trips text and pictures exactly, escapes
+//      everything a note can hold, and parses back only what it wrote: a
+//      page with a script, an outside picture or anything else in it is not
+//      one (it then opens as text);
+//    * garbage collection does nothing unless the note was read cleanly and
+//      no unreadable copy of an older one is kept;
+//    * a write that failed is retried, a load error is told from a new note,
+//      a save that left pictures out does not count as saved.
+//  tests/notepad-helper-test.js drives the helper script that writes and
+//  reads the pages.
 // ─────────────────────────────────────────────────────────────────────────────
 "use strict";
 
@@ -132,7 +142,14 @@ check("a stored name that is not a content hash is not", N.parseStored("image ..
 
 // ── Open and save decisions ─────────────────────────────────────────────────
 const probe = (s) => N.parseProbe(s);
-check("probe: a text file", probe("file 120 0"), { exists: true, dir: false, size: 120, binary: false });
+check("probe: a text file", probe("file 120 0"), { exists: true, dir: false, special: false, unreadable: false, size: 120, binary: false });
+check("open refuses a FIFO or device, saying it is not a regular file",
+      N.openDecision("/d/fifo", probe("special")).reason, "fifo is not a regular file, so it cannot be opened.");
+check("open refuses an unreadable file, saying so (not 'there is no file')",
+      N.openDecision("/d/secret.txt", probe("unreadable")).reason, "secret.txt cannot be read (no permission).");
+check("open of a .html file asks the helper first", N.openDecision("/d/n.html", probe("file 50000000 0")).action, "page");
+check("…and as text it is held to the text cap", N.openDecision("/d/n.html", probe("file 50000000 0"), true).action, "refuse");
+check("save refuses a FIFO", N.saveDecision("/d/fifo", probe("special")).action, "refuse");
 check("probe: missing", probe("missing").exists, false);
 check("open a text file", N.openDecision("/d/a.txt", probe("file 1048576 0")).action, "text");
 check("open refuses text over 1 MB", N.openDecision("/d/a.log", probe("file 1048577 0")).action, "refuse");
@@ -199,6 +216,95 @@ check("resize stops at the minimum", N.resizeRect({ x: 100, y: 100, w: 500, h: 4
 check("resize stops at the screen", N.resizeRect({ x: 100, y: 100, w: 500, h: 400 }, { r: 1, b: 1 }, 5000, 5000, area, min), { x: 100, y: 100, w: 1820, h: 980 });
 check("a picture narrower than the pad keeps its size", N.displaySize(300, 200, 500), { w: 300, h: 200 });
 check("a wide picture is scaled to the pad", N.displaySize(1600, 900, 400), { w: 400, h: 225 });
+
+// ── Saving with pictures: a page ────────────────────────────────────────────
+const P = SHA + ".png", Q = SHA2 + ".jpg";
+const rt = (m) => N.parsePageSkeleton(N.pageSkeleton(m));
+check("a page round-trips text and pictures",
+      rt({ text: "Shopping\n" + O + "\nmilk " + O, objects: [img(P, 800, 600), img(Q, 3, 4)] }),
+      { text: "Shopping\n" + O + "\nmilk " + O, objects: [img(P, 800, 600), img(Q, 3, 4)] });
+check("a picture first and last, and two in a row",
+      rt({ text: O + "a" + O + O, objects: [img(P, 1, 1), img(Q, 2, 2), img(P, 1, 1)] }),
+      { text: O + "a" + O + O, objects: [img(P, 1, 1), img(Q, 2, 2), img(P, 1, 1)] });
+const nasty = "<script>alert('x')</script> & \"q\" &amp; &lt; </div>\n  two  spaces\ttab\n\n<@img " + P + ">\n@@IMG";
+check("text with < & > \" ' and the page's own markers round-trips as text", rt({ text: nasty, objects: [] }), { text: nasty, objects: [] });
+truthy("…written escaped: no tag, no marker line from the text",
+       !/<script|<\/div>\n  two|\n<@img /.test(N.pageSkeleton({ text: nasty, objects: [] }).split('<div class="note">')[1]));
+check("every one of < & > \" ' is escaped", N.escapePageText("<&>\"'"), "&lt;&amp;&gt;&quot;&#39;");
+check("whitespace is kept exactly", rt({ text: "  a\t\tb  \n\n\n c ", objects: [] }).text, "  a\t\tb  \n\n\n c ");
+check("a file chip is written as its path (and reads back as text)",
+      rt({ text: "see " + O + " ok", objects: [chip("/home/u/a <b>.pdf")] }), { text: "see /home/u/a <b>.pdf ok", objects: [] });
+check("an object character with no object is left out",
+      rt({ text: "a" + O + "b" + O, objects: [img(P, 5, 5)] }), { text: "a" + O + "b", objects: [img(P, 5, 5)] });
+const sk = N.pageSkeleton({ text: "x", objects: [] });
+check("a U+FFFC in a page's text is dropped, not taken for a picture",
+      N.parsePageSkeleton(sk.replace(">x</div>", ">x" + O + "y</div>")), { text: "xy", objects: [] });
+truthy("the page names its generator", sk.indexOf('<meta name="generator" content="rime-notepad 1">') > 0);
+truthy("the page is styled with pre-wrap and nothing outside it",
+       /white-space: pre-wrap/.test(sk) && !/https?:|url\(|<script|<link|@import/i.test(sk));
+check("the title is the first line with text", N.pageTitle({ text: "\n " + O + "\n  Groceries \nx", objects: [] }), "Groceries");
+check("a page with another generator is not ours", N.parsePageSkeleton(sk.replace("rime-notepad 1", "rime-notepad 2")), null);
+check("a page with no generator is not ours", N.parsePageSkeleton(sk.replace('<meta name="generator" content="rime-notepad 1">\n', "")), null);
+check("a script in the note is not ours", N.parsePageSkeleton(sk.replace(">x</div>", "><script>alert(1)</script></div>")), null);
+check("an outside picture is not ours",
+      N.parsePageSkeleton(sk.replace(">x</div>", '><img src="https://example.invalid/a.png"></div>')), null);
+check("a picture tag with extra attributes is not ours",
+      N.parsePageSkeleton(N.pageSkeleton({ text: O, objects: [img(P, 1, 1)] }).replace('alt="Picture"', 'alt="Picture" onerror="x()"')), null);
+check("a marker in the head is not ours", N.parsePageSkeleton(sk.replace("<style>", "<@img " + P + ">\n<style>")), null);
+check("an entity escapePageText does not write is not ours", N.parsePageSkeleton(sk.replace(">x</div>", ">&nbsp;</div>")), null);
+check("two notes in one page are not ours", N.parsePageSkeleton(sk.replace("</div>\n</body>", '</div><div class="note">y</div>\n</body>')), null);
+check("a page cut short is not ours", N.parsePageSkeleton(sk.slice(0, -10)), null);
+check("a zero-sized picture is not ours",
+      N.parsePageSkeleton(N.pageSkeleton({ text: O, objects: [img(P, 1, 1)] }).replace('width="1"', 'width="0"')), null);
+check("import ok: the model", N.parseImport("ok\n" + N.pageSkeleton({ text: "a" + O, objects: [img(P, 2, 3)] }), "/d/n.html"),
+      { kind: "page", model: { text: "a" + O, objects: [img(P, 2, 3)] } });
+check("import ok but not a page this wrote: text", N.parseImport("ok\n<html>hi</html>\n", "/d/n.html").kind, "text");
+check("import foreign: text", N.parseImport("foreign\n", "/d/n.html").kind, "text");
+check("import of a picture over the cap: refused, with its size",
+      N.parseImport("big 22020096\n", "/d/n.html").reason, "A picture in n.html is 21 MB. The limit is 20 MB a picture.");
+check("import over the total cap: refused", N.parseImport("total 104857601\n", "/d/n.html").kind, "refuse");
+check("import of a damaged picture: refused, saying so", N.parseImport("bad\n", "/d/n.html").reason,
+      "A picture in n.html is damaged, so the page was not opened.");
+check("the caps: 20 MB a picture, 100 MB of pictures, 4 MB of text",
+      [N.IMAGE_CAP, N.IMPORT_CAP, N.PAGE_TEXT_CAP], [20971520, 104857600, 4194304]);
+
+check("Save offers .html for a note with pictures", N.saveExt({ text: O, objects: [img(P, 1, 1)] }), "html");
+check("…and .txt for one without", N.saveExt({ text: "a" + O, objects: [chip("/a")] }), "txt");
+check("default name", N.defaultFileName(new Date(2026, 11, 5), "html"), "note-2026-12-05.html");
+check("the offered name follows the note: .txt becomes .html with pictures",
+      N.offerName("/d/note.txt", { text: O, objects: [img(P, 1, 1)] }), "/d/note.html");
+check("…and .html becomes .txt without", N.offerName("/d/note.html", { text: "a", objects: [] }), "/d/note.txt");
+check("…and another extension the user chose stays", N.offerName("/d/note.md", { text: O, objects: [img(P, 1, 1)] }), "/d/note.md");
+check("a .txt name for a note with pictures writes text and says pictures are left out",
+      N.saveFormat("/d/x.txt", { text: O, objects: [img(P, 1, 1)] }), { format: "text", dropsPictures: true });
+check("a .htm name writes a page", N.saveFormat("/d/x.HTM", { text: O, objects: [img(P, 1, 1)] }).format, "page");
+check("text saved without its pictures is not everything (Open will ask)",
+      N.savedEverything({ text: O, objects: [img(P, 1, 1)] }, "text"), false);
+check("text with nothing else in it is everything", N.savedEverything({ text: "a", objects: [] }, "text"), true);
+check("a page with its pictures is everything", N.savedEverything({ text: O, objects: [img(P, 1, 1)] }, "page"), true);
+check("a page with a file chip is not (the chip comes back as text)",
+      N.savedEverything({ text: O, objects: [chip("/a")] }, "page"), false);
+check("save answers", [N.parseSaved("ok 12\n"), N.parseSaved("exists\n").exists, N.parseSaved("error Permission denied\n").reason],
+      [{ ok: true, exists: false, bytes: 12, reason: "" }, true, "Permission denied"]);
+
+// ── The saved note: reading, writing, collecting ────────────────────────────
+check("read-state: a new note", N.parseReadState("missing 0\n"), { kind: "missing", copies: 0, raw: "", reason: "" });
+check("read-state: the file", N.parseReadState("ok 2\n{\"a\":1}\n"), { kind: "ok", copies: 2, raw: "{\"a\":1}\n", reason: "" });
+check("read-state: an error is not an empty note",
+      N.parseReadState("error Permission denied\n"), { kind: "error", copies: 0, raw: "", reason: "Permission denied" });
+check("read-state: garbage is an error, never a note", N.parseReadState("").kind, "error");
+check("garbage collection only after a clean read with no kept copy",
+      [N.gcAllowed("ok", 0), N.gcAllowed("ok", 1), N.gcAllowed("corrupt", 0), N.gcAllowed("missing", 0), N.gcAllowed("error", 0)],
+      [true, false, false, false, false]);
+check("listing with times", N.parseListing("1700000000.25 " + P + "\n1700000100 notes.txt\n"),
+      [{ name: P, mtime: 1700000000 }, { name: "notes.txt", mtime: 1700000100 }]);
+check("a picture stored since the listing began is not collected",
+      N.gcVictims([{ name: P, mtime: 100 }, { name: Q, mtime: 200 }], [], 150), [P]);
+check("retry after 1, 2, 4… seconds, at most 30", [1, 2, 3, 6, 9].map(N.retryDelay), [1000, 2000, 4000, 30000, 30000]);
+check("object ids are read again after a replace even when the count is the same",
+      [N.needIds(2, 2, true), N.needIds(2, 3, false), N.needIds(2, 2, false)], [true, true, false]);
+check("pasted text over 1 MB is refused, saying how big", N.pasteTextCheck(2097152),
+      { ok: false, reason: "That text is 2 MB. The notepad pastes up to 1 MB at a time." });
 
 console.log(`\nnotepad-test: passed=${passed} failed=${failed}`);
 process.exit(failed === 0 ? 0 : 1);

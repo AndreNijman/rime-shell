@@ -37,6 +37,10 @@ var OBJ = "\uFFFC";
 // 20 MB). A text file larger than this is not opened as text (1 MB).
 var IMAGE_CAP = 20 * 1024 * 1024;
 var TEXT_CAP = 1024 * 1024;
+// Open of a saved notepad page: every picture in it together, and the page
+// without its pictures (the text, escaped, and the markup around it).
+var IMPORT_CAP = 100 * 1024 * 1024;
+var PAGE_TEXT_CAP = 4 * 1024 * 1024;
 
 var IMAGE_EXTS = ["png", "jpg", "jpeg", "gif", "webp", "bmp"];
 
@@ -47,10 +51,10 @@ var STORED_RE = /^[0-9a-f]{64}\.(png|jpg|jpeg|gif|webp|bmp)$/;
 
 function pad2(n) { return (n < 10 ? "0" : "") + n; }
 
-// note-YYYY-MM-DD.txt, in local time.
-function defaultFileName(date) {
+// note-YYYY-MM-DD.txt (or .html), in local time.
+function defaultFileName(date, ext) {
     var d = date || new Date();
-    return "note-" + d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) + ".txt";
+    return "note-" + d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()) + "." + (ext || "txt");
 }
 
 // The Documents folder from ~/.config/user-dirs.dirs, else ~/Documents.
@@ -110,24 +114,40 @@ function isImageName(name) {
     return IMAGE_EXTS.indexOf(extOf(name)) >= 0;
 }
 
+function isPageName(name) {
+    var e = extOf(name);
+    return e === "html" || e === "htm";
+}
+
 // ── Decisions ───────────────────────────────────────────────────────────────
 
-// The helper's `probe` answer: "missing", "dir", "file <bytes> <binary 0|1>".
+// The helper's `probe` answer: "missing", "dir", "special" (a FIFO, a
+// device, a socket), "unreadable", "file <bytes> <binary 0|1>".
 function parseProbe(line) {
     var p = String(line || "").trim().split(/\s+/);
-    if (p[0] === "dir") return { exists: true, dir: true, size: 0, binary: false };
-    if (p[0] === "file" && p.length >= 3 && /^\d+$/.test(p[1]))
-        return { exists: true, dir: false, size: Number(p[1]), binary: p[2] === "1" };
-    return { exists: false, dir: false, size: 0, binary: false };
+    var r = { exists: false, dir: false, special: false, unreadable: false, size: 0, binary: false };
+    if (p[0] === "dir") { r.exists = true; r.dir = true; }
+    else if (p[0] === "special") { r.exists = true; r.special = true; }
+    else if (p[0] === "unreadable") { r.exists = true; r.unreadable = true; }
+    else if (p[0] === "file" && p.length >= 3 && /^\d+$/.test(p[1])) {
+        r.exists = true; r.size = Number(p[1]); r.binary = p[2] === "1";
+    }
+    return r;
 }
 
 // Open file: what to do with `path`, given its probe.
 //   { action: "text" }   load it into the pad
 //   { action: "image" }  put the picture in at the cursor
+//   { action: "page" }   a .html file: a saved notepad page is read back with
+//                        its pictures; any other one is text (the helper says
+//                        which, and then openDecision(…, probe, true) decides)
 //   { action: "refuse", reason }
-function openDecision(path, probe) {
+function openDecision(path, probe, asText) {
     if (!probe.exists) return { action: "refuse", reason: "There is no file at " + baseName(path) + "." };
     if (probe.dir) return { action: "refuse", reason: baseName(path) + " is a folder." };
+    if (probe.special) return { action: "refuse", reason: baseName(path) + " is not a regular file, so it cannot be opened." };
+    if (probe.unreadable) return { action: "refuse", reason: baseName(path) + " cannot be read (no permission)." };
+    if (isPageName(path) && !probe.binary && !asText) return { action: "page" };
     if (isImageName(path)) {
         if (probe.size > IMAGE_CAP)
             return { action: "refuse", reason: "That picture is " + sizeText(probe.size) + ". The limit is 20 MB." };
@@ -149,13 +169,70 @@ function openNeedsConfirm(noteEmpty, savedSinceEdit) {
 function saveDecision(path, probe) {
     if (path === "") return { action: "refuse", reason: "Type a file name." };
     if (probe.dir) return { action: "refuse", reason: baseName(path) + " is a folder." };
+    if (probe.special) return { action: "refuse", reason: baseName(path) + " is not a regular file." };
     if (probe.exists) return { action: "confirm", reason: baseName(path) + " already exists. Replace it?" };
     return { action: "write" };
+}
+
+function hasPictures(model) {
+    return (model.objects || []).some(function (o) { return o && o.type === "image"; });
+}
+
+// What Save writes for `path`: a page (.html, .htm) keeps the pictures; any
+// other name is plain text, and a note with pictures loses them there, which
+// the status line then says.
+function saveFormat(path, model) {
+    if (isPageName(path)) return { format: "page", dropsPictures: false };
+    return { format: "text", dropsPictures: hasPictures(model) };
+}
+
+// The name Save offers: a page when there are pictures to keep.
+function saveExt(model) {
+    return hasPictures(model) ? "html" : "txt";
+}
+
+// The name Save offers, from the last one used (or the default): its
+// extension follows the note, .html when there are pictures to keep and .txt
+// when there are none. Any other extension the user chose stays.
+function offerName(path, model) {
+    var p = String(path || "");
+    var e = extOf(p);
+    var b = baseName(p);
+    var stem = e === "" ? p : p.slice(0, p.length - e.length - 1);
+    if (b === "") return p;
+    if (hasPictures(model)) return e === "txt" || e === "" ? stem + ".html" : p;
+    return isPageName(p) || e === "" ? stem + ".txt" : p;
+}
+
+// Whether a file now holds everything in the note, so Open may replace the
+// note without asking. A file chip is written as its path, which reads back
+// as text, not as a chip; a picture in a text file is not written at all.
+function savedEverything(model, format) {
+    var objs = model.objects || [];
+    if (format === "page") return !objs.some(function (o) { return o && o.type === "file"; });
+    return objs.length === 0;
+}
+
+// The helper's `save` answer: "ok <bytes>", "exists", "error <reason>".
+function parseSaved(text) {
+    var line = String(text || "").split("\n")[0];
+    var m = /^ok (\d+)$/.exec(line);
+    if (m) return { ok: true, exists: false, bytes: Number(m[1]), reason: "" };
+    if (line === "exists") return { ok: false, exists: true, bytes: 0, reason: "" };
+    var e = /^error ?(.*)$/.exec(line);
+    return { ok: false, exists: false, bytes: 0, reason: e && e[1] !== "" ? e[1] : "The file could not be written." };
 }
 
 // A picture from any source: under the cap, or refused with its size.
 function imageCheck(bytes) {
     if (bytes > IMAGE_CAP) return { ok: false, reason: "That picture is " + sizeText(bytes) + ". The limit is 20 MB." };
+    return { ok: true, reason: "" };
+}
+
+// Pasted text, by the helper's measure: more than TEXT_CAP is refused rather
+// than laid out at once.
+function pasteTextCheck(bytes) {
+    if (bytes > TEXT_CAP) return { ok: false, reason: "That text is " + sizeText(bytes) + ". The notepad pastes up to 1 MB at a time." };
     return { ok: true, reason: "" };
 }
 
@@ -268,18 +345,16 @@ function objectIds(html) {
 // character with no matching id (Qt and this file disagreeing about the
 // count) is dropped rather than paired with the wrong object.
 function fromEditor(plain, ids, registry) {
-    var s = String(plain || "").replace(/[\u2028\u2029]/g, "\n").replace(/\u00A0/g, " ");
-    var text = "";
+    // Split on the object character rather than walk the text a character at
+    // a time: a 200 KB note took 42 ms the old way, in the UI thread.
+    var parts = String(plain || "").replace(/[\u2028\u2029]/g, "\n").replace(/\u00A0/g, " ").split(OBJ);
+    var text = parts[0];
     var objects = [];
-    var k = 0;
-    for (var i = 0; i < s.length; i++) {
-        var c = s.charAt(i);
-        if (c !== OBJ) { text += c; continue; }
-        var id = ids[k++];
+    for (var k = 1; k < parts.length; k++) {
+        var id = ids[k - 1];
         var o = id === undefined ? null : registry[id];
-        if (!o) continue;
-        objects.push(cleanObject(o));
-        text += OBJ;
+        if (o) { objects.push(cleanObject(o)); text += OBJ; }
+        text += parts[k];
     }
     return { text: text, objects: objects };
 }
@@ -318,6 +393,172 @@ function exportText(model) {
         var o = objs[k++];
         return o && o.type === "file" ? o.path : "";
     });
+}
+
+// ── A saved page (.html) ────────────────────────────────────────────────────
+//
+// Save of a note with pictures writes ONE self-contained HTML file, so it
+// opens in any browser and can be sent on its own. The markup is fixed and
+// written here; nothing in it runs and nothing in it points outside the file:
+//
+//     <!DOCTYPE html>
+//     <html>
+//     <head>
+//     <meta charset="utf-8">
+//     <meta name="generator" content="rime-notepad 1">
+//     …a viewport, a <title>, one <style>…
+//     </head>
+//     <body>
+//     <div class="note">Shopping list<img alt="Picture" width="800" height="600"
+//     src="data:image/png;base64,iVBORw0…"
+//     >milk</div>
+//     </body>
+//     </html>
+//
+// The text is HTML-escaped (& < > " ') inside a `white-space: pre-wrap` block,
+// so line breaks and runs of spaces show as typed. A picture is its stored
+// bytes as a data: URI, unchanged. The line breaks around `src=` are inside
+// the tag, where they are only whitespace between attributes, so they show
+// nowhere; they put each picture's data on a line of its own, which is what
+// lets the helper (src/scripts/notepad.sh) write and read the data without
+// this file ever holding it. A file chip is written as its path.
+//
+// What this file builds and parses is the PAGE SKELETON: the same text with
+// each data line replaced by `<@img <stored name>>`. `save-html` expands the
+// marker into the data; `import-html` turns each data line back into a stored
+// picture and the marker. Escaped text cannot produce a line starting with
+// `<`, and `import-html` refuses a file that has a marker line already.
+//
+// Open reads back only this format: the first five lines exactly as above
+// (generator "rime-notepad 1"), the head ending in the fixed line before the
+// note, the note holding nothing but escaped text and the picture tag, and
+// the fixed ending. Anything else is not a notepad page and opens as text,
+// shown as the characters it is.
+
+var PAGE_GENERATOR = "rime-notepad 1";
+var PAGE_HEAD = '<!DOCTYPE html>\n<html>\n<head>\n<meta charset="utf-8">\n<meta name="generator" content="' + PAGE_GENERATOR + '">\n';
+var PAGE_STYLE = [
+    "<style>",
+    "body { margin: 2rem auto; max-width: 46rem; padding: 0 1rem; background: #ffffff; color: #1b1b1b;",
+    "       font: 16px/1.5 system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif; }",
+    ".note { white-space: pre-wrap; overflow-wrap: anywhere; }",
+    ".note img { max-width: 100%; height: auto; vertical-align: bottom; }",
+    "@media print { body { margin: 0; max-width: none; } .note img { break-inside: avoid; } }",
+    "</style>"
+].join("\n") + "\n";
+var PAGE_OPEN = "</head>\n<body>\n<div class=\"note\">";
+var PAGE_CLOSE = "</div>\n</body>\n</html>\n";
+var PAGE_IMG_RE = /<img alt="Picture" width="(\d{1,6})" height="(\d{1,6})"\n<@img ([0-9a-f]{64}\.(?:png|jpg|jpeg|gif|webp|bmp))>\n>/g;
+
+function escapePageText(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+var PAGE_ENTITIES = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": "\"", "&#39;": "'" };
+
+// Text between two pictures of a page, unescaped; null when it holds anything
+// escapePageText cannot have written.
+function unescapePageText(s) {
+    if (/[<>]/.test(s)) return null;
+    var bad = false;
+    var out = s.replace(/&[^;&]*;?/g, function (e) {
+        var v = PAGE_ENTITIES[e];
+        if (v === undefined) { bad = true; return ""; }
+        return v;
+    });
+    return bad ? null : out;
+}
+
+// The page's title: the note's first line with text in it, shortened.
+function pageTitle(model) {
+    var lines = String(model.text || "").replace(/\uFFFC/g, "").split("\n");
+    for (var i = 0; i < lines.length; i++) {
+        var l = lines[i].trim();
+        if (l !== "") return l.length > 60 ? l.slice(0, 59) + "\u2026" : l;
+    }
+    return "Note";
+}
+
+// The page skeleton for a model. An object character with no object (Qt and
+// the model disagreeing) is left out, as fromEditor does.
+function pageSkeleton(model) {
+    var t = String(model.text || "");
+    var objs = model.objects || [];
+    var k = 0;
+    var body = "";
+    var run = "";
+    for (var i = 0; i < t.length; i++) {
+        var c = t.charAt(i);
+        if (c !== OBJ) { run += c; continue; }
+        var o = objs[k++];
+        if (!o) continue;
+        if (o.type === "file") { run += o.path; continue; }
+        body += escapePageText(run);
+        run = "";
+        body += '<img alt="Picture" width="' + Math.max(1, Math.round(o.w || 1)) + '" height="'
+              + Math.max(1, Math.round(o.h || 1)) + '"\n<@img ' + o.file + ">\n>";
+    }
+    body += escapePageText(run);
+    return PAGE_HEAD
+        + '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+        + "<title>" + escapePageText(pageTitle(model)) + "</title>\n"
+        + PAGE_STYLE + PAGE_OPEN + body + PAGE_CLOSE;
+}
+
+// The model in a page skeleton, or null when it is not one this file wrote.
+// A stray object character in the text is dropped: it would read as a
+// picture that is not there.
+function parsePageSkeleton(skel) {
+    var s = String(skel || "");
+    if (s.indexOf(PAGE_HEAD) !== 0) return null;
+    var open = s.indexOf(PAGE_OPEN);
+    if (open < 0 || s.indexOf(PAGE_OPEN, open + 1) >= 0) return null;
+    var head = s.slice(PAGE_HEAD.length, open);
+    if (/(^|\n)<@img /.test(head)) return null;
+    if (s.slice(-PAGE_CLOSE.length) !== PAGE_CLOSE) return null;
+    var body = s.slice(open + PAGE_OPEN.length, s.length - PAGE_CLOSE.length);
+    var text = "";
+    var objects = [];
+    var last = 0;
+    var m;
+    PAGE_IMG_RE.lastIndex = 0;
+    while ((m = PAGE_IMG_RE.exec(body)) !== null) {
+        var run = unescapePageText(body.slice(last, m.index));
+        if (run === null) return null;
+        text += cleanText(run) + OBJ;
+        var w = Number(m[1]), h = Number(m[2]);
+        if (w < 1 || h < 1) return null;
+        objects.push({ type: "image", file: m[3], w: w, h: h });
+        last = PAGE_IMG_RE.lastIndex;
+    }
+    var tail = unescapePageText(body.slice(last));
+    if (tail === null) return null;
+    text += cleanText(tail);
+    return { text: text, objects: objects };
+}
+
+// The helper's `import-html` answer, turned into what Open does:
+//   { kind: "page", model }      read back, pictures stored
+//   { kind: "text" }             not a notepad page: open it as text
+//   { kind: "refuse", reason }
+function parseImport(out, name) {
+    var s = String(out || "");
+    var nl = s.indexOf("\n");
+    var first = nl < 0 ? s : s.slice(0, nl);
+    var p = first.split(" ");
+    var n = baseName(name || "");
+    if (p[0] === "ok") {
+        var model = parsePageSkeleton(s.slice(nl + 1));
+        return model ? { kind: "page", model: model } : { kind: "text" };
+    }
+    if (p[0] === "foreign") return { kind: "text" };
+    if (p[0] === "big") return { kind: "refuse", reason: "A picture in " + n + " is " + sizeText(Number(p[1]) || 0) + ". The limit is 20 MB a picture." };
+    if (p[0] === "total") return { kind: "refuse", reason: "The pictures in " + n + " come to more than 100 MB. The notepad opens up to 100 MB of pictures." };
+    if (p[0] === "long") return { kind: "refuse", reason: n + " has " + sizeText(Number(p[1]) || 0) + " of text. The notepad opens up to 4 MB." };
+    if (p[0] === "bad") return { kind: "refuse", reason: "A picture in " + n + " is damaged, so the page was not opened." };
+    if (p[0] === "missing") return { kind: "refuse", reason: "There is no file at " + n + "." };
+    return { kind: "refuse", reason: n + " could not be read." };
 }
 
 // ── State file ──────────────────────────────────────────────────────────────
@@ -370,14 +611,68 @@ function serializeState(st) {
 
 // ── Stored pictures ─────────────────────────────────────────────────────────
 
+// Whether stored pictures may be collected at all. Only after the note was
+// read cleanly: a note that did not parse, could not be read or is not there
+// refers to nothing, and collecting against it would delete every picture.
+// While a kept copy of an unreadable note exists (notepad.json.unreadable*),
+// the pictures it names are not known either, so nothing is collected until
+// the user has dealt with it.
+function gcAllowed(loadState, unreadableCopies) {
+    return loadState === "ok" && unreadableCopies === 0;
+}
+
+// The helper's `list` answer: one "<mtime> <name>" per line.
+function parseListing(text) {
+    var out = [];
+    String(text || "").split("\n").forEach(function (line) {
+        var m = /^(\d+)(?:\.\d+)? (.+)$/.exec(line);
+        if (m) out.push({ name: m[2], mtime: Number(m[1]) });
+    });
+    return out;
+}
+
 // Which stored files to delete: names in the image directory that look like
-// a stored picture and that no object refers to. Anything else in the
-// directory (a temporary file mid-paste, something the user put there) is
-// never chosen.
-function gcVictims(stored, objects) {
+// a stored picture, that no object refers to, and that are older than
+// `since` (seconds): a picture stored while the listing was being read
+// belongs to a paste that is still arriving. Anything else in the directory
+// (a temporary file mid-paste, something the user put there) is never
+// chosen. `entries` are names or {name, mtime}.
+function gcVictims(entries, objects, since) {
     var keep = {};
     (objects || []).forEach(function (o) { if (o && o.type === "image") keep[o.file] = true; });
-    return (stored || []).filter(function (n) { return STORED_RE.test(n) && !keep[n]; });
+    return (entries || []).map(function (e) { return typeof e === "string" ? { name: e, mtime: 0 } : e; })
+        .filter(function (e) {
+            return STORED_RE.test(e.name) && !keep[e.name] && (since === undefined || e.mtime < since);
+        })
+        .map(function (e) { return e.name; });
+}
+
+// ── Reading and writing the state file ──────────────────────────────────────
+
+// The helper's `read-state` answer: "missing <copies>", "error <reason>", or
+// "ok <copies>" followed by the file. <copies> counts kept unreadable notes.
+function parseReadState(out) {
+    var s = String(out || "");
+    var nl = s.indexOf("\n");
+    var first = nl < 0 ? s : s.slice(0, nl);
+    var m = /^(ok|missing) (\d+)$/.exec(first);
+    if (m) return { kind: m[1], copies: Number(m[2]), raw: m[1] === "ok" ? s.slice(nl + 1) : "", reason: "" };
+    var e = /^error ?(.*)$/.exec(first);
+    return { kind: "error", copies: 0, raw: "", reason: e && e[1] !== "" ? e[1] : "it could not be read" };
+}
+
+// A write that failed is tried again after 1, 2, 4… seconds, at most 30.
+function retryDelay(attempt) {
+    return Math.min(30000, 1000 * Math.pow(2, Math.max(0, attempt - 1)));
+}
+
+// Whether the editor's object ids must be read again from its HTML. The
+// count of object characters says when one was added or removed, but not
+// when one was REPLACED by another in the same edit (a picture pasted over a
+// selected picture, an undo of that): `structural` is set for every edit that
+// can do that, and then the count is not trusted.
+function needIds(prevCount, count, structural) {
+    return structural === true || prevCount !== count;
 }
 
 // The helper's `store` and `paste` answers: "image <name> <bytes>",
@@ -444,6 +739,12 @@ function displaySize(w, h, maxW) {
 if (typeof module !== "undefined" && module.exports) {
     module.exports = {
         OBJ: OBJ, IMAGE_CAP: IMAGE_CAP, TEXT_CAP: TEXT_CAP, STORED_RE: STORED_RE,
+        IMPORT_CAP: IMPORT_CAP, PAGE_TEXT_CAP: PAGE_TEXT_CAP, PAGE_GENERATOR: PAGE_GENERATOR,
+        isPageName: isPageName, hasPictures: hasPictures, saveFormat: saveFormat, saveExt: saveExt, offerName: offerName,
+        savedEverything: savedEverything, parseSaved: parseSaved, pasteTextCheck: pasteTextCheck,
+        escapePageText: escapePageText, pageTitle: pageTitle, pageSkeleton: pageSkeleton,
+        parsePageSkeleton: parsePageSkeleton, parseImport: parseImport, gcAllowed: gcAllowed,
+        parseListing: parseListing, parseReadState: parseReadState, retryDelay: retryDelay, needIds: needIds,
         defaultFileName: defaultFileName, documentsDir: documentsDir, resolvePath: resolvePath,
         dirName: dirName, baseName: baseName, fileUrl: fileUrl, shortPath: shortPath, extOf: extOf, isImageName: isImageName,
         parseProbe: parseProbe, openDecision: openDecision, openNeedsConfirm: openNeedsConfirm,

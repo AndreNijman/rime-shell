@@ -2051,15 +2051,22 @@ jobs:
       # The notepad (SUPER+SHIFT+N). notepad-test.js drives src/services/
       # notepad.js: the saved note round-trips with pictures and file chips,
       # a hand-edited state file cannot point a picture outside the image
-      # directory, garbage collection picks only unreferenced stored pictures,
-      # the size limits, the open/save decisions and the on-screen clamp. It
-      # spawns nothing and cannot skip. run-notepad-test.sh starts the shell
-      # under labwc and checks what lands on disk after typing, pasting a
-      # picture and a file, Save, Open, Copy, Clear and a SIGKILL; it SKIPS
-      # without quickshell, labwc, wtype or wl-clipboard.
+      # directory, garbage collection runs only after a clean read and picks
+      # only unreferenced stored pictures, a saved page (.html) parses back
+      # only when it is exactly what the notepad wrote, the size limits, the
+      # open/save decisions, retries and the on-screen clamp; it spawns
+      # nothing and cannot skip. notepad-helper-test.js runs the shipped
+      # src/scripts/notepad.sh with bash: a page with pictures saved and read
+      # back byte for byte, exclusive create, modes, every import refusal, the
+      # kept copy of a broken note; it needs only bash and coreutils.
+      # run-notepad-test.sh starts the shell under labwc and checks what lands
+      # on disk after typing, pasting, Save, Open, Copy, Clear, undo, a drag,
+      # a resize, a fullscreen window, unreadable and unwritable state, and a
+      # SIGKILL; it SKIPS without quickshell, labwc, wtype or wl-clipboard.
       - name: The notepad keeps its note, pictures and files
         run: |
           node tests/notepad-test.js
+          node tests/notepad-helper-test.js
           ./tests/run-notepad-test.sh
 
       # Focus Mode (SUPER+B) through the shipped focus-toggle IPC target with no
@@ -3296,6 +3303,8 @@ jobs:
             "tests/answer-test.js"
             "src/services/notepad.js"
             "tests/notepad-test.js"
+            "src/scripts/notepad.sh"
+            "tests/notepad-helper-test.js"
             "src/services/config_tab/blueprint.js"
             "src/services/config_tab/BlueprintService.qml"
             "src/services/config_tab/pages/BlueprintPage.qml"
