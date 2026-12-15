@@ -106,6 +106,10 @@ function sizeText(cat, id) {
 // shows "Restart to finish": true of every change the CLI exits 0 for, and
 // never "Installed" for a removal that waits for the restart.
 var OUTCOMES = [
+    // The machine runs an older release than the newest it has installed (a
+    // newer one waits for the restart, or it was rolled back): rime changes no
+    // desktop there and says how to move forward.
+    [/older than the newest release it has installed/, "Needs the newest release"],
     // A newer release waits for the restart: its own `rime` decides (install,
     // remove), or the old CLI's "restart into it, then `sudo rime update`".
     [/decides this, not the one running now|restart into it/, "Restart first"],
@@ -125,8 +129,9 @@ function outcome(text, code) {
     var strip = function (l) { return l.replace(/^rime: /, "") }
     if (code === 126 || code === 127)
         return { status: "", line: "Not authorized.", failed: true }
-    // A refusal exits 1 and changes nothing; "restart first" is the one that is not a failure.
-    var rules = code === 0 ? OUTCOMES.length : 1
+    // A refusal exits 1 and changes nothing; the first two rules are the
+    // refusals that are not failures (they say how to go on).
+    var rules = code === 0 ? OUTCOMES.length : 2
     for (var i = lines.length - 1; i >= 0; i--)
         for (var j = 0; j < rules; j++)
             if (OUTCOMES[j][0].test(lines[i]))

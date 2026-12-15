@@ -106,6 +106,16 @@ is("a newer release waiting for the restart decides it (a refusal, not a failure
    D.outcome("rime: gnome: release 2026.12.16 is installed for the next restart, and its `rime` decides this, not the one "
              + "running now. Restart, then run `sudo rime install gnome` again. Nothing was changed.", 1).status,
    "Restart first");
+is("a machine behind its newest release changes no desktop (a refusal with a way forward, not a failure)",
+   D.outcome("rime: error: gnome: this machine is running 2026.12.14.3, older than the newest release it has installed "
+             + "(2026.12.15.10). Desktops can only be added or removed on the newest installed release: restart into "
+             + "2026.12.15.10, or run `sudo rime update` (and restart if it asks), then run `sudo rime install gnome` "
+             + "again. Nothing was changed.", 1),
+   { status: "Needs the newest release",
+     line: "error: gnome: this machine is running 2026.12.14.3, older than the newest release it has installed "
+           + "(2026.12.15.10). Desktops can only be added or removed on the newest installed release: restart into "
+           + "2026.12.15.10, or run `sudo rime update` (and restart if it asks), then run `sudo rime install gnome` "
+           + "again. Nothing was changed.", failed: false });
 is("a failure shows the CLI's last line", D.outcome("rime: kde: no space left", 1),
    { status: "Failed", line: "kde: no space left", failed: true });
 is("pkexec dismissed", D.outcome("", 126), { status: "", line: "Not authorized.", failed: true });
