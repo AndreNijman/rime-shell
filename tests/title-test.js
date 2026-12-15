@@ -28,8 +28,32 @@ function is(name, got, want) {
 
 // 1. A real focused window updates both fields.
 is("a focused window sets the title and the app name",
-   T.readActiveWindow(JSON.stringify({ title: "vim — notes", initialTitle: "kitty" })),
+   T.readActiveWindow(JSON.stringify({ title: "vim — notes", initialTitle: "kitty", class: "kitty" })),
    { title: "vim — notes", appName: "kitty" });
+
+// 1b. The app is the class, not the title the window was mapped with: a
+// browser's is its first tab's page, a file manager's is "Loading…".
+is("a browser is named by its class, not its first tab",
+   T.readActiveWindow(JSON.stringify({ title: "Inbox", initialTitle: "Untitled - Helium", class: "helium", initialClass: "helium" })).appName,
+   "helium");
+is("a file manager is named by its class, not Loading…",
+   T.readActiveWindow(JSON.stringify({ title: "Home", initialTitle: "Loading…", class: "org.gnome.Nautilus" })).appName,
+   "org.gnome.Nautilus");
+is("no class yet falls back to the class it was mapped with",
+   T.readActiveWindow(JSON.stringify({ title: "x", initialTitle: "y", class: "", initialClass: "thunar" })).appName,
+   "thunar");
+is("a window with a title but no class is not named by its title",
+   T.readActiveWindow(JSON.stringify({ title: "x", initialTitle: "Loading…" })).appName,
+   "Desktop");
+
+// 1c. What the notch shows for an app id.
+is("the desktop entry names the app",      T.appLabel("org.gnome.Nautilus", "Files", ""), "Files");
+is("a known terminal keeps its own name",  T.appLabel("com.mitchellh.ghostty", "", "Ghostty"), "Ghostty");
+is("no entry: the id, capitalised",        T.appLabel("helium", "", ""), "Helium");
+is("no entry: the last part of a reverse-DNS id", T.appLabel("org.example.Viewer", "", ""), "Viewer");
+is("an id with a space is left whole",     T.appLabel("Some App 1.2", "", ""), "Some App 1.2");
+is("nothing focused",                      T.appLabel("Desktop", "", ""), "Desktop");
+is("an empty id",                          T.appLabel("", "Files", ""), "Desktop");
 
 // 2. `{}` is Hyprland's answer for "nothing focused" and MUST give Desktop.
 is("an empty object is a real answer: nothing is focused",

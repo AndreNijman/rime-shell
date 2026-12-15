@@ -40,13 +40,38 @@ function readActiveWindow(text) {
     if (d === null || typeof d !== "object" || Array.isArray(d)) return null;
 
     const t = d.title ? d.title : "";
-    const a = d.initialTitle ? d.initialTitle : "";
+    // The application is the window's class (its Wayland app id), never
+    // `initialTitle`. That field is the title the window had when it was
+    // mapped, and for a browser that is the first tab's page ("Untitled -
+    // Helium") and for a file manager it is "Loading…": the notch showed that
+    // text for as long as the window lived.
+    const a = d.class ? d.class : (d.initialClass ? d.initialClass : "");
     return {
         title:   t !== "" ? t : "Desktop",
         appName: a !== "" ? a : "Desktop"
     };
 }
 
+// The name the notch shows for an app id, on every compositor.
+//   entryName  the Name of the app's desktop entry, "" when it has none
+//   termName   the name of a known terminal, "" when it is not one
+// With neither, the id itself: the last part of a reverse-DNS id
+// ("org.gnome.Nautilus" read "Org.gnome.Nautilus"), first letter capitalised.
+function appLabel(appId, entryName, termName) {
+    const id = String(appId || "").trim();
+    if (id === "" || id === "Desktop") return "Desktop";
+    let n = String(termName || "").trim();
+    if (n === "") n = String(entryName || "").trim();
+    if (n === "") {
+        n = id;
+        if (n.indexOf(" ") < 0 && n.indexOf(".") >= 0) {
+            const parts = n.split(".").filter(function (p) { return p !== ""; });
+            if (parts.length > 0) n = parts[parts.length - 1];
+        }
+    }
+    return n.charAt(0).toUpperCase() + n.slice(1);
+}
+
 if (typeof module !== "undefined" && module.exports) {
-    module.exports = { readActiveWindow: readActiveWindow };
+    module.exports = { readActiveWindow: readActiveWindow, appLabel: appLabel };
 }

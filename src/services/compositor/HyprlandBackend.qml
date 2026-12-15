@@ -254,11 +254,10 @@ QtObject {
     // change, so this is push-driven rather than polled.
     property string focusedTitle:   "Desktop"
 
-    // Hyprland's `initialTitle` is the title the window had when it was mapped,
-    // which for almost every toolkit is the bare application name — "kitty",
-    // "Mozilla Firefox". That is what the notch wants, and it is what this shell
-    // has always displayed there, so the mapping is preserved rather than
-    // "improved" into `class`.
+    // The window's class, which is its app id: what niri and labwc report too.
+    // This was `initialTitle`, the title the window had when it was mapped. A
+    // browser's is its first tab's page and a file manager's is "Loading…", so
+    // the notch showed that for as long as the window lived (title.js).
     property string focusedAppName: "Desktop"
 
     property Process _titleProc: Process {

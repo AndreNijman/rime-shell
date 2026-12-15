@@ -119,7 +119,7 @@ QtObject {
     readonly property var    windows:            NiriService.windows
     readonly property string focusedTitle:       NiriService.focusedTitle
 
-    // The app id, which is niri's nearest equivalent of Hyprland's initialTitle.
+    // The app id, as Hyprland's class and labwc's foreign-toplevel app id.
     // The centre notch used to show the raw window title here while showing the
     // application name on Hyprland — same widget, two different meanings
     // depending on the session. It shows the application on both now.
