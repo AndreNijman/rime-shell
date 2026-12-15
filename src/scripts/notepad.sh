@@ -3,7 +3,7 @@
 #  notepad.sh — the notepad's file and clipboard work (NotepadEditor.qml).
 #
 #  One short process per user action (a paste, a drop, Open, Save, Copy of a
-#  picture) and per write of the note (at most one each 250 ms while it
+#  picture) and per write of the note (at most one each 100 ms while it
 #  changes); nothing runs while nothing changes. Every answer starts
 #  with one line on stdout that src/services/notepad.js parses; `paste` of
 #  text, `read-state` and `import-html` follow it with content.
@@ -26,9 +26,13 @@
 #                                    <file>.unreadable-<time>, keeping the
 #                                    newest 5: ok <name> <copies> | error
 #    discard-unreadable <file>       delete every kept copy: ok <count>
-#    save-text <out> <new|replace> [<mode>]
+#    save-text <out> <new|replace|state> [<mode>]
 #                                    stdin, as it is, to <out> (<mode>: octal,
-#                                    instead of what the umask gives)
+#                                    instead of what the umask gives). `state`
+#                                    is replace, except that if <out> was
+#                                    replaced while this write ran (the shell's
+#                                    synchronous write as it quits), the newer
+#                                    file stays and this prints `superseded`
 #    save-html <dir> <out> <new|replace>
 #                                    a page skeleton on stdin (notepad.js), each
 #                                    `<@img <name>>` line written as that stored
@@ -115,9 +119,10 @@ produce() {   # produce <out-redirect-file> <append 0|1> <producer…>
     _child=""
     return "$rc"
 }
-save_to() {   # save_to <out> <new|replace> <producer…>
-    local out="$1" mode="$2" dir perm err
+save_to() {   # save_to <out> <new|replace|state> <producer…>
+    local out="$1" mode="$2" dir perm err guard=0 before=""
     shift 2
+    if [ "$mode" = state ]; then guard=1; mode=replace; fi
     if [ "$mode" = replace ] && [ -L "$out" ]; then
         out="$(readlink -f -- "$out")" || { echo "error The link points nowhere that can be written."; return; }
     fi
@@ -148,13 +153,21 @@ save_to() {   # save_to <out> <new|replace> <producer…>
         echo "error ${_tmp##*: }"; _tmp=""
         return
     fi
-    if produce "$_tmp" 0 "$@" && chmod "$perm" -- "$_tmp" && sync -- "$_tmp" && err="$(mv -f -- "$_tmp" "$out" 2>&1)"; then
-        _tmp=""
-        sync -- "$dir" 2>/dev/null
-        echo "ok $(stat -c %s -- "$out")"
-    else
-        rm -f -- "$_tmp"; _tmp=""; echo "error ${err:-The file could not be written.}"
+    # Which file is there now: a rename puts a new inode in its place.
+    [ "$guard" = 1 ] && before="$(stat -c %i -- "$out" 2>/dev/null || echo none)"
+    if produce "$_tmp" 0 "$@" && chmod "$perm" -- "$_tmp" && sync -- "$_tmp"; then
+        if [ "$guard" = 1 ] && [ "$(stat -c %i -- "$out" 2>/dev/null || echo none)" != "$before" ]; then
+            rm -f -- "$_tmp"; _tmp=""; echo superseded
+            return
+        fi
+        if err="$(mv -f -- "$_tmp" "$out" 2>&1)"; then
+            _tmp=""
+            sync -- "$dir" 2>/dev/null
+            echo "ok $(stat -c %s -- "$out")"
+            return
+        fi
     fi
+    rm -f -- "$_tmp"; _tmp=""; echo "error ${err:-The file could not be written.}"
 }
 
 # A page skeleton on stdin, each `<@img <name>>` line as `src="data:…"` with

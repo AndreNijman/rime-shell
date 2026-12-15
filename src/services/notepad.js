@@ -235,6 +235,8 @@ function parseSaved(text) {
     var m = /^ok (\d+)$/.exec(line);
     if (m) return { ok: true, exists: false, bytes: Number(m[1]), reason: "" };
     if (line === "exists") return { ok: false, exists: true, bytes: 0, reason: "" };
+    // A state write the shell's synchronous write replaced while it ran.
+    if (line === "superseded") return { ok: false, exists: false, superseded: true, bytes: 0, reason: "" };
     var e = /^error ?(.*)$/.exec(line);
     return { ok: false, exists: false, bytes: 0, reason: e && e[1] !== "" ? e[1] : "The file could not be written." };
 }

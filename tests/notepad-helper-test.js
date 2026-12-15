@@ -280,6 +280,30 @@ check("a page with no pictures saves when the picture folder has never existed",
     check("a helper killed mid-write leaves no temporary file (and no file)",
           [sawTemp, fs.readdirSync(wd).filter((n) => n.includes("slow"))], [true, []]);
 }
+// The shell's synchronous write as it quits can land while a helper write
+// of the state is still running. `state` mode leaves that newer file alone;
+// plain replace (the control) writes its older text over it.
+function raced(mode) {
+    const out = path.join(wd, "race-" + mode + ".json"), said = path.join(wd, "race-" + mode + ".out");
+    fs.writeFileSync(out, "first");
+    const fd = fs.openSync(said, "w");
+    cp.spawn("bash", ["-c", '{ printf stale; sleep 1; } | bash "$0" save-text "$1" "$2" 600', helper, out, mode],
+             { stdio: ["ignore", fd, "ignore"], detached: false });
+    fs.closeSync(fd);
+    const prefix = ".race-" + mode + ".json.";
+    let deadline = Date.now() + 3000;
+    while (!fs.readdirSync(wd).some((x) => x.startsWith(prefix)) && Date.now() < deadline) cp.spawnSync("sleep", ["0.02"]);
+    fs.writeFileSync(out + ".sync", "newer");
+    fs.renameSync(out + ".sync", out);
+    deadline = Date.now() + 5000;
+    while (fs.readFileSync(said, "utf8") === "" && Date.now() < deadline) cp.spawnSync("sleep", ["0.05"]);
+    return [fs.readFileSync(said, "utf8").trim(), fs.readFileSync(out, "utf8"), fs.readdirSync(wd).filter((x) => x.startsWith(prefix))];
+}
+check("a state write that a newer file replaced while it ran leaves the newer file (superseded)",
+      raced("state"), ["superseded", "newer", []]);
+check("…where plain replace writes its older text over it (the control)", raced("replace"), ["ok 5", "stale", []]);
+check("parseSaved reads superseded as neither written nor failed",
+      N.parseSaved("superseded\n"), { ok: false, exists: false, superseded: true, bytes: 0, reason: "" });
 if (cp.spawnSync("strace", ["-V"]).status === 0) {
     const r = cp.spawnSync("strace", ["-f", "-e", "trace=fsync,fdatasync,rename,renameat,renameat2", "-o", path.join(tmp, "trace"),
                                       "bash", helper, "save-text", path.join(wd, "synced.txt"), "replace", "600"], { input: "x" });
