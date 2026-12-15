@@ -52,13 +52,17 @@ Item {
 	?? false
 	readonly property string artUrl:    player?.trackArtUrl ?? ""
 
-	// ── Focused application name ──────────────────────────────────────────────
-	// The notch shows which app has focus. Every compositor reports the app id
-	// (Hyprland's class, niri's app_id, labwc's foreign-toplevel app id) through
-	// CompositorService, and the name comes from that app's desktop entry:
-	// "helium" -> "Helium", "org.gnome.Nautilus" -> "Files". A known terminal is
-	// named from terminals.js, and an app with no desktop entry shows its id.
-	readonly property string activeTitle: {
+	// ── Focused window title ──────────────────────────────────────────────────
+	// The notch shows the focused window's title as it is now, from
+	// CompositorService on every compositor: the page in a browser tab, the
+	// folder in a file manager. A window with no title shows its app's name.
+	readonly property string activeTitle: Title.notchLabel(CompositorService.focusedTitle, root.activeApp)
+
+	// The app's name, from its id (Hyprland's class, niri's app_id, labwc's
+	// foreign-toplevel app id) and that app's desktop entry: "helium" ->
+	// "Helium", "org.gnome.Nautilus" -> "Files". A known terminal is named from
+	// terminals.js, and an app with no desktop entry shows its id.
+	readonly property string activeApp: {
 		const id = CompositorService.focusedAppName
 		DesktopEntries.applications.values   // look again when the app list changes
 		const e = (id && id !== "Desktop") ? DesktopEntries.heuristicLookup(id) : null
