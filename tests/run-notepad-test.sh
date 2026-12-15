@@ -356,6 +356,11 @@ ctrl z
 becomes 'repr(d["note"])' "$note_before_open" 3 \
     && ok "ONE Ctrl+Z puts the note from before Open back, pictures and file too" \
     || bad "after one undo: $(note 'repr(d["note"])')"
+wtype -M ctrl -M shift -k z -m shift -m ctrl
+becomes 'repr(d["note"]["text"])' "'from a file\\nline two\\n'" 3 \
+    && ok "Ctrl+Shift+Z redoes the Open" || bad "after redo: $(note 'repr(d["note"]["text"])')"
+ctrl z
+becomes 'repr(d["note"])' "$note_before_open" 3 || bad "undoing the Open again: $(note 'repr(d["note"])')"
 
 # The page, read back: clear the pad and drop the stored copy of the picture,
 # then open the page. Same text (the chip comes back as its path), the
@@ -472,6 +477,19 @@ PY
         [ "$(ipc notepad-toggle state)" = resting ] && [ -n "$px" ] && [ "$px" != "$pad_px" ] \
             && ok "a resting pad is not drawn over a fullscreen window (pad $pad_px, there now $px)" \
             || bad "over the fullscreen window the pad's middle is $px, the pad is $pad_px ($(ipc notepad-toggle state))"
+        # The shortcut on that unmapped, pad-sized window: it maps again at the
+        # full output (holding), so it has to come back drawn and at its size.
+        ipc notepad-toggle toggle >/dev/null; sleep 1.2
+        grim "$SHOTS_DIR/fs-held.png"
+        mid="$(pixel "$SHOTS_DIR/fs-held.png" $((x + w / 2)) $((y + h / 2)))"
+        corner="$(pixel "$SHOTS_DIR/fs-held.png" $((x + w - 30)) $((y + h - 60)))"
+        [ "$(ipc notepad-toggle state)" = open ] && [ "$mid" = "$pad_px" ] && [ "$corner" = "$pad_px" ] \
+            && ok "the shortcut over a fullscreen window brings the pad back drawn, at its size" \
+            || bad "after the shortcut over the fullscreen window: $(ipc notepad-toggle state), middle $mid, corner $corner, pad $pad_px"
+        wtype -M ctrl -k End -m ctrl; wtype " fs"; sleep 0.2
+        becomes 'd["note"]["text"].endswith(" fs")' "True" 3 \
+            && ok "…and takes the keyboard" || bad "typing after the shortcut: $(note 'repr(d["note"]["text"][-20:])')"
+        vp click 40 1000; sleep 1
         kill "$foot_pid" 2>/dev/null; wait "$foot_pid" 2>/dev/null; sleep 1.5
         grim "$SHOTS_DIR/fs2.png"
         [ "$(pixel "$SHOTS_DIR/fs2.png" $((x + w / 2)) $((y + h / 2)))" = "$pad_px" ] \
@@ -561,6 +579,68 @@ stop_shell; start_shell; ipc notepad-toggle toggle >/dev/null; sleep 2
     || bad "pictures were collected: $(ls "$nd/images")"
 [ "$(find "$nd" -maxdepth 1 -name 'notepad.json.unreadable-*' | wc -l)" = 1 ] \
     && ok "the kept copy is not written over" || bad "unreadable copies: $(ls "$nd")"
+
+# The kept copy is shown and can be discarded; then pictures are collected
+# again (at the next start, against a clean note).
+[ "$(ipc notepad-toggle kept)" = 1 ] && ok "the pad reports the kept copy" || bad "kept: $(ipc notepad-toggle kept)"
+ipc notepad-toggle discardKept >/dev/null; sleep 1
+[ "$(ipc notepad-toggle kept)" = 0 ] && [ -z "$(find "$nd" -maxdepth 1 -name 'notepad.json.unreadable*')" ] \
+    && ok "Discard deletes the kept copy" || bad "after Discard: kept $(ipc notepad-toggle kept), $(ls "$nd")"
+
+# ── State files that are there but are not a version-1 note ───────────────
+# Each must keep every stored picture, and none may be read as an empty note.
+v1() { python3 -c 'import json,sys; print(json.dumps({"version":1,"note":{"text":sys.argv[1],"objects":json.loads(sys.argv[2])}}))' "$@"; }
+npics() { find "$nd/images" -maxdepth 1 -type f -name '*.png' | wc -l; }
+for bad_state in "empty" "{}" "[]"; do
+    stop_shell
+    case "$bad_state" in empty) : > "$state" ;; *) printf '%s' "$bad_state" > "$state" ;; esac
+    touch -d '1 hour ago' "$nd/images/"*.png
+    n0="$(npics)"
+    start_shell; ipc notepad-toggle toggle >/dev/null; sleep 2
+    stop_shell; start_shell; ipc notepad-toggle toggle >/dev/null; sleep 2
+    [ "$(npics)" = "$n0" ] && [ "$(ipc notepad-toggle kept)" -ge 1 ] \
+        && ok "a state file that is $bad_state keeps all $n0 stored pictures across two starts, and a copy is kept" \
+        || bad "with a $bad_state state file: pictures $(npics) of $n0, kept $(ipc notepad-toggle kept)"
+    ipc notepad-toggle discardKept >/dev/null; sleep 0.5
+done
+
+stop_shell
+printf '{"version":2,"note":{"blocks":["from the future"]}}\n' > "$state"
+cp "$state" "$HEADLESS_W/v2.bak"
+n0="$(npics)"
+start_shell; ipc notepad-toggle toggle >/dev/null; sleep 2
+wtype "typed over v2"; sleep 1.5
+case "$(ipc notepad-toggle saved)" in
+    newer:*) ok "a version-2 note is refused as newer ('$(ipc notepad-toggle saved)')" ;;
+    *) bad "with a version-2 note the pad says '$(ipc notepad-toggle saved)'" ;;
+esac
+stop_shell; start_shell; ipc notepad-toggle toggle >/dev/null; sleep 2
+cmp -s "$state" "$HEADLESS_W/v2.bak" && [ "$(npics)" = "$n0" ] \
+    && ok "…never written over, and no stored picture is collected" \
+    || bad "after a version-2 note: state $(head -c 80 "$state"), pictures $(npics) of $n0"
+
+# A note that names a 1x999999 picture (a page could once declare one):
+# clamped, so the pad opens and keeps working.
+stop_shell
+v1 "$(printf 'tall \xef\xbf\xbc end')" "[{\"type\":\"image\",\"file\":\"$sha.png\",\"w\":1,\"h\":999999}]" > "$state"
+start_shell; ipc notepad-toggle toggle >/dev/null; sleep 2
+wtype -M ctrl -k End -m ctrl; wtype " ok"; sleep 0.3
+becomes '[d["note"]["text"].endswith(" ok"), d["note"]["objects"][0]["h"]]' "[True, 16384]" 4 \
+    && ok "a 1x999999 picture in the note is clamped to 16384 and the pad keeps working" \
+    || bad "with a 1x999999 picture: $(note 'd["note"]')"
+
+# 200 pictures: the 201st is refused.
+stop_shell
+v1 "$(python3 -c 'print("\ufffc" * 200, end="")')" "$(python3 -c 'import json,sys; print(json.dumps([{"type":"image","file":sys.argv[1],"w":4,"h":4}]*200))' "$sha.png")" > "$state"
+start_shell; ipc notepad-toggle toggle >/dev/null; sleep 3
+wl-copy --type image/png < "$HEADLESS_W/pic2.png"; sleep 0.3
+ctrl v; sleep 2
+wtype " x"; sleep 0.5
+becomes '[len(d["note"]["objects"]), d["note"]["text"].endswith(" x")]' "[200, True]" 3 \
+    && ok "a note with 200 pictures refuses the 201st" \
+    || bad "after pasting a 201st picture: $(note 'len(d["note"]["objects"])') objects"
+v1 "fresh again" "[]" > "$HEADLESS_W/fresh.json"
+stop_shell; cp "$HEADLESS_W/fresh.json" "$state"; start_shell; ipc notepad-toggle toggle >/dev/null; sleep 1.5
 
 # Killed half a second after a keystroke, with no chance to flush.
 wtype " last"; sleep 0.5
