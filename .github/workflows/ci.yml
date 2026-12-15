@@ -2058,15 +2058,20 @@ jobs:
       # nothing and cannot skip. notepad-helper-test.js runs the shipped
       # src/scripts/notepad.sh with bash: a page with pictures saved and read
       # back byte for byte, exclusive create, modes, every import refusal, the
-      # kept copy of a broken note; it needs only bash and coreutils.
+      # kept copy of a broken note, and (under strace, installed here so it
+      # cannot skip) the fsync before and after the rename.
       # run-notepad-test.sh starts the shell under labwc and checks what lands
       # on disk after typing, pasting, Save, Open, Copy, Clear, undo, a drag,
-      # a resize, a fullscreen window, unreadable and unwritable state, and a
-      # SIGKILL; it SKIPS without quickshell, labwc, wtype or wl-clipboard.
+      # a resize, a fullscreen window, damaged, newer, unreadable and
+      # unwritable state, and a SIGKILL. This job has no quickshell, so it
+      # SKIPS here; the NixOS job runs it and fails on a skip.
       - name: The notepad keeps its note, pictures and files
         run: |
+          pacman -S --needed --noconfirm strace
           node tests/notepad-test.js
-          node tests/notepad-helper-test.js
+          node tests/notepad-helper-test.js > helper.log || { cat helper.log; exit 1; }
+          cat helper.log
+          if grep -q '^skip the fsync' helper.log; then exit 1; fi
           ./tests/run-notepad-test.sh
 
       # Focus Mode (SUPER+B) through the shipped focus-toggle IPC target with no
@@ -3279,7 +3284,7 @@ jobs:
         run: |
           set -o pipefail
           out=$(readlink -f result)
-          pkgs="quickshell labwc wtype wl-clipboard grim foot nodejs dbus gawk python3 mesa"
+          pkgs="quickshell labwc wlr-randr wtype wl-clipboard grim foot nodejs dbus gawk coreutils findutils python3 mesa"
           args=(); for p in $pkgs; do args+=("nixpkgs#$p"); done
           mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
           pil=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#python3Packages.pillow)
@@ -3290,6 +3295,9 @@ jobs:
             PYTHONPATH="$(echo "$pil"/lib/python3*/site-packages)" \
             ./tests/run-notepad-test.sh 2>&1 | tee notepad.log
           grep -Eq '^run-notepad-test: passed=[0-9]+ failed=0$' notepad.log
+          # A check that skipped (no foot, grim, Pillow or virtual pointer) is
+          # not a pass here.
+          if grep -E '^ *SKIP' notepad.log; then exit 1; fi
 
   # ─────────────────────────────────────────────
   #  Structure Sanity Check (both runners agree)
