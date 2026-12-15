@@ -42,8 +42,11 @@ The standard desktop shell of Rime OS: a modular Wayland shell built with Quicks
   header and resize it from any edge. Paste or drop pictures and files into
   it: a picture is copied into the note, a file shows as a chip that opens it.
   The note, its pictures and the pad's place are kept across restarts
-  (`~/.local/state/rime-shell/notepad/`). Open, Save (plain text; pictures are
-  left out), Copy and Clear (undo with Ctrl+Z), Ctrl+S and Ctrl+O
+  (`~/.local/state/rime-shell/notepad/`, the note 0600). Save writes plain
+  text, or one `.html` page with the pictures inside it when the note has
+  any; Open reads such a page back with its pictures (any other file opens as
+  plain text). Copy and Clear (undo with Ctrl+Z), Ctrl+S and Ctrl+O. If the
+  note cannot be read or written, the pad says so and writes nothing over it
 - **App Launcher**: apps (pinned first, then frecency-ranked recents), files,
   settings, windows, clipboard, calculator, commands, projects, agents, SSH
   hosts and package search, plus inline answers for queries typed with a leading
