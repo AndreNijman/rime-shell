@@ -701,7 +701,9 @@ win_mirrored="$(grep -rlE '^\s*PanelWindow\b|^\s*FloatingWindow\b' "$root/src" 2
 # reading direction, and like every other root here it does not mirror yet.
 # 18 again since 2026-10-10: the update popup window left with the shell's own
 # git updater (updates are `sudo rime update`; Settings → Updates shows them).
-WIN_TOTAL_EXPECT=18
+# 19 since 2026-12-15: the notepad (SUPER+SHIFT+N). Like every other root
+# here, it does not mirror yet.
+WIN_TOTAL_EXPECT=19
 WIN_MIRRORED_EXPECT=0
 [ "$win_total" -eq "$WIN_TOTAL_EXPECT" ] \
     && ok "the shell paints from $WIN_TOTAL_EXPECT window roots — counted $win_total" \

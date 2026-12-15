@@ -29,7 +29,7 @@
 #      is enabled by it and closes the popups on a click. One condition for
 #      both, so the grab and the catcher cannot disagree. The notepad is the
 #      one surface whose catcher does not close anything: it stays on screen
-#      and lets go of the keyboard (`NotepadState.release()`), which ends the
+#      and lets go of the keyboard (`NotepadState.letGo()`), which ends the
 #      grab the same way.
 #
 #  Each rule is mutated on a copy to prove it can fail (a mutant that did not
@@ -109,7 +109,7 @@ for f in sorted((root / "src").rglob("*.qml")):
         out = block_of(src, "outside")
         catcher = ("MouseArea" in src[max(0, src.find(out) - 40):src.find(out) + 1] if out else False) \
                   and re.search(r"\benabled:\s*root\.grabbing\b", out) is not None \
-                  and re.search(r"\bonClicked:\s*" + (r"NotepadState\.release" if rel == "src/windows/Notepad.qml"
+                  and re.search(r"\bonClicked:\s*" + (r"NotepadState\.letGo" if rel == "src/windows/Notepad.qml"
                                                        else r"Popups\.closeAll") + r"\(\)", out) is not None
         # A kept window must hold on: released at once, labwc can hand the keys
         # to a window before the opener's grab lands, and that closes the opener.
@@ -174,10 +174,10 @@ mutant "a catcher that closes nothing" src/popups/ClipboardPopup.qml \
 
     mask:" GRAB:src/popups/ClipboardPopup.qml
 mutant "a notepad catcher that does not let go of the keyboard" src/windows/Notepad.qml \
-       "        onClicked: NotepadState.release()
+       "        onClicked: NotepadState.letGo()
 " "" GRAB:src/windows/Notepad.qml
 mutant "a popup whose catcher only lets go of the notepad" src/popups/ClipboardPopup.qml \
-       "onClicked: Popups.closeAll()" "onClicked: NotepadState.release()" GRAB:src/popups/ClipboardPopup.qml
+       "onClicked: Popups.closeAll()" "onClicked: NotepadState.letGo()" GRAB:src/popups/ClipboardPopup.qml
 mutant "a notepad that keeps the keyboard while resting" src/windows/Notepad.qml \
        "WlrLayershell.keyboardFocus: root.grabbing ? WlrKeyboardFocus.Exclusive" \
        "WlrLayershell.keyboardFocus: NotepadState.open ? WlrKeyboardFocus.Exclusive" \

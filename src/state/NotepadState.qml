@@ -102,7 +102,7 @@ QtObject {
     }
 
     function hold()    { if (root.open) root.holding = true }
-    function release() { root.holding = false }
+    function letGo() { root.holding = false }
 
     // ── Reading and writing ──────────────────────────────────────────────────
     function load() {

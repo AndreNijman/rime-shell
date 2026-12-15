@@ -72,7 +72,7 @@ PanelWindow {
         anchors.fill: parent
         enabled: root.grabbing
         acceptedButtons: Qt.AllButtons
-        onClicked: NotepadState.release()
+        onClicked: NotepadState.letGo()
     }
 
     // Holding: the whole window. Resting: the pad. Closing: nothing, so a pad
@@ -82,11 +82,11 @@ PanelWindow {
     // Another surface that takes the keyboard gets it: the pad lets go.
     Connections {
         target: Popups
-        function onAnyOpenChanged() { if (Popups.anyOpen) NotepadState.release() }
+        function onAnyOpenChanged() { if (Popups.anyOpen) NotepadState.letGo() }
     }
     Connections {
         target: NexusState
-        function onOpenChanged() { if (NexusState.open) NotepadState.release() }
+        function onOpenChanged() { if (NexusState.open) NotepadState.letGo() }
     }
     Connections {
         target: NotepadState
