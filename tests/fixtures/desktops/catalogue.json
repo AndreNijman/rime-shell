@@ -1,0 +1,15 @@
+{
+  "features": {
+    "cosmic": { "group": "desktop", "title": "COSMIC", "summary": "the COSMIC desktop", "switch": "/var/lib/rime/switch/rime-feature@cosmic.target.on", "in_system": false },
+    "gaming": { "group": "system", "title": "Gaming", "summary": "Steam and Gaming Mode", "switch": "/var/lib/rime/switch/rime-feature@gaming.target.on", "in_system": false },
+    "gnome": { "group": "desktop", "title": "GNOME", "summary": "the GNOME desktop", "switch": "/var/lib/rime/switch/rime-feature@gnome.target.on", "in_system": true },
+    "kde": { "group": "desktop", "title": "KDE Plasma", "summary": "the KDE Plasma desktop", "switch": "/var/lib/rime/switch/rime-feature@kde.target.on", "in_system": false }
+  },
+  "floors": {
+    "plain": { "disk_gb": 16, "store_bytes": 10000000000 },
+    "plain-gnome": { "disk_gb": 18, "store_bytes": 11100000000 },
+    "plain-kde": { "disk_gb": 19, "store_bytes": 12400000000 },
+    "plain-cosmic": { "disk_gb": 19, "store_bytes": 12500000000 },
+    "plain-gnome-kde": { "disk_gb": 20, "store_bytes": 13500000000 }
+  }
+}
