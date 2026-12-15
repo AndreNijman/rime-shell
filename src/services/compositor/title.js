@@ -72,6 +72,18 @@ function appLabel(appId, entryName, termName) {
     return n.charAt(0).toUpperCase() + n.slice(1);
 }
 
+// What the notch shows: the focused window's own title as it is now (the page
+// in a browser tab, the folder in a file manager). A window with no title shows
+// its app's name, and an empty desktop shows "Desktop".
+//   title     the compositor's current title for the focused window
+//   appLabel  appLabel() for the same window
+function notchLabel(title, appLabel) {
+    const t = String(title || "").replace(/\s+/g, " ").trim();
+    if (t !== "" && t !== "Desktop") return t;
+    const a = String(appLabel || "").trim();
+    return a !== "" ? a : "Desktop";
+}
+
 if (typeof module !== "undefined" && module.exports) {
-    module.exports = { readActiveWindow: readActiveWindow, appLabel: appLabel };
+    module.exports = { readActiveWindow: readActiveWindow, appLabel: appLabel, notchLabel: notchLabel };
 }
