@@ -2058,8 +2058,11 @@ jobs:
       # nothing and cannot skip. notepad-helper-test.js runs the shipped
       # src/scripts/notepad.sh with bash: a page with pictures saved and read
       # back byte for byte, exclusive create, modes, every import refusal, the
-      # kept copy of a broken note, and (under strace, installed here so it
-      # cannot skip) the fsync before and after the rename.
+      # kept copy of a broken note, a symlinked notepad folder, and (under
+      # strace, installed here so it cannot skip) the fsync before and after
+      # the rename. This job runs as root, so the refusal of someone else's
+      # link in a sticky folder (which needs a link owned by another uid)
+      # runs here too: any skip fails the step.
       # run-notepad-test.sh starts the shell under labwc and checks what lands
       # on disk after typing, pasting, Save, Open, Copy, Clear, undo, a drag,
       # a resize, a fullscreen window, damaged, newer, unreadable and
@@ -2071,7 +2074,7 @@ jobs:
           node tests/notepad-test.js
           node tests/notepad-helper-test.js > helper.log || { cat helper.log; exit 1; }
           cat helper.log
-          if grep -q '^skip the fsync' helper.log; then exit 1; fi
+          if grep -q '^skip ' helper.log; then exit 1; fi
           ./tests/run-notepad-test.sh
 
       # Focus Mode (SUPER+B) through the shipped focus-toggle IPC target with no
@@ -3298,6 +3301,10 @@ jobs:
           # A check that skipped (no foot, grim, Pillow or virtual pointer) is
           # not a pass here.
           if grep -E '^ *SKIP' notepad.log; then exit 1; fi
+          # Nor is a suite that quietly runs fewer checks: 93 passed when this
+          # was pinned. Raise it with the suite; never lower it to go green.
+          passed=$(sed -n 's/^run-notepad-test: passed=\([0-9]*\) failed=0$/\1/p' notepad.log)
+          [ "${passed:-0}" -ge 93 ] || { echo "only ${passed:-0} headless checks passed; at least 93 must"; exit 1; }
 
   # ─────────────────────────────────────────────
   #  Structure Sanity Check (both runners agree)
