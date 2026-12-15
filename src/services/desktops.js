@@ -99,7 +99,10 @@ function sizeText(cat, id) {
 // it (without "rime: "). The sentence is found by what it says, from the last
 // line up, never taken as simply the last line: `remove` ends with "your files
 // ... are kept" on older CLIs. Both the older and the current wording of each
-// outcome are read. A line none of these rules knows (a newer CLI's wording)
+// outcome are read. Every line the current CLI ends with is in
+// tests/fixtures/desktops/outcomes.tsv, a copy of rime-os
+// rimed/rime/tests/fixtures/desktop-outcomes.tsv that rime-os checks against
+// what `rime` prints. A line none of these rules knows (a newer CLI's wording)
 // shows "Restart to finish": true of every change the CLI exits 0 for, and
 // never "Installed" for a removal that waits for the restart.
 var OUTCOMES = [
@@ -112,6 +115,8 @@ var OUTCOMES = [
     [/ is installed\./, "Installed"],
     [/ is removed (at|from) the next restart/, "Removes at the next restart"],
     [/ is removed\./, "Removed"],
+    // The release has no system with this desktop yet: selected, installed by a later update.
+    [/^(rime: )?selected for this machine/, "Selected"],
 ]
 
 function outcome(text, code) {

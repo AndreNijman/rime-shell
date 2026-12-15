@@ -117,5 +117,16 @@ is("a line no rule knows (a newer CLI's wording) is neutral, never 'Installed'",
    { status: "Restart to finish", line: "GNOME goes away when you next start the computer.", failed: false });
 is("... and so is no output at all", D.outcome("", 0), { status: "Restart to finish", line: "Done.", failed: false });
 
+// Every line the current `rime` ends a desktop install or removal with, as it prints it, with its exit status and
+// the status this page shows for it. The file is rime-os rimed/rime/tests/fixtures/desktop-outcomes.tsv, byte for
+// byte; rime-os checks it against what its code prints (every_desktop_outcome_line_is_the_one_settings_parses).
+const fs = require("fs");
+const tsv = fs.readFileSync(path.join(__dirname, "fixtures", "desktops", "outcomes.tsv"), "utf8").split("\n").filter(Boolean);
+is("the outcome list from rime-os is all there", tsv.length >= 11, true);
+for (const rec of tsv) {
+    const [status, code, line] = rec.split("\t");
+    is("rime prints (exit " + code + "): " + line.slice(0, 70), D.outcome(line, Number(code)).status, status);
+}
+
 console.log("\npassed=" + passed + " failed=" + failed);
 process.exit(failed ? 1 : 0);
