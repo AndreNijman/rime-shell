@@ -121,22 +121,57 @@ if (process.getuid && process.getuid() !== 0) {
 // ── Open ─────────────────────────────────────────────────────────────────────
 const back = path.join(tmp, "back");
 fs.mkdirSync(back);
-const imp = (file, cap, total, dir) => run(["import-html", dir || back, file, String(cap || N.IMAGE_CAP),
-                                            String(total || N.IMPORT_CAP), String(N.PAGE_TEXT_CAP)]);
+const imp = (file, cap, total, dir, tcap, maxpics) => run(["import-html", dir || back, file, String(cap || N.IMAGE_CAP),
+                                            String(total || N.IMPORT_CAP), String(tcap || N.PAGE_TEXT_CAP), String(maxpics || N.PICTURE_CAP)]);
 const res = N.parseImport(imp(page), page);
-check("import-html reads the page back to the same note", res, { kind: "page", model: model });
-check("…and stores each picture under its sha256, byte for byte",
-      [fs.readFileSync(path.join(back, n1)).equals(pic1), fs.readFileSync(path.join(back, n2)).equals(pic2)], [true, true]);
-check("…and nothing else", fs.readdirSync(back).sort(), [n1, n2].sort());
+check("import-html reads the page back to the same note", [res.kind, res.model], ["page", model]);
+check("…with its pictures staged, nothing stored yet", fs.readdirSync(back), [res.stage]);
+check("import-commit stores each picture under its sha256, byte for byte",
+      [run(["import-commit", back, res.stage]).trim(),
+       fs.readFileSync(path.join(back, n1)).equals(pic1), fs.readFileSync(path.join(back, n2)).equals(pic2)], ["ok", true, true]);
+check("…and leaves nothing else", fs.readdirSync(back).sort(), [n1, n2].sort());
+const dropped = N.parseImport(imp(page, 0, 0, fs.mkdtempSync(path.join(tmp, "imp-"))), page);
+check("import-drop in a folder that does not hold the stage refuses", run(["import-drop", path.join(tmp, "nope"), dropped.stage]).trim(), "error");
+check("import-commit and import-drop refuse a stage that is not one",
+      [run(["import-commit", back, "../back"]).trim(), run(["import-drop", back, ".import.x/../.."]).trim()], ["error", "error"]);
 
 const variant = (name, f) => { const p = path.join(tmp, name); fs.writeFileSync(p, f(html), "latin1"); return p; };
 const dir2 = () => { const d = fs.mkdtempSync(path.join(tmp, "imp-")); return d; };
 let d;
 d = dir2();
+const st2 = N.parseImport(imp(page, 0, 0, d), page);
+check("import-drop leaves the folder as it was", [run(["import-drop", d, st2.stage]).trim(), fs.readdirSync(d)], ["ok", []]);
+d = dir2();
 check("a picture over the cap is refused before it is decoded, with its estimated size",
       [imp(page, 20, 0, d).split(" ")[0], fs.readdirSync(d)], ["big", []]);
 d = dir2();
 check("pictures over the total are refused", [imp(page, 0, 120, d).split(" ")[0], fs.readdirSync(d)], ["total", []]);
+d = dir2();
+check("a page bigger than its caps allow is refused by its size, before it is read",
+      [imp(page, 0, 30, d, 40).split(" ")[0], fs.readdirSync(d)], ["toobig", []]);
+d = dir2();
+check("more pictures than a note holds are refused as they are counted",
+      [imp(page, 0, 0, d, 0, 2).trim(), fs.readdirSync(d)], ["many 3", []]);
+d = dir2();
+check("text over the skeleton cap is refused as it is written, not after",
+      [imp(page, 0, 0, d, 300).split(" ")[0], fs.readdirSync(d)], ["long", []]);
+d = dir2();
+const flat = path.join(tmp, "flat.html");
+{
+    // 100 MB with no line break, under a 150 MB address-space limit: a
+    // `head -n 5` of it holds the whole file in the shell (394 MB measured)
+    // and dies; the bounded read answers.
+    const fd = fs.openSync(flat, "w");
+    const chunk = Buffer.alloc(1024 * 1024, 0x78);
+    for (let i = 0; i < 100; i++) fs.writeSync(fd, chunk);
+    fs.closeSync(fd);
+    const r = cp.spawnSync("bash", ["-c", 'ulimit -v 150000; exec bash "$0" "$@"', helper, "import-html", d, flat,
+                                    String(N.IMAGE_CAP), String(N.IMPORT_CAP), String(N.PAGE_TEXT_CAP), String(N.PICTURE_CAP)],
+                           { encoding: "latin1", env: Object.assign({}, process.env, { LC_ALL: "C" }) });
+    check("a file with no line break is read only as far as its head (100 MB, under a 150 MB limit)",
+          [r.stdout.trim(), fs.readdirSync(d)], ["foreign", []]);
+    fs.rmSync(flat);
+}
 d = dir2();
 check("a character outside base64 is refused",
       [imp(variant("bad1.html", (h) => h.replace(/base64,(.)/, "base64,$1<")), 0, 0, d).trim(), fs.readdirSync(d)], ["bad", []]);
@@ -145,13 +180,19 @@ check("a type that is not a picture is refused",
       [imp(variant("bad2.html", (h) => h.replace("data:image/png;", "data:text/html;")), 0, 0, d).trim(), fs.readdirSync(d)], ["bad", []]);
 d = dir2();
 const notPic = Buffer.from("<script>alert(1)</script>").toString("base64");
-check("bytes that are not a picture are refused",
-      [imp(variant("bad3.html", (h) => h.replace(/^src="data:image\/png;base64,[^"]*"$/m, `src="data:image/png;base64,${notPic}"`)), 0, 0, d).trim(),
+check("bytes that are not a picture are refused, and the good pictures before them are not kept",
+      [imp(variant("bad3.html", (h) => h.replace(/^(src="data:image\/png;base64,[^"]*")$([\s\S]*?)^src="data:image\/png;base64,[^"]*"$/m, `$1$2src="data:image/png;base64,${notPic}"`)), 0, 0, d).trim(),
        fs.readdirSync(d)], ["bad", []]);
 d = dir2();
-check("an outside reference is not a data line: kept in the skeleton, which notepad.js then refuses",
-      N.parseImport(imp(variant("ext.html", (h) => h.replace(/^src="data:image\/png;base64,[^"]*"$/m, 'src="https://example.invalid/a.png"')), 0, 0, d), "x").kind,
-      "text");
+const jpegAsPng = variant("liar.html", (h) => h.replace("data:image/jpeg;", "data:image/png;"));
+const lied = N.parseImport(imp(jpegAsPng, 0, 0, d), "x");
+check("a picture is staged under the extension its bytes give, not the declared type",
+      [lied.kind, lied.model && lied.model.objects[1].file], ["page", n2]);
+run(["import-drop", d, lied.stage]);
+d = dir2();
+const ext = N.parseImport(imp(variant("ext.html", (h) => h.replace(/^src="data:image\/png;base64,[^"]*"$/m, 'src="https://example.invalid/a.png"')), 0, 0, d), "x");
+check("an outside reference is not a data line: kept in the skeleton, which notepad.js then refuses", ext.kind, "text");
+check("…and its staged pictures are dropped, not stored", [run(["import-drop", d, ext.stage]).trim(), fs.readdirSync(d)], ["ok", []]);
 check("a page with a script passes the helper but notepad.js does not take it for one",
       N.parseImport(imp(variant("script.html", (h) => h.replace('<div class="note">', '<div class="note"><script>alert(1)</script>')), 0, 0, dir2()), "x").kind,
       "text");
@@ -159,7 +200,23 @@ check("another program's page is foreign", imp(variant("foreign.html", (h) => h.
 check("a page already holding a marker line is foreign",
       imp(variant("marker.html", (h) => h.replace('<div class="note">', '<div class="note">\n<@img ' + n1 + ">\n"))).trim(), "foreign");
 check("a missing page", imp(path.join(tmp, "nope.html")).trim(), "missing");
-check("no work directory is left behind", fs.readdirSync(back).filter((n) => n.startsWith(".")), []);
+check("no work directory is left behind by a refusal", fs.readdirSync(back).filter((n) => n.startsWith(".")), []);
+d = dir2();
+fs.mkdirSync(path.join(d, ".import.Old123"));
+fs.utimesSync(path.join(d, ".import.Old123"), new Date(Date.now() - 2 * 3600e3), new Date(Date.now() - 2 * 3600e3));
+const st3 = N.parseImport(imp(page, 0, 0, d), page);
+check("an import that never finished is cleaned up by the next one after an hour", fs.readdirSync(d), [st3.stage]);
+
+// ── Pictures by their bytes ─────────────────────────────────────────────────
+const sdir = path.join(tmp, "store");
+const jpgNamedPng = path.join(tmp, "photo.png");
+fs.writeFileSync(jpgNamedPng, pic2);
+check("store keeps a JPEG named .png under .jpg", run(["store", sdir, jpgNamedPng, String(N.IMAGE_CAP)]).trim().split(" ").slice(0, 2), ["image", n2]);
+const textNamedPng = path.join(tmp, "notes.png");
+fs.writeFileSync(textNamedPng, "not a picture\n");
+check("store refuses a file that is not a picture by its bytes", [run(["store", sdir, textNamedPng, String(N.IMAGE_CAP)]).trim(),
+      N.parseStored("notimage").reason], ["notimage", "That file is not a picture, whatever its name says."]);
+check("…and leaves nothing behind", fs.readdirSync(sdir), [n2]);
 
 // ── The saved note ───────────────────────────────────────────────────────────
 const sd = path.join(tmp, "state");
@@ -183,6 +240,54 @@ if (process.getuid && process.getuid() !== 0) {
           { kind: "error", copies: 0, raw: "", reason: "Permission denied" });
     fs.chmodSync(sf, 0o600);
 }
+
+for (let i = 0; i < 6; i++) run(["keep-unreadable", sf]);
+const kept = () => fs.readdirSync(sd).filter((n) => n.startsWith("notepad.json.unreadable-")).sort();
+check("only the newest 5 kept copies stay", kept().length, 5);
+check("discard-unreadable deletes them all", [run(["discard-unreadable", sf]).trim(), kept()], ["ok 5", []]);
+if (process.getuid && process.getuid() !== 0) {
+    fs.chmodSync(sf, 0);
+    check("a copy that fails leaves no file behind to count as a kept note",
+          [run(["keep-unreadable", sf]).trim(), kept(), run(["read-state", sd, sf]).split("\n")[0].split(" ")[0]], ["error", [], "error"]);
+    fs.chmodSync(sf, 0o600);
+}
+
+// ── Writing over what is there ──────────────────────────────────────────────
+const wd = path.join(tmp, "write");
+fs.mkdirSync(wd);
+const real = path.join(wd, "real.txt"), link = path.join(wd, "link.txt");
+fs.writeFileSync(real, "old", { mode: 0o640 });
+fs.chmodSync(real, 0o640);
+fs.symlinkSync("real.txt", link);
+check("replace through a symlink writes the file it names and keeps the link",
+      [N.parseSaved(run(["save-text", link, "replace"], "new")).ok, fs.lstatSync(link).isSymbolicLink(), fs.readFileSync(real, "utf8")], [true, true, "new"]);
+check("replace keeps the replaced file's mode (640), not the umask's", (fs.statSync(real).mode & 0o777).toString(8), "640");
+check("…and leaves no temporary file", fs.readdirSync(wd).sort(), ["link.txt", "real.txt"]);
+const noPics = path.join(tmp, "nopics");
+check("a page with no pictures saves when the picture folder has never existed",
+      N.parseSaved(run(["save-html", noPics, path.join(wd, "x.html"), "new"], N.pageSkeleton({ text: "hello", objects: [] }))).ok, true);
+{
+    // Killed while it waits for its input: no temporary file stays.
+    const child = cp.spawn("bash", [helper, "save-text", path.join(wd, "slow.txt"), "replace"], { stdio: ["pipe", "ignore", "ignore"] });
+    child.stdin.write("partial");
+    const deadline = Date.now() + 3000;
+    while (!fs.readdirSync(wd).some((n) => n.startsWith(".slow.txt.")) && Date.now() < deadline) cp.spawnSync("sleep", ["0.05"]);
+    const sawTemp = fs.readdirSync(wd).some((n) => n.startsWith(".slow.txt."));
+    child.kill("SIGTERM");
+    const until = Date.now() + 3000;
+    while (child.exitCode === null && child.signalCode === null && Date.now() < until) cp.spawnSync("sleep", ["0.05"]);
+    cp.spawnSync("sleep", ["0.3"]);
+    check("a helper killed mid-write leaves no temporary file (and no file)",
+          [sawTemp, fs.readdirSync(wd).filter((n) => n.includes("slow"))], [true, []]);
+}
+if (cp.spawnSync("strace", ["-V"]).status === 0) {
+    const r = cp.spawnSync("strace", ["-f", "-e", "trace=fsync,fdatasync,rename,renameat,renameat2", "-o", path.join(tmp, "trace"),
+                                      "bash", helper, "save-text", path.join(wd, "synced.txt"), "replace", "600"], { input: "x" });
+    const tr = fs.readFileSync(path.join(tmp, "trace"), "utf8").split("\n").map((l) => l.replace(/^\d+\s+/, ""));
+    const iRename = tr.findIndex((l) => /^rename/.test(l));
+    check("the temporary file is flushed before the rename, and the folder after",
+          [r.status, tr.slice(0, iRename).some((l) => /^f(data)?sync/.test(l)), tr.slice(iRename).some((l) => /^f(data)?sync/.test(l))], [0, true, true]);
+} else console.log("skip the fsync order is not checked: no strace");
 
 console.log(`\nnotepad-helper-test: passed=${passed} failed=${failed}`);
 process.exit(failed === 0 ? 0 : 1);

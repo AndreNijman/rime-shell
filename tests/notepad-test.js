@@ -110,17 +110,43 @@ truthy("an empty line uses Qt's empty-paragraph marker", N.textHtml("a\n\nb").in
 {
     const st = { version: 1, note: { text: "hi " + O + O, objects: [img(SHA3 + ".webp", 9, 9), chip("/tmp/a b.txt")] },
                  view: { x: 10, y: 20, w: 400, h: 300, mono: true, wrap: false } };
-    check("state serialises and parses back", N.parseState(N.serializeState(st)), { state: st, corrupt: false });
+    check("state serialises and parses back", N.parseState(N.serializeState(st)),
+          { state: st, kind: "ok", corrupt: false, clean: true, version: 1 });
 }
-check("no file is an empty note", N.parseState(""), { state: N.emptyState(), corrupt: false });
+const v1 = (note, view) => JSON.stringify(Object.assign({ version: 1, note: note }, view ? { view: view } : {}));
+// An existing state file that does not hold a version-1 note is never read as
+// an empty one: that is what deleted every stored picture.
+for (const [what, raw] of [["an empty file (a crash between create and write)", ""], ["only whitespace", " \n"],
+                           ["{}", "{}"], ["[]", "[]"], ["null", "null"], ["a number", "7"],
+                           ["no version", JSON.stringify({ note: { text: "", objects: [] } })],
+                           ["version 0", JSON.stringify({ version: 0, note: { text: "", objects: [] } })],
+                           ["version \"1\"", JSON.stringify({ version: "1", note: { text: "", objects: [] } })],
+                           ["version 1.5", JSON.stringify({ version: 1.5, note: { text: "", objects: [] } })],
+                           ["no note", JSON.stringify({ version: 1 })],
+                           ["a note without text", JSON.stringify({ version: 1, note: { objects: [] } })],
+                           ["a note without objects", JSON.stringify({ version: 1, note: { text: "" } })]])
+    check("state file " + what + " is corrupt, not an empty note",
+          [N.parseState(raw).kind, N.parseState(raw).corrupt, N.parseState(raw).clean], ["corrupt", true, false]);
+check("a version-2 state file is newer: refused, not read and not corrupt",
+      (({ kind, corrupt, clean, version }) => ({ kind, corrupt, clean, version }))(N.parseState(JSON.stringify({ version: 2, note: { pages: [] } }))),
+      { kind: "newer", corrupt: false, clean: false, version: 2 });
+check("a clean version-1 note with no pictures is clean (it can be collected against)",
+      [N.parseState(v1({ text: "", objects: [] })).kind, N.parseState(v1({ text: "", objects: [] })).clean], ["ok", true]);
 check("a file that does not parse is reported as corrupt", N.parseState("{oops").corrupt, true);
 check("a picture name outside the image directory is dropped with its character",
-      N.parseState(JSON.stringify({ note: { text: "a" + O + "b" + O, objects: [{ type: "image", file: "../../.ssh/id_rsa", w: 1, h: 1 }, img(SHA + ".png", 1, 1)] } })).state.note,
+      N.parseState(v1({ text: "a" + O + "b" + O, objects: [{ type: "image", file: "../../.ssh/id_rsa", w: 1, h: 1 }, img(SHA + ".png", 1, 1)] })).state.note,
       { text: "ab" + O, objects: [img(SHA + ".png", 1, 1)] });
+check("…and the note is then not clean: nothing is collected against it",
+      N.parseState(v1({ text: "a" + O, objects: [{ type: "image", file: "../x", w: 1, h: 1 }] })).clean, false);
+check("an object character with no object makes the note not clean",
+      N.parseState(v1({ text: O + O, objects: [img(SHA + ".png", 1, 1)] })).clean, false);
+check("a stored 1x999999 picture is clamped on load, so a wedged note opens",
+      N.parseState(v1({ text: O, objects: [img(SHA + ".png", 1, 999999)] })).state.note.objects[0], img(SHA + ".png", 1, 16384));
+check("…and is never laid out taller than the clamp", N.displaySize(1, 999999, 600), { w: 1, h: 16384 });
 check("a relative file path is dropped",
-      N.parseState(JSON.stringify({ note: { text: O, objects: [{ type: "file", path: "x.txt" }] } })).state.note,
+      N.parseState(v1({ text: O, objects: [{ type: "file", path: "x.txt" }] })).state.note,
       { text: "", objects: [] });
-check("a view with junk gets defaults", N.parseState(JSON.stringify({ view: { x: "1", w: null, mono: 1 } })).state.view,
+check("a view with junk gets defaults", N.parseState(v1({ text: "", objects: [] }, { x: "1", w: null, mono: 1 })).state.view,
       N.defaultView());
 
 // ── Garbage collection ──────────────────────────────────────────────────────
@@ -256,9 +282,31 @@ check("two notes in one page are not ours", N.parsePageSkeleton(sk.replace("</di
 check("a page cut short is not ours", N.parsePageSkeleton(sk.slice(0, -10)), null);
 check("a zero-sized picture is not ours",
       N.parsePageSkeleton(N.pageSkeleton({ text: O, objects: [img(P, 1, 1)] }).replace('width="1"', 'width="0"')), null);
-check("import ok: the model", N.parseImport("ok\n" + N.pageSkeleton({ text: "a" + O, objects: [img(P, 2, 3)] }), "/d/n.html"),
-      { kind: "page", model: { text: "a" + O, objects: [img(P, 2, 3)] } });
-check("import ok but not a page this wrote: text", N.parseImport("ok\n<html>hi</html>\n", "/d/n.html").kind, "text");
+check("import ok: the model, and the staged pictures to commit",
+      N.parseImport("ok .import.Ab12Cd\n" + N.pageSkeleton({ text: "a" + O, objects: [img(P, 2, 3)] }), "/d/n.html"),
+      { kind: "page", model: { text: "a" + O, objects: [img(P, 2, 3)] }, stage: ".import.Ab12Cd" });
+check("import ok but not a page this wrote: text, and the staged pictures are dropped",
+      N.parseImport("ok .import.Ab12Cd\n<html>hi</html>\n", "/d/n.html"), { kind: "text", stage: ".import.Ab12Cd" });
+check("import ok naming no stage, or a stage outside the image directory: refused",
+      [N.parseImport("ok\n" + N.pageSkeleton({ text: "a", objects: [] }), "/d/n.html").kind,
+       N.parseImport("ok ../../x\n" + N.pageSkeleton({ text: "a", objects: [] }), "/d/n.html").kind], ["refuse", "refuse"]);
+check("an imported page with more than 1 MB of text is refused (its pictures dropped)",
+      N.parseImport("ok .import.Ab12Cd\n" + N.pageSkeleton({ text: "x".repeat(N.TEXT_CAP + 1), objects: [] }), "/d/n.html"),
+      { kind: "refuse", reason: "n.html has more than 1 MB of text. The notepad opens up to 1 MB.", stage: ".import.Ab12Cd" });
+const many = { text: O.repeat(N.PICTURE_CAP + 1), objects: Array.from({ length: N.PICTURE_CAP + 1 }, () => img(P, 1, 1)) };
+check("an imported page with more than 200 pictures is refused",
+      N.parseImport("ok .import.Ab12Cd\n" + N.pageSkeleton(many), "/d/n.html").kind, "refuse");
+check("the helper's own count refusal", N.parseImport("many 201\n", "/d/n.html").reason, "n.html has more than 200 pictures. A note holds up to 200.");
+check("the helper's size refusal", N.parseImport("toobig 300000000\n", "/d/n.html").kind, "refuse");
+check("a page bigger than every picture's base64 plus the text is refused before it is read",
+      [N.openDecision("/d/n.html", probe("file " + (N.PAGE_FILE_CAP + 1) + " 0")).action, N.openDecision("/d/n.html", probe("file " + N.PAGE_FILE_CAP + " 0")).action],
+      ["refuse", "page"]);
+check("the page cap is 100 MB of pictures as base64 plus 4 MB of text", N.PAGE_FILE_CAP, 139810136 + 4194304);
+check("a picture declared wider or taller than 16384 is not in a page this wrote",
+      N.parsePageSkeleton(N.pageSkeleton({ text: O, objects: [img(P, 1, 1)] }).replace('height="1"', 'height="999999"')), null);
+check("a note takes a 200th picture, not a 201st", [N.pictureCapCheck(199).ok, N.pictureCapCheck(200).ok], [true, false]);
+check("a U+FFFC that is not a placeholder is left out and takes no id",
+      N.fromEditor("a" + O + "b" + O + "c", [7], { 7: img(P, 1, 1) }, { 0: true }), { text: "ab" + O + "c", objects: [img(P, 1, 1)] });
 check("import foreign: text", N.parseImport("foreign\n", "/d/n.html").kind, "text");
 check("import of a picture over the cap: refused, with its size",
       N.parseImport("big 22020096\n", "/d/n.html").reason, "A picture in n.html is 21 MB. The limit is 20 MB a picture.");
@@ -293,9 +341,10 @@ check("read-state: the file", N.parseReadState("ok 2\n{\"a\":1}\n"), { kind: "ok
 check("read-state: an error is not an empty note",
       N.parseReadState("error Permission denied\n"), { kind: "error", copies: 0, raw: "", reason: "Permission denied" });
 check("read-state: garbage is an error, never a note", N.parseReadState("").kind, "error");
-check("garbage collection only after a clean read with no kept copy",
-      [N.gcAllowed("ok", 0), N.gcAllowed("ok", 1), N.gcAllowed("corrupt", 0), N.gcAllowed("missing", 0), N.gcAllowed("error", 0)],
-      [true, false, false, false, false]);
+check("garbage collection only after a clean version-1 read with no kept copy",
+      [N.gcAllowed("ok", 0, true), N.gcAllowed("ok", 0, false), N.gcAllowed("ok", 1, true), N.gcAllowed("corrupt", 0, true),
+       N.gcAllowed("missing", 0, true), N.gcAllowed("error", 0, true), N.gcAllowed("newer", 0, true), N.gcAllowed("ok", 0)],
+      [true, false, false, false, false, false, false, false]);
 check("listing with times", N.parseListing("1700000000.25 " + P + "\n1700000100 notes.txt\n"),
       [{ name: P, mtime: 1700000000 }, { name: "notes.txt", mtime: 1700000100 }]);
 check("a picture stored since the listing began is not collected",

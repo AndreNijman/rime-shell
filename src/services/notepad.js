@@ -41,6 +41,18 @@ var TEXT_CAP = 1024 * 1024;
 // without its pictures (the text, escaped, and the markup around it).
 var IMPORT_CAP = 100 * 1024 * 1024;
 var PAGE_TEXT_CAP = 4 * 1024 * 1024;
+// The largest page Open reads at all, checked from its size before a byte of
+// it is read: every picture's base64 at the total cap, and the text.
+var PAGE_FILE_CAP = Math.floor((IMPORT_CAP + 2) / 3) * 4 + PAGE_TEXT_CAP;
+// Pictures in one note, by paste, drop or Open. Each is an overlay and a
+// placeholder the editor lays out; past a few hundred the pad stops keeping
+// up, and an imported page with tens of thousands would wedge it.
+var PICTURE_CAP = 200;
+// A picture's width or height, in pixels, as stored and as laid out. A
+// declared 1x999999 placeholder is laid out at that height on every open.
+var MAX_DIM = 16384;
+// The state file's format. A newer one is never read as this one.
+var STATE_VERSION = 1;
 
 var IMAGE_EXTS = ["png", "jpg", "jpeg", "gif", "webp", "bmp"];
 
@@ -147,7 +159,11 @@ function openDecision(path, probe, asText) {
     if (probe.dir) return { action: "refuse", reason: baseName(path) + " is a folder." };
     if (probe.special) return { action: "refuse", reason: baseName(path) + " is not a regular file, so it cannot be opened." };
     if (probe.unreadable) return { action: "refuse", reason: baseName(path) + " cannot be read (no permission)." };
-    if (isPageName(path) && !probe.binary && !asText) return { action: "page" };
+    if (isPageName(path) && !probe.binary && !asText) {
+        if (probe.size > PAGE_FILE_CAP)
+            return { action: "refuse", reason: baseName(path) + " is " + sizeText(probe.size) + ". The notepad opens pages up to " + sizeText(PAGE_FILE_CAP) + "." };
+        return { action: "page" };
+    }
     if (isImageName(path)) {
         if (probe.size > IMAGE_CAP)
             return { action: "refuse", reason: "That picture is " + sizeText(probe.size) + ". The limit is 20 MB." };
@@ -224,6 +240,21 @@ function parseSaved(text) {
 }
 
 // A picture from any source: under the cap, or refused with its size.
+// One more picture in a note that has `count`.
+function pictureCapCheck(count) {
+    if (count >= PICTURE_CAP) return { ok: false, reason: "A note holds up to " + PICTURE_CAP + " pictures." };
+    return { ok: true, reason: "" };
+}
+
+function pictureCount(model) {
+    return (model.objects || []).filter(function (o) { return o && o.type === "image"; }).length;
+}
+
+function clampDim(x) {
+    var n = Math.round(Number(x));
+    return isFinite(n) ? Math.min(MAX_DIM, Math.max(1, n)) : 1;
+}
+
 function imageCheck(bytes) {
     if (bytes > IMAGE_CAP) return { ok: false, reason: "That picture is " + sizeText(bytes) + ". The limit is 20 MB." };
     return { ok: true, reason: "" };
@@ -344,24 +375,31 @@ function objectIds(html) {
 // `ids` is objectIds(TextEdit.text); `registry[id]` is the object. An object
 // character with no matching id (Qt and this file disagreeing about the
 // count) is dropped rather than paired with the wrong object.
-function fromEditor(plain, ids, registry) {
+function fromEditor(plain, ids, registry, strays) {
     // Split on the object character rather than walk the text a character at
     // a time: a 200 KB note took 42 ms the old way, in the UI thread.
+    // `strays`: ordinals (0-based, among the object characters) that are not
+    // placeholders, such as a U+FFFC an input method committed. They are left
+    // out and take no id.
     var parts = String(plain || "").replace(/[\u2028\u2029]/g, "\n").replace(/\u00A0/g, " ").split(OBJ);
     var text = parts[0];
     var objects = [];
-    for (var k = 1; k < parts.length; k++) {
-        var id = ids[k - 1];
-        var o = id === undefined ? null : registry[id];
-        if (o) { objects.push(cleanObject(o)); text += OBJ; }
-        text += parts[k];
+    var skip = strays || {};
+    var k = 0;
+    for (var j = 1; j < parts.length; j++) {
+        if (!skip[j - 1]) {
+            var id = ids[k++];
+            var o = id === undefined ? null : registry[id];
+            if (o) { objects.push(cleanObject(o)); text += OBJ; }
+        }
+        text += parts[j];
     }
     return { text: text, objects: objects };
 }
 
 function cleanObject(o) {
     if (o.type === "image")
-        return { type: "image", file: String(o.file), w: Math.max(1, Math.round(o.w || 1)), h: Math.max(1, Math.round(o.h || 1)) };
+        return { type: "image", file: String(o.file), w: clampDim(o.w || 1), h: clampDim(o.h || 1) };
     return { type: "file", path: String(o.path), name: String(o.name || baseName(o.path)) };
 }
 
@@ -528,7 +566,7 @@ function parsePageSkeleton(skel) {
         if (run === null) return null;
         text += cleanText(run) + OBJ;
         var w = Number(m[1]), h = Number(m[2]);
-        if (w < 1 || h < 1) return null;
+        if (w < 1 || h < 1 || w > MAX_DIM || h > MAX_DIM) return null;
         objects.push({ type: "image", file: m[3], w: w, h: h });
         last = PAGE_IMG_RE.lastIndex;
     }
@@ -539,9 +577,12 @@ function parsePageSkeleton(skel) {
 }
 
 // The helper's `import-html` answer, turned into what Open does:
-//   { kind: "page", model }      read back, pictures stored
-//   { kind: "text" }             not a notepad page: open it as text
-//   { kind: "refuse", reason }
+//   { kind: "page", model, stage }   read back; the pictures wait in `stage`
+//                                    until the page is accepted (import-commit)
+//   { kind: "text", stage }          not a notepad page: open it as text
+//   { kind: "refuse", reason, stage }
+// `stage` is "" when the helper staged nothing; otherwise whoever gets this
+// answer must commit or drop it.
 function parseImport(out, name) {
     var s = String(out || "");
     var nl = s.indexOf("\n");
@@ -549,16 +590,26 @@ function parseImport(out, name) {
     var p = first.split(" ");
     var n = baseName(name || "");
     if (p[0] === "ok") {
+        var stage = /^\.import\.[A-Za-z0-9]{6}$/.test(p[1] || "") ? p[1] : "";
+        if (stage === "") return { kind: "refuse", reason: n + " could not be read.", stage: "" };
         var model = parsePageSkeleton(s.slice(nl + 1));
-        return model ? { kind: "page", model: model } : { kind: "text" };
+        if (!model) return { kind: "text", stage: stage };
+        if (model.text.length > TEXT_CAP)
+            return { kind: "refuse", reason: n + " has more than 1 MB of text. The notepad opens up to 1 MB.", stage: stage };
+        if (pictureCount(model) > PICTURE_CAP)
+            return { kind: "refuse", reason: n + " has " + pictureCount(model) + " pictures. A note holds up to " + PICTURE_CAP + ".", stage: stage };
+        return { kind: "page", model: model, stage: stage };
     }
-    if (p[0] === "foreign") return { kind: "text" };
-    if (p[0] === "big") return { kind: "refuse", reason: "A picture in " + n + " is " + sizeText(Number(p[1]) || 0) + ". The limit is 20 MB a picture." };
-    if (p[0] === "total") return { kind: "refuse", reason: "The pictures in " + n + " come to more than 100 MB. The notepad opens up to 100 MB of pictures." };
-    if (p[0] === "long") return { kind: "refuse", reason: n + " has " + sizeText(Number(p[1]) || 0) + " of text. The notepad opens up to 4 MB." };
-    if (p[0] === "bad") return { kind: "refuse", reason: "A picture in " + n + " is damaged, so the page was not opened." };
-    if (p[0] === "missing") return { kind: "refuse", reason: "There is no file at " + n + "." };
-    return { kind: "refuse", reason: n + " could not be read." };
+    var r = function (reason) { return { kind: "refuse", reason: reason, stage: "" }; };
+    if (p[0] === "foreign") return { kind: "text", stage: "" };
+    if (p[0] === "big") return r("A picture in " + n + " is " + sizeText(Number(p[1]) || 0) + ". The limit is 20 MB a picture.");
+    if (p[0] === "total") return r("The pictures in " + n + " come to more than 100 MB. The notepad opens up to 100 MB of pictures.");
+    if (p[0] === "toobig") return r(n + " is " + sizeText(Number(p[1]) || 0) + ". The notepad opens pages up to " + sizeText(PAGE_FILE_CAP) + ".");
+    if (p[0] === "many") return r(n + " has more than " + PICTURE_CAP + " pictures. A note holds up to " + PICTURE_CAP + ".");
+    if (p[0] === "long") return r(n + " has more than " + sizeText(PAGE_TEXT_CAP) + " of text and markup. The notepad opens up to 1 MB of text.");
+    if (p[0] === "bad") return r("A picture in " + n + " is damaged, so the page was not opened.");
+    if (p[0] === "missing") return r("There is no file at " + n + ".");
+    return r(n + " could not be read.");
 }
 
 // ── State file ──────────────────────────────────────────────────────────────
@@ -571,30 +622,46 @@ function emptyState() {
     return { version: 1, note: { text: "", objects: [] }, view: defaultView() };
 }
 
-// Whatever is on disk, made safe to use. A file that does not parse gives an
-// empty state; NotepadState keeps a copy of it before anything is written over
-// it (`corrupt`), because the alternative is losing a note to one bad byte.
+// What is on disk, made safe to use. Only called for a file that EXISTS
+// (read-state says "missing" otherwise), so an empty one is not a new note:
+// it is what a crash between create and write leaves.
+//   kind "ok"      a version-1 note; `clean` is false if an object in it had
+//                  to be dropped (then nothing may be garbage-collected: the
+//                  note no longer says everything it refers to)
+//   kind "corrupt" not a version-1 note of the expected shape: empty, not
+//                  JSON, not an object, no version, a note without text or
+//                  objects. NotepadState keeps a copy before anything is
+//                  written over it.
+//   kind "newer"   a version this shell does not know: written by a newer
+//                  Rime Shell (and read now after a rollback). Never written
+//                  over, never collected against.
+// `corrupt` is kept for the callers that only ask that.
 function parseState(raw) {
     var st = emptyState();
-    var s = String(raw || "").trim();
-    if (s === "") return { state: st, corrupt: false };
+    var bad = function (kind) { return { state: emptyState(), kind: kind, corrupt: kind === "corrupt", clean: false, version: 0 }; };
+    var s = String(raw || "");
+    if (s.trim() === "") return bad("corrupt");
     var d;
-    try { d = JSON.parse(s); } catch (e) { return { state: st, corrupt: true }; }
-    if (!d || typeof d !== "object") return { state: st, corrupt: true };
-    var n = d.note && typeof d.note === "object" ? d.note : {};
-    var text = typeof n.text === "string" ? n.text.replace(/\r\n?/g, "\n") : "";
-    var raws = Array.isArray(n.objects) ? n.objects : [];
+    try { d = JSON.parse(s); } catch (e) { return bad("corrupt"); }
+    if (!d || typeof d !== "object" || Array.isArray(d)) return bad("corrupt");
+    if (typeof d.version !== "number" || !isFinite(d.version) || Math.floor(d.version) !== d.version || d.version < 1) return bad("corrupt");
+    if (d.version > STATE_VERSION) { var nw = bad("newer"); nw.version = d.version; return nw; }
+    var n = d.note;
+    if (!n || typeof n !== "object" || Array.isArray(n) || typeof n.text !== "string" || !Array.isArray(n.objects)) return bad("corrupt");
+    var text = n.text.replace(/\r\n?/g, "\n");
+    var raws = n.objects;
     // Pair each object character with its object; drop the ones that are not
     // valid, together with their character.
-    var out = "";
+    var parts = text.split(OBJ);
+    var out = parts[0];
     var objects = [];
-    var k = 0;
-    for (var i = 0; i < text.length; i++) {
-        var c = text.charAt(i);
-        if (c !== OBJ) { out += c; continue; }
-        var o = raws[k++];
-        if (validObject(o)) { objects.push(cleanObject(o)); out += OBJ; }
+    var dropped = 0;
+    for (var i = 1; i < parts.length; i++) {
+        var o = raws[i - 1];
+        if (validObject(o)) { objects.push(cleanObject(o)); out += OBJ; } else dropped++;
+        out += parts[i];
     }
+    if (raws.length !== parts.length - 1) dropped++;
     st.note = { text: out, objects: objects };
     var v = d.view && typeof d.view === "object" ? d.view : {};
     var num = function (x, dflt) { return typeof x === "number" && isFinite(x) ? Math.round(x) : dflt; };
@@ -602,23 +669,25 @@ function parseState(raw) {
         x: num(v.x, -1), y: num(v.y, -1), w: num(v.w, 0), h: num(v.h, 0),
         mono: v.mono === true, wrap: v.wrap !== false
     };
-    return { state: st, corrupt: false };
+    return { state: st, kind: "ok", corrupt: false, clean: dropped === 0, version: d.version };
 }
 
 function serializeState(st) {
-    return JSON.stringify({ version: 1, note: st.note, view: st.view }) + "\n";
+    return JSON.stringify({ version: STATE_VERSION, note: st.note, view: st.view }) + "\n";
 }
 
 // ── Stored pictures ─────────────────────────────────────────────────────────
 
-// Whether stored pictures may be collected at all. Only after the note was
-// read cleanly: a note that did not parse, could not be read or is not there
-// refers to nothing, and collecting against it would delete every picture.
-// While a kept copy of an unreadable note exists (notepad.json.unreadable*),
-// the pictures it names are not known either, so nothing is collected until
-// the user has dealt with it.
-function gcAllowed(loadState, unreadableCopies) {
-    return loadState === "ok" && unreadableCopies === 0;
+// Whether stored pictures may be collected at all. Only on positive evidence
+// of what the note refers to: a version-1 note read cleanly, with no object
+// dropped from it on the way in (`clean`). A note that did not parse, could
+// not be read, is not there, or was written by a newer shell refers to
+// nothing this shell can know, and collecting against it would delete every
+// picture. While a kept copy of an unreadable note exists
+// (notepad.json.unreadable*), the pictures it names are not known either, so
+// nothing is collected until the user discards it.
+function gcAllowed(loadState, unreadableCopies, clean) {
+    return loadState === "ok" && unreadableCopies === 0 && clean === true;
 }
 
 // The helper's `list` answer: one "<mtime> <name>" per line.
@@ -682,6 +751,7 @@ function parseStored(line) {
     if (p[0] === "image" && STORED_RE.test(p[1] || "")) return { ok: true, file: p[1], reason: "" };
     if (p[0] === "big" && /^\d+$/.test(p[1] || "")) return { ok: false, file: "", reason: imageCheck(Number(p[1])).reason };
     if (p[0] === "missing") return { ok: false, file: "", reason: "That file is gone." };
+    if (p[0] === "notimage") return { ok: false, file: "", reason: "That file is not a picture, whatever its name says." };
     return { ok: false, file: "", reason: "The picture could not be stored." };
 }
 
@@ -731,7 +801,7 @@ function resizeRect(start, edges, dx, dy, area, min) {
 
 // A picture's size in the pad: its own size, or narrower to fit `maxW`.
 function displaySize(w, h, maxW) {
-    var W = Math.max(1, w), H = Math.max(1, h);
+    var W = clampDim(w), H = clampDim(h);
     if (W <= maxW) return { w: Math.round(W), h: Math.round(H) };
     return { w: Math.round(maxW), h: Math.max(1, Math.round(H * maxW / W)) };
 }
@@ -740,6 +810,8 @@ if (typeof module !== "undefined" && module.exports) {
     module.exports = {
         OBJ: OBJ, IMAGE_CAP: IMAGE_CAP, TEXT_CAP: TEXT_CAP, STORED_RE: STORED_RE,
         IMPORT_CAP: IMPORT_CAP, PAGE_TEXT_CAP: PAGE_TEXT_CAP, PAGE_GENERATOR: PAGE_GENERATOR,
+        PAGE_FILE_CAP: PAGE_FILE_CAP, PICTURE_CAP: PICTURE_CAP, MAX_DIM: MAX_DIM, STATE_VERSION: STATE_VERSION,
+        pictureCapCheck: pictureCapCheck, pictureCount: pictureCount, clampDim: clampDim,
         isPageName: isPageName, hasPictures: hasPictures, saveFormat: saveFormat, saveExt: saveExt, offerName: offerName,
         savedEverything: savedEverything, parseSaved: parseSaved, pasteTextCheck: pasteTextCheck,
         escapePageText: escapePageText, pageTitle: pageTitle, pageSkeleton: pageSkeleton,
