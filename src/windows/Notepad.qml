@@ -341,7 +341,8 @@ PanelWindow {
         if (Note.openDecision(p, root.pendingProbe || Note.parseProbe("")).action === "page") {
             importProc.target = p
             importProc.command = ["bash", NotepadState.helper, "import-html", NotepadState.imageDir, p,
-                                  String(Note.IMAGE_CAP), String(Note.IMPORT_CAP), String(Note.PAGE_TEXT_CAP)]
+                                  String(Note.IMAGE_CAP), String(Note.IMPORT_CAP), String(Note.PAGE_TEXT_CAP),
+                                  String(Note.PICTURE_CAP)]
             importProc.running = true
             return
         }
@@ -373,14 +374,38 @@ PanelWindow {
                 const p = importProc.target
                 const r = Note.parseImport(String(this.text), p)
                 if (r.kind === "page") {
-                    editor.replaceModel(r.model)
-                    root._opened(p, r.model.objects.length)
-                } else if (r.kind === "text") {
+                    // The pictures go in first, so the editor finds them.
+                    stageProc.model = r.model
+                    stageProc.target = p
+                    stageProc.command = ["bash", NotepadState.helper, "import-commit", NotepadState.imageDir, r.stage]
+                    stageProc.running = true
+                    return
+                }
+                // Not taken: nothing it staged is kept.
+                if (r.stage !== "")
+                    Quickshell.execDetached(["bash", NotepadState.helper, "import-drop", NotepadState.imageDir, r.stage])
+                if (r.kind === "text") {
                     root._readText(p)
                 } else {
                     root.prompt = "open"
                     root.promptError = r.reason
                 }
+            }
+        }
+    }
+    Process {
+        id: stageProc
+        property var model: null
+        property string target: ""
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (String(this.text).indexOf("ok") !== 0) {
+                    root.prompt = "open"
+                    root.promptError = "The pictures in " + Note.baseName(stageProc.target) + " could not be stored."
+                    return
+                }
+                editor.replaceModel(stageProc.model)
+                root._opened(stageProc.target, Note.pictureCount(stageProc.model))
             }
         }
     }
@@ -448,7 +473,7 @@ PanelWindow {
         editor.loadModel(NotepadState.note)
         root.place()
         root._takeFocus()
-        if (Note.gcAllowed(NotepadState.loadState, NotepadState.unreadableCopies)) {
+        if (Note.gcAllowed(NotepadState.loadState, NotepadState.unreadableCopies, NotepadState.loadClean)) {
             gcList.since = Math.floor(Date.now() / 1000)
             gcList.running = true
         }
@@ -694,38 +719,61 @@ PanelWindow {
         // ── What is wrong with the saved note, until it is put right ─────────
         Rectangle {
             id: noticeBar
-            readonly property string text: NotepadState.loadState === "loading" ? "Reading the saved note…"
-                : NotepadState.loadState === "error"
+            // loading | error | newer | unsaved | kept | ""
+            readonly property string kind: NotepadState.loadState === "loading" ? "loading"
+                : NotepadState.loadState === "error" ? "error"
+                : NotepadState.loadState === "newer" ? "newer"
+                : NotepadState.saveError !== "" ? "unsaved"
+                : NotepadState.ready && NotepadState.unreadableCopies > 0 ? "kept"
+                : ""
+            readonly property string text: kind === "loading" ? "Reading the saved note…"
+                : kind === "error"
                     ? "The saved note could not be read (" + NotepadState.loadError + "). Nothing is saved until it can be."
-                : NotepadState.saveError !== ""
-                    ? "Not saved: " + NotepadState.saveError + ". Trying again."
+                : kind === "newer" ? NotepadState.loadError + "."
+                : kind === "unsaved" ? "Not saved: " + NotepadState.saveError + ". Trying again."
+                : kind === "kept"
+                    ? "An earlier note that could not be read is kept beside this one. Unused pictures are not cleaned up until it is discarded."
                 : ""
             anchors { top: promptBar.bottom; topMargin: visible ? theme.spaceS : 0
                       left: parent.left; right: parent.right; leftMargin: theme.spaceS; rightMargin: theme.spaceS }
             visible: noticeBar.text !== ""
-            height: visible ? Math.max(noticeText.implicitHeight, retryBtn.visible ? retryBtn.height : 0) + 2 * theme.spaceS : 0
+            height: visible ? Math.max(noticeText.implicitHeight, noticeButtons.height) + 2 * theme.spaceS : 0
             radius: theme.radiusM
             color: Theme.surfaceRaised
             Text {
                 id: noticeText
                 objectName: "notepadNotice"
-                anchors { left: parent.left; right: retryBtn.visible ? retryBtn.left : parent.right
+                anchors { left: parent.left; right: noticeButtons.left
                           verticalCenter: parent.verticalCenter; margins: theme.spaceS }
                 text: noticeBar.text
                 textFormat: Text.PlainText
                 wrapMode: Text.WordWrap
                 font.family: Theme.fontUi
                 font.pixelSize: theme.typeBodySmall
-                color: NotepadState.loadState === "loading" ? Theme.textSecondary : Theme.danger
+                color: noticeBar.kind === "loading" || noticeBar.kind === "kept" ? Theme.textSecondary : Theme.danger
                 Accessible.role: Accessible.AlertMessage
                 Accessible.name: noticeBar.text
             }
-            CfgButton {
-                id: retryBtn
+            Row {
+                id: noticeButtons
                 anchors { right: parent.right; rightMargin: theme.spaceS; verticalCenter: parent.verticalCenter }
-                visible: NotepadState.loadState === "error"
-                label: "Try again"
-                onClicked: NotepadState.load()
+                spacing: theme.spaceS
+                CfgButton {
+                    visible: noticeBar.kind === "error"
+                    label: "Try again"
+                    onClicked: NotepadState.load()
+                }
+                CfgButton {
+                    visible: noticeBar.kind === "kept"
+                    label: "Show folder"
+                    onClicked: NotepadState.showKept()
+                }
+                CfgButton {
+                    objectName: "notepadDiscardKept"
+                    visible: noticeBar.kind === "kept"
+                    label: "Discard"
+                    onClicked: NotepadState.discardKept()
+                }
             }
         }
 

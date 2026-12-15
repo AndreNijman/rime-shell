@@ -45,10 +45,15 @@ import "../services/notepad.js" as Note
 // The first open reads the file through the helper, which tells "not there"
 // (a new, empty note) from "could not be read". A note that could not be read
 // is never written over: the pad shows why, takes no typing, and offers to
-// try again. A file that does not parse is copied aside, byte for byte, as
-// notepad.json.unreadable-<time> (never over an earlier copy) before anything
-// is written in its place; while such a copy exists, stored pictures are not
-// garbage-collected, because the note that used them is in it.
+// try again. A file that is there but does not hold a version-1 note (empty,
+// as a crash between create and write leaves it; not JSON; the wrong shape)
+// is copied aside, byte for byte, as notepad.json.unreadable-<time> (never
+// over an earlier copy; the newest 5 are kept) before anything is written in
+// its place; while such a copy exists, stored pictures are not
+// garbage-collected, because the note that used them is in it, and the pad
+// says so and offers to discard it. A note written by a newer Rime Shell (a
+// higher version, read after a rollback) is not read at all: the pad says so,
+// takes no typing, and nothing is written or collected.
 // ─────────────────────────────────────────────────────────────────────────────
 QtObject {
     id: root
@@ -89,10 +94,14 @@ QtObject {
 
     // ── The note ─────────────────────────────────────────────────────────────
     // "" (not read yet), "loading", "ok", "missing" (a new note), "corrupt"
-    // (did not parse; a copy was kept), "error" (could not be read).
+    // (not a version-1 note; a copy was kept), "newer" (a version this shell
+    // does not know), "error" (could not be read).
     property string loadState: ""
     property string loadError: ""
     property int unreadableCopies: 0
+    // A version-1 note read with nothing dropped from it: the only load that
+    // says which stored pictures are in use (Note.gcAllowed).
+    property bool loadClean: false
     readonly property bool ready: root.loadState === "ok" || root.loadState === "missing" || root.loadState === "corrupt"
     readonly property bool writable: root.ready
     property var note: ({ text: "", objects: [] })
@@ -153,13 +162,27 @@ QtObject {
             root.loadError = r.reason
             return
         }
+        if (r.kind === "missing") {
+            root.note = Note.emptyState().note
+            root._lastWritten = Note.serializeState(Note.emptyState())
+            root.loadClean = false
+            root.loadState = "missing"
+            return
+        }
         const p = Note.parseState(r.raw)
+        if (p.kind === "newer") {
+            root.loadState = "newer"
+            root.loadError = "This note was written by a newer Rime Shell (format " + p.version
+                + "). It is left as it is; update Rime Shell to edit it"
+            return
+        }
         root.note = p.state.note
         root.view = p.state.view
+        root.loadClean = p.kind === "ok" && p.clean
         // What is on disk now, as this would write it: no write until it differs.
         root._lastWritten = Note.serializeState(p.state)
-        if (!p.corrupt) {
-            root.loadState = r.kind
+        if (p.kind === "ok") {
+            root.loadState = "ok"
             return
         }
         // Kept aside, byte for byte, before anything may be written over it.
@@ -172,10 +195,10 @@ QtObject {
             onStreamFinished: {
                 const line = String(this.text).split("\n")[0]
                 if (line.indexOf("ok ") === 0) {
-                    root.unreadableCopies += 1
+                    root.unreadableCopies = Math.max(1, Number(line.split(" ")[2]) || root.unreadableCopies + 1)
                     root._lastWritten = ""
                     root.loadState = "corrupt"
-                    console.warn("NotepadState: " + root.statePath + " did not parse; kept it as " + line.slice(3))
+                    console.warn("NotepadState: " + root.statePath + " did not parse; kept it as " + line.split(" ")[1])
                 } else {
                     root.loadState = "error"
                     root.loadError = "it did not parse, and a copy of it could not be kept"
@@ -183,6 +206,21 @@ QtObject {
             }
         }
     }
+
+    // The kept copies of notes that could not be read: thrown away when the
+    // user says so, after which stored pictures can be collected again (at
+    // the next start, against a clean note).
+    function discardKept() {
+        if (discardProc.running) return
+        discardProc.command = ["bash", root.helper, "discard-unreadable", root.statePath]
+        discardProc.running = true
+    }
+    property Process discardProc: Process {
+        stdout: StdioCollector {
+            onStreamFinished: { if (String(this.text).indexOf("ok") === 0) root.unreadableCopies = 0 }
+        }
+    }
+    function showKept() { Quickshell.execDetached(["xdg-open", root.dir]) }
 
     // ── Writing ──────────────────────────────────────────────────────────────
     // The editor's note, written now (windows/Notepad.qml already waited up
@@ -274,6 +312,9 @@ QtObject {
         stateFile.path = root.statePath
         stateFile.setText(s)
         root._lastWritten = s
+        // FileView keeps an existing file's mode; a first write would get the
+        // umask's. The folder is 0700 either way; this makes the file 0600 too.
+        Quickshell.execDetached(["chmod", "600", "--", root.statePath])
     }
 
     // A reload or the shell exiting: whatever is pending goes to disk now, and

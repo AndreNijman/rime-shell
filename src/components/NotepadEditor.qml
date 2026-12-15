@@ -27,11 +27,14 @@ import "../services/notepad.js" as Note
 // where is read back from the TextEdit's HTML (each placeholder's id is in its
 // source) whenever the number of objects changes AND after every edit that can
 // put one object where another was without changing the number: an insert
-// over a selection (a picture pasted over a selected picture), an Open, an
-// undo or a redo (Note.needIds). Any other edit only moves them, which is a
-// handful of rectangle lookups. A U+FFFC typed or committed by an input
-// method is not an object, and is taken out again (it would pair with the
-// wrong one).
+// over a selection (a picture pasted over a selected picture), any edit while
+// a selection held an object (an input method committing over it), an Open,
+// an undo or a redo (Note.needIds). Any other edit only moves them, which is
+// a handful of rectangle lookups. A U+FFFC typed is refused at the key; one
+// an input method commits is not a placeholder (its formatted text holds no
+// <img>), so it is left out of the pairing and of the saved note
+// (Note.fromEditor's `strays`) and stays in the editor as a plain character.
+// It is not removed: a removal would be an undo step that undo brings back.
 //
 // ── What comes in from outside ──────────────────────────────────────────────
 //
@@ -128,7 +131,7 @@ Item {
     // What the editor holds, as the saved model.
     function model() {
         root._scan()
-        return Note.fromEditor(te.getText(0, te.length), root._ids, root.registry)
+        return Note.fromEditor(te.getText(0, te.length), root._ids, root.registry, root._strays)
     }
 
     // The selection (or everything) as a model, for Copy.
@@ -139,13 +142,33 @@ Item {
             const p = root.positions[root._ids[i]]
             if (p >= a && p < b) ids.push(root._ids[i])
         }
-        return Note.fromEditor(te.getText(a, b), ids, root.registry)
+        // Stray object characters inside the range, by their ordinal in it.
+        const strays = {}
+        let k = 0
+        for (let i = 0; i < root._objPos.length; i++) {
+            const p = root._objPos[i]
+            if (p < a || p >= b) continue
+            if (root._strays[i]) strays[k] = true
+            k++
+        }
+        return Note.fromEditor(te.getText(a, b), ids, root.registry, strays)
     }
 
     // ── Overlay bookkeeping ──────────────────────────────────────────────────
     property var _ids: []          // object ids in document order
     property int _count: 0
     property var positions: ({})   // id -> document position
+    property var _objPos: []       // every U+FFFC's position, in order
+    property var _strays: ({})     // ordinals among those that are not placeholders
+    // A selection held an object: the next edit can swap it for something
+    // else without changing the count (an input method's commit over it).
+    property bool _selObj: false
+    function _noteSelection() {
+        const a = te.selectionStart, b = te.selectionEnd
+        if (a >= b || root._selObj) return
+        for (const id in root.positions)
+            if (root.positions[id] >= a && root.positions[id] < b) { root._selObj = true; return }
+    }
     property int layoutTick: 0
 
     // Set by every edit that can replace one object with another.
@@ -162,29 +185,33 @@ Item {
             root._structural = false
             root._ids = Note.objectIds(te.text)
             root._count = pos.length
-            if (root._ids.length < pos.length && root._dropStray(pos)) return
+            // More object characters than placeholders: find which are not.
+            const strays = {}
+            if (root._ids.length < pos.length)
+                for (let k = 0; k < pos.length; k++)
+                    if (te.getFormattedText(pos[k], pos[k] + 1).indexOf("<img") < 0) strays[k] = true
+            root._strays = strays
         }
+        root._objPos = pos
         const m = {}
-        const n = Math.min(pos.length, root._ids.length)
-        for (let k = 0; k < n; k++) m[root._ids[k]] = pos[k]
+        let k = 0
+        for (let j = 0; j < pos.length && k < root._ids.length; j++) {
+            if (root._strays[j]) continue
+            m[root._ids[k++]] = pos[j]
+        }
         root.positions = m
         root.layoutTick++
     }
     function _rescan() { Qt.callLater(root._scan) }
 
-    // Object characters that are not placeholders: typed (an input method can
-    // commit U+FFFC) rather than placed. Each is removed, last first.
-    function _dropStray(pos) {
-        let dropped = 0
-        for (let k = pos.length - 1; k >= 0; k--) {
-            if (te.getFormattedText(pos[k], pos[k] + 1).indexOf("<img") >= 0) continue
-            te.remove(pos[k], pos[k] + 1)
-            dropped++
+    // Pictures in the note now, for the cap on adding one.
+    function _imageCount() {
+        let n = 0
+        for (let i = 0; i < root._ids.length; i++) {
+            const o = root.registry[root._ids[i]]
+            if (o && o.type === "image") n++
         }
-        if (dropped === 0) return false
-        root._structural = true
-        root._scan()
-        return true
+        return n
     }
 
     // ── Inserting ────────────────────────────────────────────────────────────
@@ -206,7 +233,10 @@ Item {
     }
 
     function insertImage(file, w, h) {
-        root._insertHtml(root._tag(root._register({ type: "image", file: file, w: w, h: h })))
+        root._scan()
+        const c = Note.pictureCapCheck(root._imageCount())
+        if (!c.ok) { root.notice(c.reason); return }
+        root._insertHtml(root._tag(root._register({ type: "image", file: file, w: Note.clampDim(w), h: Note.clampDim(h) })))
     }
 
     function insertFile(path) {
@@ -226,20 +256,27 @@ Item {
     // history, and the note from before is kept here; Ctrl+Z with nothing
     // left to undo in TextEdit brings it back.
     property var _beforeReplace: null
+    // The note an undo of an Open took away, for Redo. Any other edit after
+    // that undo drops it, as an editor's redo does.
+    property var _afterReplace: null
+    property bool _replacing: false
     function replaceText(text) {
         root.replaceModel({ text: Note.cleanText(text), objects: [] })
     }
     function replaceModel(model) {
         root._beforeReplace = root.model()
+        root._afterReplace = null
         root._setModel(model)
     }
     function _setModel(model) {
         const fileIds = []
+        root._replacing = true
         te.text = Note.toHtml(model, function (o) {
             const id = root._register(o)
             if (o.type === "file") fileIds.push(id)
             return root._tag(id)
         })
+        root._replacing = false
         te.cursorPosition = 0
         root._structural = true
         root._scan()
@@ -250,12 +287,29 @@ Item {
         if (!te.canUndo && root._beforeReplace) {
             const m = root._beforeReplace
             root._beforeReplace = null
+            root._afterReplace = root.model()
             root._setModel(m)
             te.cursorPosition = te.length
             return true
         }
         root._structural = true
         te.undo()
+        return true
+    }
+
+    // Redo, from the key. Past an undone Open, puts the opened note back
+    // (TextEdit's own history ended where the Open replaced the text).
+    function _redo() {
+        if (!te.canRedo && root._afterReplace) {
+            const m = root._afterReplace
+            root._afterReplace = null
+            root._beforeReplace = root.model()
+            root._setModel(m)
+            te.cursorPosition = te.length
+            return true
+        }
+        root._structural = true
+        te.redo()
         return true
     }
 
@@ -494,8 +548,12 @@ Item {
             Accessible.name: "Note"
 
             onCursorRectangleChanged: flick.ensureVisible(cursorRectangle)
+            onSelectionStartChanged: root._noteSelection()
+            onSelectionEndChanged: root._noteSelection()
             onTextChanged: {
                 if (root._loading) return
+                if (!root._replacing) root._afterReplace = null
+                if (root._selObj) { root._selObj = false; root._structural = true }
                 if (root._structural) root._rescan()
                 root.edited()
             }
@@ -514,12 +572,12 @@ Item {
                     return
                 }
                 if (event.matches(StandardKey.Redo)) {
-                    // TextEdit does the redo; it can swap one object for another.
-                    root._structural = true
+                    root._redo()
+                    event.accepted = true
                     return
                 }
                 if (event.text === Note.OBJ) {
-                    event.accepted = true      // not an object; see _dropStray
+                    event.accepted = true      // not an object; see the header
                     return
                 }
                 if (event.matches(StandardKey.Paste) || (ctrl && shift && event.key === Qt.Key_V)) {

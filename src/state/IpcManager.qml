@@ -596,9 +596,14 @@ QtObject {
         // before the first open.
         function saved(): string {
             if (NotepadState.loadState === "error") return "unreadable: " + NotepadState.loadError
+            if (NotepadState.loadState === "newer") return "newer: " + NotepadState.loadError
             if (NotepadState.saveError !== "") return "unsaved: " + NotepadState.saveError
             return NotepadState.ready ? "saved" : NotepadState.loadState
         }
+        // Kept copies of notes that could not be read; the pad's Discard does
+        // the same as discardKept.
+        function kept(): int { return NotepadState.unreadableCopies }
+        function discardKept(): void { NotepadState.discardKept() }
     }
 
     property var wallpaper: IpcHandler {
