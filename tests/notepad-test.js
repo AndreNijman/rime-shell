@@ -111,7 +111,16 @@ truthy("an empty line uses Qt's empty-paragraph marker", N.textHtml("a\n\nb").in
     const st = { version: 1, note: { text: "hi " + O + O, objects: [img(SHA3 + ".webp", 9, 9), chip("/tmp/a b.txt")] },
                  view: { x: 10, y: 20, w: 400, h: 300, mono: true, wrap: false } };
     check("state serialises and parses back", N.parseState(N.serializeState(st)),
-          { state: st, kind: "ok", corrupt: false, clean: true, version: 1 });
+          { state: st, kind: "ok", corrupt: false, clean: true, version: 1, gen: 0 });
+    // The generation is written second, where the helper reads it, and read back.
+    const t = N.stateFileText(st, 41);
+    check("the state file carries its write's generation in its first 64 bytes",
+          /"gen":41,/.test(t.slice(0, 64)) && t.indexOf('{"version":1,"gen":41,') === 0, true);
+    check("…and parses back with it, the note unchanged", [N.parseState(t).gen, N.parseState(t).state], [41, st]);
+    check("…and compares equal to the same note at another generation",
+          N.serializeState(N.parseState(N.stateFileText(st, 7)).state), N.serializeState(N.parseState(t).state));
+    check("a generation that is not a non-negative number reads as 0",
+          [N.parseState(t.replace('"gen":41', '"gen":-3')).gen, N.parseState(t.replace('"gen":41', '"gen":"9"')).gen], [0, 0]);
 }
 const v1 = (note, view) => JSON.stringify(Object.assign({ version: 1, note: note }, view ? { view: view } : {}));
 // An existing state file that does not hold a version-1 note is never read as
@@ -168,7 +177,15 @@ check("a stored name that is not a content hash is not", N.parseStored("image ..
 
 // ── Open and save decisions ─────────────────────────────────────────────────
 const probe = (s) => N.parseProbe(s);
-check("probe: a text file", probe("file 120 0"), { exists: true, dir: false, special: false, unreadable: false, size: 120, binary: false });
+check("probe: a text file", probe("file 120 0"), { exists: true, dir: false, special: false, unreadable: false, size: 120, binary: false, link: "", foreignLink: false });
+check("probe: a symlink names the file it resolves to", [probe("file 3 0\nlink 1 /home/u/real note.txt").link, probe("file 3 0\nlink 1 /x").foreignLink], ["/home/u/real note.txt", false]);
+check("Save over a link asks about the file it resolves to, by name",
+      N.saveDecision("/d/l.txt", probe("file 3 0\nlink 1 /home/u/real.txt")),
+      { action: "confirm", reason: "l.txt is a link to /home/u/real.txt. Replace /home/u/real.txt?" });
+check("Save refuses someone else's link in a shared folder",
+      N.saveDecision("/tmp/l.txt", probe("file 3 0\nlink 0 /home/v/x.txt")).action, "refuse");
+check("Save refuses someone else's dangling link in a shared folder too",
+      N.saveDecision("/tmp/l.txt", probe("missing\nlink 0 /nowhere")).action, "refuse");
 check("open refuses a FIFO or device, saying it is not a regular file",
       N.openDecision("/d/fifo", probe("special")).reason, "fifo is not a regular file, so it cannot be opened.");
 check("open refuses an unreadable file, saying so (not 'there is no file')",
@@ -336,10 +353,45 @@ check("save answers", [N.parseSaved("ok 12\n"), N.parseSaved("exists\n").exists,
       [{ ok: true, exists: false, bytes: 12, reason: "" }, true, "Permission denied"]);
 
 // ── The saved note: reading, writing, collecting ────────────────────────────
-check("read-state: a new note", N.parseReadState("missing 0\n"), { kind: "missing", copies: 0, raw: "", reason: "" });
-check("read-state: the file", N.parseReadState("ok 2\n{\"a\":1}\n"), { kind: "ok", copies: 2, raw: "{\"a\":1}\n", reason: "" });
+check("read-state: a new note", N.parseReadState("missing 0 0\n"), { kind: "missing", copies: 0, pictures: 0, raw: "", reason: "" });
+check("read-state: no note, but stored pictures, counted", N.parseReadState("missing 1 3\n"), { kind: "missing", copies: 1, pictures: 3, raw: "", reason: "" });
+check("read-state: the file", N.parseReadState("ok 2\n{\"a\":1}\n"), { kind: "ok", copies: 2, pictures: 0, raw: "{\"a\":1}\n", reason: "" });
 check("read-state: an error is not an empty note",
-      N.parseReadState("error Permission denied\n"), { kind: "error", copies: 0, raw: "", reason: "Permission denied" });
+      N.parseReadState("error Permission denied\n"), { kind: "error", copies: 0, pictures: 0, raw: "", reason: "Permission denied" });
+// ── Before a power action ─────────────────────────────────────────────────
+{
+    // A harness for gate(): the cap is a function the test fires by hand.
+    const run = (start, armThrows) => {
+        const log = [];
+        let cap = null;
+        N.gate(start, () => log.push("action"), (go) => { if (armThrows) throw new Error("no timer"); cap = go; });
+        return { log, cap: () => cap && cap() };
+    };
+    let h = run(() => { throw new Error("flush threw"); });
+    check("a flush that throws still runs the power action, once", [h.log, (h.cap(), h.log)], [["action"], ["action"]]);
+    h = run(() => true);
+    check("a write that never finishes holds the action only until the cap", [h.log.slice(), (h.cap(), h.log)], [[], ["action"]]);
+    let done = null;
+    h = run((d) => { done = d; return true; });
+    done();
+    check("a write that finishes runs the action then, and the cap later does not run it again", (h.cap(), done(), h.log), ["action"]);
+    h = run(() => false);
+    check("nothing to write runs the action at once", h.log, ["action"]);
+    h = run((d) => { d(); return true; });
+    check("a write that finishes at once runs it once", (h.cap(), h.log), ["action"]);
+    h = run(() => true, true);
+    check("no cap to set up runs the action at once", h.log, ["action"]);
+}
+check("the generation is read from a file that did not parse",
+      [N.fileGen('{"version":1,"gen":12,"note":{"te'), N.fileGen("not json"), N.fileGen(""), N.fileGen('{"x":"' + "a".repeat(70) + '","gen":5}')], [12, 0, 0, 0]);
+check("Delete names how many copies, and asks first",
+      [N.discardLabel(1), N.discardLabel(3), N.discardQuestion(3)],
+      ["Delete copy", "Delete 3 copies", "Delete all 3 kept copies? They cannot be brought back."]);
+check("the kept notice says why, and that the newest 5 are kept",
+      [N.keptNotice(1, "trimmed", 0).indexOf("Part of the saved note could not be read") === 0,
+       N.keptNotice(1, "pictures", 2).indexOf("There was no saved note, but 2 stored pictures were found.") === 0,
+       N.keptNotice(2, "", 0).indexOf("2 copies of earlier notes are kept beside this one (the newest 5 are kept).") === 0],
+      [true, true, true]);
 check("read-state: garbage is an error, never a note", N.parseReadState("").kind, "error");
 check("garbage collection only after a clean version-1 read with no kept copy",
       [N.gcAllowed("ok", 0, true), N.gcAllowed("ok", 0, false), N.gcAllowed("ok", 1, true), N.gcAllowed("corrupt", 0, true),

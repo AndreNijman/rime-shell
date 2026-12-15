@@ -642,20 +642,105 @@ becomes '[len(d["note"]["objects"]), d["note"]["text"].endswith(" x")]' "[200, T
 v1 "fresh again" "[]" > "$HEADLESS_W/fresh.json"
 stop_shell; cp "$HEADLESS_W/fresh.json" "$state"; start_shell; ipc notepad-toggle toggle >/dev/null; sleep 1.5
 
+# A state file with a generation this shell never wrote (put back from a
+# backup, copied from another machine): the next edit still lands, rather
+# than every write being refused as older while the pad says saved.
+python3 - "$state" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1])); d["gen"] = 1000
+open(sys.argv[1], "w").write(json.dumps({"version": d["version"], "gen": d["gen"], "note": d["note"], "view": d["view"]}))
+PY
+wtype -M ctrl -k End -m ctrl; wtype " after restore"; sleep 0.2
+becomes '[d["note"]["text"].endswith(" after restore"), d["gen"] > 1000]' "[True, True]" 4 \
+    && ok "a state file with a higher generation from elsewhere: the next edit lands, above it" \
+    || bad "after a restored file with generation 1000: $(note '[d["note"]["text"][-16:], d.get("gen")]'), pad says '$(ipc notepad-toggle saved)'"
+
+# ── Pictures nothing names any more ──────────────────────────────────────
+# No note, but stored pictures (the note was lost, the folder restored): a
+# marker is kept, so the new note's first write does not let the next start
+# collect every picture.
+stop_shell; rm -f "$state"
+mkpng "$HEADLESS_W/pic5.png" 8 8 7 8 9
+cp "$HEADLESS_W/pic5.png" "$nd/images/$(sha256sum "$HEADLESS_W/pic5.png" | cut -d' ' -f1).png"
+touch -d '1 hour ago' "$nd/images/"*.png
+n0="$(npics)"
+start_shell; ipc notepad-toggle toggle >/dev/null; sleep 2
+wtype "new note"; sleep 1
+stop_shell; start_shell; ipc notepad-toggle toggle >/dev/null; sleep 2
+[ "$n0" -gt 0 ] && [ "$(npics)" = "$n0" ] && [ "$(ipc notepad-toggle kept)" -ge 1 ] \
+    && ok "no note but $n0 stored pictures: a marker is kept and none is collected on the next start" \
+    || bad "no note with $n0 pictures: $(npics) left, kept $(ipc notepad-toggle kept): $(ls -a "$nd" "$nd/images" | tr '\n' ' ')"
+ipc notepad-toggle discardKept >/dev/null; sleep 0.5
+
+# A version-1 note that loses an object on the way in (two objects for one
+# object character): a byte-exact copy is kept before the trimmed note is
+# written, and the picture only the dropped object named survives.
+stop_shell
+mkpng "$HEADLESS_W/pic4.png" 8 8 4 5 6
+sha4="$(sha256sum "$HEADLESS_W/pic4.png" | cut -d' ' -f1)"
+cp "$HEADLESS_W/pic4.png" "$nd/images/$sha4.png"
+touch -d '1 hour ago' "$nd/images/"*.png
+v1 "$(printf 'trim \xef\xbf\xbc')" "[{\"type\":\"image\",\"file\":\"$sha.png\",\"w\":4,\"h\":4},{\"type\":\"image\",\"file\":\"$sha4.png\",\"w\":8,\"h\":8}]" > "$state"
+cp "$state" "$HEADLESS_W/trim.bak"
+start_shell; ipc notepad-toggle toggle >/dev/null; sleep 2
+# Read again before any edit: the copy already kept is the answer, so the
+# newest 5 are not filled with the same note.
+stop_shell; start_shell; ipc notepad-toggle toggle >/dev/null; sleep 2
+[ "$(find "$nd" -maxdepth 1 -name 'notepad.json.unreadable-*' | wc -l)" = 1 ] \
+    && ok "…two starts with no edit keep one copy of it, not two" \
+    || bad "two starts with no edit kept $(find "$nd" -maxdepth 1 -name 'notepad.json.unreadable-*' | wc -l) copies"
+wtype -M ctrl -k End -m ctrl; wtype " edited"; sleep 1
+stop_shell; start_shell; ipc notepad-toggle toggle >/dev/null; sleep 2
+copy="$(find "$nd" -maxdepth 1 -name 'notepad.json.unreadable-*' | head -n 1)"
+[ -n "$copy" ] && cmp -s "$copy" "$HEADLESS_W/trim.bak" && [ -f "$nd/images/$sha4.png" ] \
+    && ok "a note that lost an object keeps a byte-exact copy, and its picture survives the next start" \
+    || bad "trimmed note: copy '$(basename "${copy:-none}")', picture $([ -f "$nd/images/$sha4.png" ] && echo kept || echo collected)"
+ipc notepad-toggle discardKept >/dev/null; sleep 0.5
+stop_shell; cp "$HEADLESS_W/fresh.json" "$state"; start_shell; ipc notepad-toggle toggle >/dev/null; sleep 1.5
+
 # ── Quitting ──────────────────────────────────────────────────────────────
-# A `bash` ahead on PATH can hold the helper's state write back for 60 s, so
-# that only the shell's synchronous write (FileView, as it quits) can put the
-# note on disk. The held helpers are killed by pid afterwards.
+# A `bash` ahead on PATH holds the helper's state write back until it is
+# released, so that only the shell's own FileView writes (as it quits, before
+# a power action) can put the note on disk in the meantime. Released, a held
+# write carries on as a late one would, and must not put older text over
+# newer. The same shim records each PowerControl.sh verb and forces
+# RIME_COMPOSITOR_DRY_RUN on it, so a Suspend here only prints the command
+# (a logout goes to the RIME_SESSION_LOGOUT stub instead, when one is set).
 realbash="$(command -v bash)"
 hold_writes() {
-    printf '#!%s\nif [ "$2" = save-text ] && [ "$3" = "%s" ]; then echo $$ >> "%s/held.pids"; sleep 60; fi\nexec %s "$@"\n' \
-        "$realbash" "$state" "$HEADLESS_W" "$realbash" > "$HEADLESS_W/bin/bash"
+    rm -f "$HEADLESS_W/release" "$HEADLESS_W/held.pids"
+    cat > "$HEADLESS_W/bin/bash" <<SHIM
+#!$realbash
+case "\${1:-}" in */PowerControl.sh)
+    echo "\${2:-}" >> "$HEADLESS_W/power.log"
+    # Every verb only prints its command, but a logout that goes to the stub.
+    [ "\${2:-}" = logout ] && [ -n "\${RIME_SESSION_LOGOUT:-}" ] || export RIME_COMPOSITOR_DRY_RUN=1 ;;
+esac
+if [ "\${2:-}" = save-text ] && [ "\${3:-}" = "$state" ]; then
+    echo \$\$ >> "$HEADLESS_W/held.pids"
+    for _ in \$(seq 1 1200); do [ -e "$HEADLESS_W/release" ] && break; sleep 0.05; done
+fi
+exec $realbash "\$@"
+SHIM
     chmod +x "$HEADLESS_W/bin/bash"
 }
+# A held write must really be held, or a check below passes for the wrong
+# reason (a write that simply landed).
+expect_held() {
+    local _
+    for _ in $(seq 1 40); do [ -s "$HEADLESS_W/held.pids" ] && break; sleep 0.05; done
+    [ -s "$HEADLESS_W/held.pids" ] && ok "…the helper's state write was held ($(wc -l < "$HEADLESS_W/held.pids") held)" \
+        || bad "no state write was held: the check above proves nothing"
+}
 release_writes() {
-    rm -f "$HEADLESS_W/bin/bash"
-    [ -f "$HEADLESS_W/held.pids" ] && while read -r p; do kill "$p" 2>/dev/null; done < "$HEADLESS_W/held.pids"
-    rm -f "$HEADLESS_W/held.pids"
+    touch "$HEADLESS_W/release"
+    local p _
+    if [ -f "$HEADLESS_W/held.pids" ]; then
+        while read -r p; do
+            for _ in $(seq 1 100); do kill -0 "$p" 2>/dev/null || break; sleep 0.05; done
+        done < "$HEADLESS_W/held.pids"
+    fi
+    rm -f "$HEADLESS_W/bin/bash" "$HEADLESS_W/held.pids" "$HEADLESS_W/release"
 }
 quit_shell() {   # what a graceful quit is: `quickshell kill`
     quickshell kill --pid "$qs" >/dev/null 2>&1
@@ -679,6 +764,7 @@ start_shell
 # write: FileView alone gives the umask's 0644, measured).
 hold_writes; fresh_pad
 wtype "quit later"; sleep 0.4
+expect_held
 quit_shell
 [ "$(note 'd["note"]["text"]')" = "quit later" ] && [ "$(stat -c %a "$state" 2>/dev/null)" = 600 ] \
     && ok "a graceful quit with the state write still running writes the note itself, 0600" \
@@ -695,6 +781,7 @@ saved_sid="${XDG_SESSION_ID-}"; unset XDG_SESSION_ID
 export RIME_SESSION_LOGOUT="$HEADLESS_W/logout-stub"
 hold_writes; fresh_pad
 wtype "by logout"; sleep 0.4
+expect_held
 ipc PowerMenu-toggle toggle >/dev/null; sleep 1
 # Tab to the first row, Down to the last (Suspend), Up past Lock to Log Out;
 # Return opens the confirmation, whose confirm button has the focus.
@@ -709,6 +796,47 @@ kill -TERM "$qs" 2>/dev/null; wait "$qs" 2>/dev/null; qs=""
 release_writes
 unset RIME_SESSION_LOGOUT
 [ -n "$saved_sid" ] && export XDG_SESSION_ID="$saved_sid"
+
+# Suspend from the power menu (the last row): with the helper's write of
+# older text held, the note is written first. Then the session ends
+# (SIGTERM, as after Log Out), so no later write of the shell's can tidy up,
+# and the held write is let go: it starts only now, and still does not put
+# its older text over the newer (the generation guard; the inode guard
+# missed exactly this, a helper that starts after the newer file landed).
+suspend_from_menu() {
+    ipc PowerMenu-toggle toggle >/dev/null; sleep 1
+    wtype -k Tab; sleep 0.1
+    for _ in 1 2 3 4 5 6 7; do wtype -k Down; sleep 0.05; done
+    wtype -k Return; sleep 1
+}
+hold_writes; fresh_pad; : > "$HEADLESS_W/power.log"
+wtype "one"; sleep 0.4
+expect_held
+wtype " two"; sleep 0.3
+suspend_from_menu
+grep -qx suspend "$HEADLESS_W/power.log" && [ "$(note 'd["note"]["text"]')" = "one two" ] \
+    && ok "Suspend writes the note first, with the helper's write held (then runs, dry)" \
+    || bad "Suspend: ran '$(tr '\n' ' ' < "$HEADLESS_W/power.log")', note '$(note 'd["note"]["text"]')'"
+kill -TERM "$qs" 2>/dev/null; wait "$qs" 2>/dev/null; qs=""
+release_writes; sleep 0.3
+[ "$(note 'd["note"]["text"]')" = "one two" ] \
+    && ok "a held write of older text, let go after the shell has gone, leaves the newer note" \
+    || bad "after the held write ran: note '$(note 'd["note"]["text"]')'"
+
+# The write before Suspend fails (the state file is a folder now, which no
+# write can replace): the pad, still running, says unsaved, never "saved".
+hold_writes; fresh_pad; : > "$HEADLESS_W/power.log"
+wtype "will fail"; sleep 0.4
+expect_held
+rm -f "$state"; mkdir "$state"
+wtype " here"; sleep 0.3
+suspend_from_menu
+case "$(grep -cx suspend "$HEADLESS_W/power.log"):$(ipc notepad-toggle saved)" in
+    1:unsaved:*) ok "a write before Suspend that fails leaves the pad unsaved ('$(ipc notepad-toggle saved)'), and Suspend still runs" ;;
+    *) bad "after a failed write before Suspend: ran '$(tr '\n' ' ' < "$HEADLESS_W/power.log")', pad says '$(ipc notepad-toggle saved)'" ;;
+esac
+release_writes
+stop_shell; rmdir "$state" 2>/dev/null; rm -rf "$state"
 
 # SIGTERM runs no QML: what is on disk is what was written. An edit is handed
 # over within 100 ms and written at once, so 0.19 s after the keys it is there

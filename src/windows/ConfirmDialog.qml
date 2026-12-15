@@ -106,34 +106,40 @@ PanelWindow {
         const gfxScript   = Quickshell.shellDir + "/src/scripts/GfxSwitch.sh"
 
         // Every action here but lock can end this shell with SIGTERM, which
-        // runs no QML: the notepad's last edit goes to disk first.
-        if (Popups.confirmAction !== "lock") NotepadState.flushAll()
+        // runs no QML: the notepad's last edit goes to disk first, for at
+        // most 200 ms, and the action runs whatever the notepad does.
+        let ran = false
+        const run = function () { if (ran) return; ran = true; proc.running = true }
+        const start = Popups.confirmAction === "lock" ? run : function () {
+            try { NotepadState.beforePower(run) }
+            catch (e) { console.warn("ConfirmDialog: the notepad was not written first: " + e); run() }
+        }
 
         switch (Popups.confirmAction) {
             case "shutdown":
                 Popups.cancelConfirm()
                 proc.pendingCmd = ["bash", powerScript, "shutdown"]
-                proc.running = true
+                start()
                 break
             case "reboot":
                 Popups.cancelConfirm()
                 proc.pendingCmd = ["bash", powerScript, "reboot"]
-                proc.running = true
+                start()
                 break
             case "logout":
                 Popups.cancelConfirm()
                 proc.pendingCmd = ["bash", powerScript, "logout"]
-                proc.running = true
+                start()
                 break
             case "lock":
                 Popups.cancelConfirm()
                 proc.pendingCmd = ["bash", powerScript, "lock"]
-                proc.running = true
+                start()
                 break
             case "suspend":
                 Popups.cancelConfirm()
                 proc.pendingCmd = ["bash", powerScript, "suspend"]
-                proc.running = true
+                start()
                 break
             // Gaming Mode: records the greeter's next session, then ends this
             // one. Routed through PowerControl.sh like every other power action
@@ -141,12 +147,12 @@ PanelWindow {
             case "gamingmode":
                 Popups.cancelConfirm()
                 proc.pendingCmd = ["bash", powerScript, "gamingmode"]
-                proc.running = true
+                start()
                 break
             case "windows":
                 Popups.cancelConfirm()
                 proc.pendingCmd = ["bash", powerScript, "windows"]
-                proc.running = true
+                start()
                 break
             case "gpu-switch-envy":
                 // Capture mode BEFORE cancelConfirm() clears Popups state.
@@ -154,7 +160,7 @@ PanelWindow {
                 reboot.command  = ["bash", powerScript, "reboot"]
                 proc.pendingCmd = ["pkexec", "bash", gfxScript, gfxMode]
                 Popups.cancelConfirm()
-                proc.running    = true
+                start()
                 break
         }
     }

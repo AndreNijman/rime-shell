@@ -159,7 +159,7 @@ PanelWindow {
         interval: 100
         onTriggered: NotepadState.commitNote(editor.model())
     }
-    // The edit not handed over yet, for NotepadState.flushAll().
+    // The edit not handed over yet, for NotepadState.beforePower().
     function takePending() {
         if (!syncTimer.running) return null
         syncTimer.stop()
@@ -727,6 +727,9 @@ PanelWindow {
         // ── What is wrong with the saved note, until it is put right ─────────
         Rectangle {
             id: noticeBar
+            // Delete was pressed once: the bar asks before anything goes.
+            property bool confirmDiscard: false
+            onKindChanged: noticeBar.confirmDiscard = false
             // loading | error | newer | unsaved | kept | ""
             readonly property string kind: NotepadState.loadState === "loading" ? "loading"
                 : NotepadState.loadState === "error" ? "error"
@@ -739,8 +742,8 @@ PanelWindow {
                     ? "The saved note could not be read (" + NotepadState.loadError + "). Nothing is saved until it can be."
                 : kind === "newer" ? NotepadState.loadError + "."
                 : kind === "unsaved" ? "Not saved: " + NotepadState.saveError + ". Trying again."
-                : kind === "kept"
-                    ? "An earlier note that could not be read is kept beside this one. Unused pictures are not cleaned up until it is discarded."
+                : kind === "kept" && noticeBar.confirmDiscard ? Note.discardQuestion(NotepadState.unreadableCopies)
+                : kind === "kept" ? Note.keptNotice(NotepadState.unreadableCopies, NotepadState.keptWhy, NotepadState.keptPictures)
                 : ""
             anchors { top: promptBar.bottom; topMargin: visible ? theme.spaceS : 0
                       left: parent.left; right: parent.right; leftMargin: theme.spaceS; rightMargin: theme.spaceS }
@@ -772,15 +775,26 @@ PanelWindow {
                     onClicked: NotepadState.load()
                 }
                 CfgButton {
-                    visible: noticeBar.kind === "kept"
+                    visible: noticeBar.kind === "kept" && !noticeBar.confirmDiscard
                     label: "Show folder"
                     onClicked: NotepadState.showKept()
                 }
                 CfgButton {
                     objectName: "notepadDiscardKept"
-                    visible: noticeBar.kind === "kept"
-                    label: "Delete copy"
-                    onClicked: NotepadState.discardKept()
+                    visible: noticeBar.kind === "kept" && !noticeBar.confirmDiscard
+                    label: Note.discardLabel(NotepadState.unreadableCopies)
+                    onClicked: noticeBar.confirmDiscard = true
+                }
+                CfgButton {
+                    objectName: "notepadDiscardConfirm"
+                    visible: noticeBar.kind === "kept" && noticeBar.confirmDiscard
+                    label: "Delete"
+                    onClicked: { noticeBar.confirmDiscard = false; NotepadState.discardKept() }
+                }
+                CfgButton {
+                    visible: noticeBar.kind === "kept" && noticeBar.confirmDiscard
+                    label: "Cancel"
+                    onClicked: noticeBar.confirmDiscard = false
                 }
             }
         }

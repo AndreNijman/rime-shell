@@ -19,20 +19,36 @@
 #    copy-image <file> <mime>        put a stored picture on the clipboard
 #    list <dir>                      "<mtime> <name>" for each file in <dir>
 #    remove <dir> <name>…            delete stored pictures; any other name is refused
-#    read-state <dir> <file>         make <dir> (0700), then: missing <copies> |
-#                                    error <reason> | ok <copies> + the file.
-#                                    <copies>: kept unreadable notes in <dir>
-#    keep-unreadable <file>          copy <file>, byte for byte, to a new
+#    read-state <dir> <file>         make <dir> (0700), then: missing <copies>
+#                                    <pictures> | error <reason> | ok <copies>
+#                                    + the file. <copies>: kept unreadable
+#                                    notes in <dir>; <pictures>: stored ones
+#    keep-unreadable <file> [--empty]
+#                                    copy <file>, byte for byte (--empty: an
+#                                    empty marker), to a new
 #                                    <file>.unreadable-<time>, keeping the
-#                                    newest 5: ok <name> <copies> | error
+#                                    newest 5: ok <name> <copies> | error.
+#                                    A copy already kept byte for byte is
+#                                    named instead of making another
 #    discard-unreadable <file>       delete every kept copy: ok <count>
-#    save-text <out> <new|replace|state> [<mode>]
+#    sweep <dir> <file>              at the pad's start: import staging folders
+#                                    and, older than an hour, temporary files
+#                                    of killed writes: ok <count>
+#    save-text <out> <new|replace|state> [<mode>] [<gen>]
 #                                    stdin, as it is, to <out> (<mode>: octal,
 #                                    instead of what the umask gives). `state`
-#                                    is replace, except that if <out> was
-#                                    replaced while this write ran (the shell's
-#                                    synchronous write as it quits), the newer
-#                                    file stays and this prints `superseded`
+#                                    is replace for the notepad's own state
+#                                    file, whose JSON carries the generation of
+#                                    the write ("gen", in its first 64 bytes):
+#                                    when the file there has a generation at
+#                                    least <gen> (a later write landed first,
+#                                    such as the shell's synchronous write as
+#                                    it quits), it stays, and this prints
+#                                    `superseded <the file's generation>`. Replace through a symlink
+#                                    writes the file it names, except someone
+#                                    else's link in a sticky folder (/tmp),
+#                                    which is refused, as the kernel's
+#                                    protected_symlinks would.
 #    save-html <dir> <out> <new|replace>
 #                                    a page skeleton on stdin (notepad.js), each
 #                                    `<@img <name>>` line written as that stored
@@ -119,11 +135,31 @@ produce() {   # produce <out-redirect-file> <append 0|1> <producer…>
     _child=""
     return "$rc"
 }
+# The generation a state file was written with (0 when it has none, or is
+# not there). The field is second in what notepad.js writes.
+state_gen() {
+    local g
+    g="$(head -c 64 -- "$1" 2>/dev/null | grep -o '"gen":[0-9]*' | head -n 1)"
+    g="${g#\"gen\":}"
+    echo "${g:-0}"
+}
+
+# Whether a symlink may be followed: not someone else's link in a sticky
+# folder, unless the folder is theirs (fs.protected_symlinks' rule).
+link_ok() {
+    local d lu
+    d="$(dirname -- "$1")"
+    [ -k "$d" ] || return 0
+    lu="$(stat -c %u -- "$1")"
+    [ "$lu" = "$(id -u)" ] || [ "$lu" = "$(stat -L -c %u -- "$d")" ]
+}
+
 save_to() {   # save_to <out> <new|replace|state> <producer…>
-    local out="$1" mode="$2" dir perm err guard=0 before=""
+    local out="$1" mode="$2" dir perm err guard=0
     shift 2
     if [ "$mode" = state ]; then guard=1; mode=replace; fi
     if [ "$mode" = replace ] && [ -L "$out" ]; then
+        link_ok "$out" || { echo "error The link belongs to someone else in a shared folder; it was not followed."; return; }
         out="$(readlink -f -- "$out")" || { echo "error The link points nowhere that can be written."; return; }
     fi
     dir="$(dirname -- "$out")"
@@ -153,11 +189,9 @@ save_to() {   # save_to <out> <new|replace|state> <producer…>
         echo "error ${_tmp##*: }"; _tmp=""
         return
     fi
-    # Which file is there now: a rename puts a new inode in its place.
-    [ "$guard" = 1 ] && before="$(stat -c %i -- "$out" 2>/dev/null || echo none)"
     if produce "$_tmp" 0 "$@" && chmod "$perm" -- "$_tmp" && sync -- "$_tmp"; then
-        if [ "$guard" = 1 ] && [ "$(stat -c %i -- "$out" 2>/dev/null || echo none)" != "$before" ]; then
-            rm -f -- "$_tmp"; _tmp=""; echo superseded
+        if [ "$guard" = 1 ] && [ -n "${SAVE_GEN:-}" ] && [ "$(state_gen "$out")" -ge "$SAVE_GEN" ]; then
+            rm -f -- "$_tmp"; _tmp=""; echo "superseded $(state_gen "$out")"
             return
         fi
         if err="$(mv -f -- "$_tmp" "$out" 2>&1)"; then
@@ -208,6 +242,11 @@ probe)
         nonul="$(head -c 65536 -- "$p" | tr -d '\000' | wc -c)"
         if [ "$whole" -ne "$nonul" ]; then echo "file $size 1"; else echo "file $size 0"; fi
     else echo missing
+    fi
+    # A symlink: whether Save would follow it, and where it leads.
+    if [ -L "$p" ]; then
+        if link_ok "$p"; then ok=1; else ok=0; fi
+        echo "link $ok $(readlink -f -- "$p" 2>/dev/null || readlink -- "$p")"
     fi
     ;;
 exists)
@@ -279,7 +318,7 @@ copy-image)
 list)
     dir="${1:-}"
     [ -d "$dir" ] || exit 0
-    find "$dir" -mindepth 1 -maxdepth 1 -type f -printf '%T@ %f\n'
+    find -H "$dir" -mindepth 1 -maxdepth 1 -type f -printf '%T@ %f\n'
     ;;
 remove)
     dir="${1:-}"
@@ -292,8 +331,17 @@ remove)
 read-state)
     dir="${1:-}" f="${2:-}"
     { mkdir -p -- "$dir" && chmod 700 -- "$dir"; } 2>/dev/null || { echo "error $dir cannot be created"; exit 0; }
-    copies="$(find "$dir" -mindepth 1 -maxdepth 1 -type f -name "${f##*/}.unreadable*" | wc -l)"
-    if ! [ -e "$f" ]; then echo "missing $copies"; exit 0; fi
+    copies="$(find -H "$dir" -mindepth 1 -maxdepth 1 -type f -name "${f##*/}.unreadable*" | wc -l)"
+    if ! [ -e "$f" ]; then
+        # No note, but stored pictures: what named them is not known.
+        pics=0
+        if [ -d "$dir/images" ]; then
+            while IFS= read -r n; do [[ "$n" =~ $STORED_RE ]] && pics=$((pics + 1)); done \
+                < <(find -H "$dir/images" -mindepth 1 -maxdepth 1 -type f -printf '%f\n')
+        fi
+        echo "missing $copies $pics"
+        exit 0
+    fi
     [ -f "$f" ] || { echo "error it is not a regular file"; exit 0; }
     tmp="$(mktemp)" || { echo "error no temporary file"; exit 0; }
     if ! err="$(cat -- "$f" 2>&1 > "$tmp")"; then
@@ -308,18 +356,31 @@ read-state)
     rm -f -- "$tmp"
     ;;
 keep-unreadable)
-    f="${1:-}"
+    # --empty: no note to copy (it is missing, but stored pictures are
+    # there): an empty copy marks that what named them is unknown.
+    f="${1:-}" empty="${2:-}"
+    # Already kept, byte for byte (the same note read again at the next
+    # start, before anything was written over it): that copy is the answer.
+    # A new one would only push an older, different copy out of the newest 5.
+    if [ "$empty" != --empty ]; then
+        while IFS= read -r -d '' k; do
+            if cmp -s -- "$k" "$f"; then
+                echo "ok ${k##*/} $(find -H "$(dirname -- "$f")" -mindepth 1 -maxdepth 1 -type f -name "${f##*/}.unreadable*" | wc -l)"
+                exit 0
+            fi
+        done < <(find -H "$(dirname -- "$f")" -mindepth 1 -maxdepth 1 -type f -name "${f##*/}.unreadable-*" -print0)
+    fi
     base="$f.unreadable-$(date +%Y%m%d-%H%M%S)"
     for i in "" -1 -2 -3 -4 -5 -6 -7 -8 -9; do
         # Exclusive create: an earlier copy is never written over. A name
         # that is taken is skipped; a copy that fails is removed again, so
         # no empty file is left to count as a kept note.
         ( set -C; : > "$base$i" ) 2>/dev/null || continue
-        if cat -- "$f" >> "$base$i" 2>/dev/null && chmod 600 -- "$base$i" && sync -- "$base$i"; then
+        if { [ "$empty" = --empty ] || cat -- "$f" >> "$base$i" 2>/dev/null; } && chmod 600 -- "$base$i" && sync -- "$base$i"; then
             # The newest 5 are kept. The timestamped names sort by time.
-            mapfile -t kept < <(find "$(dirname -- "$f")" -mindepth 1 -maxdepth 1 -type f -name "${f##*/}.unreadable-*" | sort)
+            mapfile -t kept < <(find -H "$(dirname -- "$f")" -mindepth 1 -maxdepth 1 -type f -name "${f##*/}.unreadable-*" | sort)
             for ((j = 0; j < ${#kept[@]} - 5; j++)); do rm -f -- "${kept[j]}"; done
-            echo "ok ${base##*/}$i $(find "$(dirname -- "$f")" -mindepth 1 -maxdepth 1 -type f -name "${f##*/}.unreadable*" | wc -l)"
+            echo "ok ${base##*/}$i $(find -H "$(dirname -- "$f")" -mindepth 1 -maxdepth 1 -type f -name "${f##*/}.unreadable*" | wc -l)"
         else
             rm -f -- "$base$i"
             echo error
@@ -332,11 +393,25 @@ discard-unreadable)
     f="${1:-}"
     n=0
     while IFS= read -r -d '' k; do rm -f -- "$k" && n=$((n + 1)); done \
-        < <(find "$(dirname -- "$f")" -mindepth 1 -maxdepth 1 -type f -name "${f##*/}.unreadable*" -print0)
+        < <(find -H "$(dirname -- "$f")" -mindepth 1 -maxdepth 1 -type f -name "${f##*/}.unreadable*" -print0)
+    echo "ok $n"
+    ;;
+sweep)
+    # At the pad's start: what an earlier shell left. Import staging folders
+    # (none can be in flight before the first open), and temporary files of
+    # writes killed before their rename, older than an hour. Only this
+    # helper's own names, only in the notepad's folders.
+    sd="${1:-}" f="${2:-}" n=0
+    while IFS= read -r -d '' x; do rm -rf -- "$x" && n=$((n + 1)); done \
+        < <(find -H "$sd/images" -mindepth 1 -maxdepth 1 -type d -name '.import.??????' -print0 2>/dev/null)
+    while IFS= read -r -d '' x; do rm -f -- "$x" && n=$((n + 1)); done \
+        < <(find -H "$sd/images" -mindepth 1 -maxdepth 1 -type f \( -name '.store.??????' -o -name '.paste.??????' \) -mmin +60 -print0 2>/dev/null)
+    while IFS= read -r -d '' x; do rm -f -- "$x" && n=$((n + 1)); done \
+        < <(find -H "$sd" -mindepth 1 -maxdepth 1 -type f -name ".${f##*/}.??????" -mmin +60 -print0 2>/dev/null)
     echo "ok $n"
     ;;
 save-text)
-    SAVE_PERM="${3:-}" save_to "${1:-}" "${2:-new}" cat
+    SAVE_PERM="${3:-}" SAVE_GEN="${4:-}" save_to "${1:-}" "${2:-new}" cat
     ;;
 save-html)
     dir="${1:-}"
@@ -360,7 +435,7 @@ import-html)
     mkdir -p -- "$dir" || { echo error; exit 0; }
     # An import that never finished (the shell went away between the two
     # steps) left its staging folder: older than an hour, it goes.
-    find "$dir" -mindepth 1 -maxdepth 1 -type d -name '.import.??????' -mmin +60 -exec rm -rf -- {} + 2>/dev/null
+    find -H "$dir" -mindepth 1 -maxdepth 1 -type d -name '.import.??????' -mmin +60 -exec rm -rf -- {} + 2>/dev/null
     work="$(mktemp -d -- "$dir/.import.XXXXXX")" || { echo error; exit 0; }
     trap 'rm -rf -- "$work"' EXIT
     # One pass, in bytes: each data line is checked, measured against the
@@ -426,7 +501,7 @@ import-commit|import-drop)
         for f in "$dir/$stage/stage/"*; do
             [ -e "$f" ] || continue
             [[ "${f##*/}" =~ $STORED_RE ]] || continue
-            mv -f -- "$f" "$dir/${f##*/}" || { echo error; exit 0; }
+            mv -f -- "$f" "$dir/${f##*/}" || { rm -rf -- "${dir:?}/$stage"; echo error; exit 0; }
         done
     fi
     rm -rf -- "${dir:?}/$stage"

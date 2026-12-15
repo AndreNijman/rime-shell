@@ -135,9 +135,16 @@ function isPageName(name) {
 
 // The helper's `probe` answer: "missing", "dir", "special" (a FIFO, a
 // device, a socket), "unreadable", "file <bytes> <binary 0|1>".
-function parseProbe(line) {
-    var p = String(line || "").trim().split(/\s+/);
-    var r = { exists: false, dir: false, special: false, unreadable: false, size: 0, binary: false };
+function parseProbe(text) {
+    var lines = String(text || "").split("\n");
+    var p = lines[0].trim().split(/\s+/);
+    var r = { exists: false, dir: false, special: false, unreadable: false, size: 0, binary: false,
+              link: "", foreignLink: false };
+    // A second line when the name is a symlink: `link <1|0> <resolved path>`,
+    // 0 when it is someone else's link in a sticky folder (/tmp), which Save
+    // does not follow.
+    var l = /^link ([01]) (.+)$/.exec(lines.length > 1 ? lines[1] : "");
+    if (l) { r.link = l[2]; r.foreignLink = l[1] === "0"; }
     if (p[0] === "dir") { r.exists = true; r.dir = true; }
     else if (p[0] === "special") { r.exists = true; r.special = true; }
     else if (p[0] === "unreadable") { r.exists = true; r.unreadable = true; }
@@ -186,6 +193,10 @@ function saveDecision(path, probe) {
     if (path === "") return { action: "refuse", reason: "Type a file name." };
     if (probe.dir) return { action: "refuse", reason: baseName(path) + " is a folder." };
     if (probe.special) return { action: "refuse", reason: baseName(path) + " is not a regular file." };
+    if (probe.foreignLink)
+        return { action: "refuse", reason: baseName(path) + " is a link that belongs to someone else in a shared folder. It is not followed." };
+    if (probe.link !== "")
+        return { action: "confirm", reason: baseName(path) + " is a link to " + probe.link + ". Replace " + probe.link + "?" };
     if (probe.exists) return { action: "confirm", reason: baseName(path) + " already exists. Replace it?" };
     return { action: "write" };
 }
@@ -235,8 +246,10 @@ function parseSaved(text) {
     var m = /^ok (\d+)$/.exec(line);
     if (m) return { ok: true, exists: false, bytes: Number(m[1]), reason: "" };
     if (line === "exists") return { ok: false, exists: true, bytes: 0, reason: "" };
-    // A state write the shell's synchronous write replaced while it ran.
-    if (line === "superseded") return { ok: false, exists: false, superseded: true, bytes: 0, reason: "" };
+    // A state write that a later one overtook: `gen` is the generation the
+    // file on disk carries.
+    var sp = /^superseded(?: (\d+))?$/.exec(line);
+    if (sp) return { ok: false, exists: false, superseded: true, gen: Number(sp[1] || 0), bytes: 0, reason: "" };
     var e = /^error ?(.*)$/.exec(line);
     return { ok: false, exists: false, bytes: 0, reason: e && e[1] !== "" ? e[1] : "The file could not be written." };
 }
@@ -640,7 +653,7 @@ function emptyState() {
 // `corrupt` is kept for the callers that only ask that.
 function parseState(raw) {
     var st = emptyState();
-    var bad = function (kind) { return { state: emptyState(), kind: kind, corrupt: kind === "corrupt", clean: false, version: 0 }; };
+    var bad = function (kind) { return { state: emptyState(), kind: kind, corrupt: kind === "corrupt", clean: false, version: 0, gen: 0 }; };
     var s = String(raw || "");
     if (s.trim() === "") return bad("corrupt");
     var d;
@@ -671,11 +684,64 @@ function parseState(raw) {
         x: num(v.x, -1), y: num(v.y, -1), w: num(v.w, 0), h: num(v.h, 0),
         mono: v.mono === true, wrap: v.wrap !== false
     };
-    return { state: st, kind: "ok", corrupt: false, clean: dropped === 0, version: d.version };
+    var gen = typeof d.gen === "number" && isFinite(d.gen) && d.gen >= 0 ? Math.floor(d.gen) : 0;
+    return { state: st, kind: "ok", corrupt: false, clean: dropped === 0, version: d.version, gen: gen };
 }
 
+// The note as it is compared: two serialisations are equal when the note and
+// the view are, whatever generation either was written with.
 function serializeState(st) {
     return JSON.stringify({ version: STATE_VERSION, note: st.note, view: st.view }) + "\n";
+}
+
+// The bytes written: the same, with the write's generation second, where the
+// helper's `state` mode reads it (within the first 64 bytes). Each write takes
+// a higher one, so a write that started earlier cannot replace a later one.
+// A shell without the field reads it as an unknown key and ignores it.
+function stateFileText(st, gen) {
+    return JSON.stringify({ version: STATE_VERSION, gen: Math.max(0, Math.floor(gen)), note: st.note, view: st.view }) + "\n";
+}
+
+// The generation in a state file's text, as the helper reads it: the first
+// "gen":<digits> in its first 64 characters (at least 64 bytes), else 0. Used
+// for a file that did not parse too, so a later write is never refused for a
+// number the parser did not see.
+function fileGen(raw) {
+    var m = /"gen":(\d+)/.exec(String(raw || "").slice(0, 64));
+    return m ? Number(m[1]) : 0;
+}
+
+// Runs `action` exactly once: when `start(done)` calls done (the note is on
+// disk, or the write failed), or when the cap that `arm(go)` sets up fires,
+// whichever comes first; at once when start returns anything but true
+// (nothing to wait for) or throws, or when arm throws. Nothing the notepad
+// does can stop or hold a power action past the cap.
+function gate(start, action, arm) {
+    var ran = false;
+    var go = function () { if (ran) return; ran = true; action(); };
+    try { arm(go); } catch (e) { go(); return; }
+    var waiting = false;
+    try { waiting = start(go) === true; } catch (e2) { waiting = false; }
+    if (!waiting) go();
+}
+
+// The notice for kept copies, and the question before they are deleted.
+// `why`: what put one there in this session ("trimmed", "pictures", or ""
+// for a note that did not parse, or a copy from an earlier session).
+function keptNotice(n, why, pictures) {
+    var copies = n === 1 ? "A copy of an earlier note is" : n + " copies of earlier notes are";
+    var lead = why === "trimmed"
+        ? "Part of the saved note could not be read and was left out. "
+        : why === "pictures"
+            ? "There was no saved note, but " + pictures + (pictures === 1 ? " stored picture was" : " stored pictures were") + " found. "
+            : "";
+    return lead + copies + " kept beside this one (the newest 5 are kept). Unused pictures are not cleaned up until "
+        + (n === 1 ? "it is" : "they are") + " deleted.";
+}
+function discardLabel(n) { return n === 1 ? "Delete copy" : "Delete " + n + " copies"; }
+function discardQuestion(n) {
+    return n === 1 ? "Delete the kept copy? It cannot be brought back."
+                   : "Delete all " + n + " kept copies? They cannot be brought back.";
 }
 
 // ── Stored pictures ─────────────────────────────────────────────────────────
@@ -726,10 +792,11 @@ function parseReadState(out) {
     var s = String(out || "");
     var nl = s.indexOf("\n");
     var first = nl < 0 ? s : s.slice(0, nl);
-    var m = /^(ok|missing) (\d+)$/.exec(first);
-    if (m) return { kind: m[1], copies: Number(m[2]), raw: m[1] === "ok" ? s.slice(nl + 1) : "", reason: "" };
+    var m = /^(ok|missing) (\d+)(?: (\d+))?$/.exec(first);
+    if (m) return { kind: m[1], copies: Number(m[2]), pictures: Number(m[3] || 0),
+                    raw: m[1] === "ok" ? s.slice(nl + 1) : "", reason: "" };
     var e = /^error ?(.*)$/.exec(first);
-    return { kind: "error", copies: 0, raw: "", reason: e && e[1] !== "" ? e[1] : "it could not be read" };
+    return { kind: "error", copies: 0, pictures: 0, raw: "", reason: e && e[1] !== "" ? e[1] : "it could not be read" };
 }
 
 // A write that failed is tried again after 1, 2, 4… seconds, at most 30.
@@ -827,7 +894,8 @@ if (typeof module !== "undefined" && module.exports) {
         escapeHtml: escapeHtml, textHtml: textHtml, insertHtml: insertHtml, toHtml: toHtml,
         objectIds: objectIds, fromEditor: fromEditor, counts: counts, isEmpty: isEmpty,
         exportText: exportText, emptyState: emptyState, defaultView: defaultView,
-        parseState: parseState, serializeState: serializeState, gcVictims: gcVictims,
+        parseState: parseState, serializeState: serializeState, stateFileText: stateFileText, gcVictims: gcVictims,
+        fileGen: fileGen, gate: gate, keptNotice: keptNotice, discardLabel: discardLabel, discardQuestion: discardQuestion,
         parseStored: parseStored, clampRect: clampRect, resizeRect: resizeRect, displaySize: displaySize
     };
 }

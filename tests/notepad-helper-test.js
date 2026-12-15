@@ -222,26 +222,30 @@ check("…and leaves nothing behind", fs.readdirSync(sdir), [n2]);
 const sd = path.join(tmp, "state");
 const sf = path.join(sd, "notepad.json");
 check("read-state of no note: missing, and the folder is made 0700",
-      [run(["read-state", sd, sf]).trim(), (fs.statSync(sd).mode & 0o777).toString(8)], ["missing 0", "700"]);
+      [run(["read-state", sd, sf]).trim(), (fs.statSync(sd).mode & 0o777).toString(8)], ["missing 0 0", "700"]);
 fs.writeFileSync(sf, "{\"x\":1}", { mode: 0o644 });
 check("read-state of a note: ok and its bytes, and it is made 0600",
       [run(["read-state", sd, sf]), (fs.statSync(sf).mode & 0o777).toString(8)], ["ok 0\n{\"x\":1}", "600"]);
-fs.writeFileSync(sf, Buffer.from([0x7b, 0xff, 0x00, 0x22]));
+const keptFirst = Buffer.from([0x7b, 0xff, 0x00, 0x22]);
+fs.writeFileSync(sf, keptFirst);
 const k1 = run(["keep-unreadable", sf]).trim().split(" ");
-const k2 = run(["keep-unreadable", sf]).trim().split(" ");
 check("keep-unreadable copies byte for byte", [k1[0], fs.readFileSync(path.join(sd, k1[1])).equals(fs.readFileSync(sf))], ["ok", true]);
-check("…and a second copy gets a new name, the first untouched", [k2[0], k2[1] !== k1[1], fs.readFileSync(path.join(sd, k1[1])).equals(fs.readFileSync(sf))],
+check("…and the same note kept again (the next start, no edit) names that copy instead of making another",
+      [run(["keep-unreadable", sf]).trim(), fs.readdirSync(sd).filter((n) => n.includes(".unreadable")).length], ["ok " + k1[1] + " 1", 1]);
+fs.writeFileSync(sf, Buffer.from("{ another"));
+const k2 = run(["keep-unreadable", sf]).trim().split(" ");
+check("…and a different note gets a new name, the first untouched", [k2[0], k2[1] !== k1[1], fs.readFileSync(path.join(sd, k1[1])).equals(keptFirst)],
       ["ok", true, true]);
 check("…both 0600", [k1[1], k2[1]].map((n) => (fs.statSync(path.join(sd, n)).mode & 0o777).toString(8)), ["600", "600"]);
 check("read-state counts the kept copies", run(["read-state", sd, sf]).split("\n")[0], "ok 2");
 if (process.getuid && process.getuid() !== 0) {
     fs.chmodSync(sf, 0);
     check("a note that cannot be read is an error, not a missing note", N.parseReadState(run(["read-state", sd, sf])),
-          { kind: "error", copies: 0, raw: "", reason: "Permission denied" });
+          { kind: "error", copies: 0, pictures: 0, raw: "", reason: "Permission denied" });
     fs.chmodSync(sf, 0o600);
 }
 
-for (let i = 0; i < 6; i++) run(["keep-unreadable", sf]);
+for (let i = 0; i < 6; i++) { fs.writeFileSync(sf, "{ broken " + i); run(["keep-unreadable", sf]); }
 const kept = () => fs.readdirSync(sd).filter((n) => n.startsWith("notepad.json.unreadable-")).sort();
 check("only the newest 5 kept copies stay", kept().length, 5);
 check("discard-unreadable deletes them all", [run(["discard-unreadable", sf]).trim(), kept()], ["ok 5", []]);
@@ -281,29 +285,123 @@ check("a page with no pictures saves when the picture folder has never existed",
           [sawTemp, fs.readdirSync(wd).filter((n) => n.includes("slow"))], [true, []]);
 }
 // The shell's synchronous write as it quits can land while a helper write
-// of the state is still running. `state` mode leaves that newer file alone;
-// plain replace (the control) writes its older text over it.
-function raced(mode) {
-    const out = path.join(wd, "race-" + mode + ".json"), said = path.join(wd, "race-" + mode + ".out");
-    fs.writeFileSync(out, "first");
+// of the state is still running, or before it has even started. Each write
+// carries a generation; `state` mode leaves a file with a generation at least
+// its own. Plain replace (the control) writes its older text over it.
+const genFile = (gen, text) => '{"version":1,"gen":' + gen + ',"note":{"text":"' + text + '"}}';
+function raced(mode, landsFirst) {
+    const out = path.join(wd, "race-" + mode + (landsFirst ? "-first" : "") + ".json");
+    const said = out + ".out";
+    fs.writeFileSync(out, genFile(3, "first"));
+    const newer = () => { fs.writeFileSync(out + ".sync", genFile(6, "newer")); fs.renameSync(out + ".sync", out); };
+    if (landsFirst) newer();
     const fd = fs.openSync(said, "w");
-    cp.spawn("bash", ["-c", '{ printf stale; sleep 1; } | bash "$0" save-text "$1" "$2" 600', helper, out, mode],
-             { stdio: ["ignore", fd, "ignore"], detached: false });
+    cp.spawn("bash", ["-c", '{ printf "%s" "$3"; sleep 1; } | bash "$0" save-text "$1" "$2" 600 5', helper, out, mode, genFile(5, "stale")],
+             { stdio: ["ignore", fd, "ignore"] });
     fs.closeSync(fd);
-    const prefix = ".race-" + mode + ".json.";
+    const prefix = "." + path.basename(out) + ".";
     let deadline = Date.now() + 3000;
     while (!fs.readdirSync(wd).some((x) => x.startsWith(prefix)) && Date.now() < deadline) cp.spawnSync("sleep", ["0.02"]);
-    fs.writeFileSync(out + ".sync", "newer");
-    fs.renameSync(out + ".sync", out);
+    if (!landsFirst) newer();
     deadline = Date.now() + 5000;
     while (fs.readFileSync(said, "utf8") === "" && Date.now() < deadline) cp.spawnSync("sleep", ["0.05"]);
-    return [fs.readFileSync(said, "utf8").trim(), fs.readFileSync(out, "utf8"), fs.readdirSync(wd).filter((x) => x.startsWith(prefix))];
+    const text = (JSON.parse(fs.readFileSync(out, "utf8")).note || {}).text;
+    return [fs.readFileSync(said, "utf8").trim().split(" ")[0], text, fs.readdirSync(wd).filter((x) => x.startsWith(prefix))];
 }
-check("a state write that a newer file replaced while it ran leaves the newer file (superseded)",
-      raced("state"), ["superseded", "newer", []]);
-check("…where plain replace writes its older text over it (the control)", raced("replace"), ["ok 5", "stale", []]);
-check("parseSaved reads superseded as neither written nor failed",
-      N.parseSaved("superseded\n"), { ok: false, exists: false, superseded: true, bytes: 0, reason: "" });
+check("a state write that a later write (higher generation) overtook while it ran leaves the later file",
+      raced("state", false), ["superseded", "newer", []]);
+check("…also when the later file landed before the write had started (the window an inode check missed)",
+      raced("state", true), ["superseded", "newer", []]);
+check("…where plain replace writes its older text over it (the control)", raced("replace", false), ["ok", "stale", []]);
+{
+    // A lower generation on disk is replaced as usual.
+    const out = path.join(wd, "gen-lower.json");
+    fs.writeFileSync(out, genFile(2, "old"));
+    fs.writeFileSync(out, genFile(40, "restored"));
+    check("a state write below the file's generation is refused, naming the file's generation",
+          [run(["save-text", out, "state", "600", "4"], genFile(4, "mine")).trim(), JSON.parse(fs.readFileSync(out, "utf8")).gen], ["superseded 40", 40]);
+    fs.writeFileSync(out, genFile(2, "old"));
+    check("a state write with a higher generation than the file's replaces it",
+          [N.parseSaved(run(["save-text", out, "state", "600", "9"], genFile(9, "new"))).ok, JSON.parse(fs.readFileSync(out, "utf8")).gen], [true, 9]);
+}
+check("parseSaved reads superseded as neither written nor failed, with the file's generation",
+      [N.parseSaved("superseded 7\n"), N.parseSaved("superseded\n").gen],
+      [{ ok: false, exists: false, superseded: true, gen: 7, bytes: 0, reason: "" }, 0]);
+// ── The notepad folder as a symlink ─────────────────────────────────────────
+{
+    // ~/.local/state/rime-shell/notepad may be a link to another disk. Every
+    // listing of it must follow that first link, or kept copies count as 0
+    // and stored pictures look absent.
+    const real = path.join(tmp, "real-notepad"), lnk = path.join(tmp, "linked-notepad");
+    fs.mkdirSync(path.join(real, "images"), { recursive: true });
+    fs.symlinkSync(real, lnk);
+    const f = path.join(lnk, "notepad.json");
+    fs.writeFileSync(path.join(real, "images", n1), pic1);
+    check("read-state through a symlinked folder counts its stored pictures when the note is missing",
+          run(["read-state", lnk, f]).trim(), "missing 0 1");
+    fs.writeFileSync(path.join(real, "notepad.json"), "{");
+    for (let i = 0; i < 2; i++) { fs.writeFileSync(path.join(real, "notepad.json"), "{" + i); run(["keep-unreadable", f]); }
+    check("…counts its kept copies when there is a note", run(["read-state", lnk, f]).split("\n")[0], "ok 2");
+    check("…lists its stored pictures (for garbage collection)", run(["list", path.join(lnk, "images")]).trim().split(" ")[1], n1);
+    check("…and deletes every kept copy", run(["discard-unreadable", f]).trim(), "ok 2");
+    for (let i = 0; i < 7; i++) {
+        fs.writeFileSync(path.join(real, "notepad.json.unreadable-2020010" + i + "-000000"), "old");
+    }
+    run(["keep-unreadable", f]);
+    check("…and prunes to the newest 5", fs.readdirSync(real).filter((x) => x.includes(".unreadable")).length, 5);
+    run(["discard-unreadable", f]);
+    fs.rmSync(path.join(real, "notepad.json"));
+    const m = run(["keep-unreadable", f, "--empty"]).trim().split(" ");
+    check("an empty marker is kept for pictures with no note, and counted",
+          [m[0], m[2], fs.statSync(path.join(real, m[1])).size, (fs.statSync(path.join(real, m[1])).mode & 0o777).toString(8)], ["ok", "1", 0, "600"]);
+}
+
+// ── Links Save may not follow ───────────────────────────────────────────────
+{
+    const ld = path.join(tmp, "links");
+    fs.mkdirSync(ld);
+    fs.writeFileSync(path.join(ld, "target.txt"), "t");
+    fs.symlinkSync(path.join(ld, "target.txt"), path.join(ld, "mine.txt"));
+    check("probe names the file a link resolves to",
+          run(["probe", path.join(ld, "mine.txt")]).split("\n")[1], "link 1 " + fs.realpathSync(path.join(ld, "target.txt")));
+    if (process.getuid && process.getuid() === 0) {
+        // Someone else's link in a sticky folder, as in /tmp.
+        const sticky = path.join(tmp, "sticky");
+        fs.mkdirSync(sticky);
+        fs.chmodSync(sticky, 0o1777);
+        const victim = path.join(ld, "victim.txt");
+        fs.writeFileSync(victim, "keep me");
+        const theirs = path.join(sticky, "theirs.txt");
+        fs.symlinkSync(victim, theirs);
+        fs.lchownSync(theirs, 65534, 65534);
+        check("probe marks someone else's link in a sticky folder as not followed",
+              run(["probe", theirs]).split("\n")[1].split(" ").slice(0, 2).join(" "), "link 0");
+        check("replace refuses to write through someone else's link in a sticky folder",
+              [N.parseSaved(run(["save-text", theirs, "replace"], "evil")).ok, fs.readFileSync(victim, "utf8")], [false, "keep me"]);
+        const own = path.join(sticky, "own.txt");
+        fs.symlinkSync(victim, own);
+        check("…but writes through one's own link there", N.parseSaved(run(["save-text", own, "replace"], "mine")).ok, true);
+    } else console.log("skip someone else's link in a sticky folder: needs root to own a link as another user (CI runs this as root)");
+}
+
+// ── Leftovers of killed writes ──────────────────────────────────────────────
+{
+    const sd = path.join(tmp, "sweep"), im = path.join(sd, "images");
+    fs.mkdirSync(path.join(im, ".import.AbC123"), { recursive: true });
+    fs.writeFileSync(path.join(im, ".import.AbC123", "x.png"), "x");
+    const old = Date.now() / 1000 - 7200;
+    const mk = (p) => { fs.writeFileSync(p, "x"); return p; };
+    const oldTmp = mk(path.join(sd, ".notepad.json.Qw3rTy")), newTmp = mk(path.join(sd, ".notepad.json.Zx9cVb"));
+    const oldStore = mk(path.join(im, ".store.Aa1Bb2")), other = mk(path.join(sd, ".other.Qw3rTy"));
+    const kept = mk(path.join(im, n1));
+    for (const p of [oldTmp, oldStore, other, kept]) fs.utimesSync(p, old, old);
+    const out = run(["sweep", sd, path.join(sd, "notepad.json")]).trim();
+    check("sweep removes staging folders and, older than an hour, its own temporary files only",
+          [out, fs.existsSync(path.join(im, ".import.AbC123")), fs.existsSync(oldTmp), fs.existsSync(oldStore),
+           fs.existsSync(newTmp), fs.existsSync(other), fs.existsSync(kept)],
+          ["ok 3", false, false, false, true, true, true]);
+}
+
 if (cp.spawnSync("strace", ["-V"]).status === 0) {
     const r = cp.spawnSync("strace", ["-f", "-e", "trace=fsync,fdatasync,rename,renameat,renameat2", "-o", path.join(tmp, "trace"),
                                       "bash", helper, "save-text", path.join(wd, "synced.txt"), "replace", "600"], { input: "x" });
