@@ -11,12 +11,16 @@ import "../../desktops.js" as D
 //
 // GNOME, KDE Plasma and COSMIC beside Rime's own sessions (rime-os
 // docs/nixos/desktops.md). A desktop is a prebuilt system feature of the
-// running release: installing one switches it on and activates the same
-// release's variant that carries it, live, without a reboot, and it is offered
-// at the login screen from the next time the greeter starts. Any number of
-// them can be installed beside each other. While a session of GNOME, KDE
-// Plasma or COSMIC is open, `rime` installs or removes one for the next restart
-// instead, and its result line, shown under the list, says so.
+// running release: installing one switches it on and installs the same
+// release's variant that carries it. Any number of them can be installed
+// beside each other. Whether that variant runs now or from the next restart is
+// `rime`'s decision (docs/nixos/desktops.md §3.5): it goes live only when the
+// switch restarts nothing a running session uses. On a real machine that is
+// the first desktop added (or the last one removed) with no GNOME, KDE Plasma
+// or COSMIC session open; with another desktop installed, accounts-daemon runs
+// and its unit changes with every desktop added or removed, so the change waits
+// for the restart. The row's status and the line under the list are what the
+// CLI reported (desktops.js outcome), never a guess.
 //
 // What the page lists comes from /etc/rime/catalogue.json, the catalogue the
 // running system was built with: its `features` whose `group` is "desktop",
@@ -72,6 +76,8 @@ CfgScroll {
     property string busyVerb: ""
     property string lastResult: ""
     property bool lastFailed: false
+    // id -> {status, line, failed}: what `rime` reported for that desktop this session.
+    property var results: ({})
 
     readonly property Process act: Process {
         command: []
@@ -80,11 +86,12 @@ CfgScroll {
         stdout: StdioCollector { onStreamFinished: root.act._out = this.text }
         stderr: StdioCollector { onStreamFinished: if (this.text.trim() !== "") root.act._out += "\n" + this.text }
         onExited: function (code) {
-            const lines = root.act._out.trim().split("\n").filter(l => l.trim() !== "")
-            root.lastFailed = code !== 0
-            root.lastResult = code === 126 || code === 127
-                ? "Not authorized."
-                : (lines.length > 0 ? lines[lines.length - 1] : (code === 0 ? "Done." : "Failed (" + code + ")."))
+            const r = D.outcome(root.act._out, code)
+            const next = Object.assign({}, root.results)
+            next[root.busyId] = r
+            root.results = next
+            root.lastFailed = r.failed
+            root.lastResult = r.line
             root.busyId = ""
             root.busyVerb = ""
             catFile.reload()
@@ -117,10 +124,13 @@ CfgScroll {
             color: Theme.subtext
         }
 
+        // Why only the first desktop added, or the last removed, goes live: every desktop enables accounts-daemon,
+        // whose unit names the whole system's packages, so between two systems with a desktop it restarts, and a
+        // restart of it waits for the next boot (rime-os docs/nixos/desktops.md §3.5).
         Text {
             width: parent.width
             visible: root.desktops.length > 0
-            text: "Rime's own sessions stay, and you can install any of these beside each other. A desktop you add appears at the login screen the next time you log out; nothing restarts. While someone is logged in to GNOME, KDE Plasma or COSMIC, installing or removing one waits for the next restart, and the line under the list says so."
+            text: "Rime's own sessions stay, and you can install any of these beside each other. Adding or removing a desktop usually takes effect at the next restart. Only adding the first one, or removing the last, can reach the login screen as soon as you log out, and while someone is logged in to GNOME, KDE Plasma or COSMIC every change waits for the restart. Each row says what happened."
             wrapMode: Text.WordWrap
             font.pixelSize: theme.typeCaption
             color: Theme.subtext
@@ -133,7 +143,9 @@ CfgScroll {
                 required property var modelData
                 readonly property bool busy: root.busyId === modelData.id
                 label: modelData.title
+                readonly property var result: root.results[modelData.id] || null
                 status: busy ? (root.busyVerb === "install" ? "Installing…" : "Removing…")
+                        : result && result.status !== "" ? result.status
                         : modelData.inSystem ? "Installed" : ""
                 description: [modelData.summary, root.sizeText(modelData.id),
                               modelData.inSystem ? "" : root.floorText(modelData.id)]

@@ -64,14 +64,79 @@ is("installing one already there names this system", D.variantAfter(catalogue(["
 is("KDE beside GNOME needs the two-desktop floor", D.floorText(catalogue(["gnome"]), "kde"),
    "Needs a disk of at least 20 GB");
 is("KDE beside GNOME adds what the pair costs over GNOME alone", D.sizeText(catalogue(["gnome"]), "kde"),
-   "adds about 2.4 GB on disk");
-is("COSMIC beside both", D.sizeText(catalogue(["gnome", "kde"]), "cosmic"), "adds about 2.3 GB on disk");
+   "Adds about 2.4 GB on disk");
+is("COSMIC beside both", D.sizeText(catalogue(["gnome", "kde"]), "cosmic"), "Adds about 2.3 GB on disk");
 is("an installed desktop says what it takes beside the others", D.sizeText(catalogue(["gnome", "kde"]), "gnome"),
-   "takes about 1.1 GB on disk");
-is("one desktop on a plain system", D.sizeText(catalogue([]), "gnome"), "adds about 1.1 GB on disk");
+   "Takes about 1.1 GB on disk");
+is("one desktop on a plain system", D.sizeText(catalogue([]), "gnome"), "Adds about 1.1 GB on disk");
 is("a combination with no published floor shows no floor", D.floorText(catalogue(["gaming", "gnome"]), "kde"), "");
 is("... and no size", D.sizeText(catalogue(["gaming", "gnome"]), "kde"), "");
 is("no floors at all shows nothing", D.sizeText({ features: catalogue([]).features }, "gnome"), "");
+
+// ── what the row says after Install or Remove: what `rime` reported ──
+// Outputs as the CLI prints them (stdout, then stderr), the current wording and the older one.
+const removeStaged = [
+    "rime: installing the plain-gnome system (switched on for this machine: gnome)",
+    "rime: needs a restart: accounts-daemon.service would restart",
+    "rime: your files, and the settings this desktop kept in your home folder, are kept",
+    "rime: KDE Plasma is removed at the next restart; until then it stays at the login screen.",
+].join("\n");
+is("a removal staged for the restart", D.outcome(removeStaged, 0),
+   { status: "Removes at the next restart",
+     line: "KDE Plasma is removed at the next restart; until then it stays at the login screen.", failed: false });
+const removeOld = [
+    "rime: 2026.12.15.10 → 2026.12.15.10",
+    "rime: this update installs for the next restart.",
+    "rime: KDE Plasma is removed from the next restart.",
+    "rime: your files, and the settings this desktop kept in your home folder, are kept",
+].join("\n");
+is("... from an older CLI, whose last line is not the outcome", D.outcome(removeOld, 0),
+   { status: "Removes at the next restart", line: "KDE Plasma is removed from the next restart.", failed: false });
+is("a removal that went live", D.outcome("rime: GNOME is removed.\nrime: your files ... are kept", 0).status, "Removed");
+is("an install staged for the restart",
+   D.outcome("rime: alex's GNOME session is open, so the running system is not switched for KDE Plasma\n"
+             + "rime: KDE Plasma is installed for the next restart. Restart, then choose KDE Plasma at the login screen.", 0).status,
+   "Installs at the next restart");
+is("an install that went live", D.outcome("rime: KDE Plasma is installed. Log out and choose KDE Plasma at the login screen.", 0),
+   { status: "Installed", line: "KDE Plasma is installed. Log out and choose KDE Plasma at the login screen.", failed: false });
+is("an install the release has no system for",
+   D.outcome("rime: KDE Plasma is not installed: this release has no system with it and the other features", 0).status,
+   "Not installed");
+is("a newer release waiting for the restart decides it (a refusal, not a failure)",
+   D.outcome("rime: gnome: release 2026.12.16 is installed for the next restart, and its `rime` decides this, not the one "
+             + "running now. Restart, then run `sudo rime install gnome` again. Nothing was changed.", 1).status,
+   "Restart first");
+is("a machine behind its newest release changes no desktop (a refusal with a way forward, not a failure)",
+   D.outcome("rime: error: gnome: this machine is running 2026.12.14.3, older than the newest release it has installed "
+             + "(2026.12.15.10). Desktops can only be added or removed on the newest installed release: restart into "
+             + "2026.12.15.10, or run `sudo rime update` (and restart if it asks), then run `sudo rime install gnome` "
+             + "again. Nothing was changed.", 1),
+   { status: "Needs the newest release",
+     line: "error: gnome: this machine is running 2026.12.14.3, older than the newest release it has installed "
+           + "(2026.12.15.10). Desktops can only be added or removed on the newest installed release: restart into "
+           + "2026.12.15.10, or run `sudo rime update` (and restart if it asks), then run `sudo rime install gnome` "
+           + "again. Nothing was changed.", failed: false });
+is("a failure shows the CLI's last line", D.outcome("rime: kde: no space left", 1),
+   { status: "Failed", line: "kde: no space left", failed: true });
+is("pkexec dismissed", D.outcome("", 126), { status: "", line: "Not authorized.", failed: true });
+is("a failure does not read an earlier line as the outcome",
+   D.outcome("rime: KDE Plasma is installed.\nrime: then it broke", 1).status, "Failed");
+
+is("a line no rule knows (a newer CLI's wording) is neutral, never 'Installed'",
+   D.outcome("rime: your files ... are kept\nrime: GNOME goes away when you next start the computer.", 0),
+   { status: "Restart to finish", line: "GNOME goes away when you next start the computer.", failed: false });
+is("... and so is no output at all", D.outcome("", 0), { status: "Restart to finish", line: "Done.", failed: false });
+
+// Every line the current `rime` ends a desktop install or removal with, as it prints it, with its exit status and
+// the status this page shows for it. The file is rime-os rimed/rime/tests/fixtures/desktop-outcomes.tsv, byte for
+// byte; rime-os checks it against what its code prints (every_desktop_outcome_line_is_the_one_settings_parses).
+const fs = require("fs");
+const tsv = fs.readFileSync(path.join(__dirname, "fixtures", "desktops", "outcomes.tsv"), "utf8").split("\n").filter(Boolean);
+is("the outcome list from rime-os is all there", tsv.length >= 11, true);
+for (const rec of tsv) {
+    const [status, code, line] = rec.split("\t");
+    is("rime prints (exit " + code + "): " + line.slice(0, 70), D.outcome(line, Number(code)).status, status);
+}
 
 console.log("\npassed=" + passed + " failed=" + failed);
 process.exit(failed ? 1 : 0);

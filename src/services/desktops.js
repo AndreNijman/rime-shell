@@ -77,9 +77,10 @@ function floorText(cat, id) {
 
 // What a desktop costs on disk: the difference between the floor store sizes of
 // the system with it and the system without it, everything else as it is now.
-// Not installed: "adds about X GB on disk". Installed: "takes about X GB on
+// Not installed: "Adds about X GB on disk". Installed: "Takes about X GB on
 // disk" (removing it does not return the space at once: the old system stays
-// until Rime prunes it). Empty when either floor is missing.
+// until Rime prunes it). Empty when either floor is missing. A sentence of its
+// own: the page joins the row's sentences with ". ".
 function sizeText(cat, id) {
     var installed = inSystem(cat).indexOf(id) >= 0
     var withIt = floorOf(cat, variantAfter(cat, "install", id))
@@ -89,9 +90,59 @@ function sizeText(cat, id) {
     var bytes = withIt.store_bytes - without.store_bytes
     if (bytes <= 0)
         return ""
-    return (installed ? "takes about " : "adds about ") + (bytes / 1e9).toFixed(1) + " GB on disk"
+    return (installed ? "Takes about " : "Adds about ") + (bytes / 1e9).toFixed(1) + " GB on disk"
+}
+
+// What `rime install <id>` or `rime remove <id>` reported, read from all it
+// printed (stdout and stderr together) and its exit code: {status, line,
+// failed}. `status` is the row's short state, `line` the CLI's own sentence for
+// it (without "rime: "). The sentence is found by what it says, from the last
+// line up, never taken as simply the last line: `remove` ends with "your files
+// ... are kept" on older CLIs. Both the older and the current wording of each
+// outcome are read. Every line the current CLI ends with is in
+// tests/fixtures/desktops/outcomes.tsv, a copy of rime-os
+// rimed/rime/tests/fixtures/desktop-outcomes.tsv that rime-os checks against
+// what `rime` prints. A line none of these rules knows (a newer CLI's wording)
+// shows "Restart to finish": true of every change the CLI exits 0 for, and
+// never "Installed" for a removal that waits for the restart.
+var OUTCOMES = [
+    // The machine runs an older release than the newest it has installed (a
+    // newer one waits for the restart, or it was rolled back): rime changes no
+    // desktop there and says how to move forward.
+    [/older than the newest release it has installed/, "Needs the newest release"],
+    // A newer release waits for the restart: its own `rime` decides (install,
+    // remove), or the old CLI's "restart into it, then `sudo rime update`".
+    [/decides this, not the one running now|restart into it/, "Restart first"],
+    [/ is switched off/, "Switched off"],
+    [/ is not installed:/, "Not installed"],
+    [/ is installed for the next restart/, "Installs at the next restart"],
+    [/ is installed\./, "Installed"],
+    [/ is removed (at|from) the next restart/, "Removes at the next restart"],
+    [/ is removed\./, "Removed"],
+    // The release has no system with this desktop yet: selected, installed by a later update.
+    [/^(rime: )?selected for this machine/, "Selected"],
+]
+
+function outcome(text, code) {
+    var lines = String(text || "").split("\n").map(function (l) { return l.trim() })
+                                  .filter(function (l) { return l !== "" })
+    var strip = function (l) { return l.replace(/^rime: /, "") }
+    if (code === 126 || code === 127)
+        return { status: "", line: "Not authorized.", failed: true }
+    // A refusal exits 1 and changes nothing; the first two rules are the
+    // refusals that are not failures (they say how to go on).
+    var rules = code === 0 ? OUTCOMES.length : 2
+    for (var i = lines.length - 1; i >= 0; i--)
+        for (var j = 0; j < rules; j++)
+            if (OUTCOMES[j][0].test(lines[i]))
+                return { status: OUTCOMES[j][1], line: strip(lines[i]), failed: false }
+    if (code !== 0)
+        return { status: "Failed", line: lines.length ? strip(lines[lines.length - 1]) : "Failed (" + code + ").",
+                 failed: true }
+    return { status: "Restart to finish", line: lines.length ? strip(lines[lines.length - 1]) : "Done.", failed: false }
 }
 
 if (typeof module !== "undefined" && module.exports)
     module.exports = { KNOWN_IDS: KNOWN_IDS, isDesktop: isDesktop, desktops: desktops, variantName: variantName,
-                       inSystem: inSystem, variantAfter: variantAfter, floorText: floorText, sizeText: sizeText }
+                       inSystem: inSystem, variantAfter: variantAfter, floorText: floorText, sizeText: sizeText,
+                       outcome: outcome }

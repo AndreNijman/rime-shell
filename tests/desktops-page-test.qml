@@ -19,8 +19,9 @@ import "./src/nexus"
 // What it proves: KDE Plasma can be installed beside GNOME (no refusal, the
 // button works and runs `pkexec /usr/bin/rime install kde`); the figures are
 // those of the system with both; a combination the catalogue has no floor for
-// shows no figure; and the page shows the CLI's result line, which says the
-// install waits for the restart.
+// shows no figure; the descriptions are sentences; and after Install and
+// Remove the row's status and the line under the list are what the CLI
+// reported (both wait for the restart), found by what the line says.
 // ─────────────────────────────────────────────────────────────────────────────
 ShellRoot {
     id: root
@@ -111,13 +112,13 @@ ShellRoot {
         root.check("three desktops are listed, and not Gaming", gnome && kde && cosmic && root.row("Gaming") === null)
         root.eq("GNOME is installed", gnome ? gnome.status : "", "Installed")
         root.eq("GNOME offers Remove", root.buttonIn(gnome) ? root.buttonIn(gnome).label : "", "Remove")
-        root.check("GNOME says what it takes beside the others",
-                   gnome && gnome.description.indexOf("takes about 1.1 GB on disk") >= 0, gnome ? gnome.description : "")
+        root.eq("GNOME's description is in sentences", gnome ? gnome.description : "",
+                "The GNOME desktop. Takes about 1.1 GB on disk")
 
         // The refusal that was here: "GNOME is installed: remove it first".
         root.eq("KDE Plasma is not refused beside GNOME", kde ? kde.disabledReason : "(no row)", "")
         root.check("KDE Plasma's figures are those of the system with both",
-                   kde && kde.description.indexOf("adds about 2.4 GB on disk") >= 0
+                   kde && kde.description.indexOf("Adds about 2.4 GB on disk") >= 0
                        && kde.description.indexOf("Needs a disk of at least 20 GB") >= 0, kde ? kde.description : "")
         root.check("COSMIC beside GNOME has no published floor, so no figure",
                    cosmic && cosmic.description.indexOf("GB") < 0 && cosmic.disabledReason === "",
@@ -125,17 +126,32 @@ ShellRoot {
         root.check("the page says desktops go beside each other",
                    root.showing("you can install any of these beside each other") !== null)
         root.check("the page no longer says one at a time", root.showing("one other desktop at a time") === null)
+        root.check("the page no longer promises a change without a restart", root.showing("nothing restarts") === null)
+        root.check("the page says a change usually takes effect at the next restart",
+                   root.showing("usually takes effect at the next restart") !== null)
 
         const install = root.buttonIn(kde)
         root.check("KDE Plasma's Install button is enabled", install && install.label === "Install" && install.enabled)
         if (!install) { root.finish(); return }
         install.clicked()
         root.waitFor("the CLI's result line", () => root.showing("is installed for the next restart") !== null, function () {
-            root.check("the result is the CLI's own last line",
-                       root.showing("rime: KDE Plasma is installed for the next restart. Restart, then choose KDE Plasma at the login screen.") !== null)
+            root.check("the line under the list is the CLI's own sentence",
+                       root.showing("KDE Plasma is installed for the next restart. Restart, then choose KDE Plasma at the login screen.") !== null)
+            root.eq("KDE Plasma's row says what the CLI reported", root.row("KDE Plasma").status, "Installs at the next restart")
             argv.reload()
             root.eq("it ran pkexec /usr/bin/rime install kde", String(argv.text()).trim(), "/usr/bin/rime install kde")
-            root.finish()
+
+            const remove = root.buttonIn(root.row("GNOME"))
+            remove.clicked()
+            root.waitFor("the removal's result", () => root.showing("is removed from the next restart") !== null, function () {
+                root.eq("GNOME's row says it is removed at the restart, not 'Installed'", root.row("GNOME").status,
+                        "Removes at the next restart")
+                root.check("the line is the outcome, not the CLI's last line",
+                           root.showing("your files") === null && root.showing("GNOME is removed from the next restart.") !== null)
+                root.eq("KDE Plasma's row keeps its own result", root.row("KDE Plasma").status, "Installs at the next restart")
+                root.waitFor("the second pkexec argv", () => { argv.reload(); return String(argv.text()).trim() === "/usr/bin/rime remove gnome" },
+                             function () { root.check("then it ran pkexec /usr/bin/rime remove gnome", true); root.finish() })
+            })
         })
     })
 }
