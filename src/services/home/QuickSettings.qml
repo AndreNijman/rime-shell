@@ -974,6 +974,22 @@ StatCard {
                         onToggled: root._lidToggle()
                     }
 
+                    // The notepad (windows/Notepad.qml), opened where the
+                    // Dashboard is. Before the plugin tiles, for the reason
+                    // given there.
+                    TglBtn {
+                        width: tileGrid.btnW; height: tileGrid.btnH
+                        on:    NotepadState.open
+                        icon:  "󰎞"
+                        label: "Notepad"
+                        onToggled: {
+                            if (NotepadState.open) { NotepadState.close(); return }
+                            const screen = Popups.dashboardScreen !== "" ? Popups.dashboardScreen : IpcManager.focusedScreenName()
+                            Popups.closeAll()
+                            NotepadState.openAt(screen)
+                        }
+                    }
+
                     // ── Plugin tiles (roadmap §16) ────────────────────────
                     // LAST, unconditionally, so the shell's own tiles keep the
                     // positions users have muscle memory for. A plugin
