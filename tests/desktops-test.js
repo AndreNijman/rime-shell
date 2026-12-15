@@ -73,5 +73,44 @@ is("a combination with no published floor shows no floor", D.floorText(catalogue
 is("... and no size", D.sizeText(catalogue(["gaming", "gnome"]), "kde"), "");
 is("no floors at all shows nothing", D.sizeText({ features: catalogue([]).features }, "gnome"), "");
 
+// ── what the row says after Install or Remove: what `rime` reported ──
+// Outputs as the CLI prints them (stdout, then stderr), the current wording and the older one.
+const removeStaged = [
+    "rime: installing the plain-gnome system (switched on for this machine: gnome)",
+    "rime: needs a restart: accounts-daemon.service would restart",
+    "rime: your files, and the settings this desktop kept in your home folder, are kept",
+    "rime: KDE Plasma is removed at the next restart; until then it stays at the login screen.",
+].join("\n");
+is("a removal staged for the restart", D.outcome(removeStaged, 0),
+   { status: "Removes at the next restart",
+     line: "KDE Plasma is removed at the next restart; until then it stays at the login screen.", failed: false });
+const removeOld = [
+    "rime: 2026.12.15.10 → 2026.12.15.10",
+    "rime: this update installs for the next restart.",
+    "rime: KDE Plasma is removed from the next restart.",
+    "rime: your files, and the settings this desktop kept in your home folder, are kept",
+].join("\n");
+is("... from an older CLI, whose last line is not the outcome", D.outcome(removeOld, 0),
+   { status: "Removes at the next restart", line: "KDE Plasma is removed from the next restart.", failed: false });
+is("a removal that went live", D.outcome("rime: GNOME is removed.\nrime: your files ... are kept", 0).status, "Removed");
+is("an install staged for the restart",
+   D.outcome("rime: alex's GNOME session is open, so the running system is not switched for KDE Plasma\n"
+             + "rime: KDE Plasma is installed for the next restart. Restart, then choose KDE Plasma at the login screen.", 0).status,
+   "Installs at the next restart");
+is("an install that went live", D.outcome("rime: KDE Plasma is installed. Log out and choose KDE Plasma at the login screen.", 0),
+   { status: "Installed", line: "KDE Plasma is installed. Log out and choose KDE Plasma at the login screen.", failed: false });
+is("an install the release has no system for",
+   D.outcome("rime: KDE Plasma is not installed: this release has no system with it and the other features", 0).status,
+   "Not installed");
+is("a newer release waiting for the restart decides it (a refusal, not a failure)",
+   D.outcome("rime: gnome: release 2026.12.16 is installed for the next restart, and its `rime` decides this, not the one "
+             + "running now. Restart, then run `sudo rime install gnome` again. Nothing was changed.", 1).status,
+   "Restart first");
+is("a failure shows the CLI's last line", D.outcome("rime: kde: no space left", 1),
+   { status: "Failed", line: "kde: no space left", failed: true });
+is("pkexec dismissed", D.outcome("", 126), { status: "", line: "Not authorized.", failed: true });
+is("a failure does not read an earlier line as the outcome",
+   D.outcome("rime: KDE Plasma is installed.\nrime: then it broke", 1).status, "Failed");
+
 console.log("\npassed=" + passed + " failed=" + failed);
 process.exit(failed ? 1 : 0);

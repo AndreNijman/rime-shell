@@ -5,12 +5,12 @@
 #
 #  It proves KDE Plasma can be installed beside GNOME: no refusal, the figures
 #  of the system with both, no figure for a combination the catalogue has no
-#  floor for, the exact argv the Install button runs, and the CLI's own result
-#  line shown afterwards (here: the install waits for the restart, because
-#  another desktop's session is open).
+#  floor for, the exact argv the Install and Remove buttons run, and what the
+#  CLI reported shown afterwards, on the row and under the list (here: both wait
+#  for the restart, because another desktop's session is open).
 #
 #  `pkexec` is a stub first on PATH: it records its argv and prints what
-#  `rime install kde` prints in that case. Nothing runs as root and nothing
+#  `rime install kde` and (an older) `rime remove gnome` print in that case. Nothing runs as root and nothing
 #  reads this machine's catalogue.
 #
 #  Headless: a private runtime dir, HOME and Wayland socket (tests/lib/
@@ -44,10 +44,22 @@ ARGV="$W/pkexec-argv"
 cat > "$W/bin/pkexec" <<STUB
 #!/usr/bin/env bash
 printf '%s\n' "\$*" > "$ARGV"
-echo "rime: 2026.12.15 → 2026.12.15"
-echo "rime: KDE Plasma is switched on for this machine; installing it from the release this machine runs" >&2
-echo "rime: alex's GNOME session is open, so the running system is not switched for KDE Plasma" >&2
-echo "rime: KDE Plasma is installed for the next restart. Restart, then choose KDE Plasma at the login screen." >&2
+case "\$*" in
+*"install kde")
+    echo "rime: installing the plain-gnome-kde system (switched on for this machine: gnome, kde)"
+    echo "rime: KDE Plasma is switched on for this machine; installing it from the release this machine runs" >&2
+    echo "rime: alex's GNOME session is open, so the running system is not switched for KDE Plasma" >&2
+    echo "rime: KDE Plasma is installed for the next restart. Restart, then choose KDE Plasma at the login screen." >&2
+    ;;
+*"remove gnome")
+    # What an older rime printed (the outcome is not its last line).
+    echo "rime: 2026.12.15 → 2026.12.15"
+    echo "rime: this update installs for the next restart."
+    echo "rime: alex's GNOME session is open, so GNOME is removed at the next restart (the session keeps the system it runs on)" >&2
+    echo "rime: GNOME is removed from the next restart." >&2
+    echo "rime: your files, and the settings this desktop kept in your home folder, are kept" >&2
+    ;;
+esac
 exit 0
 STUB
 chmod +x "$W/bin/pkexec"

@@ -93,6 +93,44 @@ function sizeText(cat, id) {
     return (installed ? "Takes about " : "Adds about ") + (bytes / 1e9).toFixed(1) + " GB on disk"
 }
 
+// What `rime install <id>` or `rime remove <id>` reported, read from all it
+// printed (stdout and stderr together) and its exit code: {status, line,
+// failed}. `status` is the row's short state, `line` the CLI's own sentence for
+// it (without "rime: "). The sentence is found by what it says, from the last
+// line up, never taken as simply the last line: `remove` ends with "your files
+// ... are kept" on older CLIs. Both the older and the current wording of each
+// outcome are read.
+var OUTCOMES = [
+    // A newer release waits for the restart: its own `rime` decides (install,
+    // remove), or the old CLI's "restart into it, then `sudo rime update`".
+    [/decides this, not the one running now|restart into it/, "Restart first"],
+    [/ is switched off/, "Switched off"],
+    [/ is not installed:/, "Not installed"],
+    [/ is installed for the next restart/, "Installs at the next restart"],
+    [/ is installed\./, "Installed"],
+    [/ is removed (at|from) the next restart/, "Removes at the next restart"],
+    [/ is removed\./, "Removed"],
+]
+
+function outcome(text, code) {
+    var lines = String(text || "").split("\n").map(function (l) { return l.trim() })
+                                  .filter(function (l) { return l !== "" })
+    var strip = function (l) { return l.replace(/^rime: /, "") }
+    if (code === 126 || code === 127)
+        return { status: "", line: "Not authorized.", failed: true }
+    // A refusal exits 1 and changes nothing; "restart first" is the one that is not a failure.
+    var rules = code === 0 ? OUTCOMES.length : 1
+    for (var i = lines.length - 1; i >= 0; i--)
+        for (var j = 0; j < rules; j++)
+            if (OUTCOMES[j][0].test(lines[i]))
+                return { status: OUTCOMES[j][1], line: strip(lines[i]), failed: false }
+    if (code !== 0)
+        return { status: "Failed", line: lines.length ? strip(lines[lines.length - 1]) : "Failed (" + code + ").",
+                 failed: true }
+    return { status: "", line: lines.length ? strip(lines[lines.length - 1]) : "Done.", failed: false }
+}
+
 if (typeof module !== "undefined" && module.exports)
     module.exports = { KNOWN_IDS: KNOWN_IDS, isDesktop: isDesktop, desktops: desktops, variantName: variantName,
-                       inSystem: inSystem, variantAfter: variantAfter, floorText: floorText, sizeText: sizeText }
+                       inSystem: inSystem, variantAfter: variantAfter, floorText: floorText, sizeText: sizeText,
+                       outcome: outcome }
