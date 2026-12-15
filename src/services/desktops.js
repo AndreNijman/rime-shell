@@ -99,7 +99,9 @@ function sizeText(cat, id) {
 // it (without "rime: "). The sentence is found by what it says, from the last
 // line up, never taken as simply the last line: `remove` ends with "your files
 // ... are kept" on older CLIs. Both the older and the current wording of each
-// outcome are read.
+// outcome are read. A line none of these rules knows (a newer CLI's wording)
+// shows "Restart to finish": true of every change the CLI exits 0 for, and
+// never "Installed" for a removal that waits for the restart.
 var OUTCOMES = [
     // A newer release waits for the restart: its own `rime` decides (install,
     // remove), or the old CLI's "restart into it, then `sudo rime update`".
@@ -127,7 +129,7 @@ function outcome(text, code) {
     if (code !== 0)
         return { status: "Failed", line: lines.length ? strip(lines[lines.length - 1]) : "Failed (" + code + ").",
                  failed: true }
-    return { status: "", line: lines.length ? strip(lines[lines.length - 1]) : "Done.", failed: false }
+    return { status: "Restart to finish", line: lines.length ? strip(lines[lines.length - 1]) : "Done.", failed: false }
 }
 
 if (typeof module !== "undefined" && module.exports)

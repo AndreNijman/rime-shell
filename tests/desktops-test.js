@@ -112,5 +112,10 @@ is("pkexec dismissed", D.outcome("", 126), { status: "", line: "Not authorized."
 is("a failure does not read an earlier line as the outcome",
    D.outcome("rime: KDE Plasma is installed.\nrime: then it broke", 1).status, "Failed");
 
+is("a line no rule knows (a newer CLI's wording) is neutral, never 'Installed'",
+   D.outcome("rime: your files ... are kept\nrime: GNOME goes away when you next start the computer.", 0),
+   { status: "Restart to finish", line: "GNOME goes away when you next start the computer.", failed: false });
+is("... and so is no output at all", D.outcome("", 0), { status: "Restart to finish", line: "Done.", failed: false });
+
 console.log("\npassed=" + passed + " failed=" + failed);
 process.exit(failed ? 1 : 0);
