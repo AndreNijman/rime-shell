@@ -3,28 +3,41 @@
 #  run-notepad-test.sh — the notepad, driven for real (windows/Notepad.qml).
 #
 #  The whole shell under a headless labwc (tests/lib/headless.sh: private
-#  HOME, XDG dirs, runtime dir and session bus), keys from wtype, the
-#  clipboard through wl-copy. What is asserted is what lands on disk, read
-#  back with python, not what the QML says about itself:
+#  HOME, XDG dirs, runtime dir and session bus), keys from wtype, a pointer
+#  from tests/lib/vpointer.py, the clipboard through wl-copy. What is asserted
+#  is what lands on disk, read back with python, and what the pad reports
+#  over its IPC target; not what the QML says about itself:
 #
-#    * nothing is read or written for the notepad at start;
+#    * nothing is read or written for the notepad at start, and opening it
+#      writes nothing either;
 #    * typed text reaches the state file within a second, and a picture and
 #      a file pasted with Ctrl+V land in it as objects, the picture's bytes
 #      copied into the notepad's image directory under their sha256;
 #    * text offered only as HTML is not pasted, and plain text that looks
-#      like HTML is pasted as the characters it is;
-#    * a shell killed with SIGKILL half a second after a keystroke has it;
-#    * Escape closes and keeps the text; a shell restart brings it back, and
-#      the restart deletes a stored picture nothing refers to and keeps the
-#      one the note uses;
-#    * Ctrl+S writes ~/Documents/note-<date>.txt, a second save asks before
-#      replacing it, and Ctrl+O loads a text file into the pad, undoably;
+#      like HTML is pasted as the characters it is; more than 1 MB of text,
+#      a picture over 20 MB and a typed U+FFFC are refused;
+#    * a picture pasted over a selected picture, a file over a selected chip,
+#      Backspace on a picture, and their undo and redo, are what is saved,
+#      and the picture in the note survives the next start's clean-up;
 #    * Ctrl+C on a selected picture copies the picture, on text copies text;
 #    * Clear works from the keyboard, and its undo survives closing the pad;
-#    * opened over the Dashboard, the pad gets the keyboard;
+#    * Save of a note with pictures writes one .html page with the pictures
+#      in it; a second save asks before replacing it; a forced .txt name
+#      writes text only, and Open then still asks before replacing the note;
+#      Open of a text file is undone with ONE Ctrl+Z; Open of the page gives
+#      back the same text and byte-identical pictures;
+#    * a chip opens its file with xdg-open, and a missing file is not opened;
+#    * dragging the header moves the pad, dragging a corner resizes it, and
+#      both survive a restart; a resting pad unmaps under a fullscreen window;
+#    * a state file that cannot be read is not written over, and a retry reads
+#      it; one that does not parse is kept byte for byte and its pictures
+#      survive two restarts; a write that fails says "unsaved" and is retried;
+#      the state file is 0600;
+#    * Escape closes and keeps the text; a restart brings it back; a shell
+#      killed with SIGKILL half a second after a keystroke has it;
 #    * the shell's log has no QML warning from any notepad file.
 #
-#  SHOTS=<dir> keeps a picture of the pad.
+#  SHOTS=<dir> keeps pictures of the pad.
 # ─────────────────────────────────────────────────────────────────────────────
 . "$(dirname "${BASH_SOURCE[0]}")/lib/private-bus.sh"   # the session bus is ours, not the desktop's
 set -uo pipefail
@@ -77,10 +90,16 @@ becomes() {  # becomes <expr> <expected> <seconds>
     for _ in $(seq 1 $(( $3 * 4 ))); do [ "$(note "$1")" = "$2" ] && return 0; sleep 0.25; done
     return 1
 }
-shot() { [ -n "${SHOTS:-}" ] && command -v grim >/dev/null && mkdir -p "$SHOTS" && grim "$SHOTS/$1.png"; }
+SHOTS_DIR="${SHOTS:-$HEADLESS_W/shots}"
+shot() { command -v grim >/dev/null && mkdir -p "$SHOTS_DIR" && grim "$SHOTS_DIR/$1.png"; }
 
 start_shell
 wtype -k Shift_L; sleep 0.3          # the first wtype key of a session is lost
+
+# xdg-open, recorded (headless.sh's stub says nothing).
+rm -f "$HEADLESS_W/bin/xdg-open"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "%s/xdg-open.log"\n' "$HEADLESS_W" > "$HEADLESS_W/bin/xdg-open"
+chmod +x "$HEADLESS_W/bin/xdg-open"
 
 [ ! -e "$nd" ] && ok "nothing for the notepad exists on disk after start" \
                || bad "the notepad directory exists before the pad was opened"
@@ -90,22 +109,29 @@ ipc notepad-toggle toggle >/dev/null; sleep 1
     || bad "after toggle the pad is '$(ipc notepad-toggle state)'"
 [ "$(stat -c %a "$nd" 2>/dev/null)" = 700 ] && ok "the notepad directory is private (0700)" \
     || bad "the notepad directory is $(stat -c %a "$nd" 2>/dev/null)"
+[ ! -e "$state" ] && ok "opening the pad wrote nothing" || bad "opening the pad wrote $state"
 
 wtype "Hello notepad"; sleep 0.2
 becomes 'd["note"]["text"]' "Hello notepad" 2 \
     && ok "typed text is in the state file within a second" \
     || bad "the state file says: $(note 'd["note"]')"
 
-# A picture on the clipboard, pasted.
-python3 - "$HEADLESS_W/pic.png" <<'PY'
+mkpng() {   # mkpng <file> <w> <h> <r> <g> <b>
+    python3 - "$@" <<'PY'
 import struct, sys, zlib
-w, h = 64, 48
-raw = b"".join(b"\x00" + bytes([200, 40, 40, 255]) * w for _ in range(h))
+f, w, h, r, g, b = sys.argv[1], *map(int, sys.argv[2:])
+raw = b"".join(b"\x00" + bytes([r, g, b, 255]) * w for _ in range(h))
 c = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
-open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + c(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
-                             + c(b"IDAT", zlib.compress(raw)) + c(b"IEND", b""))
+open(f, "wb").write(b"\x89PNG\r\n\x1a\n" + c(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
+                    + c(b"IDAT", zlib.compress(raw)) + c(b"IEND", b""))
 PY
+}
+mkpng "$HEADLESS_W/pic.png" 64 48 200 40 40
+mkpng "$HEADLESS_W/pic2.png" 40 30 40 40 200
 sha="$(sha256sum "$HEADLESS_W/pic.png" | cut -d' ' -f1)"
+sha2="$(sha256sum "$HEADLESS_W/pic2.png" | cut -d' ' -f1)"
+
+# A picture on the clipboard, pasted.
 wtype -k Return
 wl-copy --type image/png < "$HEADLESS_W/pic.png"; sleep 0.3
 ctrl v
@@ -142,62 +168,22 @@ becomes 'repr(d["note"]["text"].split(chr(10))[-1])' "'  <i>a & b</i>\\tc'" 3 \
     && ok "plain text keeps its leading spaces, its tab and its angle brackets" \
     || bad "the last line is: $(note 'repr(d["note"]["text"].split(chr(10))[-1])')"
 
+# Refused: 2 MB of text, a 21 MB picture, a typed U+FFFC.
+before="$(note 'repr(d["note"])')"
+head -c 2097152 /dev/zero | tr '\0' 'x' | wl-copy; sleep 0.5
+ctrl v; sleep 1
+# Typed before the picture, where pairing by position would move the
+# picture to it.
+ctrl Home; wtype "$(printf '\xef\xbf\xbc')"; sleep 0.8; ctrl End
+{ printf '\x89PNG\r\n\x1a\n'; head -c 22020096 /dev/zero; } | wl-copy --type image/png; sleep 0.8
+ctrl v; sleep 2
+[ "$(note 'repr(d["note"])')" = "$before" ] \
+    && ok "2 MB of pasted text, a typed U+FFFC and a 21 MB picture change nothing" \
+    || bad "the note changed: $(note 'repr(d["note"]["text"][-40:])') objects $(note 'len(d["note"]["objects"])')"
+[ "$(find "$nd/images" -type f | wc -l)" = 1 ] && ok "the refused picture was not stored" \
+    || bad "the image directory holds: $(ls "$nd/images" | tr '\n' ' ')"
+
 shot notepad-open
-
-wtype -k Escape; sleep 1
-[ "$(ipc notepad-toggle state)" = "closed" ] && ok "Escape closes the pad" || bad "after Escape the pad is '$(ipc notepad-toggle state)'"
-note 'd["note"]["text"]' | grep -q "Hello notepad" && ok "closing keeps the text" || bad "after closing: $(note 'd["note"]')"
-
-# A stored picture nothing refers to, left from an earlier session.
-stray="$(printf '%064d' 7).png"
-cp "$HEADLESS_W/pic.png" "$nd/images/$stray"
-printf 'mine' > "$nd/images/keep-me.txt"
-
-stop_shell
-start_shell
-before="$(note 'd["note"]["text"]')"
-ipc notepad-toggle toggle >/dev/null; sleep 1.5
-wtype -k End; wtype " again"; sleep 0.2
-becomes 'd["note"]["text"]' "$before again" 3 \
-    && ok "after a restart the note is back and editable" \
-    || bad "after a restart: $(note 'repr(d["note"]["text"])') (was $before)"
-sleep 1
-[ ! -e "$nd/images/$stray" ] && ok "the restart deleted a stored picture nothing refers to" \
-    || bad "the unreferenced picture is still there"
-[ -e "$nd/images/$sha.png" ] && ok "…and kept the one the note uses" || bad "the note's own picture was deleted"
-[ -e "$nd/images/keep-me.txt" ] && ok "…and left a file that is not a stored picture alone" || bad "a file that is not a stored picture was deleted"
-
-# Save to file, then again over it.
-ctrl s; sleep 0.6
-shot notepad-save
-wtype -k Return; sleep 1
-out="$HOME/Documents/note-$(date +%Y-%m-%d).txt"
-if [ -f "$out" ] && grep -q "Hello notepad" "$out" && grep -qF "$HOME/Documents/q3 report.pdf" "$out"; then
-    ok "Ctrl+S, Return: ~/Documents/note-<date>.txt holds the text, the file as its path"
-else
-    bad "Ctrl+S did not write $out: $(cat "$out" 2>&1 | head -3 | tr '\n' '|')"
-fi
-printf 'old' > "$out"
-wtype -k End; wtype "!"; sleep 0.4
-ctrl s; sleep 0.6
-wtype -k Return; sleep 1
-shot notepad-overwrite
-[ "$(cat "$out")" = old ] && ok "saving over an existing file does not write before it is confirmed" \
-    || bad "the existing file was replaced without asking"
-wtype -k Return; sleep 1
-grep -q "again!" "$out" && ok "Replace writes it" || bad "after Replace: $(head -c 80 "$out")"
-
-# Open a text file.
-printf 'from a file\nline two\n' > "$HOME/Documents/other.txt"
-ctrl o; sleep 0.6
-wtype "other.txt"; wtype -k Return; sleep 1.5
-becomes 'repr(d["note"]["text"])' "'from a file\\nline two\\n'" 3 \
-    && ok "Ctrl+O loads a text file into the pad" \
-    || bad "after Ctrl+O: $(note 'repr(d["note"]["text"])')"
-ctrl z; sleep 0.2; ctrl z
-becomes '"Hello notepad" in d["note"]["text"]' "True" 3 \
-    && ok "Ctrl+Z puts the note from before Open back" \
-    || bad "after undo: $(note 'repr(d["note"]["text"])')"
 
 # Copy: a selection that is exactly the picture copies the picture.
 ctrl Home; wtype -k Down; wtype -k Home; wtype -M shift -k Right -m shift; sleep 0.3
@@ -208,16 +194,69 @@ if wl-paste --list-types 2>/dev/null | grep -qx image/png \
 else
     bad "after copying the picture the clipboard offers: $(wl-paste --list-types 2>&1 | tr '\n' ' ')"
 fi
-# …and a selection of text copies text, the file as its path, no picture.
+
+# A picture pasted over the selected picture: the note has the NEW one.
+wl-copy --type image/png < "$HEADLESS_W/pic2.png"; sleep 0.3
+ctrl v
+becomes '[o.get("file") for o in d["note"]["objects"]][0]' "$sha2.png" 4 \
+    && ok "a picture pasted over a selected picture is the one saved" \
+    || bad "after pasting over the picture: $(note '[o.get("file") for o in d["note"]["objects"]]')"
+# Two steps, as TextEdit records a replaced selection: the insert, then the
+# removal.
+ctrl z; ctrl z
+becomes '[o.get("file") for o in d["note"]["objects"]][0]' "$sha.png" 3 \
+    && ok "Ctrl+Z puts the first picture back in the saved note" \
+    || bad "after undo: $(note '[o.get("file") for o in d["note"]["objects"]]')"
+wtype -M ctrl -M shift -k z -m shift -m ctrl; sleep 0.3
+wtype -M ctrl -M shift -k z -m shift -m ctrl; sleep 0.5
+becomes '[o.get("file") for o in d["note"]["objects"]][0]' "$sha2.png" 3 \
+    && ok "Ctrl+Shift+Z brings the pasted one back" \
+    || bad "after redo: $(note '[o.get("file") for o in d["note"]["objects"]]')"
+ctrl z; ctrl z; sleep 0.5
+
+# A file pasted over the selected chip.
+printf 'notes\n' > "$HOME/Documents/other notes.txt"
+ctrl Home; wtype -k Down; wtype -k Home; wtype -k Right; wtype -k Right
+wtype -M shift -k Right -m shift; sleep 0.3
+printf 'file://%s/Documents/other%%20notes.txt\r\n' "$HOME" | wl-copy --type text/uri-list; sleep 0.3
+ctrl v
+becomes '[o.get("path") for o in d["note"]["objects"]][1]' "$HOME/Documents/other notes.txt" 4 \
+    && ok "a file pasted over a selected chip is the one saved" \
+    || bad "after pasting over the chip: $(note 'd["note"]["objects"]')"
+ctrl z; ctrl z
+becomes '[o.get("path") for o in d["note"]["objects"]][1]' "$HOME/Documents/q3 report.pdf" 3 \
+    || bad "undoing the chip paste: $(note 'd["note"]["objects"]')"
+
+# Backspace on the picture, then Ctrl+Z.
+ctrl Home; wtype -k Down; wtype -k Home; wtype -k Right; wtype -k BackSpace
+becomes 'len([o for o in d["note"]["objects"] if o["type"] == "image"])' "0" 3 \
+    && ok "Backspace after a picture removes it from the saved note" \
+    || bad "after Backspace: $(note 'd["note"]["objects"]')"
+ctrl z
+becomes '[o.get("file") for o in d["note"]["objects"]][0]' "$sha.png" 3 \
+    && ok "…and Ctrl+Z puts it back" || bad "after undoing Backspace: $(note 'd["note"]["objects"]')"
+
+# Text copy: the file as its path, no picture.
 ctrl a; ctrl c; sleep 0.8
 want="$(note 'd["note"]["text"].replace(chr(0xFFFC) + " " + chr(0xFFFC), " " + d["note"]["objects"][1]["path"])')"
 [ "$(wl-paste --no-newline 2>/dev/null)" = "$want" ] \
     && ok "Ctrl+A, Ctrl+C copies the text, with the file as its path and no picture" \
     || bad "the clipboard holds: $(wl-paste --no-newline 2>&1 | head -c 120)"
 
+# A chip opens its file; a chip whose file is gone does not.
+ctrl Home; wtype -k Down; wtype -k Home; wtype -k Right; wtype -k Right; sleep 0.2
+wtype -M ctrl -k Return -m ctrl; sleep 1
+grep -qxF "$HOME/Documents/q3 report.pdf" "$HEADLESS_W/xdg-open.log" 2>/dev/null \
+    && ok "Ctrl+Enter on a chip opens its file with xdg-open" \
+    || bad "xdg-open got: $(cat "$HEADLESS_W/xdg-open.log" 2>&1)"
+mv "$HOME/Documents/q3 report.pdf" "$HEADLESS_W/moved.pdf"; : > "$HEADLESS_W/xdg-open.log"
+wtype -M ctrl -k Return -m ctrl; sleep 1
+[ ! -s "$HEADLESS_W/xdg-open.log" ] && ok "a chip whose file has gone does not run xdg-open" \
+    || bad "xdg-open ran for a missing file: $(cat "$HEADLESS_W/xdg-open.log")"
+mv "$HEADLESS_W/moved.pdf" "$HOME/Documents/q3 report.pdf"
+
 # Clear from the keyboard: Ctrl+Tab to the buttons, Tab to Clear. Undo comes
 # back after the pad was closed and opened again.
-wtype -k Right; sleep 0.2
 wtype -M ctrl -k Tab -m ctrl; sleep 0.3
 wtype -k Tab; wtype -k Tab; wtype -k Tab; sleep 0.3; wtype -k Return
 becomes 'repr(d["note"]["text"])' "''" 3 && ok "Ctrl+Tab, Tab ×3, Return clears the note" \
@@ -230,10 +269,223 @@ becomes '"Hello notepad" in d["note"]["text"] and len(d["note"]["objects"])' "2"
     && ok "after closing and opening again, Ctrl+Z brings the cleared note back, picture and file too" \
     || bad "after undoing Clear: $(note 'd["note"]')"
 
-# The pad takes the keyboard from a popup that had it.
-wtype -k Escape; sleep 0.6
-ipc dashboard-home toggle >/dev/null; sleep 1.2
+wtype -k Escape; sleep 1
+[ "$(ipc notepad-toggle state)" = "closed" ] && ok "Escape closes the pad" || bad "after Escape the pad is '$(ipc notepad-toggle state)'"
+note 'd["note"]["text"]' | grep -q "Hello notepad" && ok "closing keeps the text" || bad "after closing: $(note 'd["note"]')"
+
+# A stored picture nothing refers to, left from an earlier session; and the
+# one pasted over the picture above, which the note no longer uses.
+stray="$(printf '%064d' 7).png"
+cp "$HEADLESS_W/pic.png" "$nd/images/$stray"
+touch -d '1 hour ago' "$nd/images/$stray"
+printf 'mine' > "$nd/images/keep-me.txt"
+
+stop_shell
+m0="$(stat -c %Y.%s "$state")"
+start_shell
+before="$(note 'd["note"]["text"]')"
+ipc notepad-toggle toggle >/dev/null; sleep 2
+[ "$(stat -c %Y.%s "$state")" = "$m0" ] && ok "opening the pad after a restart writes nothing" \
+    || bad "the state file was rewritten on open"
+wtype -k End; wtype " again"; sleep 0.2
+becomes 'd["note"]["text"]' "$before again" 3 \
+    && ok "after a restart the note is back and editable" \
+    || bad "after a restart: $(note 'repr(d["note"]["text"])') (was $before)"
+sleep 1
+[ ! -e "$nd/images/$stray" ] && ok "the restart deleted a stored picture nothing refers to" \
+    || bad "the unreferenced picture is still there"
+[ -e "$nd/images/$sha.png" ] && ok "…and kept the one the note uses" || bad "the note's own picture was deleted"
+[ -e "$nd/images/keep-me.txt" ] && ok "…and left a file that is not a stored picture alone" || bad "a file that is not a stored picture was deleted"
+[ "$(stat -c %a "$state")" = 600 ] && ok "the state file is 0600 after many writes" || bad "the state file is $(stat -c %a "$state")"
+
+# ── Save and Open ───────────────────────────────────────────────────────────
+today="$(date +%Y-%m-%d)"
+page="$HOME/Documents/note-$today.html"
+ctrl s; sleep 0.6
+shot notepad-save
+wtype -k Return; sleep 2
+if [ -f "$page" ] && python3 - "$page" "$HEADLESS_W/pic.png" "$HOME/Documents/q3 report.pdf" <<'PY'
+import base64, re, sys
+page = open(sys.argv[1], encoding="utf-8").read()
+pic = open(sys.argv[2], "rb").read()
+assert '<meta name="generator" content="rime-notepad 1">' in page
+data = re.findall(r'^src="data:image/png;base64,([A-Za-z0-9+/=]*)"$', page, re.M)
+assert len(data) == 1 and base64.b64decode(data[0]) == pic, "picture"
+assert "Hello notepad" in page and sys.argv[3] in page, "text"
+low = page.lower()
+assert "<script" not in low and "http:" not in low and "https:" not in low and "url(" not in low
+PY
+then ok "Ctrl+S, Return: ~/Documents/note-<date>.html has the text, the file as its path, the picture's own bytes, no script, no outside reference"
+else bad "the page $page: $(head -c 300 "$page" 2>&1 | tr '\n' '|')"
+fi
+want_mode="$(printf '%o' $(( 0666 & ~$(umask) )))"
+[ "$(stat -c %a "$page" 2>/dev/null)" = "$want_mode" ] && ok "the page has the mode the umask gives ($want_mode)" \
+    || bad "the page is $(stat -c %a "$page" 2>/dev/null), want $want_mode"
+printf 'old' > "$page"
+wtype -k End; wtype "!"; sleep 0.4
+ctrl s; sleep 0.6
+wtype -k Return; sleep 1.5
+shot notepad-overwrite
+[ "$(cat "$page")" = old ] && ok "saving over an existing file does not write before it is confirmed" \
+    || bad "the existing file was replaced without asking"
+wtype -k Return; sleep 2
+grep -q "again!" "$page" && ok "Replace writes it" || bad "after Replace: $(head -c 80 "$page")"
+
+# A .txt name for a note with pictures: text only, and the note is still
+# "not in a file", so Open asks before replacing it.
+forced="$HOME/Documents/forced.txt"
+ctrl s; sleep 0.6
+wtype -M ctrl -k a -m ctrl; wtype "$HOME/Documents/forced.txt"; wtype -k Return; sleep 1.5
+if [ -f "$forced" ] && grep -q "again!" "$forced" && ! grep -q 'data:' "$forced"; then
+    ok "a .txt name saves the text only"
+else
+    bad "forced.txt: $(head -c 120 "$forced" 2>&1)"
+fi
+note_before_open="$(note 'repr(d["note"])')"
+printf 'from a file\nline two\n' > "$HOME/Documents/other.txt"
+ctrl o; sleep 0.6
+wtype "other.txt"; wtype -k Return; sleep 1.5
+[ "$(note 'repr(d["note"])')" = "$note_before_open" ] \
+    && ok "after a save that left pictures out, Open asks before replacing the note" \
+    || bad "Open replaced the note without asking: $(note 'repr(d["note"]["text"])')"
+wtype -k Return; sleep 1.5
+becomes 'repr(d["note"]["text"])' "'from a file\\nline two\\n'" 3 \
+    && ok "Replace loads the text file into the pad" \
+    || bad "after Ctrl+O: $(note 'repr(d["note"]["text"])')"
+ctrl z
+becomes 'repr(d["note"])' "$note_before_open" 3 \
+    && ok "ONE Ctrl+Z puts the note from before Open back, pictures and file too" \
+    || bad "after one undo: $(note 'repr(d["note"])')"
+
+# The page, read back: clear the pad and drop the stored copy of the picture,
+# then open the page. Same text (the chip comes back as its path), the
+# picture's bytes re-created from the page.
+expect="$(note 'repr(d["note"]["text"].replace(chr(0xFFFC) + " " + chr(0xFFFC), chr(0xFFFC) + " " + d["note"]["objects"][1]["path"]))')"
+wtype -M ctrl -k Tab -m ctrl; sleep 0.3
+wtype -k Tab; wtype -k Tab; wtype -k Tab; sleep 0.3; wtype -k Return; sleep 1
+rm -f "$nd/images/$sha.png"
+wtype -k Escape; sleep 0.8
+ipc notepad-toggle toggle >/dev/null; sleep 0.8
+ctrl o; sleep 0.6
+wtype "note-$today.html"; wtype -k Return; sleep 2.5
+becomes 'repr(d["note"]["text"])' "$expect" 3 \
+    && ok "Open of the page gives back the same text" \
+    || bad "after opening the page: $(note 'repr(d["note"]["text"])'), want $expect"
+[ "$(note '[(o["type"], o.get("file")) for o in d["note"]["objects"]]')" = "[('image', '$sha.png')]" ] \
+    && cmp -s "$nd/images/$sha.png" "$HEADLESS_W/pic.png" \
+    && ok "…and the picture, byte for byte, under the same name" \
+    || bad "objects after opening the page: $(note 'd["note"]["objects"]'); stored: $(ls "$nd/images")"
+
+# A page that only claims to be one: opened as the characters it is.
+cat > "$HOME/Documents/fake.html" <<'HTML'
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="generator" content="rime-notepad 1">
+<script>alert(1)</script>
+</head>
+<body>
+<div class="note">hi<img src="https://example.invalid/x.png"></div>
+</body>
+</html>
+HTML
+nimg="$(find "$nd/images" -type f | wc -l)"
+ctrl o; sleep 0.6
+wtype "fake.html"; wtype -k Return; sleep 1.5
+note 'd["note"]["text"]' | grep -qF '<script>alert(1)</script>' && [ "$(note 'len(d["note"]["objects"])')" = 0 ] \
+    && [ "$(find "$nd/images" -type f | wc -l)" = "$nimg" ] \
+    && ok "a page with a script and an outside picture opens as plain text, nothing stored" \
+    || bad "after opening fake.html: $(note 'repr(d["note"])' | head -c 200)"
+ctrl z; sleep 1
+
+# ── The pointer: drag, resize, and where it is after a restart ─────────────
+vp() { python3 "$here/lib/vpointer.py" 1920 1080 "$@"; }
+pixel() { python3 -c 'import sys; from PIL import Image; print(Image.open(sys.argv[1]).convert("RGB").getpixel((int(sys.argv[2]), int(sys.argv[3]))))' "$@" 2>/dev/null; }
+ipc notepad-toggle close >/dev/null; sleep 0.6
 ipc notepad-toggle toggle >/dev/null; sleep 1
+rect() { note '" ".join(str(d["view"][k]) for k in ("x", "y", "w", "h"))'; }
+pixels=1
+command -v grim >/dev/null && python3 -c 'import PIL' 2>/dev/null || pixels=""
+if vp wait 10 2>/dev/null; then
+    read -r x y w h <<<"$(node -e '
+        const N = require(process.argv[1]); const v = JSON.parse(process.argv[2]);
+        const r = N.clampRect(v, { w: 1920, h: 1080 }, { w: 420, h: 240 }, 8);
+        console.log(r.x, r.y, r.w, r.h)' "$root/src/services/notepad.js" "$(note 'json.dumps(d["view"])' 2>/dev/null || echo '{}')")"
+    # Closed and opened again (as just now), the pad is drawn: a layer
+    # surface shrunk while it unmapped once came back at the small size.
+    if [ -n "$pixels" ]; then
+    shot reopened
+    px_in="$(pixel "$SHOTS_DIR/reopened.png" $((x + w / 2)) $((y + h - 60)))"
+    px_out="$(pixel "$SHOTS_DIR/reopened.png" $((x - 40)) $((y + h / 2)))"
+    [ -n "$px_in" ] && [ "$px_in" != "$px_out" ] && ok "closed and opened again, the pad is drawn" \
+        || bad "after reopening, the pad's area is $px_in, beside it $px_out"
+    else
+        echo "  SKIP  no grim or python3-pillow: the pad is not checked by its pixels"
+    fi
+    vp drag $((x + 60)) $((y + 20)) $((x + 60 - 300)) $((y + 20 + 100))
+    sleep 1
+    [ "$(rect)" = "$((x - 300)) $((y + 100)) $w $h" ] && ok "dragging the header moves the pad (to $(rect))" \
+        || bad "after the drag the pad is $(rect), want $((x - 300)) $((y + 100)) $w $h"
+    x=$((x - 300)); y=$((y + 100))
+    vp drag $((x + w - 4)) $((y + h - 4)) $((x + w - 4 + 120)) $((y + h - 4 + 80))
+    sleep 1
+    [ "$(rect)" = "$x $y $((w + 120)) $((h + 80))" ] && ok "dragging the bottom-right corner resizes it (to $(rect))" \
+        || bad "after the resize the pad is $(rect), want $x $y $((w + 120)) $((h + 80))"
+    w=$((w + 120)); h=$((h + 80))
+    # A click beside the pad lets go of the keyboard; a click on it takes it back.
+    vp click 40 1000; sleep 0.6
+    [ "$(ipc notepad-toggle state)" = resting ] && ok "a click beside the pad lets go of the keyboard" \
+        || bad "after a click outside the pad is '$(ipc notepad-toggle state)'"
+    vp click $((x + 200)) $((y + 200)); sleep 0.6
+    [ "$(ipc notepad-toggle state)" = open ] && ok "a click on the resting pad gives it the keyboard back" \
+        || bad "after a click on the pad it is '$(ipc notepad-toggle state)'"
+    shot notepad-moved
+    stop_shell; start_shell
+    ipc notepad-toggle toggle >/dev/null; sleep 1.5
+    shot notepad-restored
+    if [ -z "$pixels" ]; then
+        echo "  SKIP  no grim or python3-pillow: where the restored pad is drawn is not checked"
+    elif python3 - "$SHOTS_DIR/notepad-restored.png" "$x" "$y" "$w" "$h" <<'PY' 2>/dev/null
+import sys
+from PIL import Image
+im = Image.open(sys.argv[1]).convert("RGB")
+x, y, w, h = map(int, sys.argv[2:])
+inside = im.getpixel((x + w // 2, y + h - 60))
+outside = im.getpixel((x - 40, y + h // 2))
+sys.exit(0 if inside != outside and im.getpixel((x + w - 30, y + h - 60)) == inside else 1)
+PY
+    then ok "after a restart the pad is drawn where it was left, at its size"
+    else bad "the restored pad is not at $x $y $w $h (screenshot $SHOTS_DIR/notepad-restored.png)"
+    fi
+    # Resting under a fullscreen window: unmapped, like the bar.
+    if ! command -v foot >/dev/null || [ -z "$pixels" ]; then
+        echo "  SKIP  no foot, grim or python3-pillow: the pad over a fullscreen window is not checked"
+    else
+        grim "$SHOTS_DIR/fs0.png"
+        pad_px="$(pixel "$SHOTS_DIR/fs0.png" $((x + w / 2)) $((y + h / 2)))"
+        foot --fullscreen sleep 30 >/dev/null 2>&1 &
+        foot_pid=$!; sleep 2
+        vp click 40 1000; sleep 1
+        grim "$SHOTS_DIR/fs.png"
+        px="$(pixel "$SHOTS_DIR/fs.png" $((x + w / 2)) $((y + h / 2)))"
+        [ "$(ipc notepad-toggle state)" = resting ] && [ -n "$px" ] && [ "$px" != "$pad_px" ] \
+            && ok "a resting pad is not drawn over a fullscreen window (pad $pad_px, there now $px)" \
+            || bad "over the fullscreen window the pad's middle is $px, the pad is $pad_px ($(ipc notepad-toggle state))"
+        kill "$foot_pid" 2>/dev/null; wait "$foot_pid" 2>/dev/null; sleep 1.5
+        grim "$SHOTS_DIR/fs2.png"
+        [ "$(pixel "$SHOTS_DIR/fs2.png" $((x + w / 2)) $((y + h / 2)))" = "$pad_px" ] \
+            && ok "…and is drawn again when the fullscreen window goes" \
+            || bad "after the fullscreen window closed the pad's middle is $(pixel "$SHOTS_DIR/fs2.png" $((x + w / 2)) $((y + h / 2)))"
+    fi
+else
+    echo "  SKIP  no virtual pointer in this compositor: drag, resize and click not driven"
+fi
+
+# The pad takes the keyboard from a popup that had it.
+ipc notepad-toggle close >/dev/null; sleep 0.6
+ipc dashboard-home toggle >/dev/null; sleep 1.2
+ipc notepad-toggle toggle >/dev/null; sleep 1.5
 wtype -M ctrl -k End -m ctrl; wtype " from dash"; sleep 0.2
 becomes 'd["note"]["text"].endswith(" from dash")' "True" 3 \
     && ok "opened over the Dashboard, the pad has the keys" \
@@ -251,14 +503,73 @@ grep -qi 'notepad-toggle' "$lua" 2>/dev/null \
     && ok "Hyprland's generated binds name notepad-toggle" \
     || bad "Hyprland's binds: $(ls "$(dirname "$lua")" 2>&1 | head -3)"
 
+# ── When the disk says no ──────────────────────────────────────────────────
+# A write that fails: unsaved, said so, and retried until it lands.
+chmod 500 "$nd"
+wtype " offline"; sleep 2.5
+case "$(ipc notepad-toggle saved)" in
+    unsaved:*) ok "a write that fails reports '$(ipc notepad-toggle saved)'" ;;
+    *) bad "with the folder read-only the pad says '$(ipc notepad-toggle saved)'" ;;
+esac
+chmod 700 "$nd"
+becomes 'd["note"]["text"].endswith(" offline")' "True" 6 \
+    && [ "$(ipc notepad-toggle saved)" = saved ] \
+    && ok "once the folder is writable again the retry writes it and the pad says saved" \
+    || bad "after the folder came back: '$(ipc notepad-toggle saved)', note ends $(note 'repr(d["note"]["text"][-12:])')"
+
+# A state file that cannot be read: nothing is written over it.
+stop_shell
+cp "$state" "$HEADLESS_W/state.bak"
+chmod 000 "$state"
+start_shell
+ipc notepad-toggle toggle >/dev/null; sleep 1.5
+wtype "typed while unreadable"; sleep 1.5
+case "$(ipc notepad-toggle saved)" in
+    unreadable:*) ok "a state file that cannot be read is reported ('$(ipc notepad-toggle saved)')" ;;
+    *) bad "with the state file unreadable the pad says '$(ipc notepad-toggle saved)'" ;;
+esac
+chmod 600 "$state"
+cmp -s "$state" "$HEADLESS_W/state.bak" && ok "…and is not written over" || bad "the unreadable state file was written over"
+ipc notepad-toggle close >/dev/null; sleep 0.5
+ipc notepad-toggle toggle >/dev/null; sleep 1.5
+wtype -M ctrl -k End -m ctrl; wtype " read"; sleep 0.2
+becomes 'd["note"]["text"].endswith(" offline read")' "True" 3 \
+    && ok "opening it again once it can be read loads it and saves edits" \
+    || bad "after the state file came back: $(note 'repr(d["note"]["text"][-20:])')"
+
+# A state file that does not parse: kept byte for byte, and while that copy
+# exists no picture is collected, on this start or the next.
+stop_shell
+printf '{"version":1,"note":{"text":"\xff broken' > "$state"
+cp "$state" "$HEADLESS_W/broken.bak"
+mkpng "$HEADLESS_W/pic3.png" 8 8 1 2 3
+cp "$HEADLESS_W/pic3.png" "$nd/images/$(sha256sum "$HEADLESS_W/pic3.png" | cut -d' ' -f1).png"
+touch -d '1 hour ago' "$nd/images/"*.png
+nimg="$(find "$nd/images" -maxdepth 1 -type f -name '*.png' | wc -l)"
+start_shell
+ipc notepad-toggle toggle >/dev/null; sleep 2
+copy="$(find "$nd" -maxdepth 1 -name 'notepad.json.unreadable-*' | head -n 1)"
+[ -n "$copy" ] && cmp -s "$copy" "$HEADLESS_W/broken.bak" \
+    && ok "a state file that does not parse is kept byte for byte ($(basename "$copy"))" \
+    || bad "no byte-exact copy of the broken state file: $(ls "$nd")"
+wtype "fresh"; sleep 1
+becomes 'd["note"]["text"]' "fresh" 3 && ok "…and the pad starts a new note that is saved" \
+    || bad "after a broken state file: $(note 'repr(d["note"])')"
+stop_shell; start_shell; ipc notepad-toggle toggle >/dev/null; sleep 2
+[ "$(find "$nd/images" -maxdepth 1 -type f -name '*.png' | wc -l)" = "$nimg" ] \
+    && ok "while the kept copy exists, no stored picture is collected (two starts)" \
+    || bad "pictures were collected: $(ls "$nd/images")"
+[ "$(find "$nd" -maxdepth 1 -name 'notepad.json.unreadable-*' | wc -l)" = 1 ] \
+    && ok "the kept copy is not written over" || bad "unreadable copies: $(ls "$nd")"
+
 # Killed half a second after a keystroke, with no chance to flush.
 wtype " last"; sleep 0.5
 kill -9 "$qs"; wait "$qs" 2>/dev/null; qs=""
-[ "$(note 'd["note"]["text"].endswith(" from dash last")')" = True ] \
+[ "$(note 'd["note"]["text"].endswith(" last")')" = True ] \
     && ok "a shell killed (SIGKILL) 0.5 s after typing has the typing on disk" \
     || bad "after SIGKILL the note ends: $(note 'repr(d["note"]["text"][-30:])')"
 
-warn="$(grep -iE 'Notepad(State|Editor)?\.qml|notepad\.js' "$log" | grep -iE 'warn|error|TypeError|ReferenceError|Unable' | head -5)"
+warn="$(grep -iE 'Notepad(State|Editor)?\.qml|notepad\.js' "$log" | grep -iE 'warn|error|TypeError|ReferenceError|Unable' | grep -v 'did not parse; kept it' | head -5)"
 [ -z "$warn" ] && ok "the shell logged no warning from the notepad's files" || bad "notepad warnings: $warn"
 
 echo
