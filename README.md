@@ -45,8 +45,14 @@ The standard desktop shell of Rime OS: a modular Wayland shell built with Quicks
   (`~/.local/state/rime-shell/notepad/`, the note 0600). Save writes plain
   text, or one `.html` page with the pictures inside it when the note has
   any; Open reads such a page back with its pictures (any other file opens as
-  plain text). Copy and Clear (undo with Ctrl+Z), Ctrl+S and Ctrl+O. If the
-  note cannot be read or written, the pad says so and writes nothing over it
+  plain text). Copy and Clear (undo with Ctrl+Z), Ctrl+S and Ctrl+O. A note
+  holds up to 200 pictures of up to 20 MB each. If the note cannot be read or
+  written, the pad says so and writes nothing over it. A saved note that is
+  damaged (empty after a crash, or not a note at all) is kept beside the new
+  one as `notepad.json.unreadable-<date>-<time>` (the newest 5), and unused
+  pictures are not deleted while one is kept: the pad says so, with Show
+  folder and Discard. A note written by a newer Rime Shell is left alone and
+  the pad stays read-only
 - **App Launcher**: apps (pinned first, then frecency-ranked recents), files,
   settings, windows, clipboard, calculator, commands, projects, agents, SSH
   hosts and package search, plus inline answers for queries typed with a leading
