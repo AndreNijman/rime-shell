@@ -241,6 +241,16 @@ becomes 'd["note"]["text"].endswith(" from dash")' "True" 3 \
 
 shot notepad-after
 
+# SUPER+SHIFT+N in what the shell generated for each compositor.
+kdl="$HOME/.config/rime-shell/RimeShellKeybinds.kdl"
+lua="$HOME/.config/hypr/rime/shell-keybinds.lua"
+grep -q 'Mod+Shift+N .*notepad-toggle' "$kdl" 2>/dev/null \
+    && ok "niri's generated binds have Mod+Shift+N calling notepad-toggle" \
+    || bad "niri's binds: $(grep -i notepad "$kdl" 2>&1 | head -2)"
+grep -qi 'notepad-toggle' "$lua" 2>/dev/null \
+    && ok "Hyprland's generated binds name notepad-toggle" \
+    || bad "Hyprland's binds: $(ls "$(dirname "$lua")" 2>&1 | head -3)"
+
 # Killed half a second after a keystroke, with no chance to flush.
 wtype " last"; sleep 0.5
 kill -9 "$qs"; wait "$qs" 2>/dev/null; qs=""

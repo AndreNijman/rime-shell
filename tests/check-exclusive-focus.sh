@@ -109,7 +109,8 @@ for f in sorted((root / "src").rglob("*.qml")):
         out = block_of(src, "outside")
         catcher = ("MouseArea" in src[max(0, src.find(out) - 40):src.find(out) + 1] if out else False) \
                   and re.search(r"\benabled:\s*root\.grabbing\b", out) is not None \
-                  and re.search(r"\bonClicked:\s*(Popups\.closeAll|NotepadState\.release)\(\)", out) is not None
+                  and re.search(r"\bonClicked:\s*" + (r"NotepadState\.release" if rel == "src/windows/Notepad.qml"
+                                                       else r"Popups\.closeAll") + r"\(\)", out) is not None
         # A kept window must hold on: released at once, labwc can hand the keys
         # to a window before the opener's grab lands, and that closes the opener.
         if re.search(r"\bkeepWindow:\s*true\b", src) and "Popups.anyOpen" not in kf.group(1):
@@ -175,6 +176,8 @@ mutant "a catcher that closes nothing" src/popups/ClipboardPopup.qml \
 mutant "a notepad catcher that does not let go of the keyboard" src/windows/Notepad.qml \
        "        onClicked: NotepadState.release()
 " "" GRAB:src/windows/Notepad.qml
+mutant "a popup whose catcher only lets go of the notepad" src/popups/ClipboardPopup.qml \
+       "onClicked: Popups.closeAll()" "onClicked: NotepadState.release()" GRAB:src/popups/ClipboardPopup.qml
 mutant "a notepad that keeps the keyboard while resting" src/windows/Notepad.qml \
        "WlrLayershell.keyboardFocus: root.grabbing ? WlrKeyboardFocus.Exclusive" \
        "WlrLayershell.keyboardFocus: NotepadState.open ? WlrKeyboardFocus.Exclusive" \
