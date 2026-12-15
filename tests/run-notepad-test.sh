@@ -642,6 +642,30 @@ becomes '[len(d["note"]["objects"]), d["note"]["text"].endswith(" x")]' "[200, T
 v1 "fresh again" "[]" > "$HEADLESS_W/fresh.json"
 stop_shell; cp "$HEADLESS_W/fresh.json" "$state"; start_shell; ipc notepad-toggle toggle >/dev/null; sleep 1.5
 
+# The very first write of a note made through FileView, not the helper: the
+# window going away inside its 250 ms (a graceful quit, `quickshell kill`)
+# writes synchronously. FileView creates a new file with the umask's mode
+# (0644 under 022, measured), so the file must still come out 0600. A `bash`
+# ahead on PATH holds any helper state write back for 60 s so it cannot be
+# the one that sets the mode. (SIGTERM runs no QML teardown, and a reload
+# keeps NotepadState alive, so neither reaches this write.)
+stop_shell; rm -f "$state"
+realbash="$(command -v bash)"
+printf '#!%s\nif [ "$2" = save-text ] && [ "$3" = "%s" ]; then sleep 60; fi\nexec %s "$@"\n' \
+    "$realbash" "$state" "$realbash" > "$HEADLESS_W/bin/bash"
+chmod +x "$HEADLESS_W/bin/bash"
+start_shell; ipc notepad-toggle toggle >/dev/null; sleep 1.5
+wtype "first words"; sleep 0.1
+quickshell kill --pid "$qs" >/dev/null 2>&1
+for _ in $(seq 1 40); do kill -0 "$qs" 2>/dev/null || break; sleep 0.25; done
+sleep 0.3
+[ "$(note 'd["note"]["text"]')" = "first words" ] && [ "$(stat -c %a "$state" 2>/dev/null)" = 600 ] \
+    && ok "a note's first write, made through FileView as the shell quits inside 250 ms of a key, is on disk and 0600" \
+    || bad "first write on quit: text '$(note 'd["note"]["text"]')', mode $(stat -c %a "$state" 2>/dev/null)"
+stop_shell
+rm -f "$HEADLESS_W/bin/bash"
+stop_shell; cp "$HEADLESS_W/fresh.json" "$state"; start_shell; ipc notepad-toggle toggle >/dev/null; sleep 1.5
+
 # Killed half a second after a keystroke, with no chance to flush.
 wtype " last"; sleep 0.5
 kill -9 "$qs"; wait "$qs" 2>/dev/null; qs=""
