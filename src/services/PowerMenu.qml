@@ -201,6 +201,8 @@ Column {
             Popups.archMenuOpen = false
             return
         }
+        // A machine that never wakes (a flat battery) keeps the notepad's last edit.
+        if (action === "suspend") NotepadState.flushAll()
         switch (action) {
             case "suspend": runner.pendingCmd = ["bash", Quickshell.shellDir + "/src/scripts/PowerControl.sh", "suspend"]; break
         }

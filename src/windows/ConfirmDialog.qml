@@ -105,6 +105,10 @@ PanelWindow {
         const powerScript = Quickshell.shellDir + "/src/scripts/PowerControl.sh"
         const gfxScript   = Quickshell.shellDir + "/src/scripts/GfxSwitch.sh"
 
+        // Every action here but lock can end this shell with SIGTERM, which
+        // runs no QML: the notepad's last edit goes to disk first.
+        if (Popups.confirmAction !== "lock") NotepadState.flushAll()
+
         switch (Popups.confirmAction) {
             case "shutdown":
                 Popups.cancelConfirm()

@@ -24,16 +24,28 @@ import "../services/notepad.js" as Note
 //
 // ── Not losing words ────────────────────────────────────────────────────────
 //
-// An edit is written at most 250 ms after it happens (windows/Notepad.qml
-// batches keystrokes that long), not 250 ms after the typing stops: a
-// debounce that restarts on every key would never write while somebody types
-// without pausing, and a shell killed then would lose all of it. A change of
-// the pad's place or size waits 300 ms the same way. Every write goes to a
-// temporary file in the same directory, renamed over the old one (the
-// helper's `save-text … replace 600`), so a kill mid-write leaves the
+// An edit is handed over at most 100 ms after it happens (windows/Notepad.qml
+// batches keystrokes that long) and written at once, not 100 ms after the
+// typing stops: a debounce that restarts on every key would never write while
+// somebody types without pausing, and a shell killed then would lose all of
+// it. A change of the pad's place or size waits 300 ms the same way. Every
+// write goes to a temporary file in the same directory, renamed over the old
+// one (the helper's `save-text … state 600`), so a kill mid-write leaves the
 // previous note, not half of one, and the file is 0600. Closing the pad
-// writes at once; the window and the shell going away write synchronously
-// (FileView, blocking), because nothing runs after them.
+// writes at once.
+//
+// Quitting. SIGTERM runs no QML at all (measured, Quickshell 0.3.2), and a
+// session that ends (logind's terminate-session, the compositor exiting)
+// ends the shell that way, so what is not on disk then is lost: at most the
+// last 100 ms of typing plus one helper write (about 13 ms for 200 KB). The
+// shell's own Log Out, Shut Down, Reboot and Suspend (ConfirmDialog,
+// PowerMenu) call flushAll() first, so those lose nothing. A graceful quit
+// (`quickshell kill`, Qt.quit) destroys the window, which calls flushNow():
+// a synchronous FileView write (temp file and rename) of whatever is not on
+// disk yet, the window's pending edit included. Neither this singleton's
+// onDestruction nor Qt.application.aboutToQuit ran on `quickshell kill`
+// (measured), so neither is relied on. A helper write still running then finds the state file replaced
+// and leaves it (`superseded`), so it cannot put older text back.
 //
 // A write that fails keeps the note unsaved: it is tried again after 1, 2,
 // 4… seconds (at most 30) while the pad is open, and the pad says "Not
@@ -223,8 +235,8 @@ QtObject {
     function showKept() { Quickshell.execDetached(["xdg-open", root.dir]) }
 
     // ── Writing ──────────────────────────────────────────────────────────────
-    // The editor's note, written now (windows/Notepad.qml already waited up
-    // to 250 ms to batch keystrokes).
+    // The editor's note, written now (windows/Notepad.qml already waited
+    // up to 100 ms to batch keystrokes).
     function commitNote(model) {
         root.note = model
         root.flush()
@@ -236,6 +248,8 @@ QtObject {
     }
 
     property string _lastWritten: ""
+    // The open window, which may hold an edit not handed over yet.
+    property QtObject pendingOwner: null
     property string _inflight: ""
     property bool _again: false
     property int _attempt: 0
@@ -247,7 +261,7 @@ QtObject {
         if (s === root._lastWritten) return
         if (writeProc.running) { root._again = true; return }
         root._inflight = s
-        writeProc.command = ["bash", root.helper, "save-text", root.statePath, "replace", "600"]
+        writeProc.command = ["bash", root.helper, "save-text", root.statePath, "state", "600"]
         writeProc.running = true
     }
 
@@ -274,6 +288,12 @@ QtObject {
 
     function _wrote(out) {
         const r = Note.parseSaved(out)
+        if (r.superseded) {
+            // flushNow() wrote a newer note while this one ran; that one stays.
+            root._attempt = 0
+            root.saveError = ""
+            return
+        }
         if (r.ok) {
             root._lastWritten = root._inflight
             root._attempt = 0
@@ -301,8 +321,17 @@ QtObject {
         printErrors: false
     }
 
-    // The window going away (a reload, the shell exiting): its last edit, on
-    // disk now and synchronously, because nothing will run after this.
+    // Everything not on disk yet, synchronously: the window's pending edit and
+    // any write still waiting or running. Called before the shell's own
+    // session-ending actions.
+    function flushAll() {
+        const w = root.pendingOwner
+        root.flushNow(w ? w.takePending() : null)
+    }
+
+    // The window going away (a reload, the shell exiting) or flushAll(): the
+    // last edit, on disk now and synchronously, because nothing may run after
+    // this. Never when the note is read-only (not read, newer, unreadable).
     function flushNow(model) {
         if (model) root.note = model
         writeTimer.stop()

@@ -151,24 +151,31 @@ PanelWindow {
     onAreaHChanged: if (life.open) root.place()
 
     // ── The note, kept in step with NotepadState ─────────────────────────────
-    // At most 250 ms behind the editor, then written at once (NotepadState):
-    // a shell killed half a second after a keystroke still has it.
+    // At most 100 ms behind the editor, then written at once (NotepadState):
+    // a shell killed (SIGTERM runs no QML) loses at most that and one write.
+    // Building the model costs 1.7 ms for a 200 KB note, so this is not per key.
     Timer {
         id: syncTimer
-        interval: 250
+        interval: 100
         onTriggered: NotepadState.commitNote(editor.model())
+    }
+    // The edit not handed over yet, for NotepadState.flushAll().
+    function takePending() {
+        if (!syncTimer.running) return null
+        syncTimer.stop()
+        return editor.model()
     }
     function sync() {
         if (!syncTimer.running) return
         syncTimer.stop()
         NotepadState.commitNote(editor.model())
     }
-    // A reload or the shell exiting destroys the window: an edit still inside
-    // its 250 ms goes to disk now.
+    // A reload or the shell quitting destroys the window: whatever is not on
+    // disk yet (an edit inside its 100 ms, a write waiting or running) goes
+    // now. Nothing is written when nothing changed.
     Component.onDestruction: {
-        if (!syncTimer.running) return
-        syncTimer.stop()
-        NotepadState.flushNow(editor.model())
+        NotepadState.flushNow(root.takePending())
+        if (NotepadState.pendingOwner === root) NotepadState.pendingOwner = null
     }
 
     // ── Prompts and the status line ──────────────────────────────────────────
@@ -484,6 +491,7 @@ PanelWindow {
     }
 
     Component.onCompleted: {
+        NotepadState.pendingOwner = root
         root.place()
         root._start()
         root._takeFocus()
