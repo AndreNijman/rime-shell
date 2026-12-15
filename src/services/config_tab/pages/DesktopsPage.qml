@@ -11,12 +11,15 @@ import "../../desktops.js" as D
 //
 // GNOME, KDE Plasma and COSMIC beside Rime's own sessions (rime-os
 // docs/nixos/desktops.md). A desktop is a prebuilt system feature of the
-// running release: installing one switches it on and activates the same
-// release's variant that carries it, live, without a reboot, and it is offered
-// at the login screen from the next time the greeter starts. Any number of
-// them can be installed beside each other. While a session of GNOME, KDE
-// Plasma or COSMIC is open, `rime` installs or removes one for the next restart
-// instead, and its result line, shown under the list, says so.
+// running release: installing one switches it on and installs the same
+// release's variant that carries it. Any number of them can be installed
+// beside each other. Whether that variant runs now or from the next restart is
+// `rime`'s decision (docs/nixos/desktops.md §3.5): it goes live only when the
+// switch restarts nothing a running session uses. On a real machine that is
+// the first desktop added (or the last one removed) with no GNOME, KDE Plasma
+// or COSMIC session open; with another desktop installed, accounts-daemon runs
+// and its unit changes with every desktop added or removed, so the change waits
+// for the restart. The line under the list is the CLI's own.
 //
 // What the page lists comes from /etc/rime/catalogue.json, the catalogue the
 // running system was built with: its `features` whose `group` is "desktop",
@@ -120,7 +123,7 @@ CfgScroll {
         Text {
             width: parent.width
             visible: root.desktops.length > 0
-            text: "Rime's own sessions stay, and you can install any of these beside each other. A desktop you add appears at the login screen the next time you log out; nothing restarts. While someone is logged in to GNOME, KDE Plasma or COSMIC, installing or removing one waits for the next restart, and the line under the list says so."
+            text: "Rime's own sessions stay, and you can install any of these beside each other. Adding or removing a desktop usually takes effect at the next restart. Only the first one you add can appear at the login screen as soon as you log out, and while someone is logged in to GNOME, KDE Plasma or COSMIC every change waits for the restart. The line under the list says what happened."
             wrapMode: Text.WordWrap
             font.pixelSize: theme.typeCaption
             color: Theme.subtext

@@ -125,6 +125,9 @@ ShellRoot {
         root.check("the page says desktops go beside each other",
                    root.showing("you can install any of these beside each other") !== null)
         root.check("the page no longer says one at a time", root.showing("one other desktop at a time") === null)
+        root.check("the page no longer promises a change without a restart", root.showing("nothing restarts") === null)
+        root.check("the page says a change usually takes effect at the next restart",
+                   root.showing("usually takes effect at the next restart") !== null)
 
         const install = root.buttonIn(kde)
         root.check("KDE Plasma's Install button is enabled", install && install.label === "Install" && install.enabled)
