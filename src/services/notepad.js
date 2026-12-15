@@ -703,11 +703,12 @@ function stateFileText(st, gen) {
 }
 
 // The generation in a state file's text, as the helper reads it: the first
-// "gen":<digits> in its first 64 characters (at least 64 bytes), else 0. Used
+// "gen":<digits> (spaces allowed around the colon) in its first 64
+// characters (at least 64 bytes), else 0. Used
 // for a file that did not parse too, so a later write is never refused for a
 // number the parser did not see.
 function fileGen(raw) {
-    var m = /"gen":(\d+)/.exec(String(raw || "").slice(0, 64));
+    var m = /"gen"\s*:\s*(\d+)/.exec(String(raw || "").slice(0, 64));
     return m ? Number(m[1]) : 0;
 }
 

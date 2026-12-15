@@ -138,11 +138,12 @@ produce() {   # produce <out-redirect-file> <append 0|1> <producer…>
     return "$rc"
 }
 # The generation a state file was written with (0 when it has none, or is
-# not there). The field is second in what notepad.js writes.
+# not there). The field is second in what notepad.js writes; a file that
+# was re-serialised elsewhere may have spaces around the colon.
 state_gen() {
     local g
-    g="$(head -c 64 -- "$1" 2>/dev/null | grep -o '"gen":[0-9]*' | head -n 1)"
-    g="${g#\"gen\":}"
+    g="$(head -c 64 -- "$1" 2>/dev/null | grep -oE '"gen"[[:space:]]*:[[:space:]]*[0-9]+' | head -n 1)"
+    g="${g##*[!0-9]}"
     echo "${g:-0}"
 }
 

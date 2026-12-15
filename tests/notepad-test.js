@@ -382,6 +382,8 @@ check("read-state: an error is not an empty note",
     h = run(() => true, true);
     check("no cap to set up runs the action at once", h.log, ["action"]);
 }
+check("the generation is read with spaces around the colon, as another tool writes it",
+      N.fileGen('{"version": 1, "gen": 1000, "note": {}}'), 1000);
 check("the generation is read from a file that did not parse",
       [N.fileGen('{"version":1,"gen":12,"note":{"te'), N.fileGen("not json"), N.fileGen(""), N.fileGen('{"x":"' + "a".repeat(70) + '","gen":5}')], [12, 0, 0, 0]);
 check("Delete names how many copies, and asks first",

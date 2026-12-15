@@ -647,9 +647,11 @@ stop_shell; cp "$HEADLESS_W/fresh.json" "$state"; start_shell; ipc notepad-toggl
 # than every write being refused as older while the pad says saved.
 python3 - "$state" <<'PY'
 import json, sys
-d = json.load(open(sys.argv[1])); d["gen"] = 1000
-open(sys.argv[1], "w").write(json.dumps({"version": d["version"], "gen": d["gen"], "note": d["note"], "view": d["view"]}))
+d = json.load(open(sys.argv[1]))
+# Spaces around the colons, as Python and most other tools write JSON.
+open(sys.argv[1], "w").write(json.dumps({"version": d["version"], "gen": 1000, "note": d["note"], "view": d.get("view", {})}))
 PY
+[ "$(head -c 40 "$state")" = '{"version": 1, "gen": 1000, "note": {"te' ] || bad "the state file was not rewritten with generation 1000: $(head -c 40 "$state")"
 wtype -M ctrl -k End -m ctrl; wtype " after restore"; sleep 0.2
 becomes '[d["note"]["text"].endswith(" after restore"), d["gen"] > 1000]' "[True, True]" 4 \
     && ok "a state file with a higher generation from elsewhere: the next edit lands, above it" \

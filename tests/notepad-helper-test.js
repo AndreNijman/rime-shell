@@ -320,6 +320,9 @@ check("…where plain replace writes its older text over it (the control)", race
     fs.writeFileSync(out, genFile(40, "restored"));
     check("a state write below the file's generation is refused, naming the file's generation",
           [run(["save-text", out, "state", "600", "4"], genFile(4, "mine")).trim(), JSON.parse(fs.readFileSync(out, "utf8")).gen], ["superseded 40", 40]);
+    fs.writeFileSync(out, '{"version": 1, "gen": 1000, "note": {"text": "spaced"}}');
+    check("…also when the file has spaces around the colon (re-serialised elsewhere)",
+          run(["save-text", out, "state", "600", "5"], genFile(5, "mine")).trim(), "superseded 1000");
     fs.writeFileSync(out, genFile(2, "old"));
     check("a state write with a higher generation than the file's replaces it",
           [N.parseSaved(run(["save-text", out, "state", "600", "9"], genFile(9, "new"))).ok, JSON.parse(fs.readFileSync(out, "utf8")).gen], [true, 9]);
