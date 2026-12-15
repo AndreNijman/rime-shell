@@ -13,9 +13,11 @@
 #    exists <path>…                  one line per path: 1 or 0
 #    store <dir> <path> <cap>        copy a picture into <dir> by content:
 #                                    image <sha256>.<ext> <bytes> | big <bytes> | missing | error
-#    paste <dir> <cap> <textcap>     what the clipboard holds: files + the
+#    paste <dir> <cap> <textcap> [<room 0|1>]
+#                                    what the clipboard holds: files + the
 #                                    uri-list | image … (as store) | text + the
-#                                    text | big-text <bytes>
+#                                    text | big-text <bytes> | full (a picture,
+#                                    with room 0: not stored)
 #    copy-image <file> <mime>        put a stored picture on the clipboard
 #    list <dir>                      "<mtime> <name>" for each file in <dir>
 #    remove <dir> <name>…            delete stored pictures; any other name is refused
@@ -263,7 +265,9 @@ store)
     commit_image "$dir" "$tmp"
     ;;
 paste)
-    dir="${1:-}" cap="${2:-0}" tcap="${3:-1048576}"
+    # <pictures>: 0 when the note already holds as many as it may; a picture
+    # on the clipboard is then refused (`full`) without being stored.
+    dir="${1:-}" cap="${2:-0}" tcap="${3:-1048576}" room="${4:-1}"
     types="$(wl-paste --list-types 2>/dev/null)" || { printf 'text\n'; exit 0; }
     # Files, as a file manager copies them. A uri-list of web links (a
     # browser's copied link) is not files: that falls through to its text.
@@ -279,6 +283,7 @@ paste)
         grep -qxF "$m" <<<"$types" && { mime="$m"; break; }
     done
     if [ -n "$mime" ]; then
+        [ "$room" = 0 ] && { echo full; exit 0; }
         mkdir -p -- "$dir" || { echo error; exit 0; }
         tmp="$(mktemp -- "$dir/.paste.XXXXXX")" || { echo error; exit 0; }
         # One byte over the cap is enough to know it is too big, and it stops

@@ -384,6 +384,22 @@ check("parseSaved reads superseded as neither written nor failed, with the file'
     } else console.log("skip someone else's link in a sticky folder: needs root to own a link as another user (CI runs this as root)");
 }
 
+// ── A picture pasted into a full note ───────────────────────────────────────
+{
+    // wl-paste, faked on PATH: the clipboard holds a PNG.
+    const bin = path.join(tmp, "fakebin"), pd = path.join(tmp, "pastedir");
+    fs.mkdirSync(bin);
+    fs.writeFileSync(path.join(tmp, "clip.png"), pic1);
+    fs.writeFileSync(path.join(bin, "wl-paste"),
+        '#!/bin/sh\ncase "$*" in *--list-types*) echo image/png ;; *) cat "' + path.join(tmp, "clip.png") + '" ;; esac\n', { mode: 0o755 });
+    const paste = (room) => cp.spawnSync("bash", [helper, "paste", pd, "1000000", "1000", room],
+        { encoding: "latin1", env: Object.assign({}, process.env, { PATH: bin + ":" + process.env.PATH }) }).stdout.split("\n")[0];
+    const full = paste("0");
+    check("a picture pasted with no room left is refused before anything is stored",
+          [full, fs.existsSync(pd) ? fs.readdirSync(pd) : []], ["full", []]);
+    check("…and with room it is stored", paste("1").split(" ").slice(0, 2), ["image", n1]);
+}
+
 // ── Leftovers of killed writes ──────────────────────────────────────────────
 {
     const sd = path.join(tmp, "sweep"), im = path.join(sd, "images");

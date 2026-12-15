@@ -342,6 +342,14 @@ Item {
             root._next()
             return
         }
+        // A full note stores nothing more: checked before the copy, not after.
+        root._scan()
+        const c = Note.pictureCapCheck(root._imageCount())
+        if (!c.ok) {
+            root.notice(c.reason)
+            root._next()
+            return
+        }
         root._busy = true
         storeProc.command = ["bash", root.helper, "store", root.imageDir, job.path, String(Note.IMAGE_CAP)]
         storeProc.running = true
@@ -390,7 +398,11 @@ Item {
     // Ctrl+V. The helper answers with what the clipboard holds.
     function paste() {
         if (pasteProc.running || root.readOnly) return
-        pasteProc.command = ["bash", root.helper, "paste", root.imageDir, String(Note.IMAGE_CAP), String(Note.TEXT_CAP)]
+        root._scan()
+        // Room for one more picture; with none, the helper refuses a picture
+        // on the clipboard ("full") without storing it.
+        const room = Note.pictureCapCheck(root._imageCount()).ok ? "1" : "0"
+        pasteProc.command = ["bash", root.helper, "paste", root.imageDir, String(Note.IMAGE_CAP), String(Note.TEXT_CAP), room]
         pasteProc.running = true
     }
     Process {
@@ -404,6 +416,7 @@ Item {
                 if (head === "text") root.insertText(rest)
                 else if (head === "files") root.addPaths(Note.parseUriList(rest))
                 else if (head.indexOf("big-text ") === 0) root.notice(Note.pasteTextCheck(Number(head.slice(9))).reason)
+                else if (head === "full") root.notice(Note.pictureCapCheck(Note.PICTURE_CAP).reason)
                 else if (head.indexOf("image ") === 0 || head.indexOf("big ") === 0 || head === "error") {
                     root._queue.push({ kind: "stored", line: head })
                     root._next()
