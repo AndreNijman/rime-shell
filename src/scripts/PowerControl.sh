@@ -40,7 +40,7 @@ case "$1" in
     reboot)   power reboot ;;
     # ── Log out ──────────────────────────────────────────────────────────────
     # This used to be `niri msg action quit` or else `hyprctl dispatch exit`.
-    # labwc ships no hyprctl, so on the Rime Floating session the Log Out button
+    # labwc ships no hyprctl, so on the labwc session the Log Out button
     # ran a command that does not exist and the session simply stayed put — an
     # Openbox-fallback experience on the desktop §24 promises behaves like a
     # mature one.

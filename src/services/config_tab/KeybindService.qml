@@ -129,7 +129,7 @@ QtObject {
         // left to press. rime-os's labwc generator drops a command only when it
         // still begins with `$` after variable substitution, so an absolute
         // path reaches all three sessions: _genLua (Hyprland), _genKdl (niri)
-        // and /usr/libexec/rime-labwc-keybinds (Floating).
+        // and /usr/libexec/rime-labwc-keybinds (labwc).
         "screenreader-toggle":{ mods: "SUPER + ALT",  key: "S",      label: "Screen Reader",        group: "Quick Settings", type: "exec", command: "/usr/libexec/rime-screen-reader toggle" },
         "screenshot-area":    { mods: "",             key: "PRINT",  label: "Screenshot Area",      group: "Window Management", type: "exec", command: "bash " + root._shellDir + "/src/scripts/screenshot.sh area" },
         "screenshot-screen":  { mods: "SUPER",        key: "PRINT",  label: "Screenshot Screen",    group: "Window Management", type: "exec", command: "bash " + root._shellDir + "/src/scripts/screenshot.sh screen" },
