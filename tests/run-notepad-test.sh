@@ -52,7 +52,7 @@ bad() { echo "  FAIL  $1"; fail=$((fail + 1)); }
 
 headless_begin
 qs=""
-cleanup() { [ -n "$qs" ] && kill "$qs" 2>/dev/null; headless_cleanup; }
+cleanup() { [ -n "$qs" ] && kill "$qs" 2>/dev/null; declare -F release_writes >/dev/null && release_writes; headless_cleanup; }
 trap cleanup EXIT INT TERM
 [ -e /dev/dri/renderD128 ] && export HEADLESS_WLR_RENDERER=gles2
 headless_start labwc 1920x1080 || exit 0
@@ -642,28 +642,83 @@ becomes '[len(d["note"]["objects"]), d["note"]["text"].endswith(" x")]' "[200, T
 v1 "fresh again" "[]" > "$HEADLESS_W/fresh.json"
 stop_shell; cp "$HEADLESS_W/fresh.json" "$state"; start_shell; ipc notepad-toggle toggle >/dev/null; sleep 1.5
 
-# The very first write of a note made through FileView, not the helper: the
-# window going away inside its 250 ms (a graceful quit, `quickshell kill`)
-# writes synchronously. FileView creates a new file with the umask's mode
-# (0644 under 022, measured), so the file must still come out 0600. A `bash`
-# ahead on PATH holds any helper state write back for 60 s so it cannot be
-# the one that sets the mode. (SIGTERM runs no QML teardown, and a reload
-# keeps NotepadState alive, so neither reaches this write.)
-stop_shell; rm -f "$state"
+# ── Quitting ──────────────────────────────────────────────────────────────
+# A `bash` ahead on PATH can hold the helper's state write back for 60 s, so
+# that only the shell's synchronous write (FileView, as it quits) can put the
+# note on disk. The held helpers are killed by pid afterwards.
 realbash="$(command -v bash)"
-printf '#!%s\nif [ "$2" = save-text ] && [ "$3" = "%s" ]; then sleep 60; fi\nexec %s "$@"\n' \
-    "$realbash" "$state" "$realbash" > "$HEADLESS_W/bin/bash"
-chmod +x "$HEADLESS_W/bin/bash"
-start_shell; ipc notepad-toggle toggle >/dev/null; sleep 1.5
-wtype "first words"; sleep 0.1
-quickshell kill --pid "$qs" >/dev/null 2>&1
-for _ in $(seq 1 40); do kill -0 "$qs" 2>/dev/null || break; sleep 0.25; done
-sleep 0.3
-[ "$(note 'd["note"]["text"]')" = "first words" ] && [ "$(stat -c %a "$state" 2>/dev/null)" = 600 ] \
-    && ok "a note's first write, made through FileView as the shell quits inside 250 ms of a key, is on disk and 0600" \
-    || bad "first write on quit: text '$(note 'd["note"]["text"]')', mode $(stat -c %a "$state" 2>/dev/null)"
-stop_shell
-rm -f "$HEADLESS_W/bin/bash"
+hold_writes() {
+    printf '#!%s\nif [ "$2" = save-text ] && [ "$3" = "%s" ]; then echo $$ >> "%s/held.pids"; sleep 60; fi\nexec %s "$@"\n' \
+        "$realbash" "$state" "$HEADLESS_W" "$realbash" > "$HEADLESS_W/bin/bash"
+    chmod +x "$HEADLESS_W/bin/bash"
+}
+release_writes() {
+    rm -f "$HEADLESS_W/bin/bash"
+    [ -f "$HEADLESS_W/held.pids" ] && while read -r p; do kill "$p" 2>/dev/null; done < "$HEADLESS_W/held.pids"
+    rm -f "$HEADLESS_W/held.pids"
+}
+quit_shell() {   # what a graceful quit is: `quickshell kill`
+    quickshell kill --pid "$qs" >/dev/null 2>&1
+    local _
+    for _ in $(seq 1 40); do kill -0 "$qs" 2>/dev/null || break; sleep 0.25; done
+    wait "$qs" 2>/dev/null; qs=""
+}
+fresh_pad() { stop_shell; rm -f "$state"; start_shell; ipc notepad-toggle toggle >/dev/null; sleep 1.5; }
+
+# A graceful quit 50 ms after typing.
+fresh_pad
+wtype "quit at once"; sleep 0.05
+quit_shell
+start_shell
+[ "$(note 'd["note"]["text"]')" = "quit at once" ] \
+    && ok "a graceful quit 50 ms after typing keeps the text across a restart" \
+    || bad "quit 50 ms after typing: '$(note 'd["note"]["text"]')'"
+
+# A graceful quit after the edit was handed over, with its write held back:
+# the window's teardown writes it (through FileView, so also 0600 on a first
+# write: FileView alone gives the umask's 0644, measured).
+hold_writes; fresh_pad
+wtype "quit later"; sleep 0.4
+quit_shell
+[ "$(note 'd["note"]["text"]')" = "quit later" ] && [ "$(stat -c %a "$state" 2>/dev/null)" = 600 ] \
+    && ok "a graceful quit with the state write still running writes the note itself, 0600" \
+    || bad "graceful quit with a held write: '$(note 'd["note"]["text"]')', mode $(stat -c %a "$state" 2>/dev/null)"
+release_writes
+
+# Log Out from the power menu, then SIGTERM, which is what logind's
+# terminate-session sends and which runs no QML. RIME_SESSION_LOGOUT points
+# PowerControl.sh at a stub that only records the call (it is taken before
+# loginctl), and XDG_SESSION_ID is unset as well: this session is never ended.
+printf '#!%s\necho logout >> "%s/logout.log"\n' "$realbash" "$HEADLESS_W" > "$HEADLESS_W/logout-stub"
+chmod +x "$HEADLESS_W/logout-stub"
+saved_sid="${XDG_SESSION_ID-}"; unset XDG_SESSION_ID
+export RIME_SESSION_LOGOUT="$HEADLESS_W/logout-stub"
+hold_writes; fresh_pad
+wtype "by logout"; sleep 0.4
+ipc PowerMenu-toggle toggle >/dev/null; sleep 1
+# Tab to the first row, Down to the last (Suspend), Up past Lock to Log Out;
+# Return opens the confirmation, whose confirm button has the focus.
+wtype -k Tab; sleep 0.1
+for _ in 1 2 3 4 5 6 7; do wtype -k Down; sleep 0.05; done
+wtype -k Up; sleep 0.05; wtype -k Up; sleep 0.2
+wtype -k Return; sleep 1; wtype -k Return; sleep 1.5
+kill -TERM "$qs" 2>/dev/null; wait "$qs" 2>/dev/null; qs=""
+[ "$(cat "$HEADLESS_W/logout.log" 2>/dev/null)" = logout ] && [ "$(note 'd["note"]["text"]')" = "by logout" ] \
+    && ok "Log Out writes the note before it ends the session (then SIGTERM, state write held)" \
+    || bad "Log Out: logout ran '$(cat "$HEADLESS_W/logout.log" 2>/dev/null)', note '$(note 'd["note"]["text"]')'"
+release_writes
+unset RIME_SESSION_LOGOUT
+[ -n "$saved_sid" ] && export XDG_SESSION_ID="$saved_sid"
+
+# SIGTERM runs no QML: what is on disk is what was written. An edit is handed
+# over within 100 ms and written at once, so 0.19 s after the keys it is there
+# (with the old 250 ms batch it was not).
+fresh_pad
+wtype "sigterm"; sleep 0.19
+kill -TERM "$qs" 2>/dev/null; wait "$qs" 2>/dev/null; qs=""
+[ "$(note 'd["note"]["text"]')" = "sigterm" ] \
+    && ok "SIGTERM 0.19 s after typing still finds the text on disk" \
+    || bad "SIGTERM 0.19 s after typing: '$(note 'd["note"]["text"]')'"
 stop_shell; cp "$HEADLESS_W/fresh.json" "$state"; start_shell; ipc notepad-toggle toggle >/dev/null; sleep 1.5
 
 # Killed half a second after a keystroke, with no chance to flush.
