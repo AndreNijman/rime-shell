@@ -22,6 +22,18 @@ on:
   # it.
   workflow_dispatch:
 
+# Nothing here writes: no job comments, uploads or pushes.
+permissions:
+  contents: read
+
+# A newer push to the same pull request makes the older run's result
+# unread, so it is cancelled rather than left holding three runners. A push
+# to main or dev and a dispatch each get a group of their own and always
+# finish.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || format('ci-run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # ─────────────────────────────────────────────
   #  Arch Linux — pacman + AUR dry-run
