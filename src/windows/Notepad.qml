@@ -771,7 +771,7 @@ PanelWindow {
                 CfgButton {
                     objectName: "notepadDiscardKept"
                     visible: noticeBar.kind === "kept"
-                    label: "Discard"
+                    label: "Delete copy"
                     onClicked: NotepadState.discardKept()
                 }
             }

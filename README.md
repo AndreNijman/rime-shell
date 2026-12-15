@@ -51,7 +51,7 @@ The standard desktop shell of Rime OS: a modular Wayland shell built with Quicks
   damaged (empty after a crash, or not a note at all) is kept beside the new
   one as `notepad.json.unreadable-<date>-<time>` (the newest 5), and unused
   pictures are not deleted while one is kept: the pad says so, with Show
-  folder and Discard. A note written by a newer Rime Shell is left alone and
+  folder and Delete copy. A note written by a newer Rime Shell is left alone and
   the pad stays read-only
 - **App Launcher**: apps (pinned first, then frecency-ranked recents), files,
   settings, windows, clipboard, calculator, commands, projects, agents, SSH
