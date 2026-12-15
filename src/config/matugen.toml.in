@@ -66,7 +66,7 @@ input_path = '@SRCDIR@/src/config/starship.toml.template'
 output_path = '@HOME@/.cache/rime-shell/starship.toml'
 
 # -- labwc window chrome -> ~/.config/labwc/themerc-override ------------------
-# Rime Floating (the labwc session) themed from the same Material You source as
+# The labwc session themed from the same Material You source as
 # the shell, so one wallpaper change moves the QML surfaces, the Hyprland
 # borders and the labwc titlebars together instead of leaving the floating
 # session on a palette from three wallpapers ago.

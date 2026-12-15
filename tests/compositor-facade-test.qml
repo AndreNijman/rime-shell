@@ -95,13 +95,13 @@ ShellRoot {
     // capability schema above: a test that read them out of
     // Compositor.presentedName() would agree with any answer that function
     // gave, including a wrong one. These are the words the login session
-    // picker uses for the same three desktops (rime-os ships them as "Rime
-    // Floating", "Rime Scrolling" and "Rime Tiling"), so changing one here is
-    // a deliberate cross-repo edit.
+    // picker uses for the same three desktops (rime-os ships them as the
+    // entries' Name=: each project's own name, spelled its way), so changing
+    // one here is a deliberate cross-repo edit.
     readonly property var expectedModeNames: ({
-        "hyprland": "Tiling",
-        "niri":     "Scrolling",
-        "labwc":    "Floating"
+        "hyprland": "Hyprland",
+        "niri":     "niri",
+        "labwc":    "labwc"
     })
 
     // ── Refs, toggled by the phases below ────────────────────────────────────
@@ -310,12 +310,12 @@ ShellRoot {
             // checker still passes — because the source still says the word it
             // was looking for. Only the engine can say the map is really there
             // and really reachable from another file.
-            check("presentedName() calls the hyprland id Tiling",
-                  Compositor.presentedName("hyprland") === "Tiling")
-            check("presentedName() calls the niri id Scrolling",
-                  Compositor.presentedName("niri") === "Scrolling")
-            check("presentedName() calls the labwc id Floating",
-                  Compositor.presentedName("labwc") === "Floating")
+            check("presentedName() calls the hyprland id Hyprland",
+                  Compositor.presentedName("hyprland") === "Hyprland")
+            check("presentedName() calls the niri id niri",
+                  Compositor.presentedName("niri") === "niri")
+            check("presentedName() calls the labwc id labwc",
+                  Compositor.presentedName("labwc") === "labwc")
 
             // A compositor with no adapter gets no invented name. The shell
             // starts under sway and river too, and a guess would be worse than
@@ -330,26 +330,14 @@ ShellRoot {
                   Compositor.modeName === Compositor.presentedName(Compositor.name))
 
             // The criterion itself, over whatever this run actually detected:
-            // the resolved mode name is never a compositor's own name. Under
-            // the harness that is labwc, and expectedModeNames is this file's
-            // own copy, so an empty modeName fails here instead of passing
-            // through the derivation check above unnoticed.
-            check("the resolved mode name is the product's word, not the project's",
+            // the resolved mode name is the project's name as the login screen
+            // spells it. Under the harness that is labwc, and
+            // expectedModeNames is this file's own copy, so an empty modeName
+            // fails here instead of passing through the derivation check above
+            // unnoticed.
+            check("the resolved mode name is the project's name, spelled its way",
                   Compositor.modeName
                       === (root.expectedModeNames[Compositor.name] || ""))
-            check("the resolved mode name is not a compositor id",
-                  Compositor.modeName !== "hyprland"
-                  && Compositor.modeName !== "niri"
-                  && Compositor.modeName !== "labwc")
-
-            // displayName and modeName are different contracts. The About
-            // panel writes down which project is running; Settings says which
-            // mode the user is in. Collapsing them would make one of the two
-            // surfaces lie, and a source-level check cannot see it because
-            // both would still be strings in the right places.
-            check("the adapter's own name is not the product name",
-                  CompositorService.displayName === ""
-                      || CompositorService.displayName !== Compositor.modeName)
 
             root._mkStubs.running = true
             break
