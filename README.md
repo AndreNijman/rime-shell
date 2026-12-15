@@ -37,6 +37,13 @@ The standard desktop shell of Rime OS: a modular Wayland shell built with Quicks
   and Apps tabs, plus the Settings tab
 - **Kanban/Tasks**: To Do, Ongoing and Completed lists with Priority and
   Deadlines
+- **Notepad**: a pad that stays on screen while you work. Open it with
+  SUPER+SHIFT+N or the Notepad tile on the Dashboard's Home; drag it by its
+  header and resize it from any edge. Paste or drop pictures and files into
+  it: a picture is copied into the note, a file shows as a chip that opens it.
+  The note, its pictures and the pad's place are kept across restarts
+  (`~/.local/state/rime-shell/notepad/`). Open, Save (plain text; pictures are
+  left out), Copy and Clear (undo with Ctrl+Z), Ctrl+S and Ctrl+O
 - **App Launcher**: apps (pinned first, then frecency-ranked recents), files,
   settings, windows, clipboard, calculator, commands, projects, agents, SSH
   hosts and package search, plus inline answers for queries typed with a leading
