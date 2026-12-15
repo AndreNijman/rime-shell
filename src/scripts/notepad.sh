@@ -336,7 +336,9 @@ import-html)
     # By its size first, before a byte is read: every picture's base64 at the
     # total cap, and the text (notepad.js PAGE_FILE_CAP).
     size="$(stat -c %s -- "$src")" || { echo error; exit 0; }
-    [ "$size" -le $(( (total + 2) / 3 * 4 + tcap )) ] || { echo "toobig $size"; exit 0; }
+    # The base64 of `total` bytes (4 characters for every 3, rounded up) plus the text.
+    b64=$(( (total + 2) / 3 ))
+    [ "$size" -le $(( b64 * 4 + tcap )) ] || { echo "toobig $size"; exit 0; }
     # Only a page this notepad wrote, by its first bytes (a bounded read: a
     # file with no line break is not pulled into the shell); and never one
     # that already holds the markers the skeleton uses.
