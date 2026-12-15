@@ -118,6 +118,7 @@ jobs:
           bash -n src/scripts/PowerControl.sh
           bash -n src/scripts/SearchRun.sh
           shellcheck src/scripts/screenshot.sh
+          shellcheck src/scripts/notepad.sh
           echo "✓ src/scripts/ passed ShellCheck"
 
       - name: Assert no per-open subprocess app scan crept back
@@ -2047,6 +2048,20 @@ jobs:
       - name: The power control follows rimed's power-profiles API
         run: ./tests/run-power-profile-service-test.sh
 
+      # The notepad (SUPER+SHIFT+N). notepad-test.js drives src/services/
+      # notepad.js: the saved note round-trips with pictures and file chips,
+      # a hand-edited state file cannot point a picture outside the image
+      # directory, garbage collection picks only unreferenced stored pictures,
+      # the size limits, the open/save decisions and the on-screen clamp. It
+      # spawns nothing and cannot skip. run-notepad-test.sh starts the shell
+      # under labwc and checks what lands on disk after typing, pasting a
+      # picture and a file, Save, Open, Copy, Clear and a SIGKILL; it SKIPS
+      # without quickshell, labwc, wtype or wl-clipboard.
+      - name: The notepad keeps its note, pictures and files
+        run: |
+          node tests/notepad-test.js
+          ./tests/run-notepad-test.sh
+
       # Focus Mode (SUPER+B) through the shipped focus-toggle IPC target with no
       # dashboard ever built, and a press while the gaps settle queued rather
       # than dropped. SKIPS without quickshell.
@@ -3279,6 +3294,8 @@ jobs:
             "src/popups/Dashboard.qml"
             "src/services/answer.js"
             "tests/answer-test.js"
+            "src/services/notepad.js"
+            "tests/notepad-test.js"
             "src/services/config_tab/blueprint.js"
             "src/services/config_tab/BlueprintService.qml"
             "src/services/config_tab/pages/BlueprintPage.qml"

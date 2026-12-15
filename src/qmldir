@@ -25,6 +25,9 @@ singleton ShellState state/ShellState.qml
 # Focus Mode's state machine: built on the first press from any route, so
 # SUPER+B works before the dashboard has ever been shown.
 singleton FocusMode  state/FocusMode.qml
+# The notepad's note and place (windows/Notepad.qml). Here only: one copy, so
+# the shortcut, the Dashboard tile and the window agree on whether it is open.
+singleton NotepadState state/NotepadState.qml
 singleton ClockState state/ClockState.qml
 singleton Time       state/Time.qml
 singleton LockState  state/LockState.qml

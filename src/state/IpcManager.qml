@@ -569,6 +569,29 @@ QtObject {
         }
     }
 
+    // The notepad: `notepad-toggle toggle` is the shortcut (open it on the
+    // focused output; give the keys back to a pad that is on screen without
+    // them; close a pad that has them). open and close for scripts.
+    property var notepad: IpcHandler {
+        target: "notepad-toggle"
+        function toggle() {
+            if (!NotepadState.open) Popups.closeAll()
+            NotepadState.toggle(root.focusedScreenName())
+        }
+        function open(): string {
+            Popups.closeAll()
+            NotepadState.openAt(root.focusedScreenName())
+            return "notepad open on " + NotepadState.effectiveScreen
+        }
+        function close(): string {
+            NotepadState.close()
+            return "notepad closed"
+        }
+        function state(): string {
+            return NotepadState.open ? (NotepadState.holding ? "open" : "resting") : "closed"
+        }
+    }
+
     property var wallpaper: IpcHandler {
         target: "wallpaper-toggle"
         function toggle() {

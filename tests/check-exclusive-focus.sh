@@ -27,7 +27,10 @@
 #   3. GRAB — a file that declares `grabbing` drives the keyboard with it
 #      (`root.grabbing ? WlrKeyboardFocus.Exclusive`), and its `outside` catcher
 #      is enabled by it and closes the popups on a click. One condition for
-#      both, so the grab and the catcher cannot disagree.
+#      both, so the grab and the catcher cannot disagree. The notepad is the
+#      one surface whose catcher does not close anything: it stays on screen
+#      and lets go of the keyboard (`NotepadState.release()`), which ends the
+#      grab the same way.
 #
 #  Each rule is mutated on a copy to prove it can fail (a mutant that did not
 #  apply is reported as such, never as caught).
@@ -106,7 +109,7 @@ for f in sorted((root / "src").rglob("*.qml")):
         out = block_of(src, "outside")
         catcher = ("MouseArea" in src[max(0, src.find(out) - 40):src.find(out) + 1] if out else False) \
                   and re.search(r"\benabled:\s*root\.grabbing\b", out) is not None \
-                  and re.search(r"\bonClicked:\s*Popups\.closeAll\(\)", out) is not None
+                  and re.search(r"\bonClicked:\s*(Popups\.closeAll|NotepadState\.release)\(\)", out) is not None
         # A kept window must hold on: released at once, labwc can hand the keys
         # to a window before the opener's grab lands, and that closes the opener.
         if re.search(r"\bkeepWindow:\s*true\b", src) and "Popups.anyOpen" not in kf.group(1):
@@ -127,6 +130,9 @@ done <<<"$verdicts"
 grep -q "^GRAB:src/popups/RightPanel.qml PASS" <<<"$verdicts" \
     && ok "the right-notch panel is checked as a grabbing popup" \
     || bad "the right-notch panel was not checked as a grabbing popup"
+grep -q "^GRAB:src/windows/Notepad.qml PASS" <<<"$verdicts" \
+    && ok "the notepad is checked as a grabbing surface" \
+    || bad "the notepad was not checked as a grabbing surface"
 
 echo "── self-test: can these checks fail? ──"
 MW="$(mktemp -d)"; trap 'rm -rf "$MW"' EXIT INT TERM
@@ -166,6 +172,16 @@ mutant "a catcher that closes nothing" src/popups/ClipboardPopup.qml \
     mask:" "    }
 
     mask:" GRAB:src/popups/ClipboardPopup.qml
+mutant "a notepad catcher that does not let go of the keyboard" src/windows/Notepad.qml \
+       "        onClicked: NotepadState.release()
+" "" GRAB:src/windows/Notepad.qml
+mutant "a notepad that keeps the keyboard while resting" src/windows/Notepad.qml \
+       "WlrLayershell.keyboardFocus: root.grabbing ? WlrKeyboardFocus.Exclusive" \
+       "WlrLayershell.keyboardFocus: NotepadState.open ? WlrKeyboardFocus.Exclusive" \
+       GRAB:src/windows/Notepad.qml
+mutant "a notepad holding the keys with only its pad taking input" src/windows/Notepad.qml \
+       "mask: Region { item: root.grabbing ? outside : (life.open ? card : null) }" \
+       "mask: Region { item: card }" INPUT:src/windows/Notepad.qml
 
 echo
 echo "check-exclusive-focus: passed=$pass failed=$fail"

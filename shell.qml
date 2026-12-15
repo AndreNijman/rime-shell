@@ -205,6 +205,15 @@ ShellRoot {
                 }
             }
 
+            // The notepad. One window for the whole session, not one per
+            // output: it moves to the focused output when it opens, and a
+            // monitor arriving or leaving does not rebuild it (and lose its
+            // undo history). Built on the first open, never at start.
+            LazyLoader {
+                active: NotepadState.built
+                Notepad {}
+            }
+
             // ── Native session lock ──────────────────────────────────
             // Top-level (NOT per-screen): WlSessionLock manages one surface per
             // output itself. Engages when LockState.locked is set.

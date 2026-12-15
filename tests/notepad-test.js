@@ -1,0 +1,204 @@
+#!/usr/bin/env node
+// ─────────────────────────────────────────────────────────────────────────────
+//  notepad-test.js — what src/services/notepad.js decides for the notepad.
+//
+//      node tests/notepad-test.js
+//
+//  Drives the file the shell loads, not a copy of it. Spawns no process and
+//  reads no file, so nothing here can skip.
+//
+//  The load-bearing groups:
+//    * the saved note round-trips, with pictures and file chips in it, through
+//      the same two functions the editor uses (toHtml out, fromEditor back);
+//    * a state file that is damaged or hand-edited cannot put an object in
+//      the note that the shell would then trust (a picture name outside the
+//      image directory, a relative file path);
+//    * garbage collection only ever picks stored pictures nothing refers to,
+//      and never a name that is not a stored picture;
+//    * the pad is put back on screen whatever the saved place and the screen.
+// ─────────────────────────────────────────────────────────────────────────────
+"use strict";
+
+const path = require("path");
+const N = require(path.join(__dirname, "..", "src", "services", "notepad.js"));
+
+let failed = 0, passed = 0;
+function check(name, got, want) {
+    if (JSON.stringify(got) === JSON.stringify(want)) { passed++; console.log(`ok   ${name}`); }
+    else { failed++; console.error(`FAIL ${name}\n  got:  ${JSON.stringify(got)}\n  want: ${JSON.stringify(want)}`); }
+}
+function truthy(name, v) { check(name, !!v, true); }
+
+const O = N.OBJ;
+const SHA = "a".repeat(64), SHA2 = "b".repeat(64), SHA3 = "c".repeat(64);
+const img = (f, w, h) => ({ type: "image", file: f, w: w, h: h });
+const chip = (p) => ({ type: "file", path: p, name: N.baseName(p) });
+
+// ── A stand-in for Qt's editor: what TextEdit hands back for a document. ────
+// getText(): paragraphs separated by U+2029, each object one U+FFFC. The HTML
+// carries each placeholder's id in its source. Built from toHtml's own output,
+// so a change to toHtml that drops an object or a line shows up here.
+function editorOf(html) {
+    const body = html.replace(/^[\s\S]*<body>/, "").replace(/<\/body>[\s\S]*$/, "");
+    const paras = body.split("</p>").filter((p) => p !== "");
+    const plain = paras.map((p) => {
+        if (p.indexOf("-qt-paragraph-type:empty") >= 0) return "";
+        return p.replace(/^<p[^>]*>/, "").replace(/<img[^>]*\/>/g, O)
+            .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+    }).join("\u2029");
+    return { plain: plain, ids: N.objectIds(html) };
+}
+function roundTrip(model) {
+    const registry = {};
+    let next = 1;
+    const html = N.toHtml(model, (o) => {
+        const id = next++;
+        registry[id] = Object.assign({ missing: false }, o);
+        return '<img src="file:///usr/share/rime-shell/src/assets/notepad-slot.png?o=' + id + '" width="10" height="10" />';
+    });
+    const e = editorOf(html);
+    return N.fromEditor(e.plain, e.ids, registry);
+}
+
+// ── Round trips ─────────────────────────────────────────────────────────────
+{
+    const m = { text: "Shopping\n" + O + "\nmilk & <eggs>\n\n  two  spaces\ttab\n" + O + " see " + O,
+                objects: [img(SHA + ".png", 800, 600), chip("/home/u/Docs/report final.pdf"), img(SHA2 + ".jpg", 40, 30)] };
+    check("a note with two pictures and a file comes back the same", roundTrip(m), m);
+}
+check("an empty note round-trips", roundTrip({ text: "", objects: [] }), { text: "", objects: [] });
+check("blank lines at both ends survive", roundTrip({ text: "\n\nx\n\n", objects: [] }), { text: "\n\nx\n\n", objects: [] });
+check("only a picture", roundTrip({ text: O, objects: [img(SHA + ".png", 1, 1)] }), { text: O, objects: [img(SHA + ".png", 1, 1)] });
+check("HTML in the text stays text", roundTrip({ text: '<b>not bold</b> &amp; "q"', objects: [] }),
+      { text: '<b>not bold</b> &amp; "q"', objects: [] });
+
+// fromEditor on Qt's separators and a disagreement over the count.
+check("U+2028 (a line break) and U+2029 (a paragraph) both read as a newline",
+      N.fromEditor("a\u2028b\u2029c", [], {}), { text: "a\nb\nc", objects: [] });
+check("a non-breaking space reads as a space", N.fromEditor("a\u00A0b", [], {}).text, "a b");
+check("an object character with no id is dropped, not paired with another object",
+      N.fromEditor("x" + O + "y" + O, [7], { 7: img(SHA + ".png", 2, 2) }),
+      { text: "x" + O + "y", objects: [img(SHA + ".png", 2, 2)] });
+check("an id the registry does not know is dropped with its character",
+      N.fromEditor(O + "z", [99], {}), { text: "z", objects: [] });
+check("registry-only fields (missing) are not saved",
+      N.fromEditor(O, [1], { 1: Object.assign({ missing: true }, chip("/x/y.txt")) }).objects, [chip("/x/y.txt")]);
+
+check("objectIds reads ids in document order",
+      N.objectIds('<p><img src="file:///a/notepad-slot.png?o=12" width="1" height="1" />x<img src="file:///a/notepad-slot.png?o=3" /></p>'),
+      [12, 3]);
+check("objectIds ignores an image without an id", N.objectIds('<img src="file:///a/b.png" />'), []);
+
+// ── Inserting text ──────────────────────────────────────────────────────────
+check("one line goes in inline, escaped", N.insertHtml("a<b>&c"),
+      '<span style="white-space:pre-wrap;">a&lt;b&gt;&amp;c</span>');
+truthy("several lines go in as paragraphs", N.insertHtml("a\nb").indexOf("</p><p") > 0);
+check("pasted text loses CR and object characters", N.cleanText("a\r\nb\rc" + O + "d"), "a\nb\ncd");
+truthy("an empty line uses Qt's empty-paragraph marker", N.textHtml("a\n\nb").indexOf("-qt-paragraph-type:empty") > 0);
+
+// ── State file ──────────────────────────────────────────────────────────────
+{
+    const st = { version: 1, note: { text: "hi " + O + O, objects: [img(SHA3 + ".webp", 9, 9), chip("/tmp/a b.txt")] },
+                 view: { x: 10, y: 20, w: 400, h: 300, mono: true, wrap: false } };
+    check("state serialises and parses back", N.parseState(N.serializeState(st)), { state: st, corrupt: false });
+}
+check("no file is an empty note", N.parseState(""), { state: N.emptyState(), corrupt: false });
+check("a file that does not parse is reported as corrupt", N.parseState("{oops").corrupt, true);
+check("a picture name outside the image directory is dropped with its character",
+      N.parseState(JSON.stringify({ note: { text: "a" + O + "b" + O, objects: [{ type: "image", file: "../../.ssh/id_rsa", w: 1, h: 1 }, img(SHA + ".png", 1, 1)] } })).state.note,
+      { text: "ab" + O, objects: [img(SHA + ".png", 1, 1)] });
+check("a relative file path is dropped",
+      N.parseState(JSON.stringify({ note: { text: O, objects: [{ type: "file", path: "x.txt" }] } })).state.note,
+      { text: "", objects: [] });
+check("a view with junk gets defaults", N.parseState(JSON.stringify({ view: { x: "1", w: null, mono: 1 } })).state.view,
+      N.defaultView());
+
+// ── Garbage collection ──────────────────────────────────────────────────────
+check("only stored pictures nothing refers to are chosen",
+      N.gcVictims([SHA + ".png", SHA2 + ".jpg", SHA3 + ".gif"], [img(SHA2 + ".jpg", 1, 1), chip("/x/" + SHA + ".png")]),
+      [SHA + ".png", SHA3 + ".gif"]);
+check("temporary files and anything else in the directory are never chosen",
+      N.gcVictims([".paste.AbC123", ".store.x", "notes.txt", "A".repeat(64) + ".png", SHA + ".exe", ""], []), []);
+check("nothing stored, nothing chosen", N.gcVictims([], [img(SHA + ".png", 1, 1)]), []);
+
+// ── Size limits ─────────────────────────────────────────────────────────────
+check("a picture at the 20 MB limit is taken", N.imageCheck(20 * 1024 * 1024).ok, true);
+check("one byte over is refused, with its size", N.imageCheck(20 * 1024 * 1024 + 1),
+      { ok: false, reason: "That picture is 20 MB. The limit is 20 MB." });
+check("the helper's `big` answer becomes the same refusal", N.parseStored("big 31457280"),
+      { ok: false, file: "", reason: "That picture is 30 MB. The limit is 20 MB." });
+check("the helper's stored name is taken", N.parseStored("image " + SHA + ".png 1234"), { ok: true, file: SHA + ".png", reason: "" });
+check("a stored name that is not a content hash is not", N.parseStored("image ../evil.png 1").ok, false);
+
+// ── Open and save decisions ─────────────────────────────────────────────────
+const probe = (s) => N.parseProbe(s);
+check("probe: a text file", probe("file 120 0"), { exists: true, dir: false, size: 120, binary: false });
+check("probe: missing", probe("missing").exists, false);
+check("open a text file", N.openDecision("/d/a.txt", probe("file 1048576 0")).action, "text");
+check("open refuses text over 1 MB", N.openDecision("/d/a.log", probe("file 1048577 0")).action, "refuse");
+check("open refuses a binary file", N.openDecision("/d/a.bin", probe("file 10 1")),
+      { action: "refuse", reason: "a.bin is not a text file." });
+check("open puts a picture in inline", N.openDecision("/d/P.JPG", probe("file 5000000 1")).action, "image");
+check("open refuses a picture over 20 MB", N.openDecision("/d/p.png", probe("file 20971521 1")).action, "refuse");
+check("open refuses a folder", N.openDecision("/d", probe("dir")).action, "refuse");
+check("open refuses what is not there", N.openDecision("/d/x", probe("missing")).action, "refuse");
+check("Open asks before replacing unsaved text", N.openNeedsConfirm(false, false), true);
+check("…not when the note is empty", N.openNeedsConfirm(true, false), false);
+check("…not when it was just saved or opened", N.openNeedsConfirm(false, true), false);
+check("save to a new file writes", N.saveDecision("/d/n.txt", probe("missing")).action, "write");
+check("save over a file asks first", N.saveDecision("/d/n.txt", probe("file 3 0")),
+      { action: "confirm", reason: "n.txt already exists. Replace it?" });
+check("save onto a folder is refused", N.saveDecision("/d", probe("dir")).action, "refuse");
+check("save with no name is refused", N.saveDecision("", probe("missing")).action, "refuse");
+
+// ── Names and paths ─────────────────────────────────────────────────────────
+check("default file name", N.defaultFileName(new Date(2026, 0, 5)), "note-2026-01-05.txt");
+check("Documents from user-dirs.dirs", N.documentsDir("/home/u", 'XDG_DOCUMENTS_DIR="$HOME/Docs"\n'), "/home/u/Docs");
+check("Documents when user-dirs points it at home", N.documentsDir("/home/u", 'XDG_DOCUMENTS_DIR="$HOME/"'), "/home/u/Documents");
+check("Documents with no user-dirs", N.documentsDir("/home/u", ""), "/home/u/Documents");
+check("~ expands", N.resolvePath("~/x/y.txt", "/home/u", "/home/u/Documents"), "/home/u/x/y.txt");
+check("a bare name lands in Documents", N.resolvePath("n.txt", "/home/u", "/home/u/Documents"), "/home/u/Documents/n.txt");
+check("an absolute path stays", N.resolvePath("/tmp//a/./b.txt", "/home/u", "/d"), "/tmp/a/b.txt");
+check("a path with # and % and a space is a URL that loads as itself",
+      N.fileUrl("/home/u/notes #2/100% done.png"), "file:///home/u/notes%20%232/100%25%20done.png");
+check("short path", N.shortPath("/home/u/Documents/a.txt", "/home/u"), "~/Documents/a.txt");
+check("short path leaves a neighbour alone", N.shortPath("/home/user2/a", "/home/u"), "/home/user2/a");
+
+// ── The clipboard ───────────────────────────────────────────────────────────
+check("files win over the path as text", N.pasteKind("x-special/gnome-copied-files\ntext/uri-list\ntext/plain"), { kind: "files", mime: "text/uri-list" });
+check("a copied picture is a picture, not its HTML", N.pasteKind(["text/html", "image/png"]), { kind: "image", mime: "image/png" });
+check("HTML alone is text (plain)", N.pasteKind(["text/html", "text/plain;charset=utf-8"]).kind, "text");
+check("uri-list: file URIs only, percent-decoded, comments skipped",
+      N.parseUriList("# copied\r\nfile:///home/u/My%20File.pdf\r\nhttps://example.com/x\nfile://localhost/tmp/a.png\n"),
+      ["/home/u/My File.pdf", "/tmp/a.png"]);
+
+// ── Export and counts ───────────────────────────────────────────────────────
+{
+    const m = { text: "see " + O + " and " + O + "\nend", objects: [img(SHA + ".png", 1, 1), chip("/home/u/r.pdf")] };
+    check("export leaves pictures out and writes a file as its path", N.exportText(m), "see  and /home/u/r.pdf\nend");
+    check("counts: objects and newlines are not characters", N.counts(m), { chars: 12, lines: 2, objects: 2 });
+}
+check("an empty note has no lines", N.counts({ text: "" }), { chars: 0, lines: 0, objects: 0 });
+
+// ── Geometry ────────────────────────────────────────────────────────────────
+const area = { w: 1920, h: 1080 }, min = { w: 420, h: 240 };
+{
+    const r = N.clampRect({ x: -1, y: -1, w: 0, h: 0 }, area, min, 8);
+    truthy("first open: on screen, at least the minimum", r.x >= 8 && r.y >= 8 && r.x + r.w <= 1912 && r.y + r.h <= 1072 && r.w >= 420 && r.h >= 240);
+}
+check("a saved place on screen is kept", N.clampRect({ x: 100, y: 50, w: 500, h: 400 }, area, min, 8), { x: 100, y: 50, w: 500, h: 400 });
+check("a place off a monitor that went away comes back on screen",
+      N.clampRect({ x: 3000, y: 1500, w: 500, h: 400 }, area, min, 8), { x: 1412, y: 672, w: 500, h: 400 });
+check("a pad bigger than a smaller screen shrinks to it",
+      N.clampRect({ x: 0, y: 0, w: 2400, h: 1400 }, { w: 1280, h: 720 }, min, 8), { x: 8, y: 8, w: 1264, h: 704 });
+check("a screen smaller than the minimum still gets the whole pad on it",
+      N.clampRect({ x: 10, y: 10, w: 500, h: 300 }, { w: 400, h: 200 }, min, 0), { x: 0, y: 0, w: 400, h: 200 });
+check("resize from the right grows", N.resizeRect({ x: 100, y: 100, w: 500, h: 400 }, { r: 1 }, 50, 0, area, min), { x: 100, y: 100, w: 550, h: 400 });
+check("resize from the left keeps the right edge", N.resizeRect({ x: 100, y: 100, w: 500, h: 400 }, { l: 1 }, 30, 0, area, min), { x: 130, y: 100, w: 470, h: 400 });
+check("resize stops at the minimum", N.resizeRect({ x: 100, y: 100, w: 500, h: 400 }, { l: 1, t: 1 }, 400, 400, area, min), { x: 180, y: 260, w: 420, h: 240 });
+check("resize stops at the screen", N.resizeRect({ x: 100, y: 100, w: 500, h: 400 }, { r: 1, b: 1 }, 5000, 5000, area, min), { x: 100, y: 100, w: 1820, h: 980 });
+check("a picture narrower than the pad keeps its size", N.displaySize(300, 200, 500), { w: 300, h: 200 });
+check("a wide picture is scaled to the pad", N.displaySize(1600, 900, 400), { w: 400, h: 225 });
+
+console.log(`\nnotepad-test: passed=${passed} failed=${failed}`);
+process.exit(failed === 0 ? 0 : 1);
