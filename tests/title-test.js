@@ -55,6 +55,14 @@ is("an id with a space is left whole",     T.appLabel("Some App 1.2", "", ""), "
 is("nothing focused",                      T.appLabel("Desktop", "", ""), "Desktop");
 is("an empty id",                          T.appLabel("", "Files", ""), "Desktop");
 
+// The notch shows the live title, and the app's name only without one.
+is("the live title wins",                  T.notchLabel("Rime OS - Helium", "Helium"), "Rime OS - Helium");
+is("a title is shown on one line",         T.notchLabel("  a\n b\t c ", "App"), "a b c");
+is("no title: the app's name",             T.notchLabel("", "Thunar"), "Thunar");
+is("the no-title placeholder: the app's name", T.notchLabel("Desktop", "Thunar"), "Thunar");
+is("nothing focused",                      T.notchLabel("Desktop", "Desktop"), "Desktop");
+is("nothing at all",                       T.notchLabel("", ""), "Desktop");
+
 // 2. `{}` is Hyprland's answer for "nothing focused" and MUST give Desktop.
 is("an empty object is a real answer: nothing is focused",
    T.readActiveWindow("{}"),

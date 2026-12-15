@@ -106,25 +106,26 @@ QtObject {
     //       that contract. Do not repurpose it.
     //   `presentedName(id)`                   — the PRODUCT name, below.
     //
-    // BASE-013's third criterion is that compositor names stay implementation
-    // details for normal users, and Settings is a normal-user surface: its
-    // compositor control used to offer "hyprland" and "niri" as its own labels,
-    // which is a list of upstream project names in lower case.
+    // Each desktop under its project's name, spelled as the project spells it:
+    // Hyprland, niri, labwc. These are the names the login screen's session
+    // picker shows for the same three desktops (rime-os ships them as the
+    // entries' Name= in /usr/share/wayland-sessions), so Settings and the
+    // login screen agree. Keep them identical across the two repos. Until
+    // 2026-12 both said "Tiling", "Scrolling" and "Floating" instead.
     //
-    // These words match what the login session picker calls the same three
-    // desktops. rime-os ships them as `Rime Floating`, `Rime Scrolling` and
-    // `Rime Tiling` in /usr/share/wayland-sessions; the prefix is carried there
-    // and not here because a session picker lists third-party entries beside
-    // Rime's own, and inside Rime's own Settings "Rime" on every option is
-    // noise. Keep the second word identical across the two repos.
+    // The word is also each ADAPTER's displayName today, but the two stay
+    // separate contracts: displayName is whatever the loaded backend says,
+    // and this is what Settings shows for an id, loaded or not. The id is
+    // never shown as such ("hyprland" is not how Hyprland spells its name);
+    // niri's and labwc's ids happen to be spelled like their names.
     //
     // An unknown id returns "" rather than a guess. The caller decides what to
     // say about a compositor this shell does not support; an invented name
     // would be worse than none.
     function presentedName(n) {
-        return n === "hyprland" ? "Tiling"
-             : n === "niri"     ? "Scrolling"
-             : n === "labwc"    ? "Floating"
+        return n === "hyprland" ? "Hyprland"
+             : n === "niri"     ? "niri"
+             : n === "labwc"    ? "labwc"
              :                    ""
     }
 

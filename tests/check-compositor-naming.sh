@@ -2,16 +2,18 @@
 # What Settings calls the compositor, and what it is allowed to call it.
 #
 # ── Why this exists ──────────────────────────────────────────────────────────
-# BASE-013's third criterion is that compositor names stay implementation
-# details for normal users. Settings is a normal-user surface, and its
-# compositor control failed the criterion twice over: it labelled its options
-# with the raw ids "hyprland" and "niri" — a list of upstream project names in
-# lower case — and its help text printed `Compositor.detected`, another raw id.
+# Settings' compositor control once labelled its options with the raw ids
+# "hyprland" and "niri", and its help text printed `Compositor.detected`,
+# another raw id. It then showed style names instead ("Tiling", "Scrolling",
+# "Floating"), matching the login screen. Since 2026-12 both show each
+# desktop under its project's name, spelled the project's way: Hyprland, niri,
+# labwc. An id is still never shown as such: "hyprland" is not how Hyprland
+# spells its name.
 #
 # It also had a second, unrelated defect that only shows up once you go looking
 # at the same lines: labwc was missing from the option list entirely, while
 # Compositor.isValidName() has always accepted it and CompositorService has
-# always loaded LabwcBackend.qml. A Floating user could not pin their own
+# always loaded LabwcBackend.qml. A labwc user could not pin their own
 # compositor from Settings at all.
 #
 # ── The trap this file is built to avoid ─────────────────────────────────────
@@ -25,10 +27,10 @@
 #                    check-compositor-backends.sh and compositor-facade-test.qml
 #   presentedName()  the product name shown to users
 #
-# So this checker does not merely assert that the labels changed. It asserts
-# that the VALUES did not, that displayName was left alone, and that the ids and
-# the product names are disjoint sets — a "fix" that renamed displayName, or one
-# that translated the values, would pass a naive label check and break the
+# So this checker does not merely assert the labels. It asserts that the VALUES
+# are still the ids, that displayName was left alone, and that the product
+# names are exactly the projects' names — a "fix" that renamed displayName, or
+# one that translated the values, would pass a naive label check and break the
 # shell.
 #
 # Runs headless, greps only, starts nothing.
@@ -82,43 +84,32 @@ else
         "presentedName has no empty default branch"
 fi
 
-# ── The three names stay three names ─────────────────────────────────────────
-# The product names, read out of the map rather than typed here, so this file
-# cannot drift from it.
+# ── The product names are the projects' names ───────────────────────────────
+# Read out of the map, then compared with the words the login screen shows for
+# the same desktops (rime-os: the session entries' Name=). Typed here on
+# purpose: a check that read them back out of the map would agree with any map.
 mapfile -t PRESENTED < <(
     sed -n '/function presentedName(/,/^    }/p' "$STATE" |
     grep -oE '\? "[A-Za-z]+"' | grep -oE '"[A-Za-z]+"' | tr -d '"'
 )
 is "presentedName() answers for exactly the three supported ids" "3" "${#PRESENTED[@]}"
-
-for word in "${PRESENTED[@]}"; do
-    low="$(printf '%s' "$word" | tr 'A-Z' 'a-z')"
-    clash=""
-    for id in "${IDS[@]}"; do [ "$low" = "$id" ] && clash="$id"; done
-    if [ -z "$clash" ]; then
-        ok "the product name \"$word\" is not one of the ids"
+is "presentedName() calls them Hyprland, niri and labwc" "Hyprland niri labwc" "${PRESENTED[*]}"
+# Code only: comments may say what the names used to be.
+for retired in Tiling Scrolling Floating; do
+    if sed 's|//.*$||' "$STATE" "$MISC" | grep -qE "\"$retired\""; then
+        bad "the retired style name \"$retired\" is gone from Settings" "still in the source"
     else
-        bad "the product name \"$word\" is not one of the ids" "it is the id $clash"
+        ok "the retired style name \"$retired\" is gone from Settings"
     fi
 done
 
-# displayName is the adapter's own name and is NOT the product name. If a
-# backend ever declares one of the product words, the two contracts have been
-# collapsed and the About panel starts lying about which compositor is running.
+# displayName is the adapter's own name, and the About panel writes it down.
+# It is pinned by check-compositor-backends.sh; here it must still be declared
+# and still be the project's name, not something derived from this map.
+declare -A WANT_DN=([HyprlandBackend]=Hyprland [NiriBackend]=niri [LabwcBackend]=labwc)
 for b in HyprlandBackend NiriBackend LabwcBackend; do
     dn="$(grep -oE 'displayName: *"[^"]*"' "$CDIR/$b.qml" | head -n1 | cut -d'"' -f2)"
-    if [ -z "$dn" ]; then
-        bad "$b still declares a displayName" "none found"
-        continue
-    fi
-    hit=""
-    for word in "${PRESENTED[@]}"; do [ "$dn" = "$word" ] && hit="$word"; done
-    if [ -z "$hit" ]; then
-        ok "$b's displayName (\"$dn\") is still the adapter's own name"
-    else
-        bad "$b's displayName (\"$dn\") is still the adapter's own name" \
-            "it has been replaced with the product name $hit"
-    fi
+    is "$b still declares its own displayName" "${WANT_DN[$b]}" "$dn"
 done
 
 # ── The Settings control ─────────────────────────────────────────────────────
@@ -136,17 +127,17 @@ for id in auto "${IDS[@]}"; do
     fi
 done
 
-# LABELS are the product's words. No label may be an id.
+# LABELS are the product's words: Auto, then the three names in the map.
 mapfile -t LABELS < <(printf '%s' "$OPTS" | grep -oE 'label: *"[^"]*"' | cut -d'"' -f2)
 is "every option carries a label" "4" "${#LABELS[@]}"
-for l in "${LABELS[@]}"; do
-    low="$(printf '%s' "$l" | tr 'A-Z' 'a-z')"
-    clash=""
-    for id in "${IDS[@]}"; do [ "$low" = "$id" ] && clash="$id"; done
-    if [ -z "$clash" ]; then
-        ok "the option labelled \"$l\" is not a compositor's name"
+is "the labels are Auto and the projects' names" "Auto Hyprland niri labwc" "${LABELS[*]}"
+# Each id is labelled with its own name, not another's.
+for id in "${IDS[@]}"; do
+    case "$id" in hyprland) w=Hyprland ;; *) w=$id ;; esac
+    if printf '%s' "$OPTS" | grep -qE "value: *\"$id\", *label: *\"$w\""; then
+        ok "the option for \"$id\" is labelled \"$w\""
     else
-        bad "the option labelled \"$l\" is not a compositor's name" "it is \"$clash\""
+        bad "the option for \"$id\" is labelled \"$w\"" "not found as one entry"
     fi
 done
 
@@ -202,11 +193,11 @@ for cap in "${hypr_only[@]}"; do
     h="$(cap_true_in "$cap" HyprlandBackend)"
     n="$(cap_true_in "$cap" NiriBackend)"
     l="$(cap_true_in "$cap" LabwcBackend)"
-    is "the page's claim holds: $cap is Tiling's alone" "true/false/false" "$h/$n/$l"
+    is "the page's claim holds: $cap is Hyprland's alone" "true/false/false" "$h/$n/$l"
 done
-is "the page's claim holds: overview is Scrolling's alone" "false/true/false" \
+is "the page's claim holds: overview is niri's alone" "false/true/false" \
    "$(cap_true_in overview HyprlandBackend)/$(cap_true_in overview NiriBackend)/$(cap_true_in overview LabwcBackend)"
-is "the page's claim holds: only Floating cannot move a window" "true/true/false" \
+is "the page's claim holds: only labwc cannot move a window" "true/true/false" \
    "$(cap_true_in windowMove HyprlandBackend)/$(cap_true_in windowMove NiriBackend)/$(cap_true_in windowMove LabwcBackend)"
 # Night light is deliberately NOT in the sentence. If it ever stops being
 # universal, the sentence has to grow a clause, and this is what will say so.
