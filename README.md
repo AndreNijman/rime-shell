@@ -37,6 +37,30 @@ The standard desktop shell of Rime OS: a modular Wayland shell built with Quicks
   and Apps tabs, plus the Settings tab
 - **Kanban/Tasks**: To Do, Ongoing and Completed lists with Priority and
   Deadlines
+- **Notepad**: a pad that stays on screen while you work. Open it with
+  SUPER+SHIFT+N or the Notepad tile on the Dashboard's Home; drag it by its
+  header and resize it from any edge. Paste or drop pictures and files into
+  it: a picture is copied into the note, a file shows as a chip that opens it.
+  The note, its pictures and the pad's place are kept across restarts
+  (`~/.local/state/rime-shell/notepad/`, the note 0600), written within
+  100 ms of an edit. Log Out, Shut Down, Reboot and Suspend from the shell's
+  power menu or the launcher write it first, waiting at most 200 ms: a write
+  that fails or hangs never stops the action, and a failed one leaves the pad
+  saying "Not saved". A session ended another way (SIGTERM) can lose the
+  last 100 ms of typing. Save writes plain
+  text, or one `.html` page with the pictures inside it when the note has
+  any; Open reads such a page back with its pictures (any other file opens as
+  plain text). Copy and Clear (undo with Ctrl+Z), Ctrl+S and Ctrl+O. A note
+  holds up to 200 pictures of up to 20 MB each. If the note cannot be read or
+  written, the pad says so and writes nothing over it. A saved note that is
+  damaged (empty after a crash, or not a note at all), or that lost part of
+  itself on the way in, is kept beside the new one as
+  `notepad.json.unreadable-<date>-<time>`; so is an empty marker when there
+  is no note but stored pictures are there. The newest 5 copies are kept and
+  older ones deleted. Unused pictures are not deleted while a copy is kept:
+  the pad says so, with Show folder and Delete, which asks first and names
+  how many copies go. A note written by a newer Rime Shell is left alone and
+  the pad stays read-only
 - **App Launcher**: apps (pinned first, then frecency-ranked recents), files,
   settings, windows, clipboard, calculator, commands, projects, agents, SSH
   hosts and package search, plus inline answers for queries typed with a leading

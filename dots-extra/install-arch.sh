@@ -476,6 +476,7 @@ DEFAULTS = {
     "audioMix-toggle":     {"mods": "SUPER",        "key": "M",      "label": "Audio: Mixer"},
     "focus-toggle":        {"mods": "SUPER",        "key": "B",      "label": "Focus Mode"},
     "screenrec-on":        {"mods": "ALT",          "key": "F9",     "label": "Screen Record"},
+    "notepad-toggle":      {"mods": "SUPER + SHIFT", "key": "N",     "label": "Notepad"},
 }
 
 MOD_BITS = {"SHIFT": 1, "CTRL": 4, "ALT": 8, "SUPER": 64}

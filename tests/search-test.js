@@ -1037,6 +1037,22 @@ check("a plain word finds its page",
 
 console.log("");
 console.log(`passed=${passed} failed=${failed}`);
+// Every action that ends the session or suspends goes through the notepad's
+// write first (SearchService.runAction asks writesNoteFirst), found by what
+// it runs, so a new one cannot be added without it.
+{
+    const ctx = { shellDir: "/opt/rime-shell" };
+    const ending = S.ACTIONS ? Object.keys(S.ACTIONS) : [];
+    const runs = (id) => { try { return S.actionArgv(id, "", ctx) || []; } catch (e) { return []; } };
+    const found = ending.filter((id) => {
+        const a = runs(id);
+        return /PowerControl\.sh$/.test(a[1] || "") && ["logout", "reboot", "shutdown", "suspend"].indexOf(a[2]) >= 0;
+    }).sort();
+    check("the launcher's logout, reboot, shutdown and suspend all write the note first",
+          [found.length > 0 ? found : "ACTIONS not exported", found.every(S.writesNoteFirst)],
+          [S.WRITES_NOTE_FIRST.slice().sort(), true]);
+}
+
 if (failed > 0) {
     console.error(`\n${failed} assertion(s) failed`);
     process.exit(1);

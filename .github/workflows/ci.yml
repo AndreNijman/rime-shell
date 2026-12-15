@@ -118,6 +118,7 @@ jobs:
           bash -n src/scripts/PowerControl.sh
           bash -n src/scripts/SearchRun.sh
           shellcheck src/scripts/screenshot.sh
+          shellcheck src/scripts/notepad.sh
           echo "✓ src/scripts/ passed ShellCheck"
 
       - name: Assert no per-open subprocess app scan crept back
@@ -2047,6 +2048,35 @@ jobs:
       - name: The power control follows rimed's power-profiles API
         run: ./tests/run-power-profile-service-test.sh
 
+      # The notepad (SUPER+SHIFT+N). notepad-test.js drives src/services/
+      # notepad.js: the saved note round-trips with pictures and file chips,
+      # a hand-edited state file cannot point a picture outside the image
+      # directory, garbage collection runs only after a clean read and picks
+      # only unreferenced stored pictures, a saved page (.html) parses back
+      # only when it is exactly what the notepad wrote, the size limits, the
+      # open/save decisions, retries and the on-screen clamp; it spawns
+      # nothing and cannot skip. notepad-helper-test.js runs the shipped
+      # src/scripts/notepad.sh with bash: a page with pictures saved and read
+      # back byte for byte, exclusive create, modes, every import refusal, the
+      # kept copy of a broken note, a symlinked notepad folder, and (under
+      # strace, installed here so it cannot skip) the fsync before and after
+      # the rename. This job runs as root, so the refusal of someone else's
+      # link in a sticky folder (which needs a link owned by another uid)
+      # runs here too: any skip fails the step.
+      # run-notepad-test.sh starts the shell under labwc and checks what lands
+      # on disk after typing, pasting, Save, Open, Copy, Clear, undo, a drag,
+      # a resize, a fullscreen window, damaged, newer, unreadable and
+      # unwritable state, and a SIGKILL. This job has no quickshell, so it
+      # SKIPS here; the NixOS job runs it and fails on a skip.
+      - name: The notepad keeps its note, pictures and files
+        run: |
+          pacman -S --needed --noconfirm strace
+          node tests/notepad-test.js
+          node tests/notepad-helper-test.js > helper.log || { cat helper.log; exit 1; }
+          cat helper.log
+          if grep -q '^skip ' helper.log; then exit 1; fi
+          ./tests/run-notepad-test.sh
+
       # Focus Mode (SUPER+B) through the shipped focus-toggle IPC target with no
       # dashboard ever built, and a press while the gaps settle queued rather
       # than dropped. SKIPS without quickshell.
@@ -3248,6 +3278,34 @@ jobs:
             "$out/share/rime-shell/src/config/hypridle.conf"
           echo "rime-shell built: $out"
 
+      # The notepad's headless suite against the real shell, on the Qt and
+      # Quickshell of the same nixpkgs pin, with the Rime.I18n plugin this job
+      # just built. The Arch job has no quickshell and SKIPs it; here a SKIP
+      # or any failure fails the job.
+      - name: The notepad, driven headless (labwc, nixpkgs quickshell)
+        timeout-minutes: 25
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          pkgs="quickshell labwc wlr-randr wtype wl-clipboard grim foot nodejs dbus gawk coreutils findutils python3 mesa"
+          args=(); for p in $pkgs; do args+=("nixpkgs#$p"); done
+          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
+          pil=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#python3Packages.pillow)
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+            PYTHONPATH="$(echo "$pil"/lib/python3*/site-packages)" \
+            ./tests/run-notepad-test.sh 2>&1 | tee notepad.log
+          grep -Eq '^run-notepad-test: passed=[0-9]+ failed=0$' notepad.log
+          # A check that skipped (no foot, grim, Pillow or virtual pointer) is
+          # not a pass here.
+          if grep -E '^ *SKIP' notepad.log; then exit 1; fi
+          # Nor is a suite that quietly runs fewer checks: 93 passed when this
+          # was pinned. Raise it with the suite; never lower it to go green.
+          passed=$(sed -n 's/^run-notepad-test: passed=\([0-9]*\) failed=0$/\1/p' notepad.log)
+          [ "${passed:-0}" -ge 93 ] || { echo "only ${passed:-0} headless checks passed; at least 93 must"; exit 1; }
+
   # ─────────────────────────────────────────────
   #  Structure Sanity Check (both runners agree)
   # ─────────────────────────────────────────────
@@ -3279,6 +3337,10 @@ jobs:
             "src/popups/Dashboard.qml"
             "src/services/answer.js"
             "tests/answer-test.js"
+            "src/services/notepad.js"
+            "tests/notepad-test.js"
+            "src/scripts/notepad.sh"
+            "tests/notepad-helper-test.js"
             "src/services/config_tab/blueprint.js"
             "src/services/config_tab/BlueprintService.qml"
             "src/services/config_tab/pages/BlueprintPage.qml"

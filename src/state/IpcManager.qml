@@ -569,6 +569,43 @@ QtObject {
         }
     }
 
+    // The notepad: `notepad-toggle toggle` is the shortcut (open it on the
+    // focused output; give the keys back to a pad that is on screen without
+    // them; close a pad that has them). open and close for scripts.
+    property var notepad: IpcHandler {
+        target: "notepad-toggle"
+        function toggle() {
+            if (!NotepadState.open) Popups.closeAll()
+            NotepadState.toggle(root.focusedScreenName())
+        }
+        function open(): string {
+            Popups.closeAll()
+            NotepadState.openAt(root.focusedScreenName())
+            return "notepad open on " + NotepadState.effectiveScreen
+        }
+        function close(): string {
+            NotepadState.close()
+            return "notepad closed"
+        }
+        function state(): string {
+            return NotepadState.open ? (NotepadState.holding ? "open" : "resting") : "closed"
+        }
+        // Whether the note is safely on disk: "saved", "unsaved: <why>" (a
+        // write failed and is being retried), "unreadable: <why>" (the saved
+        // note could not be read, so nothing is written), "loading", or ""
+        // before the first open.
+        function saved(): string {
+            if (NotepadState.loadState === "error") return "unreadable: " + NotepadState.loadError
+            if (NotepadState.loadState === "newer") return "newer: " + NotepadState.loadError
+            if (NotepadState.saveError !== "") return "unsaved: " + NotepadState.saveError
+            return NotepadState.ready ? "saved" : NotepadState.loadState
+        }
+        // Kept copies of notes that could not be read; the pad's Discard does
+        // the same as discardKept.
+        function kept(): int { return NotepadState.unreadableCopies }
+        function discardKept(): void { NotepadState.discardKept() }
+    }
+
     property var wallpaper: IpcHandler {
         target: "wallpaper-toggle"
         function toggle() {
