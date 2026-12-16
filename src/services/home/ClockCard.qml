@@ -284,6 +284,7 @@ StatCard {
             id: tabs
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             orientation: "horizontal"; width: parent.width
+            stackFallback: true   // all four labels at 1366x768, under their icons
             currentPage: root._mode
             model: [
                 { key: "clock",     icon: "󰥔", label: "Clock"     },

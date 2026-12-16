@@ -489,6 +489,15 @@ jobs:
           # UPower; skips cleanly without one.
           ./tests/run-rough-edges-test.sh
 
+      - name: Nothing on the Dashboard's Home is elided or cut
+        run: |
+          # The real Dashboard open on Home at 1366x768 and 1920x1080: no Text
+          # elided, none cut through by its card, no quick-settings tile cut
+          # through by the list's edge, the Clock card's tab labels kept and
+          # the player title given room. Needs a compositor and skips cleanly
+          # without one.
+          ./tests/run-home-fit-test.sh
+
       - name: AgentService runs rime only once the agent runtime has started
         run: |
           # The runtime is opt-in, and the shell ran `rime agent list` and
