@@ -60,7 +60,7 @@ QtObject {
             "shellOnly": true,
             "group": "Look & feel",
             "title": "Layout & Behavior",
-            "subtitle": "Scaling, bar, motion, spacing, dimensions",
+            "subtitle": "Scaling, bar, clock, notifications, motion, dimensions",
             "icon": "󰕰",
             "needsScreen": false,
             "component": layoutComp
@@ -163,7 +163,7 @@ QtObject {
             "shellOnly": false,
             "group": "System",
             "title": "Data & Storage",
-            "subtitle": "Disks, memory, clipboard, notifications",
+            "subtitle": "Disks, memory, clipboard, recording audio",
             "icon": "󰋊",
             "needsScreen": true,
             "component": dataComp

@@ -11,6 +11,9 @@
 #                nothing that draws reads (the top bar is always shown). The
 #                key itself stays in SettingsService: settings.json files and
 #                the tools that write them name it.
+#   DND-HOME     Do Not Disturb and the notification history live with the
+#                shell's behaviour (Layout & Behavior), not under Data &
+#                Storage, and the settings search still finds them there.
 # ─────────────────────────────────────────────────────────────────────────────
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 2
@@ -48,6 +51,17 @@ writers = [p.name for p in pages if re.search(r'barEnabled', code(p.relative_to(
 svc = code("src/services/SettingsService.qml")
 verdict("NO-DEAD-BAR", not writers and re.search(r'property bool barEnabled', svc) is not None,
         "pages naming barEnabled: " + str(writers))
+
+# ── DND-HOME ─────────────────────────────────────────────────────────────────
+layout = code("src/services/config_tab/pages/LayoutPage.qml")
+data = code("src/services/config_tab/pages/DataPage.qml")
+search = code("src/services/search.js")
+row = re.search(r'\{\s*page:\s*"(\w+)",\s*name:\s*"Do Not Disturb",\s*keywords:\s*"([^"]*)"', search)
+verdict("DND-HOME",
+        "ShellState.dnd = v" in layout and "dismissAll" in layout
+        and "ShellState.dnd" not in data and "dismissAll" not in data
+        and row is not None and row.group(1) == "layout" and "dnd" in row.group(2).split(),
+        "search row: " + (row.group(0) if row else "none"))
 PY
 )"
 

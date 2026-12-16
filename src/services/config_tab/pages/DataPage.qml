@@ -10,7 +10,6 @@ import "../../../components/config"
 //   • Live disk usage bars (df every 15s via DiskService)
 //   • Memory in use (MemService)
 //   • Clipboard history wipe (ClipboardService)
-//   • Notification history + Do Not Disturb (NotificationService / ShellState)
 //   • Screen-recording audio capture toggles (ScreenRecService)
 //   • Quick "open folder" shortcuts (xdg-open)
 CfgScroll {
@@ -19,8 +18,8 @@ CfgScroll {
 
 
     // Criterion 1. Live, but NOT through SettingsService — the toggles here
-    // write to ScreenRecService and ShellState and the buttons act on the
-    // clipboard and notification stores. There is no shared error to report, so
+    // write to ScreenRecService and the button acts on the clipboard
+    // store. There is no shared error to report, so
     // the page declares the state and nothing else rather than borrowing
     // another service's failure.
     lifecycle: "live"
@@ -115,28 +114,6 @@ CfgScroll {
                 label:   "Clear"
                 icon:    "󰩺"
                 onClicked: ClipboardService.wipeHistory()
-            }
-        }
-    }
-
-    // ── Notifications ─────────────────────────────────────────────────────────
-    CfgSection {
-        title: "Notifications"
-
-        CfgRow {
-            label:       "Stored"
-            description: NotificationService.count + " in history"
-            CfgButton {
-                label:   "Clear all"
-                onClicked: NotificationService.dismissAll()
-            }
-        }
-        CfgRow {
-            label:       "Do Not Disturb"
-            description: "Silence incoming notifications"
-            CfgSwitch {
-                checked: ShellState.dnd
-                onToggled: function(v) { ShellState.dnd = v }
             }
         }
     }

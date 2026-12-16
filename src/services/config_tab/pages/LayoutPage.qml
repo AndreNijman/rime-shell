@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import "../../../"
 import "../../../theme"
+import "../../"
 import "../../../components/config"
 
 // Config → Layout & Behavior
@@ -231,6 +232,32 @@ CfgScroll {
     }
 
     // ── Reset ─────────────────────────────────────────────────────────────────
+    // ── Notifications ─────────────────────────────────────────────────────────
+    // Here rather than under Data & Storage, where it sat between the
+    // clipboard and screen-recording audio: both rows are the shell's own
+    // behaviour, and in Rime Settings (the standalone app, which does not show
+    // this page) they acted on that app's process, not on the shell.
+    CfgSection {
+        title: "Notifications"
+
+        CfgRow {
+            label:       "Stored"
+            description: NotificationService.count + " in history"
+            CfgButton {
+                label:   "Clear all"
+                onClicked: NotificationService.dismissAll()
+            }
+        }
+        CfgRow {
+            label:       "Do Not Disturb"
+            description: "Silence incoming notifications"
+            CfgSwitch {
+                checked: ShellState.dnd
+                onToggled: function(v) { ShellState.dnd = v }
+            }
+        }
+    }
+
     CfgSection {
         title: "Reset"
 
