@@ -20,6 +20,9 @@
 #                the logo, "Shut Down", "Apps" for the launcher in the
 #                Dashboard tab and the desktop menu, "Output"/"Input"/"Devices"
 #                for the audio tabs, and "None" rather than "Non".
+#   TOOLTIPS     every bar module that is an icon (or a code) says what it is
+#                on hover, and the bar's own ones say their shortcut through
+#                KeybindService.hint.
 #   DND-HOME     Do Not Disturb and the notification history live with the
 #                shell's behaviour (Layout & Behavior), not under Data &
 #                Storage, and the settings search still finds them there.
@@ -100,6 +103,21 @@ banned = ['"Screen Capture"', '"Screen Record"', '"Rime menu"', '"Shutdown"', '"
 missing = [f + ": " + w for f, ws in names.items() for w in ws if w not in code(f)]
 found = [f + ": " + b for f in names for b in banned if b in code(f)]
 verdict("NAMES", not missing and not found, "missing " + "; ".join(missing) + " banned " + "; ".join(found))
+
+# ── TOOLTIPS ─────────────────────────────────────────────────────────────────
+mods = ["src/modules/Left/ControlPanel.qml", "src/modules/Left/LayoutDisplayer.qml",
+        "src/modules/Right/SysTray.qml", "src/modules/Left/AppDock.qml",
+        "src/modules/Right/Updates.qml", "src/modules/Right/KeyboardLayout.qml",
+        "src/modules/Right/Network.qml", "src/modules/Right/Audio.qml",
+        "src/modules/Right/Battery.qml", "src/modules/Right/Clock.qml",
+        "src/modules/Right/Notifications.qml"]
+no_tip = [m for m in mods if "BarTooltip" not in code(m)]
+hinted = ["src/modules/Left/ControlPanel.qml", "src/modules/Right/Network.qml",
+          "src/modules/Right/Audio.qml", "src/modules/Right/Clock.qml",
+          "src/modules/Right/Notifications.qml"]
+no_hint = [m for m in hinted if "KeybindService.hint(" not in code(m)]
+verdict("TOOLTIPS", not no_tip and not no_hint,
+        "no tooltip: " + ",".join(no_tip) + " no shortcut: " + ",".join(no_hint))
 PY
 )"
 

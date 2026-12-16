@@ -1,6 +1,7 @@
 import QtQuick
 import "../../"
 import "../../services"
+import "../../components"
 
 // The bar's keyboard-layout chip: the active layout's code ("US", "RU"). Shown
 // only when the compositor has more than one layout loaded. Left-click goes to
@@ -38,5 +39,12 @@ Item {
             if (mouse.button === Qt.RightButton) KeyboardLayoutService.prev()
             else                                 KeyboardLayoutService.next()
         }
+    }
+
+    // The chip shows a code; the tooltip says which layout it is.
+    BarTooltip {
+        target: root
+        text: "Keyboard layout: " + KeyboardLayoutService.currentName
+        shown: hov.hovered
     }
 }

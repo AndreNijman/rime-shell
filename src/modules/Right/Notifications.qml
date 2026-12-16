@@ -40,4 +40,10 @@ IconBtn {
         Popups.closeAll()
         Popups.notificationsOpen = next
     }
+
+    BarTooltip {
+        target: bell
+        text: KeybindService.hint("Notifications", "notification-toggle")
+        shown: bell.hovered && !bell.pressed && !Popups.notificationsOpen
+    }
 }

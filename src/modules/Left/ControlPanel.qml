@@ -124,4 +124,10 @@ IconBtn {
         Popups.closeAll()
         Popups.archMenuOpen = next
     }
+
+    BarTooltip {
+        target: root
+        text: KeybindService.hint("Power menu", "PowerMenu-toggle")
+        shown: root.hovered && !root.pressed && !Popups.archMenuOpen
+    }
 }

@@ -350,6 +350,21 @@ QtObject {
     // staged edit still carries the raw captured casing ("Escape") and a
     // hand-edited keybinds.json can carry any casing or spacing ("super+shift"),
     // so both sides are folded — the same way _modsToMask() already ignores both.
+    // The combination an action is bound to, written the way the Keybinds
+    // page writes it ("SUPER + N"), or "" when it has none. The user's binding
+    // once the file has loaded, the default before that. For the bar's
+    // tooltips and the shortcut sheet.
+    function shortcutText(action) {
+        const b = root.keybinds[action] ?? root._defaults[action]
+        if (!b || !b.key) return ""
+        return b.mods ? b.mods + " + " + b.key : b.key
+    }
+    // A bar tooltip: the control's name and, when it has one, its shortcut.
+    function hint(name, action) {
+        const s = action ? root.shortcutText(action) : ""
+        return s !== "" ? name + "  ·  " + s : name
+    }
+
     function _combo(mods, key) {
         return (mods || "").toUpperCase().replace(/\s+/g, "") + "+" + (key || "").toUpperCase().trim()
     }

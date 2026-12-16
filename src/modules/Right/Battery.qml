@@ -35,9 +35,16 @@ Item {
 
     OpenPill { shown: Popups.batteryOpen; glyph: status.glyphItem }
 
+    HoverHandler { id: hov }
     MouseArea {
         anchors.fill: parent
         cursorShape: Qt.PointingHandCursor
         onClicked: root.toggle()
+    }
+
+    BarTooltip {
+        target: root
+        text: KeybindService.hint("Battery", "battery-toggle")
+        shown: hov.hovered && !Popups.batteryOpen
     }
 }

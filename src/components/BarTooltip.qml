@@ -29,13 +29,40 @@ PopupWindow {
     property string text: ""
     property bool shown: false
     property int delay: 500
+    // Which side of the target it opens on: below for the bar, to the left for
+    // a column of icon tabs at a panel's right edge, where below would cover
+    // the next tab.
+    property bool leftOf: false
 
     property bool _armed: false
 
     anchor.item: target
-    anchor.edges: Edges.Bottom
-    anchor.gravity: Edges.Bottom
-    anchor.margins.top: 6
+    anchor.edges: tip.leftOf ? Edges.Left : Edges.Bottom
+    anchor.gravity: tip.leftOf ? Edges.Left : Edges.Bottom
+    anchor.margins.top: tip.leftOf ? 0 : 6
+    anchor.margins.left: tip.leftOf ? -6 : 0
+    // Kept clear of the screen's edge: centred under the bell, the last icon,
+    // the label ran under the frame's corner at the right edge, and labwc does
+    // not slide a layer surface's popup back (measured; the positioner's
+    // SlideX changed nothing). So the anchor rectangle moves by the overhang,
+    // worked out once as the label arms.
+    property real _shift: 0
+    function _place() {
+        const w = tip.anchor.window
+        if (tip.leftOf || !w || !tip.target) { tip._shift = 0; return }
+        const c = tip.target.mapToItem(null, tip.target.width / 2, 0).x
+        const half = tip.implicitWidth / 2
+        // Clear of the screen frame and its rounded inner corner, which
+        // are drawn above it.
+        const room = tip.theme.borderWidth + tip.theme.cornerRadius
+        tip._shift = c + half > w.width - room ? (w.width - room) - (c + half)
+                   : c - half < room           ? room - (c - half)
+                   : 0
+    }
+    anchor.rect.x: tip._shift
+    anchor.rect.y: 0
+    anchor.rect.width: tip.target ? tip.target.width : 0
+    anchor.rect.height: tip.target ? tip.target.height : 0
 
     color: "transparent"
     mask: Region {}   // no input region → never blocks clicks
@@ -48,11 +75,14 @@ PopupWindow {
         if (shown) armTimer.restart()
         else { armTimer.stop(); _armed = false }
     }
+    // Built already shown (a LazyLoader that makes it on hover): no change
+    // signal comes, so arm here.
+    Component.onCompleted: if (shown) armTimer.restart()
 
     Timer {
         id: armTimer
         interval: tip.delay
-        onTriggered: tip._armed = true
+        onTriggered: { tip._place(); tip._armed = true }
     }
 
     // It settles into place as it appears: 96 % → 100 % from its top edge,
@@ -74,7 +104,7 @@ PopupWindow {
         color: Theme.background
         border.color: Theme.border
         border.width: 1
-        transformOrigin: Item.Top
+        transformOrigin: tip.leftOf ? Item.Right : Item.Top
         scale: Motion.reduced ? 1 : 1 - 0.04 * tip._drop
 
         Text {

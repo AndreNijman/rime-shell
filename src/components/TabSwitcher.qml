@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import "../"
 import "controls"
 
@@ -584,6 +585,18 @@ Item {
 						onPressed:    InputModality.pointer()
 						onClicked:    modelData.action === true ? root.actionTriggered(modelData.key)
 						                                        : root.pageChanged(modelData.key)
+					}
+
+					// An icon-only tab says what it is on hover. Built only
+					// while pointed at, so a column of tabs holds no windows.
+					LazyLoader {
+						active: !vCol.hasLabels && vHov.hovered
+						BarTooltip {
+							target: vTab
+							leftOf: true
+							text: modelData.spoken || modelData.key
+							shown: true
+						}
 					}
 				}
 			}

@@ -64,4 +64,10 @@ Text {
         anchors.fill: parent
         onClicked: clock.openCalendar()
     }
+
+    BarTooltip {
+        target: clock
+        text: KeybindService.hint("Calendar", "dashboard-home")
+        shown: clockHov.hovered && !Popups.dashboardOpen
+    }
 }

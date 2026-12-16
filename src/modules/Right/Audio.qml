@@ -86,4 +86,10 @@ Item {
             }
         }
     }
+
+    BarTooltip {
+        target: root
+        text: KeybindService.hint("Volume", "audioOut-toggle")
+        shown: hov.hovered && !Popups.audioOpen
+    }
 }

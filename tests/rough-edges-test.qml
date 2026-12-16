@@ -26,6 +26,9 @@ import "../src/popups"
 //   clock    a click opens the Dashboard on Home on the bar's screen, a second
 //            closes it, and nothing a click does changes what the clock
 //            shows; seconds and the date come from the two settings.
+//   tooltips each of the three says its name and, where it has one, its
+//            shortcut, read from KeybindService (the bell's SUPER + N, the
+//            clock's SUPER + D; the battery has no default binding).
 //   osd      the level capsule shown while the Dashboard has the notch sits
 //            below the Dashboard on that screen, not on its clock, and in
 //            the notch's band everywhere else.
@@ -60,6 +63,15 @@ ShellRoot {
             const r = root.findType(kids[i], pred)
             if (r) return r
         }
+        return null
+    }
+    // The BarTooltip a module owns: a window, so it sits in `data`, not in
+    // `children`.
+    function tipOf(it) {
+        const d = it.data || []
+        for (let i = 0; i < d.length; i++)
+            if (d[i] && d[i].target !== undefined && d[i].delay !== undefined && d[i].text !== undefined)
+                return d[i]
         return null
     }
     // The MouseArea a click lands on.
@@ -183,6 +195,16 @@ ShellRoot {
             root.check("the date setting shows the date first", t.indexOf(Time.format("ddd d MMM")) === 0, t)
             SettingsService.set("clockSeconds", false)
             SettingsService.set("clockShowDate", false)
+        },
+        // ── tooltips ─────────────────────────────────────────────────────────
+        function () {
+            const b = root.tipOf(bell), c = root.tipOf(clock), t = root.tipOf(battery)
+            root.check("the bell has a tooltip with its name and shortcut",
+                       b && b.text === "Notifications  ·  " + KeybindService.shortcutText("notification-toggle")
+                         && KeybindService.shortcutText("notification-toggle") !== "", b ? b.text : "none")
+            root.check("the clock's tooltip names the calendar and its shortcut",
+                       c && c.text.indexOf("Calendar") === 0 && c.text.indexOf("SUPER + D") > 0, c ? c.text : "none")
+            root.check("the battery's tooltip names it", t && t.text === "Battery", t ? t.text : "none")
         },
         // ── osd ──────────────────────────────────────────────────────────────
         function () {

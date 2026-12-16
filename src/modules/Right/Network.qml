@@ -126,6 +126,7 @@ Item {
         // durable status strip, not a transient progress indicator. A tunnel
         // up is a state, so the accent (brief §D.3).
         IconBtn {
+            id: vpnIcon
             visible:   ShellState.vpnActive
             text:      "󰦝"
             label:     "VPN connected"
@@ -156,6 +157,7 @@ Item {
 
         // Bluetooth — opens to bluetooth tab
         IconBtn {
+            id: btIcon
             visible:   root._bluetoothConnected
             text:      "󰂱"
             label:     "Bluetooth connected"
@@ -171,6 +173,7 @@ Item {
 
         // Hotspot — opens to hotspot tab. Running is a state, so the accent.
         IconBtn {
+            id: hotspotIcon
             visible:   ShellState.hotspot
             text:      "󰀂"
             label:     "Hotspot on"
@@ -183,5 +186,27 @@ Item {
             }
             OpenPill { shown: root._openOn("hotspot") }
         }
+    }
+
+    // Name and shortcut on hover, for each glyph (they are icons only).
+    BarTooltip {
+        target: netIcon
+        text: KeybindService.hint("Network", "wifi-toggle")
+        shown: netIcon.hovered && !netIcon.pressed && !Popups.networkOpen
+    }
+    BarTooltip {
+        target: vpnIcon
+        text: KeybindService.hint("VPN connected", "vpn-toggle")
+        shown: vpnIcon.hovered && !vpnIcon.pressed && !Popups.networkOpen
+    }
+    BarTooltip {
+        target: btIcon
+        text: KeybindService.hint("Bluetooth connected", "bluetooth-toggle")
+        shown: btIcon.hovered && !btIcon.pressed && !Popups.networkOpen
+    }
+    BarTooltip {
+        target: hotspotIcon
+        text: KeybindService.hint("Hotspot on", "hotspot-toggle")
+        shown: hotspotIcon.hovered && !hotspotIcon.pressed && !Popups.networkOpen
     }
 }
