@@ -10,7 +10,6 @@ PanelWindow {
 
 
     property string edge: "bottom"
-    property bool isBarEnabled: Theme.barEnabled
     property int thickness: theme.borderWidth      
     property int radius: theme.cornerRadius        
     property color fillColor: Theme.background 

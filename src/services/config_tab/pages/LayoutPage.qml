@@ -87,14 +87,6 @@ CfgScroll {
     CfgSection {
         title: "Bar & Frame"
 
-        CfgRow {
-            label:       "Top bar"
-            description: "Show the top status bar"
-            CfgSwitch {
-                checked:   SettingsService.barEnabled
-                onToggled: function(v) { SettingsService.set("barEnabled", v) }
-            }
-        }
         // The readouts beside the volume and battery icons. Off, each still
         // slides out while the pointer is over its icon.
         CfgRow {
@@ -233,7 +225,6 @@ CfgScroll {
                 label: "Reset"
                 icon:  "↺"
                 onClicked: {
-                    SettingsService.set("barEnabled",         false)
                     SettingsService.set("reduceMotion",       false)
                     SettingsService.set("motionSpeed",        "balanced")
                     SettingsService.set("motionScale",        1.0)

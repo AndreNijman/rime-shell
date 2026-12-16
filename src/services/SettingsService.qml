@@ -26,6 +26,10 @@ QtObject {
     property int  notchHeight:  40
 
     // Layout & behavior
+    // Read by nothing that draws: the top bar is always shown (outside a
+    // fullscreen window and Focus Mode). Its switch in Settings → Layout did
+    // nothing and is gone; the key stays so existing settings.json files, and
+    // the tools that write one, keep loading unchanged.
     property bool barEnabled:        false
     property int  spacing:           10
     property int  exclusionGap:      34

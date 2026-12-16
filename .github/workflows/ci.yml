@@ -278,6 +278,14 @@ jobs:
           # with what it does; the choice is saved and put back after a reload.
           ./tests/check-layout-menu.sh
 
+      - name: Controls that did nothing stay fixed
+        run: |
+          # A Settings switch that wrote a key nothing read, a bell with no
+          # unread mark, a battery icon and a clock whose clicks did nothing
+          # useful, and the rest of the shell's rough edges. Static, so it runs
+          # here; tests/run-rough-edges-test.sh is the behavioural half.
+          ./tests/check-shell-rough-edges.sh
+
       - name: The shell talks to Hyprland in Lua only
         run: |
           # Hyprland's only config manager is Lua. The shell's old "conf"
