@@ -40,7 +40,7 @@ IconBtn {
     text: Brand.ridge || logo.status === Image.Ready
               ? ""
               : (distroGlyphs[distroId] !== undefined ? distroGlyphs[distroId] : "")
-    label: "Rime menu"
+    label: "Power menu"
     // The Rime mark is accent-coloured by design (brief §D.3's one exception).
     textColor: Theme.accentText
 

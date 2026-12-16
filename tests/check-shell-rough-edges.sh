@@ -15,6 +15,11 @@
 #                (and nothing read) stay gone, with the two unused popup
 #                components and the power menu's two pages that no control
 #                could ever open.
+#   NAMES        one word per thing in what the user reads: "Screen Recording"
+#                (tile, keybind label, its notifications), "Power menu" for
+#                the logo, "Shut Down", "Apps" for the launcher in the
+#                Dashboard tab and the desktop menu, "Output"/"Input"/"Devices"
+#                for the audio tabs, and "None" rather than "Non".
 #   DND-HOME     Do Not Disturb and the notification history live with the
 #                shell's behaviour (Layout & Behavior), not under Data &
 #                Storage, and the settings search still finds them there.
@@ -77,6 +82,24 @@ verdict("NO-DEAD-HOVER",
         not dead and not gone and '"performance"' not in arch and '"stats"' not in arch
         and "quickTriggerHovered" in popups,
         "flags " + ",".join(dead) + " files " + ",".join(gone))
+
+# ── NAMES ────────────────────────────────────────────────────────────────────
+names = {
+    "src/services/home/QuickSettings.qml":         ['label: "Screen Recording"'],
+    "src/services/config_tab/KeybindService.qml":  ['label: "Screen Recording"'],
+    "src/modules/Left/ControlPanel.qml":           ['label: "Power menu"'],
+    "src/services/PowerMenu.qml":                  ['label:   "Shut Down"'],
+    "src/services/search.js":                      ['title: "Shut Down"'],
+    "src/popups/ContextMenu.qml":                  ['label: "Apps"'],
+    "src/state/DashboardLayout.qml":               ['label: "Apps"'],
+    "src/services/AudioControl.qml":               ['spoken: "Output"', 'spoken: "Input"', 'spoken: "Devices"'],
+    "src/services/ScreenRecService.qml":           ['return "None"', "--app-name 'Screen Recording'"],
+}
+banned = ['"Screen Capture"', '"Screen Record"', '"Rime menu"', '"Shutdown"', '"Shut down"',
+          '"App launcher"', '"Audio devices"', '"Non"', "'ScreenRec'"]
+missing = [f + ": " + w for f, ws in names.items() for w in ws if w not in code(f)]
+found = [f + ": " + b for f in names for b in banned if b in code(f)]
+verdict("NAMES", not missing and not found, "missing " + "; ".join(missing) + " banned " + "; ".join(found))
 PY
 )"
 

@@ -203,7 +203,7 @@ PanelWindow {
     // Rime Shell already owns app launching, settings and power.
     readonly property var entries: [
         { label: "Terminal",             action: "terminal",   separator: false },
-        { label: "App launcher",         action: "launcher",   separator: false },
+        { label: "Apps",                 action: "launcher",   separator: false },
         { label: "Wallpaper…",           action: "wallpaper",  separator: false },
         { label: "Settings",             action: "settings",   separator: false },
         { separator: true },

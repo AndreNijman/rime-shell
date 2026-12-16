@@ -22,7 +22,7 @@ Column {
 
     readonly property var actions: [
         {
-            label:   "Shutdown",
+            label:   "Shut Down",
             icon:    "⏻",
             danger:  true,
             confirm: true,

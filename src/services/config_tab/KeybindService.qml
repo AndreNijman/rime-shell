@@ -91,7 +91,7 @@ QtObject {
         "brightness-up":      { mods: "CTRL + SUPER", key: "UP",     label: "Brightness Up",        group: "Media", type: "exec", repeat: true, command: "brightnessctl set 5%+" },
         "brightness-down":    { mods: "CTRL + SUPER", key: "DOWN",   label: "Brightness Down",      group: "Media", type: "exec", repeat: true, command: "brightnessctl set 5%-" },
         "focus-toggle":       { mods: "SUPER",        key: "B",      label: "Focus Mode",           group: "Quick Settings" },
-        "screenrec-on":       { mods: "ALT",          key: "F9",     label: "Screen Record",        group: "Quick Settings" },
+        "screenrec-on":       { mods: "ALT",          key: "F9",     label: "Screen Recording",     group: "Quick Settings" },
         // Roadmap P1-023, ROADMAP.md §8.2. Deliberately NO `type` field, and
         // that is not a style choice — it is the only form that reaches all
         // three compositors. An untyped entry becomes

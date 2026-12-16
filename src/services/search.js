@@ -865,7 +865,7 @@ var ACTIONS = {
         }
     },
     "system.shutdown": {
-        title: "Shut down",
+        title: "Shut Down",
         keywords: "shutdown power off poweroff halt",
         klass: KLASS.DESTRUCTIVE,
         permission: PERMISSION.NONE,

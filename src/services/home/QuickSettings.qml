@@ -935,7 +935,8 @@ StatCard {
                         width: tileGrid.btnW; height: tileGrid.btnH
                         on:    ShellState.screenRecord || ScreenRecService.recording
                         icon:  ScreenRecService.recording ? "⏹" : "󰻂"
-                        label: ScreenRecService.recording ? "Recording" : "Screen Capture"
+                        label: "Screen Recording"
+                        sublabel: ScreenRecService.recording ? "Recording" : ""
                         onToggled: {
                             if (ScreenRecService.recording) {
                                 ScreenRecService.stopRecording()
