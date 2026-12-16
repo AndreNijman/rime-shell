@@ -18,6 +18,12 @@
 #    settled     closed, opened again once the close has finished
 #    from home   opened on Home, then switched to the launcher
 #
+#    escape      with a query typed, the first Escape clears it and leaves the
+#                launcher open; the second closes it
+#    set         "set" and Return opens Rime's own Settings (the Nexus), not
+#                another toolkit's settings app: a "Qt6 Settings" entry is
+#                installed to compete, and launching it would log its name
+#
 #  and the shell's log has no "Binding loop detected" line: the fresh open
 #  creates the launcher already summoned, which logged one for selectedRow.
 #
@@ -62,6 +68,10 @@ for a in "${rounds[@]}"; do
     printf '#!/bin/sh\necho %s >> "%s"\n' "$a" "$LAUNCH_LOG" > "$HEADLESS_W/$a.sh"; chmod +x "$HEADLESS_W/$a.sh"
     printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s\n' "$a" "$HEADLESS_W/$a.sh" > "$apps/$a.desktop"
 done
+# The "set" round's competitor: what ranked first on a real laptop.
+printf '#!/bin/sh\necho Qt6Settings >> "%s"\n' "$LAUNCH_LOG" > "$HEADLESS_W/qt6.sh"; chmod +x "$HEADLESS_W/qt6.sh"
+printf '[Desktop Entry]\nType=Application\nName=Qt6 Settings\nComment=Qt6 Configuration Tool\nExec=%s\n' \
+    "$HEADLESS_W/qt6.sh" > "$apps/qt6ct.desktop"
 
 log="$HEADLESS_W/shell.log"
 RIME_PACING_LOG=1 quickshell -p "$root/shell.qml" > "$log" 2>&1 &
@@ -122,6 +132,26 @@ type_launch "${rounds[i]}" "reopened 100 ms after Escape"; i=$((i + 1))
 ipc dashboard-home toggle; sleep 0.8
 ipc dashboard-launcher toggle; sleep 0.6
 type_launch "${rounds[i]}" "switched to from Home"; i=$((i + 1))
+
+# Escape with a query: the first clears it, the second closes.
+ipc dashboard-launcher toggle; sleep 0.6
+wtype -k Shift_L "zz"; sleep 0.4
+wtype -k Escape; sleep 0.8
+if dash_open; then ok "with a query typed, the first Escape leaves the launcher open"
+else bad "with a query typed, the first Escape closed the launcher"; fi
+wtype -k Escape; sleep 1.2
+if dash_open; then bad "the second Escape does not close the launcher"; settle_closed
+else ok "the second Escape closes the launcher"; fi
+
+# "set" and Return: Rime's own Settings, not Qt6 Settings.
+nexus_maps() { grep -c 'pacing: nexus mapped=true' "$log"; }
+before="$(nexus_maps)"
+ipc dashboard-launcher toggle; sleep 0.6
+wtype -k Shift_L "set"; sleep 0.6; wtype -k Return; sleep 1.5
+if [ "$(nexus_maps)" -gt "$before" ]; then ok "\"set\" and Return opens Rime's Settings"
+else bad "\"set\" and Return did not open Rime's Settings (launched: $(tail -1 "$LAUNCH_LOG" 2>/dev/null || true))"; fi
+grep -qx Qt6Settings "$LAUNCH_LOG" && bad "\"set\" launched Qt6 Settings" || ok "\"set\" did not launch another toolkit's settings app"
+ipc nexus close; settle_closed
 
 grep -E "ReferenceError|TypeError" "$log" | grep -iE "AppLauncher|Dashboard|LazyPage" >/dev/null \
     && bad "script errors: $(grep -E 'ReferenceError|TypeError' "$log" | grep -iE 'AppLauncher|Dashboard|LazyPage' | head -3 | tr '\n' '|')" \
