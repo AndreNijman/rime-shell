@@ -7,6 +7,8 @@ QtObject {
     property bool audioOpen:         false
     property bool networkOpen:       false
     property bool notificationsOpen: false
+    // The battery pane (popups/BatteryPane.qml), out of the right notch.
+    property bool batteryOpen:       false
     property bool archMenuOpen:      false
     property bool dashboardOpen:     false
     property string dashboardScreen: ""
@@ -81,7 +83,7 @@ QtObject {
     }
 
     // ── Global state ──────────────────────────────────────────────────────────
-    readonly property bool anyOpen: audioOpen || networkOpen
+    readonly property bool anyOpen: audioOpen || networkOpen || batteryOpen
                                     || notificationsOpen || archMenuOpen
                                     || dashboardOpen || wallpaperOpen || quickOpen
                                     || clipboardOpen || contextMenuOpen || overviewOpen
@@ -94,6 +96,7 @@ QtObject {
         audioOpen         = false
         networkOpen       = false
         notificationsOpen = false
+        batteryOpen       = false
         archMenuOpen      = false
         dashboardOpen     = false
         wallpaperOpen     = false

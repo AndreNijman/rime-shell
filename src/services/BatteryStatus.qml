@@ -25,6 +25,9 @@ Item {
                                      ? bat.state === UPowerDeviceState.FullyCharged
                                      : false
 
+    // The drawn icon, for an OpenPill to centre on (modules/Right/Battery.qml).
+    readonly property Item glyphItem: iconText
+
     implicitWidth:  statusRow.implicitWidth + 6
     implicitHeight: statusRow.implicitHeight
 

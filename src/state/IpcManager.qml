@@ -486,6 +486,16 @@ QtObject {
         }
     }
 
+    // The battery pane the bar's battery icon opens (popups/BatteryPane.qml).
+    property var battery: IpcHandler {
+        target: "battery-toggle"
+        function toggle() {
+            var next = !Popups.batteryOpen
+            Popups.closeAll()
+            Popups.batteryOpen = next
+        }
+    }
+
     // Desktop right-click menu. `open` rather than `toggle` for the mousebind
     // path: a second right-click should reposition the menu at the new cursor
     // position, not dismiss it, which is what every desktop does.

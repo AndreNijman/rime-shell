@@ -79,7 +79,7 @@ Scope {
     // toasts never appeared at all. The service's own record of the last
     // announced notification is the real trigger.
     LazyPopup {
-        wanted: Popups.networkOpen || Popups.notificationsOpen || Popups.audioOpen
+        wanted: Popups.networkOpen || Popups.notificationsOpen || Popups.audioOpen || Popups.batteryOpen
                 || Popups.notificationToastOpen || NotificationService.lastToast !== null
         RightPanel {
             anchorWindow: root.topBar
