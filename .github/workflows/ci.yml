@@ -480,6 +480,15 @@ jobs:
           # Needs a compositor and skips cleanly without one.
           ./tests/run-home-cards-test.sh
 
+      - name: The bell, the battery and the clock do what they show
+        run: |
+          # The bell marks unread notifications, the battery icon opens a pane
+          # with the level, the time left and the way to the charge limit, and
+          # the clock opens the calendar instead of toggling hidden modes. The
+          # shipped modules in windows on a headless compositor, with a fake
+          # UPower; skips cleanly without one.
+          ./tests/run-rough-edges-test.sh
+
       - name: AgentService runs rime only once the agent runtime has started
         run: |
           # The runtime is opt-in, and the shell ran `rime agent list` and
