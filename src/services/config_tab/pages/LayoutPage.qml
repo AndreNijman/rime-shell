@@ -128,6 +128,23 @@ CfgScroll {
                 onSelected: function(v) { SettingsService.set("clockFormat", v) }
             }
         }
+        // The bar clock's extras. A click on the bar clock opens the calendar.
+        CfgRow {
+            label:       "Seconds in the bar"
+            description: "Show seconds on the bar clock"
+            CfgSwitch {
+                checked:   SettingsService.clockSeconds
+                onToggled: function(v) { SettingsService.set("clockSeconds", v) }
+            }
+        }
+        CfgRow {
+            label:       "Date in the bar"
+            description: "Show the date before the time on the bar clock"
+            CfgSwitch {
+                checked:   SettingsService.clockShowDate
+                onToggled: function(v) { SettingsService.set("clockShowDate", v) }
+            }
+        }
     }
 
     // ── Motion ────────────────────────────────────────────────────────────────

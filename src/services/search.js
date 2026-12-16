@@ -366,6 +366,7 @@ var SETTINGS = [
     { page: "layout",     name: "Bar",                  keywords: "bar panel top bar exclusion gap" },
     { page: "layout",     name: "Motion and animation", keywords: "motion animation reduce motion speed duration" },
     { page: "layout",     name: "Dashboard size",       keywords: "dashboard width height size popup" },
+    { page: "layout",     name: "Clock",                keywords: "clock time 12 hour 24 hour seconds date format" },
     { page: "data",       name: "Disks",                keywords: "disk storage drive space usage" },
     { page: "data",       name: "Clipboard history",    keywords: "clipboard history cliphist wipe pins" },
     { page: "data",       name: "Notifications",        keywords: "notification toast do not disturb" },

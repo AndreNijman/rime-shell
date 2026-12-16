@@ -79,6 +79,11 @@ QtObject {
     property bool   showVolumePercent:  false
     property bool   showBatteryPercent: false
     property string clockFormat:        "system"   // "system" | "12" | "24"
+    // The bar clock's seconds and date. They were hidden clicks (left for
+    // seconds, right for the date) and reset with every shell start; a left
+    // click now opens the calendar, and these are the settings in its place.
+    property bool   clockSeconds:       false
+    property bool   clockShowDate:      false
     property string recordingDir:       ""         // empty → ~/Videos/screen_recordings
     property string avatarPath:         ""         // empty → a still of the wallpaper
 
@@ -134,7 +139,8 @@ QtObject {
         "lockBackground", "scaleMode", "scaleManual", "scaleScreen",
         "nightLightTemp",
         "showVolumePercent", "showBatteryPercent", "clockFormat", "recordingDir", "avatarPath",
-        "windowLayout", "openReleaseNotes", "phoneFocus", "phoneClipboard"
+        "windowLayout", "openReleaseNotes", "phoneFocus", "phoneClipboard",
+        "clockSeconds", "clockShowDate"
     ]
     readonly property var _defaults: ({
         cornerRadius: 17, borderWidth: 6, notchRadius: 15, notchHeight: 40,
@@ -150,7 +156,8 @@ QtObject {
         windowLayout: "",
         openReleaseNotes: true,
         phoneFocus: false,
-        phoneClipboard: false
+        phoneClipboard: false,
+        clockSeconds: false, clockShowDate: false
     })
 
     // Bounds used by the UI sliders AND clamped on load so a hand-edited file

@@ -1,35 +1,35 @@
 import QtQuick
 import "../../"
 import "../../components"
+import "../../services"
 
-// Bar clock. Left-click cycles seconds on/off, right-click swaps to the date.
+// Bar clock. A click opens the calendar: the Dashboard's Home tab, on this
+// bar's screen, where the calendar card is. Seconds and the date are settings
+// (Settings → Layout & Behavior → Clock); they used to be a left and a right
+// click that toggled them, which nothing on screen said and every shell start
+// forgot.
 //
 // The text is a plain binding on the shared Time singleton rather than a local
-// 1 Hz Timer writing into `text`. Seconds mode is the only mode that needs a
-// per-second tick, so it is the only mode that holds a ref on Time's
-// second-precision clock; in the other two modes the whole shell wakes once a
-// minute, on the minute, instead of once a second forever.
+// 1 Hz Timer writing into `text`. Seconds are the only thing that needs a
+// per-second tick, so only the seconds setting holds a ref on Time's
+// second-precision clock; without it the whole shell wakes once a minute, on
+// the minute, instead of once a second forever.
 Text {
     id: clock
     readonly property ThemeSet theme: ThemeSet { scale: Theme.factorForSize(Screen.width, Screen.height) }   // P1-040: this output's sizes
 
 
-    // Only the hh:mm:ss mode needs second-precision ticks.
+    // This bar's output, so the calendar opens where it was asked for.
+    property string screenName: ""
+
+    // Only the seconds display needs second-precision ticks.
     ServiceRef {
         service: Time
-        active: clock.formatMode === 1
+        active: SettingsService.clockSeconds
     }
 
-    text: {
-        switch (clock.formatMode) {
-        case 1:
-            return Time.clock(true)
-        case 2:
-            return Time.format("dd-MM-yyyy")
-        default:
-            return Time.clock(false)       // 12 or 24 h: SettingsService.clockFormat
-        }
-    }
+    text: (SettingsService.clockShowDate ? Time.format("ddd d MMM") + "  " : "")
+          + Time.clock(SettingsService.clockSeconds)   // 12 or 24 h: SettingsService.clockFormat
     // 14 / 600 / tabular figures in the UI face (brief §C.4, §D.4): the bar's
     // anchor, calm — not mono (mono is for telemetry inside panels), and no
     // accent on hover (the accent in the bar means "open").
@@ -43,42 +43,25 @@ Text {
     leftPadding: theme.px(4)
     rightPadding: 0
 
-    property int formatMode: 0
-
-    state: "time"
-    states: [
-        State {
-            name: "time"
-            PropertyChanges { target: clock; formatMode: 0 }
-        },
-        State {
-            name: "timeSeconds"
-            PropertyChanges { target: clock; formatMode: 1 }
-        },
-        State {
-            name: "date"
-            PropertyChanges { target: clock; formatMode: 2 }
+    function openCalendar() {
+        const here = clock.screenName !== "" ? clock.screenName : IpcManager.focusedScreenName()
+        if (Popups.dashboardOpen && Popups.dashboardPage === "home" && Popups.dashboardScreen === here) {
+            Popups.dashboardOpen = false
+            return
         }
-    ]
+        Popups.closeAll()
+        Popups.dashboardScreen = here
+        Popups.dashboardPage = "home"
+        Popups.dashboardOpen = true
+    }
 
-    HoverHandler { id: clockHov }
+    Accessible.role: Accessible.Button
+    Accessible.name: "Clock, " + clock.text + ". Open the calendar"
+    Accessible.onPressAction: clock.openCalendar()
+
+    HoverHandler { id: clockHov; cursorShape: Qt.PointingHandCursor }
     MouseArea {
         anchors.fill: parent
-        acceptedButtons:     Qt.LeftButton | Qt.RightButton
-        onClicked: (mouse) => {
-            if (mouse.button === Qt.RightButton) {
-                if (clock.state === "time" || clock.state === "timeSeconds") {
-                    clock.state = "date"
-                } else if (clock.state === "date" || clock.state === "timeSeconds") {
-                    clock.state = "time"
-                }
-            } else {
-                if (clock.state === "time"|| clock.state === "date") {
-                    clock.state = "timeSeconds"
-                } else if (clock.state === "timeSeconds" || clock.state === "date") {
-                    clock.state = "time"
-                }
-            }
-        }
+        onClicked: clock.openCalendar()
     }
 }
