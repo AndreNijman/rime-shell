@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import "../"
 import "../components"
 import "../services"
+import "../nexus"
 
 // ============================================================
 // Osd — the volume / brightness / mic level as a floating capsule, for where
@@ -25,10 +26,23 @@ PanelWindow {
     // Overlay layer, no focus, click-through (empty input mask), no
     // exclusive zone. Full-width strip at the top; the pill is centred
     // inside and floats a little below the notch.
+    //
+    // Out of the way of what took the notch's place. Under the Dashboard it
+    // sat on the Home tab's clock digits (it is only up there BECAUSE the
+    // Dashboard is), so on the Dashboard's screen it drops below the
+    // Dashboard's body. The Nexus card is centred on the screen and reaches
+    // the notch's band on a 768-line panel, so on the Nexus's screen it sits
+    // at the bottom edge instead. Elsewhere (a fullscreen window, Focus Mode)
+    // it stays where the notch would be.
+    readonly property bool _underDashboard: Popups.dashboardOpen && Popups.dashboardScreen === root._screenName
+    readonly property bool _atBottom: !root._underDashboard && NexusState.open
+                                      && NexusState.effectiveScreen === root._screenName
     color: "transparent"
-    anchors { top: true; left: true; right: true }
+    anchors { top: !root._atBottom; bottom: root._atBottom; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
-    margins.top:   theme.notchHeight + 14
+    margins.top:    root._underDashboard ? theme.notchHeight + theme.dashboardHeight + 14
+                                         : theme.notchHeight + 14
+    margins.bottom: theme.borderWidth + 14
 
     WlrLayershell.layer:         WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None

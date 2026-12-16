@@ -26,6 +26,9 @@ import "../src/popups"
 //   clock    a click opens the Dashboard on Home on the bar's screen, a second
 //            closes it, and nothing a click does changes what the clock
 //            shows; seconds and the date come from the two settings.
+//   osd      the level capsule shown while the Dashboard has the notch sits
+//            below the Dashboard on that screen, not on its clock, and in
+//            the notch's band everywhere else.
 // ─────────────────────────────────────────────────────────────────────────────
 
 ShellRoot {
@@ -92,6 +95,8 @@ ShellRoot {
             onScreen: true
         }
     }
+
+    Osd { id: osd; screen: Quickshell.screens[0] }
 
     Process {
         id: notify
@@ -178,6 +183,21 @@ ShellRoot {
             root.check("the date setting shows the date first", t.indexOf(Time.format("ddd d MMM")) === 0, t)
             SettingsService.set("clockSeconds", false)
             SettingsService.set("clockShowDate", false)
+        },
+        // ── osd ──────────────────────────────────────────────────────────────
+        function () {
+            const t = osd.theme
+            root.check("with nothing open the capsule sits in the notch's band",
+                       osd.margins.top === t.notchHeight + 14, osd.margins.top)
+            Popups.dashboardScreen = Quickshell.screens[0].name
+            Popups.dashboardOpen = true
+            root.check("with the Dashboard open on its screen it sits below the Dashboard",
+                       osd.margins.top >= t.notchHeight + t.dashboardHeight,
+                       osd.margins.top + " < " + (t.notchHeight + t.dashboardHeight))
+            Popups.dashboardScreen = "ELSEWHERE"
+            root.check("the Dashboard on another screen leaves it where it was",
+                       osd.margins.top === t.notchHeight + 14, osd.margins.top)
+            Popups.dashboardOpen = false
         }
     ]
     Timer {
