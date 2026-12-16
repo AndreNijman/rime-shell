@@ -110,7 +110,6 @@ Item {
             Networking.connectivityCheckEnabled = true
     }
 
-    HoverHandler { id: hov; onHoveredChanged: Popups.networkTriggerHovered = hovered }
 
     Row {
         id: row

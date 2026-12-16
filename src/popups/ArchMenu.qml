@@ -46,32 +46,21 @@ PanelWindow {
 	readonly property int inL: Math.max(theme.px(14), Math.ceil(theme.radiusL / 2) + theme.px(2))
 
 	readonly property var pageHeights: ({
-		"power":       270,
-		"performance": 190,
-		"stats":       250
+		"power":       270
 	})
 	readonly property var pageWidths: ({
-		"power":       220,
-		"performance": 260,
-		"stats":       390
+		"power":       220
 	})
 
 	readonly property int contentWidth:  theme.px(pageWidths[page]  ?? 220)
 	// The power page is as tall as its rows (which actions exist varies:
-	// Windows and Gaming Mode appear only where they work); the others keep
-	// their table heights.
+	// Windows and Gaming Mode appear only where they work); the table height
+	// is what it starts at before they are measured.
 	readonly property int contentHeight: page === "power" && powerMenu.implicitHeight > 0
 	                                     ? powerMenu.implicitHeight + 16   // PopupPage's padV, both sides
 	                                     : theme.px(pageHeights[page] ?? 220)
 
 	property string page: "power"
-
-	// Wide enough for the widest page, its padding and the fillet.
-	readonly property int maxPageWidth: {
-		let m = 0
-		for (const k in pageWidths) m = Math.max(m, pageWidths[k])
-		return theme.px(m)
-	}
 
 	// The whole screen, so that while it holds the keyboard it can also catch
 	// the click outside itself (see `grabbing`). It used to span the left strip

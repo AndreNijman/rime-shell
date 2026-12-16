@@ -46,12 +46,8 @@ QtObject {
     // ── Network popup — per-page content (string key) ─────────────────────────
     property string networkPage: "wifi"
 
-    // ── Per-popup trigger hover state ─────────────────────────────────────────
-    property bool archMenuTriggerHovered: false
-    property bool audioTriggerHovered:         false
-    property bool networkTriggerHovered:       false
-    property bool notificationsTriggerHovered: false
-    property bool wallpaperTriggerHovered:     false
+    // ── Trigger hover state ───────────────────────────────────────────────────
+    // The right strip's quick controls are the one popup a hover still opens.
     property bool quickTriggerHovered: false
 
     // ── Universal popup behavior settings ─────────────────────────────────────
