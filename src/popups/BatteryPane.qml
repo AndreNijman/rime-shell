@@ -28,11 +28,17 @@ Item {
     required property ThemeSet theme
     // True while the pane is the one on screen and its surface is up.
     property bool onScreen: false
+    // The output of the bar this pane belongs to (RightPanel sets it). The
+    // charge-limit link opens Settings here, on the screen that was clicked,
+    // not on whichever screen last held the Dashboard.
+    property string screenName: ""
 
     readonly property var bat: UPower.displayDevice
     readonly property bool ready: root.bat && root.bat.ready
     readonly property int pct: root.ready ? Math.round(root.bat.percentage * 100) : 0
-    readonly property int state: root.ready ? root.bat.state : UPowerDeviceState.Unknown
+    // Not `state`: that is Item's own (a string), and shadowing it with an int
+    // is a load error waiting for a stricter Qt or qmllint.
+    readonly property int batState: root.ready ? root.bat.state : UPowerDeviceState.Unknown
 
     // "3 h 20 min", "45 min", or "" when UPower has no estimate (0).
     function _span(s) {
@@ -43,9 +49,11 @@ Item {
         if (h <= 0) return r + " min"
         return r === 0 ? h + " h" : h + " h " + r + " min"
     }
-    readonly property string statusText: {
-        if (!root.ready) return "No battery information"
-        switch (root.state) {
+    readonly property string statusText: root.ready ? root.statusFor(root.batState) : "No battery information"
+    // What the battery is doing, for a UPower state; the time estimates come
+    // from the device.
+    function statusFor(st) {
+        switch (st) {
         case UPowerDeviceState.FullyCharged:
             return "Fully charged"
         case UPowerDeviceState.Charging: {
@@ -58,8 +66,13 @@ Item {
             const t = root._span(root.bat.timeToEmpty)
             return t !== "" ? "On battery, " + t + " left" : "On battery"
         }
+        case UPowerDeviceState.PendingDischarge:
+            return "Not charging"
+        case UPowerDeviceState.Empty:
+            return "Battery empty"
         default:
-            return "On battery"
+            // Unknown: UPower has a battery but cannot say what it is doing.
+            return "Charging state unknown"
         }
     }
 
@@ -118,7 +131,7 @@ Item {
             Accessible.role: Accessible.Link
             Accessible.name: "Charge limit and power settings"
             onActivated: {
-                const screen = Popups.dashboardScreen !== "" ? Popups.dashboardScreen : IpcManager.focusedScreenName()
+                const screen = root.screenName !== "" ? root.screenName : IpcManager.focusedScreenName()
                 Popups.closeAll()
                 NexusState.openAt("power", screen)
             }

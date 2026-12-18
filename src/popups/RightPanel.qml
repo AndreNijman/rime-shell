@@ -351,6 +351,7 @@ PanelWindow {
                     theme: root.theme
                     width: parent.width
                     onScreen: root.pane === "battery" && root.life.mapped
+                    screenName: root.screen ? root.screen.name : ""
                 }
             }
 
