@@ -52,7 +52,6 @@ Item {
     Loader {
         id: moreLoader
         active: SettingsService.declutterShell
-        x: 0; y: 0
         width: row.width
         height: row.parent ? row.parent.height : row.height
         sourceComponent: DashMoreMenu {
