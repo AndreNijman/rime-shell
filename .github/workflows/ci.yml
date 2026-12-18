@@ -298,6 +298,12 @@ jobs:
           # here; tests/run-rough-edges-test.sh is the behavioural half.
           ./tests/check-shell-rough-edges.sh
 
+      - name: Declutter shell turns things off, never a way in
+        run: |
+          # Every click zone and bar gesture the setting turns off names the
+          # keybind or visible control that stays (tests/declutter-routes.tsv).
+          ./tests/check-declutter-routes.sh
+
       - name: The shell talks to Hyprland in Lua only
         run: |
           # Hyprland's only config manager is Lua. The shell's old "conf"

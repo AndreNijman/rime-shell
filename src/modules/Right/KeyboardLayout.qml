@@ -35,7 +35,7 @@ Item {
         anchors.fill: parent
         // Right-click goes back a layout; Declutter shell leaves the click,
         // which goes round them all.
-        acceptedButtons: SettingsService.declutterShell ? Qt.LeftButton
+        acceptedButtons: SettingsService.declutterShell ? Qt.LeftButton   // declutter-route: layout-prev
                                                         : Qt.LeftButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
         onClicked: function (mouse) {

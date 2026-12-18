@@ -74,7 +74,7 @@ Item {
     MouseArea {
         anchors.fill:        parent
         // Right-click mutes; Declutter shell turns that off (the pane has Mute).
-        acceptedButtons:     SettingsService.declutterShell ? Qt.LeftButton
+        acceptedButtons:     SettingsService.declutterShell ? Qt.LeftButton   // declutter-route: audio-mute
                                                             : Qt.LeftButton | Qt.RightButton
 
         onClicked: function(mouse) {

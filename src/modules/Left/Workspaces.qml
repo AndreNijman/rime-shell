@@ -87,7 +87,7 @@ Rectangle {
     // Off under Declutter shell: the workspaces are a click away.
     WheelHandler {
         objectName: "workspaceWheel"
-        enabled: !SettingsService.declutterShell
+        enabled: !SettingsService.declutterShell   // declutter-route: workspace-wheel
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: function(event) {
             if (root.scrollBusy) return

@@ -6,7 +6,8 @@ import "../components/controls"
 // ─────────────────────────────────────────────────────────────────────────────
 // DashMoreMenu — under Declutter shell, the Dashboard's More slot opens this:
 // the pages that left the tab bar (DashboardLayout.moreTabs), one row each,
-// with the shortcut where the page has one. Built only while Declutter shell
+// then the volume and brightness panel (DashboardLayout.moreMenu). A row shows
+// its shortcut only when one is bound. Built only while Declutter shell
 // is on (DashTabBar's Loader), so the bar without it is the bar as it was.
 //
 // Keyboard: the first row takes focus when the slot was pressed from the
@@ -68,12 +69,13 @@ Item {
 
             Repeater {
                 id: rows
-                model: DashboardLayout.moreTabs
+                model: DashboardLayout.moreMenu
                 delegate: RimePressable {
                     id: rowItem
                     required property var modelData
                     required property int index
-                    readonly property string shortcut: KeybindService.shortcutText("dashboard-" + modelData.key)
+                    objectName: modelData.action ? "dashMore-" + modelData.key : ""
+                    readonly property string shortcut: KeybindService.shortcutText(modelData.action || ("dashboard-" + modelData.key))
                     readonly property bool current: menu.currentPage === modelData.key
                     width: col.width
                     height: menu.theme.controlComfortable

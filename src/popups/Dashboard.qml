@@ -312,7 +312,16 @@ PanelWindow {
                     width:       parent.width
                     height:      implicitHeight
                     currentPage: root.page
-                    onPicked: function (key) { Popups.dashboardPage = key }
+                    onPicked: function (key) {
+                        // The More menu's one row that is not a page: the
+                        // volume and brightness panel, as its keybind opens it.
+                        if (key === "quick") {
+                            Popups.closeAll()
+                            Popups.quickOpen = true
+                            return
+                        }
+                        Popups.dashboardPage = key
+                    }
                 }
 
                 // ── Page area ─────────────────────────────────────────────────

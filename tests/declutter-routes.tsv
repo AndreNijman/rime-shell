@@ -1,0 +1,15 @@
+# What Declutter shell turns off on the frame and the bar, and the way that
+# stays for each (tests/check-declutter-routes.sh). The design rule is that
+# Declutter shell loses nothing: every row names a keybind action
+# (KeybindService._defaults, so it can be bound in Settings → Keybinds and is
+# on the shortcut sheet) or a visible control (a literal that must stay in the
+# file), and most name both. "-" is none.
+#
+# id	file	what it did	keybind	visible control (file:literal)
+quick-zone	src/windows/Border.qml	the right edge opened the volume and brightness panel	quick-toggle	src/state/DashboardLayout.qml:action: "quick-toggle"
+wallpaper-zone	src/windows/Border.qml	the bottom edge opened the wallpaper picker	wallpaper-toggle	src/services/config_tab/pages/AppearancePage.qml:WallpaperService.wallpapers
+clipboard-zone	src/windows/Border.qml	the bottom-right corner opened the clipboard	clipboard-toggle	-
+audio-mute	src/modules/Right/Audio.qml	a right-click on the volume icon muted	volume-mute	src/popups/ChannelColumn.qml:"Mute"
+layout-prev	src/modules/Right/KeyboardLayout.qml	a right-click went back a keyboard layout	-	src/modules/Right/KeyboardLayout.qml:KeyboardLayoutService.next()
+dock-close	src/modules/Left/AppDock.qml	a middle-click on a dock icon closed its window	window-close	-
+workspace-wheel	src/modules/Left/Workspaces.qml	the wheel over the workspaces moved between them	workspace-1	src/modules/Left/Workspaces.qml:CompositorService.focusWorkspace(

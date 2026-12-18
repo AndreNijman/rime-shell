@@ -52,6 +52,12 @@ QtObject {
     // keybind or `dashboard-agents` that opens one still shows where you are.
     readonly property var moreKeys: ["agents", "kanban", "phone"]
     readonly property var moreTabs: root.tabs.filter(t => root.moreKeys.indexOf(t.key) >= 0)
+    // The More menu: those pages, then the volume and brightness panel, which
+    // the frame's right edge opens without Declutter shell and which nothing
+    // on screen opened with it. `action` names the keybind action a row runs
+    // instead of a page; the menu shows that action's shortcut.
+    readonly property var moreMenu: root.moreTabs.concat([
+        { key: "quick", icon: "󰕾", label: "Volume & brightness", action: "quick-toggle" }])
     readonly property var moreTab: ({ key: "more", icon: "󰇘", label: "More", action: true,
                                       activeFor: root.moreKeys,
                                       spoken: "More: " + root.moreTabs.map(t => t.label).join(", ") })

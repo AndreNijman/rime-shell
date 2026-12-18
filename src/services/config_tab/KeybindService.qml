@@ -53,6 +53,13 @@ QtObject {
         "dashboard-home":     { mods: "SUPER",         key: "D",      label: "Dashboard: Home",       group: "Dashboard"      },
         "dashboard-stats":    { mods: "CTRL + SHIFT",  key: "ESCAPE", label: "Dashboard: System",     group: "Dashboard"      },
         "dashboard-kanban":   { mods: "SUPER",        key: "Z",      label: "Dashboard: Tasks",     group: "Dashboard"      },
+        // Agents and Phone open from the Dashboard's More menu under Declutter
+        // shell, and their IPC targets always existed; here they become
+        // bindable. Unbound by default: no combination is left that is free
+        // in this table, rime-os's Hyprland binds and niri's default config
+        // and also says "agents" or "phone".
+        "dashboard-agents":   { mods: "",             key: "",       label: "Dashboard: Agents",    group: "Dashboard"      },
+        "dashboard-phone":    { mods: "",             key: "",       label: "Dashboard: Phone",     group: "Dashboard"      },
         "dashboard-launcher": { mods: "ALT",          key: "SPACE",  label: "Dashboard: Apps",      group: "Dashboard"      },
         "dashboard-config":   { mods: "SUPER",        key: "C",      label: "Settings",             group: "Popups"         },
         "PowerMenu-toggle":   { mods: "SUPER",        key: "ESCAPE", label: "Power Menu",           group: "Popups"         },
@@ -94,6 +101,13 @@ QtObject {
         "volume-mute":        { mods: "CTRL + SUPER", key: "0",      label: "Mute",                 group: "Media", type: "exec", command: "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" },
         "brightness-up":      { mods: "CTRL + SUPER", key: "UP",     label: "Brightness Up",        group: "Media", type: "exec", repeat: true, command: "brightnessctl set 5%+" },
         "brightness-down":    { mods: "CTRL + SUPER", key: "DOWN",   label: "Brightness Down",      group: "Media", type: "exec", repeat: true, command: "brightnessctl set 5%-" },
+        // The volume and brightness panel (popups/QuickControl.qml,
+        // `quick-toggle`), which the frame's right edge also opens. Declutter
+        // shell turns that edge off, so this and the Dashboard's More menu are
+        // its ways in. SUPER+ALT+A, A for audio beside SUPER+A's output pane:
+        // free in this table, in rime-os's Hyprland binds and labwc rc.xml,
+        // and in niri's default config (whose only Mod+Alt binds are L and S).
+        "quick-toggle":       { mods: "SUPER + ALT",  key: "A",      label: "Volume & Brightness",  group: "Quick Settings" },
         "focus-toggle":       { mods: "SUPER",        key: "B",      label: "Focus Mode",           group: "Quick Settings" },
         "screenrec-on":       { mods: "ALT",          key: "F9",     label: "Screen Recording",     group: "Quick Settings" },
         // Roadmap P1-023, ROADMAP.md §8.2. Deliberately NO `type` field, and

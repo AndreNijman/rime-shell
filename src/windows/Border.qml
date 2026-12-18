@@ -175,11 +175,12 @@ PanelWindow {
                 right: parent.right
             }
             height: 300
-            // Declutter shell turns the frame's zones off: the quick controls
-            // stay on their keybind and the Dashboard's sliders.
+            // Declutter shell turns the frame's zones off. The panel stays on
+            // its keybind (quick-toggle, SUPER+ALT+A) and on the Dashboard's
+            // More menu (tests/declutter-routes.tsv).
             HoverHandler {
                 id: quickHover
-                enabled: root.edge === "right" && !SettingsService.declutterShell
+                enabled: root.edge === "right" && !SettingsService.declutterShell   // declutter-route: quick-zone
             }
             // The surface sits flush with the screen's right edge, so the
             // pointer's distance from that edge is the zone's width less x.
@@ -194,7 +195,7 @@ PanelWindow {
                 onActiveChanged: if (root.edge === "right") Popups.quickTriggerHovered = active
             }
             TapHandler {
-                enabled: root.edge === "right" && !SettingsService.declutterShell
+                enabled: root.edge === "right" && !SettingsService.declutterShell   // declutter-route: quick-zone
                 onTapped: {
                     var next = !Popups.quickOpen
                     Popups.closeAll()
@@ -221,7 +222,7 @@ PanelWindow {
 
             TapHandler {
                 objectName: "wallpaperZone"
-                enabled: !SettingsService.declutterShell   // SUPER+SHIFT+W stays
+                enabled: !SettingsService.declutterShell   // declutter-route: wallpaper-zone
                 onTapped: {
                     var next = !Popups.wallpaperOpen
                     Popups.closeAll()
@@ -240,7 +241,7 @@ PanelWindow {
 
             TapHandler {
                 objectName: "clipboardZone"
-                enabled: !SettingsService.declutterShell   // SUPER+V stays
+                enabled: !SettingsService.declutterShell   // declutter-route: clipboard-zone
                 onTapped: {
                     var next = !Popups.clipboardOpen
                     Popups.closeAll()
