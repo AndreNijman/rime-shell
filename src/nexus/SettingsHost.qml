@@ -89,6 +89,22 @@ Item {
         return null
     }
 
+    // ── A control asked for by name (NexusState.jumpTo) ─────────────
+    // The settings list's search opens a page at the control it found. The
+    // page may not be built yet (pages are built on first visit), so its
+    // onLoaded below asks again.
+    function _jump() {
+        if (NexusState.jumpPage === "" || NexusState.jumpPage !== host.page) return
+        const it = host.pageItem(NexusState.jumpPage)
+        if (!it) return
+        if (typeof it.jumpTo === "function") it.jumpTo(NexusState.jumpControl)
+        NexusState.jumpPage = ""
+    }
+    Connections {
+        target: NexusState
+        function onJumpSerialChanged() { Qt.callLater(host._jump) }
+    }
+
     // ── Left: navigation ────────────────────────────────────────────
     NavPane {
         id: nav
@@ -159,13 +175,41 @@ Item {
                     leftMargin: theme.px(18)
                     top: title.bottom
                     topMargin: theme.px(2)
-                    right: closeBtn.left
+                    right: devSwitch.item ? devSwitch.left : closeBtn.left
                     rightMargin: theme.px(8)
                 }
                 text: pane.current ? pane.current.subtitle : ""
                 color: Theme.textSecondary
                 font.pixelSize: theme.typeCaption
                 elide: Text.ElideRight
+            }
+
+            // Declutter shell lists the two pairing pages as one, Devices;
+            // each says where the other is.
+            Loader {
+                id: devSwitch
+                active: SettingsService.declutterShell && !PageRegistry.appMode
+                        && (host.page === "remote-devices" || host.page === "remote-pair")
+                anchors { right: closeBtn.left; rightMargin: theme.px(8); verticalCenter: closeBtn.verticalCenter }
+                sourceComponent: RimePressable {
+                    id: devLink
+                    objectName: "devicesSwitch"
+                    readonly property bool toPair: host.page === "remote-devices"
+                    width: devText.implicitWidth + 2 * theme.px(12)
+                    height: closeBtn.height
+                    radius: height / 2
+                    Accessible.name: devLink.toPair ? "Pair a device" : "Paired devices"
+                    onActivated: host.pageSelected(devLink.toPair ? "remote-pair" : "remote-devices")
+                    Rectangle { anchors.fill: parent; radius: parent.radius; color: devLink.tint(Theme.surfaceOverlay) }
+                    Text {
+                        id: devText
+                        anchors.centerIn: parent
+                        text: devLink.toPair ? "Pair a device  󰅂" : "󰅁  Paired devices"
+                        font.pixelSize: theme.typeCaption; font.weight: Font.Medium
+                        color: Theme.textSecondary
+                    }
+                    RimeFocusRing { target: devLink }
+                }
             }
 
             RimeIconButton {
@@ -224,6 +268,7 @@ Item {
                     onLoaded: {
                         const p = item
                         if (!p) return
+                        if (NexusState.jumpPage === modelData.id) Qt.callLater(host._jump)
                         if (modelData.needsScreen)
                             p.onScreen = Qt.binding(() => host.live
                                                           && host.page === modelData.id

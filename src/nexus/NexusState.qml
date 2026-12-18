@@ -53,6 +53,22 @@ QtObject {
         root.open = false
     }
 
+    // A control to bring into view on a page (the settings list's search under
+    // Declutter shell): SettingsHost scrolls the page to the section or row
+    // with this name once the page is built, then clears it. `jumpSerial`
+    // moves on every request, so asking for the same control twice still
+    // scrolls.
+    property string jumpPage: ""
+    property string jumpControl: ""
+    property int    jumpSerial: 0
+    function jumpTo(pageId, control) {
+        if (!PageRegistry.has(pageId)) return
+        root.jumpPage = pageId
+        root.jumpControl = control || ""
+        root.page = pageId
+        root.jumpSerial++
+    }
+
     function toggle(pageId, screen) {
         // Re-invoking with a DIFFERENT page while already open switches page
         // rather than closing: a keybind for "open Nexus at Keybinds" that
