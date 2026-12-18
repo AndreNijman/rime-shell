@@ -362,6 +362,7 @@ var SETTINGS = [
     { page: "appearance", name: "Accent colour",        keywords: "accent colour color palette theme material you" },
     { page: "appearance", name: "Lock screen",          keywords: "lock screen lockscreen background hyprlock" },
     { page: "appearance", name: "Shape and corners",    keywords: "shape corner radius rounding notch" },
+    { page: "layout",     name: "Declutter shell",      keywords: "declutter simple simpler minimal clutter clean fewer tiles tabs" },
     { page: "layout",     name: "Interface scaling",    keywords: "scaling scale ui size bigger smaller dpi" },
     { page: "layout",     name: "Bar",                  keywords: "bar panel top bar exclusion gap" },
     { page: "layout",     name: "Motion and animation", keywords: "motion animation reduce motion speed duration" },

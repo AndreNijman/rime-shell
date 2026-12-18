@@ -21,9 +21,27 @@ CfgScroll {
     lifecycleError: SettingsService.lastError
 
     // ── Display scaling ───────────────────────────────────────────────────────
+    // ── Declutter ─────────────────────────────────────────────────────────────
+    // First, because it changes more of the shell than anything below it.
+    // SettingsService.declutterShell says what it hides; nothing it hides
+    // loses its keybind or its IPC target.
+    CfgSection {
+        title: "Declutter"
+        first: true
+
+        CfgRow {
+            objectName:  "declutterRow"
+            label:       "Declutter shell"
+            description: "Fewer tiles, tabs and settings pages on show; everything else one click or key away"
+            CfgSwitch {
+                checked:   SettingsService.declutterShell
+                onToggled: function(v) { SettingsService.set("declutterShell", v) }
+            }
+        }
+    }
+
     CfgSection {
         title: "Display scaling"
-        first: true
 
         CfgRow {
             label:       "Mode"

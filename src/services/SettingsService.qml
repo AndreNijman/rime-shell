@@ -84,6 +84,13 @@ QtObject {
     // click now opens the calendar, and these are the settings in its place.
     property bool   clockSeconds:       false
     property bool   clockShowDate:      false
+    // Declutter shell (Settings → Layout & Behavior, first section). Off is
+    // the shell as it was. On: eight quick tiles and a More row on Home, the
+    // Clock card's clock alone, Agents, Tasks and Phone behind the Dashboard's
+    // More tab, the settings list folded to its common pages, the frame's
+    // hover and tap zones inert and the bar's hidden gestures off. Every
+    // keybind and IPC target keeps working either way. `declutter` over IPC.
+    property bool   declutterShell:     false
     property string recordingDir:       ""         // empty → ~/Videos/screen_recordings
     property string avatarPath:         ""         // empty → a still of the wallpaper
 
@@ -140,7 +147,7 @@ QtObject {
         "nightLightTemp",
         "showVolumePercent", "showBatteryPercent", "clockFormat", "recordingDir", "avatarPath",
         "windowLayout", "openReleaseNotes", "phoneFocus", "phoneClipboard",
-        "clockSeconds", "clockShowDate"
+        "clockSeconds", "clockShowDate", "declutterShell"
     ]
     readonly property var _defaults: ({
         cornerRadius: 17, borderWidth: 6, notchRadius: 15, notchHeight: 40,
@@ -157,7 +164,8 @@ QtObject {
         openReleaseNotes: true,
         phoneFocus: false,
         phoneClipboard: false,
-        clockSeconds: false, clockShowDate: false
+        clockSeconds: false, clockShowDate: false,
+        declutterShell: false
     })
 
     // Bounds used by the UI sliders AND clamped on load so a hand-edited file
@@ -265,6 +273,7 @@ QtObject {
     onOpenReleaseNotesChanged:  _scheduleSave()
     onPhoneFocusChanged:        _scheduleSave()
     onPhoneClipboardChanged:    _scheduleSave()
+    onDeclutterShellChanged:    _scheduleSave()
 
     function _scheduleSave() { if (_loaded) _saveTimer.restart() }
 

@@ -764,6 +764,34 @@ QtObject {
         }
     }
 
+    // Declutter shell (Settings → Layout & Behavior). Saved like the switch:
+    // `qs ipc call declutter toggle` survives a restart.
+    property var declutter: IpcHandler {
+        target: "declutter"
+        function toggle(): bool {
+            SettingsService.set("declutterShell", !SettingsService.declutterShell)
+            return SettingsService.declutterShell
+        }
+        function set(on: bool): bool {
+            SettingsService.set("declutterShell", on)
+            return SettingsService.declutterShell
+        }
+        function state(): bool {
+            return SettingsService.declutterShell
+        }
+    }
+
+    // The keyboard shortcut sheet (windows/CheatSheet.qml), in both modes.
+    property var cheatSheet: IpcHandler {
+        target: "cheatsheet-toggle"
+        function toggle() {
+            const next = !Popups.cheatSheetOpen
+            Popups.closeAll()
+            if (next) Popups.cheatSheetScreen = root.focusedScreenName()
+            Popups.cheatSheetOpen = next
+        }
+    }
+
     // ── The shell itself, for the OS's live update engine ────
     // `sudo rime update` can replace the running Rime Shell. Before it does,
     // it asks `qs -p /usr/share/rime-shell ipc call shell state` whether every
