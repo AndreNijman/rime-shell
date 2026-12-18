@@ -203,6 +203,16 @@ QtObject {
     })
 
     property var keybinds: ({})
+    // Set at load. _explicit: the actions keybinds.json sets (a binding or an
+    // unbind), the user's own choices. _yielded: action -> the action whose
+    // saved combination took its default. A default the user never set gives
+    // way when they have put something else on its combination, so a default
+    // added in a later version can never land on a key the user already uses
+    // (two actions on one chord: niri refuses the whole config, Hyprland fires
+    // both). Unbound while it is taken, it is not saved as an unbind, and it
+    // gets its default back once the combination is free.
+    property var _explicit: ({})
+    property var _yielded: ({})
 
     // ── Staged edits (roadmap P0-023, criterion 3) ────────────────────────────
     //
@@ -396,8 +406,14 @@ QtObject {
         return s !== "" ? name + "  ·  " + s : name
     }
 
+    // Modifier order and spelling do not make a different combination:
+    // "ALT + SUPER" and "super+alt" are SUPER + ALT, and CONTROL is CTRL.
     function _combo(mods, key) {
-        return (mods || "").toUpperCase().replace(/\s+/g, "") + "+" + (key || "").toUpperCase().trim()
+        const ms = String(mods || "").toUpperCase().split("+")
+            .map(m => m.trim()).filter(m => m !== "")
+            .map(m => m === "CONTROL" ? "CTRL" : m)
+        const uniq = ms.filter((m, i) => ms.indexOf(m) === i).sort()
+        return uniq.join("+") + "+" + String(key || "").toUpperCase().trim()
     }
 
     // combo → list of actions claiming it, for any keybind map.
@@ -464,6 +480,7 @@ QtObject {
         stdout: StdioCollector {
             onStreamFinished: {
                 var merged = {}
+                var explicit = {}
                 var defs   = root._defaults
                 var dkeys  = Object.keys(defs)
                 for (var i = 0; i < dkeys.length; i++) {
@@ -487,13 +504,52 @@ QtObject {
                         }
                         merged[s].mods = sm
                         merged[s].key  = sk2
+                        explicit[s] = true
                     }
                 } catch(e) {}
+                const yielded = root._yieldDefaults(merged, explicit)
+                root._explicit = explicit
+                root._yielded  = yielded
+                if (Object.keys(yielded).length > 0)
+                    console.info("KeybindService: defaults unbound, their combination is the user's: "
+                                 + Object.keys(yielded).map(a => a + " (" + yielded[a] + ")").join(", "))
                 root.keybinds = merged
                 root._writeFiles()
                 root._ensureInclude()
             }
         }
+    }
+
+    // Unbind, in `merged`, every action the user has not set whose combination
+    // an action they have set already holds. Returns action -> that action.
+    function _yieldDefaults(merged, explicit) {
+        const taken = {}
+        for (const a of Object.keys(merged)) {
+            const b = merged[a]
+            if (explicit[a] && b && b.key) {
+                const c = root._combo(b.mods, b.key)
+                if (taken[c] === undefined) taken[c] = a
+            }
+        }
+        const yielded = {}
+        for (const a of Object.keys(merged)) {
+            const b = merged[a]
+            if (explicit[a] || !b || !b.key) continue
+            const owner = taken[root._combo(b.mods, b.key)]
+            if (owner !== undefined && owner !== a) {
+                merged[a] = Object.assign({}, b, { mods: "", key: "" })
+                yielded[a] = owner
+            }
+        }
+        return yielded
+    }
+    function isYielded(action) { return root._yielded[action] !== undefined }
+    // An edit makes the action the user's: it is saved as they left it.
+    function _claim(action) {
+        if (root._yielded[action] === undefined) return
+        const y = Object.assign({}, root._yielded)
+        delete y[action]
+        root._yielded = y
     }
 
     // ── Save / Reload ─────────────────────────────────────────────────────────
@@ -504,6 +560,7 @@ QtObject {
         for (var i = 0; i < ks.length; i++) {
             var k = ks[i]
             if (!defs[k]) continue
+            if (root._yielded[k] !== undefined) continue   // the default, given way
             if (root.keybinds[k].mods !== defs[k].mods || root.keybinds[k].key !== defs[k].key)
                 out[k] = { mods: root.keybinds[k].mods, key: root.keybinds[k].key }
         }
@@ -611,6 +668,7 @@ QtObject {
                 var why = root._switcherProblem(pending[ks[i]].mods, pending[ks[i]].key)
                 if (why !== "") { root.lastError = why; return }
             }
+            root._claim(ks[i])
             copy[ks[i]] = Object.assign({}, old, {
                 mods: (pending[ks[i]].mods || "").toUpperCase().trim(),
                 key:  (pending[ks[i]].key  || "").toUpperCase().trim()
@@ -653,6 +711,7 @@ QtObject {
         if (root.conflictingAction(action, m, k) !== "") return
         var copy     = Object.assign({}, root.keybinds)
         copy[action] = Object.assign({}, old, { mods: m, key: k })
+        root._claim(action)
         root.keybinds = copy
     }
 
@@ -756,12 +815,39 @@ QtObject {
         _labwcProc.running = true
     }
 
+    // The binds the generated files get. A combination is written once: if
+    // two actions hold it (a swap staged by hand, a hand-edited file), the one
+    // the user set wins, then the first in the model. niri refuses a config
+    // with a duplicate bind outright, and an included file takes the main
+    // config down with it.
+    function _bindWinners() {
+        const owner = {}
+        const ks = Object.keys(root.keybinds)
+        for (const pass of [true, false]) {
+            for (const k of ks) {
+                const b = root.keybinds[k]
+                if (!b || !b.key || (root._explicit[k] === true) !== pass) continue
+                const c = root._combo(b.mods, b.key)
+                if (owner[c] === undefined) owner[c] = k
+            }
+        }
+        const win = {}
+        for (const c of Object.keys(owner)) win[owner[c]] = true
+        return win
+    }
+
     function _grouped() {
         var groups = {}; var order = []
         var ks = Object.keys(root.keybinds)
+        var win = root._bindWinners()
         for (var i = 0; i < ks.length; i++) {
             var k = ks[i]; var b = root.keybinds[k]
             if (!b || !b.key) continue
+            if (!win[k]) {
+                console.warn("KeybindService: " + k + " not written: its combination is "
+                             + (b.mods ? b.mods + " + " : "") + b.key + ", which another action holds")
+                continue
+            }
             var g = b.group || "Other"
             if (!groups[g]) { groups[g] = []; order.push(g) }
             groups[g].push(Object.assign({ k: k }, b))
