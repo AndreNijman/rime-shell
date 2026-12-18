@@ -74,40 +74,16 @@ PanelWindow {
     visible: life.windowVisible
     updatesEnabled: life.windowUpdates
 
-    // ── Self-hover tracking ───────────────────────────────────────────────────
-    property bool selfHovered: true
-    
-    property bool allowHover: false
-
-    // ── Hover close timer ─────────────────────────────────────────────────────
-    // Fires when both the trigger region and the popup itself are no longer hovered.
-    Timer {
-        id: hoverCloseTimer
-        interval: Popups.hoverCloseDelay
-        onTriggered: {
-            if (root.allowHover && !Popups.wallpaperTriggerHovered && !root.selfHovered)
-                Popups.wallpaperOpen = false
-        }
-    }
-
-    onSelfHoveredChanged: {
-        if (root.allowHover) {
-            if (!selfHovered && !Popups.wallpaperTriggerHovered) hoverCloseTimer.restart()
-            else                                                  hoverCloseTimer.stop()
-        }
-    }
-
     Timer {
         id: focusTimer
         interval: 80
         onTriggered: searchInput.forceActiveFocus()
     }
 
-    // Shared by the open signal, the hover path, and LazyPopup, which calls this
-    // right after building the window — the popup does not exist for the signal
-    // that opens it the first time.
+    // Shared by the open signal and LazyPopup, which calls this right after
+    // building the window — the popup does not exist for the signal that opens
+    // it the first time.
     function applyOpenState() {
-        hoverCloseTimer.stop()
         WallpaperService.refresh()
         WallpaperService.previewWall = ""
         content.schemePopupOpen      = false
@@ -121,19 +97,6 @@ PanelWindow {
 
     Connections {
         target: Popups
-        function onWallpaperTriggerHoveredChanged() {
-            if (Popups.wallpaperTriggerHovered) {
-                if (root.allowHover) {
-                    hoverCloseTimer.stop()
-                    // Opening it here re-enters through onWallpaperOpenChanged,
-                    // which applies the same state exactly once.
-                    if (!Popups.wallpaperOpen) Popups.wallpaperOpen = true
-                }
-            } else {
-                if (root.allowHover && !root.selfHovered) hoverCloseTimer.restart()
-            }
-        }
-
         function onWallpaperOpenChanged() {
             if (Popups.wallpaperOpen) {
                 root.applyOpenState()
@@ -215,10 +178,6 @@ PanelWindow {
             y: root.riseGeometry.y1 - root.panelHeight - reveal.y
             width:  root.panelWidth
             height: root.panelHeight
-
-            HoverHandler {
-                onHoveredChanged: root.selfHovered = hovered
-            }
 
             MouseArea {
                 anchors.fill: parent

@@ -366,9 +366,11 @@ var SETTINGS = [
     { page: "layout",     name: "Bar",                  keywords: "bar panel top bar exclusion gap" },
     { page: "layout",     name: "Motion and animation", keywords: "motion animation reduce motion speed duration" },
     { page: "layout",     name: "Dashboard size",       keywords: "dashboard width height size popup" },
+    { page: "layout",     name: "Clock",                keywords: "clock time 12 hour 24 hour seconds date format" },
     { page: "data",       name: "Disks",                keywords: "disk storage drive space usage" },
     { page: "data",       name: "Clipboard history",    keywords: "clipboard history cliphist wipe pins" },
-    { page: "data",       name: "Notifications",        keywords: "notification toast do not disturb" },
+    { page: "layout",     name: "Notifications",        keywords: "notification toast history clear" },
+    { page: "layout",     name: "Do Not Disturb",       keywords: "do not disturb dnd silence quiet mute notifications" },
     { page: "input",      name: "Touchpad",             keywords: "touchpad trackpad tap natural scroll" },
     { page: "input",      name: "Mouse",                keywords: "mouse pointer sensitivity acceleration" },
     { page: "input",      name: "Keyboard repeat",      keywords: "keyboard repeat rate delay layout" },
@@ -384,6 +386,25 @@ var SETTINGS = [
     { page: "misc",       name: "Updates",              keywords: "update upgrade version changelog" },
     { page: "misc",       name: "About this machine",   keywords: "about system info kernel distro uptime" }
 ];
+
+// Rime's own Settings: the row "set" and "settings" have to find first. As an
+// app search it lost to every other toolkit's settings app: "Qt6 Settings",
+// "Print Settings" and "NVIDIA X Server Settings" are word-start matches like
+// "Rime Settings" and shorter, so they ranked above it, and a desktop whose
+// own settings app is named plain "Settings" (GNOME's is) ties it on score
+// and wins on provider order. So the shell offers its Settings as a row of its
+// own, named "Settings", with a few points that only break a tie inside a
+// tier: a better match on another row (an exact "Settings" app against
+// "settings" typed in full) still cannot be outranked by more than that.
+var SHELL_SETTINGS = {
+    name: "Settings",
+    keywords: "rime settings preferences configuration options control panel"
+};
+var OWN_SETTINGS_BONUS = 5;
+function shellSettingsScore(term) {
+    var sc = scoreFields(SHELL_SETTINGS.name, SHELL_SETTINGS.keywords, term);
+    return sc > 0 ? sc + OWN_SETTINGS_BONUS : 0;
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  MATCHING
@@ -844,7 +865,7 @@ var ACTIONS = {
         }
     },
     "system.shutdown": {
-        title: "Shut down",
+        title: "Shut Down",
         keywords: "shutdown power off poweroff halt",
         klass: KLASS.DESTRUCTIVE,
         permission: PERMISSION.NONE,
@@ -1809,6 +1830,8 @@ if (typeof module !== "undefined" && module.exports)
         PROVIDERS: PROVIDERS,
         PROVIDER_IDS: PROVIDER_IDS,
         SETTINGS: SETTINGS,
+        SHELL_SETTINGS: SHELL_SETTINGS,
+        shellSettingsScore: shellSettingsScore,
         requestArgv: requestArgv,
         ROW_KINDS: ROW_KINDS,
         TIER: TIER,

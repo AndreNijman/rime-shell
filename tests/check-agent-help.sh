@@ -205,7 +205,7 @@ done
 # ── 2b. Always Unrestricted is documented as shipped, and located ────────────
 # P0-016. Two halves, because either one alone can be true while the guide is
 # still useless: a page nobody can find, or a name with a stale disclaimer.
-if grep -q "Config → Agents" "$NORM"; then
+if grep -q "Settings → Agents" "$NORM"; then
     ok "the guide says where the Always Unrestricted toggle is"
 else
     bad "Always Unrestricted is described but the guide never says which page carries it"
@@ -376,9 +376,9 @@ mutate "the break-glass flag losing its NOT-IN-THIS-BUILD block" \
 # (b2) the shipped Always Unrestricted toggle losing its address. P0-016 built
 # the page; a guide that names the setting and not the page it is on is the
 # same dead end as a flag that does not exist.
-recheck_located() { ! grep -q "Config → Agents" "$TMP/content.qml"; }
+recheck_located() { ! grep -q "Settings → Agents" "$TMP/content.qml"; }
 mutate "the Always Unrestricted toggle losing the page it is on" \
-    "Config → Agents carries one toggle" "There is a toggle" recheck_located
+    "Settings → Agents carries one toggle" "There is a toggle" recheck_located
 
 # (b3) a stale disclaimer surviving the feature that answered it.
 recheck_stale() { grep -qi "Config page" < <(grep -o '{ k: "todo"[^}]*}' "$TMP/content.qml"); }

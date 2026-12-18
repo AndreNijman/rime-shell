@@ -56,6 +56,12 @@ HEADLESS_AMBIENT_SIG="${HYPRLAND_INSTANCE_SIGNATURE:-}"
 HEADLESS_AMBIENT_HOME="$(getent passwd "$(id -u)" 2>/dev/null | cut -d: -f6)"
 [ -n "$HEADLESS_AMBIENT_HOME" ] || HEADLESS_AMBIENT_HOME="$HOME"
 
+# The tools that change the machine with privileges the shell does not have.
+# headless_begin puts a refusing stub for each first on PATH, and
+# headless_unstub will not remove one: there is no suite that needs a real
+# `sudo` inside the sandbox.
+HEADLESS_PRIVILEGED="sudo pkexec doas run0 su"
+
 HEADLESS_W=""
 HEADLESS_COMP=""
 HEADLESS_RUNTIME=""
@@ -116,6 +122,28 @@ FAKE
     for n in rime hyprctl wlr-randr niri matugen xdg-open playerctl wpctl \
              brightnessctl ddcutil pkcheck notify-send swww systemctl loginctl; do
         ln -sf "$HEADLESS_W/bin/_stub" "$HEADLESS_W/bin/$n"
+    done
+    # Privilege and radio helpers: the shell under test must never reach the
+    # host through them. WallpaperService ends every apply with
+    # `sudo -n /usr/libexec/rime-greet-wallpaper`, and on a Rime host sudoers
+    # lets that run without a password, so a headless capture rewrote the
+    # greeter's copy under /var/lib on the machine running the suite. The
+    # Wi-Fi, Bluetooth and Airplane tiles call nmcli, bluetoothctl and rfkill,
+    # which act on the host's radios. Each stub logs its argv to
+    # $HEADLESS_W/refused.log and REFUSES (status 1, as `sudo -n` does
+    # without a cached credential), so a caller takes its failure path rather
+    # than believing the write happened. A runner that wants a fake radio links
+    # tests/lib/fake-nmcli over the stub after headless_begin, as before; none
+    # may take the privilege stubs away (headless_unstub refuses them).
+    cat > "$HEADLESS_W/bin/_refuse" <<FAKE
+#!/usr/bin/env bash
+printf '%s %s\n' "\$(basename "\$0")" "\$*" >> "$HEADLESS_W/refused.log"
+exit 1
+FAKE
+    chmod +x "$HEADLESS_W/bin/_refuse"
+    : > "$HEADLESS_W/refused.log"
+    for n in $HEADLESS_PRIVILEGED nmcli bluetoothctl rfkill powerprofilesctl; do
+        ln -sf "$HEADLESS_W/bin/_refuse" "$HEADLESS_W/bin/$n"
     done
     cat > "$HEADLESS_W/bin/git" <<'FAKE'
 #!/usr/bin/env bash
@@ -233,9 +261,26 @@ PY
 # to run `niri validate` needs the real niri. Named one at a time, so removing a
 # stub is a decision in the runner rather than a hole in the sandbox.
 headless_unstub() {
-    local n
+    local n p
     for n in "$@"; do
+        for p in $HEADLESS_PRIVILEGED; do
+            if [ "$n" = "$p" ]; then
+                echo "FAIL: headless_unstub $n: a privilege helper stays stubbed in the sandbox"
+                return 2
+            fi
+        done
         rm -f "$HEADLESS_W/bin/$n"
+    done
+}
+
+# Prints every call the shell under test made to a privilege helper, one per
+# line, and nothing when there was none. The stubs refused each one, so this
+# reports the shell trying, not the host having been changed.
+headless_privileged_calls() {
+    local p
+    [ -s "$HEADLESS_W/refused.log" ] || return 0
+    for p in $HEADLESS_PRIVILEGED; do
+        grep "^$p " "$HEADLESS_W/refused.log" 2>/dev/null || :
     done
 }
 

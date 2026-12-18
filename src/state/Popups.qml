@@ -7,6 +7,8 @@ QtObject {
     property bool audioOpen:         false
     property bool networkOpen:       false
     property bool notificationsOpen: false
+    // The battery pane (popups/BatteryPane.qml), out of the right notch.
+    property bool batteryOpen:       false
     property bool archMenuOpen:      false
     property bool dashboardOpen:     false
     property string dashboardScreen: ""
@@ -44,12 +46,8 @@ QtObject {
     // ── Network popup — per-page content (string key) ─────────────────────────
     property string networkPage: "wifi"
 
-    // ── Per-popup trigger hover state ─────────────────────────────────────────
-    property bool archMenuTriggerHovered: false
-    property bool audioTriggerHovered:         false
-    property bool networkTriggerHovered:       false
-    property bool notificationsTriggerHovered: false
-    property bool wallpaperTriggerHovered:     false
+    // ── Trigger hover state ───────────────────────────────────────────────────
+    // The right strip's quick controls are the one popup a hover still opens.
     property bool quickTriggerHovered: false
 
     // ── Universal popup behavior settings ─────────────────────────────────────
@@ -81,7 +79,7 @@ QtObject {
     }
 
     // ── Global state ──────────────────────────────────────────────────────────
-    readonly property bool anyOpen: audioOpen || networkOpen
+    readonly property bool anyOpen: audioOpen || networkOpen || batteryOpen
                                     || notificationsOpen || archMenuOpen
                                     || dashboardOpen || wallpaperOpen || quickOpen
                                     || clipboardOpen || contextMenuOpen || overviewOpen
@@ -94,6 +92,7 @@ QtObject {
         audioOpen         = false
         networkOpen       = false
         notificationsOpen = false
+        batteryOpen       = false
         archMenuOpen      = false
         dashboardOpen     = false
         wallpaperOpen     = false

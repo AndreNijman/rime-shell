@@ -225,10 +225,17 @@ Item {
     }
 
     // ── Track name + artist ───────────────────────────────────────────────────
+    // Clear of the source picker on the right while it is shown, and of the
+    // card's edge otherwise. It used to keep 120 px clear on BOTH sides
+    // whatever the picker did, which left a 20 px column on the 260 px card
+    // of a 1366x768 Dashboard: two letters of the title.
     Column {
+        id: trackText
+        objectName: "playerTrackText"
         anchors {
-            left:  parent.left;  leftMargin:  120 
-            right: parent.right; rightMargin: 120 
+            left:  parent.left;  leftMargin:  14
+            right: parent.right
+            rightMargin: sourcePicker.visible ? sourcePicker.width + 12 + 8 : 14
             top:   parent.top;   topMargin:   16
         }
         spacing: 4
@@ -236,8 +243,10 @@ Item {
         // ── Title with Marquee Scroll ──
         Item {
             width: parent.width
-            height: 22 
-            clip: true 
+            // As tall as the title: a fixed 22 cut the bottom of an 18 px bold
+            // line (25 px at scale 1).
+            height: titleText.implicitHeight
+            clip: true
             TextMetrics {
                 id: titleMetrics
                 font: titleText.font

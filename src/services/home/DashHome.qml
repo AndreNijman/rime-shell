@@ -20,6 +20,10 @@ Item {
     property bool onScreen: false
 
     readonly property int colW:    210
+    // Quick settings take a little more of a wide Dashboard: at 210 px a tile
+    // is 98 px, and "Screen Recording" did not fit one at 1920x1080 even at
+    // the 9 px the label may shrink to. 26 % of the width, 210 to 240.
+    readonly property int qsW: Math.max(root.colW, Math.min(240, Math.round(root.width * 0.26)))
     readonly property int gap:       8
     readonly property int profileH: 160
     readonly property int clockH:   220
@@ -127,7 +131,7 @@ Item {
     QuickSettings {
         id: rightCard
         anchors { right: parent.right; top: parent.top; bottom: parent.bottom; topMargin: root.gap }
-        width: root.colW
+        width: root.qsW
         onScreen: root.onScreen
     }
 }

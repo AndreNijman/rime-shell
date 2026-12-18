@@ -167,6 +167,32 @@ Item {
 		&& root.hWidestLabelled > 0
 		&& root.hWidestLabelled + 2 * root.hPadMin <= root.hSlotRoom
 
+	// ── Stacked labels (opt-in) ───────────────────────────────────────────────
+	// Where labels beside the icons do not fit, a bar that sets this draws
+	// each label UNDER its icon, a size smaller, before giving the labels up.
+	// The Clock card's four tabs at 1366x768 are the case: a 65 px slot, and
+	// "Stopwatch" beside its icon needs 88. The Dashboard's own tab bar leaves
+	// it off. Needs a bar about 40 px tall (the default).
+	property bool stackFallback: false
+	readonly property int hStackLabelSize: theme.fs(11)
+	readonly property real hWidestStacked: {
+		root._measureTick
+		root.hIconSize; root.hStackLabelSize
+		var m = 0
+		for (var i = 0; i < probes.count; i++) {
+			var p = probes.itemAt(i)
+			if (p)
+				m = Math.max(m, p.stackedWidth)
+		}
+		return m
+	}
+	readonly property bool hStackLabels:
+		root.stackFallback
+		&& root.orientation === "horizontal"
+		&& !root.hShowLabels
+		&& root.hWidestStacked > 0
+		&& root.hWidestStacked + 2 * root.hPadMin <= root.hSlotRoom
+
 	Item {
 		id: probeHost
 		visible: false
@@ -178,8 +204,11 @@ Item {
 					pIcon.implicitWidth
 					+ (pLabel.text !== "" ? root.hIconGap + pLabel.implicitWidth : 0)
 				readonly property real iconWidth: pIcon.implicitWidth
+				readonly property real stackedWidth:
+					Math.max(pIcon.implicitWidth, pLabelS.text !== "" ? pLabelS.implicitWidth : 0)
 
 				onLabelledWidthChanged: root._measureTick++
+				onStackedWidthChanged:  root._measureTick++
 				Component.onCompleted:  root._measureTick++
 
 				Text {
@@ -194,6 +223,12 @@ Item {
 					// Measured at the weight the ACTIVE tab uses, which is the
 					// wider of the two. Sizing off Normal would let the tab the
 					// user selected grow past the slot it was measured into.
+					font.weight: Font.Medium
+				}
+				Text {
+					id: pLabelS
+					text: modelData.label ?? ""
+					font.pixelSize: root.hStackLabelSize
 					font.weight: Font.Medium
 				}
 			}
@@ -270,7 +305,7 @@ Item {
 		                 target: hSel.cur ? hSel.cur.x + (hSel.cur.width - hSel.cur.pillW) / 2 : 0 }
 		SpringFollower { id: hSelW; live: root._pillPlaced
 		                 target: hSel.cur ? hSel.cur.pillW : 0 }
-		height: Math.max(0, root.height - theme.px(8))
+		height: hSel.cur ? hSel.cur.pillH : Math.max(0, root.height - theme.px(8))
 		y:      (root.height - height) / 2
 		radius: height / 2
 		// The one selected tint the shell uses (the nav and open pills').
@@ -314,9 +349,10 @@ Item {
 				height: hRow.height
 
 				// What this tab wants to draw, at the bar's current verbosity.
-				readonly property real contentWidth:
-					hIcon.implicitWidth
-					+ (hLabel.visible ? root.hIconGap + hLabel.implicitWidth : 0)
+				readonly property real contentWidth: root.hStackLabels
+					? Math.max(hIconS.implicitWidth, hLabelS.implicitWidth)
+					: hIcon.implicitWidth
+					  + (hLabel.visible ? root.hIconGap + hLabel.implicitWidth : 0)
 
 				// Padding gives way before the content does, and the content
 				// gives way before the slot does. Only a slot too narrow for a
@@ -328,13 +364,18 @@ Item {
 
 				// This tab's pill extent, which the shared selection takes.
 				readonly property real pillW: hBg.width
+				readonly property real pillH: hBg.height
 
 				// Pill background
 				Rectangle {
 					id: hBg
 					anchors.centerIn: parent
 					width:  Math.min(root.hSlotRoom, hTab.contentWidth + 2 * hTab.pad)
-					height: Math.max(0, parent.height - theme.px(8))
+					// The stacked form is two lines: the pill takes their height,
+					// up to the slot's, so its clip cuts neither.
+					height: root.hStackLabels
+					        ? Math.min(parent.height, Math.max(parent.height - theme.px(8), hStack.implicitHeight))
+					        : Math.max(0, parent.height - theme.px(8))
 					radius: height / 2
 					clip:   true
 
@@ -348,6 +389,7 @@ Item {
 					// the last word on where a glyph may land.
 					Row {
 						anchors.centerIn: parent
+						visible: !root.hStackLabels
 						spacing: hLabel.visible ? root.hIconGap : 0
 
 						Text {
@@ -374,7 +416,32 @@ Item {
 							Behavior on color { MotionColor { role: "state" } }
 						}
 					}
+
+					// The stacked form: the icon over its label (stackFallback),
+					// inside the pill like the Row, so the same clip holds it.
+					Column {
+						id: hStack
+						anchors.centerIn: parent
+						visible: root.hStackLabels
+						spacing: 0
+						Text {
+							id: hIconS
+							anchors.horizontalCenter: parent.horizontalCenter
+							text:           modelData.icon
+							font.pixelSize: root.hIconSize
+							color: hIcon.color
+						}
+						Text {
+							id: hLabelS
+							anchors.horizontalCenter: parent.horizontalCenter
+							text:           modelData.label ?? ""
+							font.pixelSize: root.hStackLabelSize
+							font.weight:    hTab.isActive ? Font.Medium : Font.Normal
+							color: hIcon.color
+						}
+					}
 				}
+
 
 				// An action's keyboard ring, on its pill (the pill clips, so the
 				// ring sits beside it rather than in it).
@@ -584,6 +651,25 @@ Item {
 						onPressed:    InputModality.pointer()
 						onClicked:    modelData.action === true ? root.actionTriggered(modelData.key)
 						                                        : root.pageChanged(modelData.key)
+					}
+
+					// An icon-only tab says what it is on hover. Built only
+					// while pointed at, so a column of tabs holds no windows.
+					// A tab with no name to give (neither spoken nor a label)
+					// gets none rather than its internal key. Loaded by URL:
+					// BarTooltip is a Quickshell window, and naming the type
+					// here would make this file need Quickshell to load at
+					// all (qmltestrunner, keyboard-nav-test, has none).
+					Loader {
+						readonly property string tipText: modelData.spoken || modelData.label || ""
+						active: !vCol.hasLabels && vHov.hovered && tipText !== ""
+						onActiveChanged: {
+							if (active)
+								setSource(Qt.resolvedUrl("BarTooltip.qml"),
+								          { target: vTab, leftOf: true, text: tipText, shown: true })
+							else
+								source = ""
+						}
 					}
 				}
 			}

@@ -30,6 +30,12 @@ QtObject {
         const term = p._parsed.term
         const out = []
 
+        // Settings itself, at whatever page it was left on.
+        const own = Search.shellSettingsScore(term)
+        if (own > 0)
+            out.push({ "name": Search.SHELL_SETTINGS.name, "detail": "Rime · Settings",
+                       "glyph": "󰓓", "payload": "", "score": own })
+
         for (const s of Search.SETTINGS) {
             // A table entry naming a page that no longer exists would open
             // nothing. The suite asserts every page id resolves; this is the

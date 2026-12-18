@@ -10,7 +10,6 @@ PanelWindow {
 
 
     property string edge: "bottom"
-    property bool isBarEnabled: Theme.barEnabled
     property int thickness: theme.borderWidth      
     property int radius: theme.cornerRadius        
     property color fillColor: Theme.background 
@@ -162,21 +161,6 @@ PanelWindow {
             }
         }
 
-        // ── Left border — hover opens ArchMenu ────────────────────────────────
-        Item {
-            visible: root.edge === "left"
-            anchors{
-                verticalCenter: parent.verticalCenter
-                left: parent.left
-                right: parent.right
-            }
-            height: 300
-            HoverHandler {
-                enabled: root.edge === "left"
-                onHoveredChanged: Popups.archMenuTriggerHovered = hovered
-            }
-        }
-
         // ── Right border — the quick controls (QuickControl) ──────────────────
         // Opened on purpose, not by passing: the pointer resting against the
         // screen's edge (EdgeIntent), or a click on the strip. Plain hover over
@@ -225,17 +209,13 @@ PanelWindow {
             }
         }
 
-        // ── Bottom border — centered 420px zone: wallpaper hover + tap ────────
+        // ── Bottom border — centered 420px zone: wallpaper tap ────────────────
         Item {
             visible:                  root.edge === "bottom"
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top:              parent.top
             anchors.bottom:           parent.bottom
             width:                    420
-
-            HoverHandler {
-                onHoveredChanged: Popups.wallpaperTriggerHovered = hovered
-            }
 
             TapHandler {
                 onTapped: {

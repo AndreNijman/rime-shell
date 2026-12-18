@@ -290,6 +290,14 @@ jobs:
           # with what it does; the choice is saved and put back after a reload.
           ./tests/check-layout-menu.sh
 
+      - name: Controls that did nothing stay fixed
+        run: |
+          # A Settings switch that wrote a key nothing read, a bell with no
+          # unread mark, a battery icon and a clock whose clicks did nothing
+          # useful, and the rest of the shell's rough edges. Static, so it runs
+          # here; tests/run-rough-edges-test.sh is the behavioural half.
+          ./tests/check-shell-rough-edges.sh
+
       - name: The shell talks to Hyprland in Lua only
         run: |
           # Hyprland's only config manager is Lua. The shell's old "conf"
@@ -483,6 +491,24 @@ jobs:
           # in tests/fixtures) without running a process.
           # Needs a compositor and skips cleanly without one.
           ./tests/run-home-cards-test.sh
+
+      - name: The bell, the battery and the clock do what they show
+        run: |
+          # The bell marks unread notifications, the battery icon opens a pane
+          # with the level, the time left and the way to the charge limit, and
+          # the clock opens the calendar instead of toggling hidden modes. The
+          # shipped modules in windows on a headless compositor, with a fake
+          # UPower; skips cleanly without one.
+          ./tests/run-rough-edges-test.sh
+
+      - name: Nothing on the Dashboard's Home is elided or cut
+        run: |
+          # The real Dashboard open on Home at 1366x768 and 1920x1080: no Text
+          # elided, none cut through by its card, no quick-settings tile cut
+          # through by the list's edge, the Clock card's tab labels kept and
+          # the player title given room. Needs a compositor and skips cleanly
+          # without one.
+          ./tests/run-home-fit-test.sh
 
       - name: AgentService runs rime only once the agent runtime has started
         run: |

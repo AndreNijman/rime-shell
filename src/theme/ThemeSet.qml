@@ -151,6 +151,8 @@ QtObject {
     property int notificationsWidth: px(SettingsService.notificationsWidth)
     property int notificationToastWidth: notificationsWidth / 1.2
     property int networkPopupWidth:  px(480)
+    // The battery pane (popups/BatteryPane.qml): three profile pills in a row.
+    property int batteryPopupWidth:  px(340)
 
     // -- Popup Size Constraints --
     property int popupMinWidth:   px(160)

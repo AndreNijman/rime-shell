@@ -68,12 +68,42 @@ NotificationServer {
     property var _arrived: ({})
     function arrivedAt(n) { return (n && root._arrived[n.id]) || 0 }
 
+    // ── Unread ───────────────────────────────────────────────────────────────
+    // What the bell's dot counts: notifications on the list that arrived since
+    // the notification centre was last open. Opening the centre is reading
+    // them; one that arrives while it is open is read on arrival. A
+    // notification replaced in place (same id) is news again. Do Not Disturb
+    // silences the toast, not this: a notification waiting under DND is still
+    // waiting.
+    property var _seen: ({})
+    readonly property int unread: {
+        let c = 0
+        for (const n of root.list) if (!root._seen[n.id]) c++
+        return c
+    }
+    function markAllSeen() {
+        const s = {}
+        for (const n of root.list) s[n.id] = true
+        root._seen = s
+    }
+    property Connections _centreWatch: Connections {
+        target: Popups
+        function onNotificationsOpenChanged() { if (Popups.notificationsOpen) root.markAllSeen() }
+    }
+
     onNotification: function(n) {
         n.tracked = true
 
         // A notification the server hands over again (a replace) is a new
         // arrival for its timestamp, before the already-tracked early return.
         root._arrived[n.id] = Date.now()
+        if (Popups.notificationsOpen) {
+            root._seen[n.id] = true
+        } else if (root._seen[n.id]) {
+            const s = Object.assign({}, root._seen)
+            delete s[n.id]
+            root._seen = s
+        }
         if (root.list.includes(n)) return
 
         const id = n.id
@@ -85,6 +115,7 @@ NotificationServer {
         n.onClosed.connect(function() {
             root.list = root.list.filter(function(x) { return x !== n })
             delete root._arrived[id]
+            delete root._seen[id]
         })
 
         if (ShellState.dnd) return

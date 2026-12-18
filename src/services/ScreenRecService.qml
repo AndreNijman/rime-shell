@@ -36,7 +36,7 @@ QtObject {
         if (audioMic && audioSystem) return "Mic + Sys"
         if (audioMic)                return "Mic"
         if (audioSystem)             return "Sys"
-        return "Non"
+        return "None"
     }
 
     // ── Strip hover (open = "capture" | "audio" | "") ─────────────────────────
@@ -296,13 +296,13 @@ QtObject {
                 _notifyProc.command = ["bash", "-c",
                     "FILE=" + root._shq(savedFile) + "; " +
                     "if [ ! -s \"$FILE\" ]; then " +
-                    "notify-send --app-name 'ScreenRec' --icon 'dialog-error'" +
+                    "notify-send --app-name 'Screen Recording' --icon 'dialog-error'" +
                     " 'Recording failed' " +
                     "'No output file was produced. Is wf-recorder installed?'; " +
                     "exit 0; fi; " +
                     "DIR=\"$(dirname \"$FILE\")\"; " +
                     "ACTION=$(notify-send" +
-                    " --app-name 'ScreenRec'" +
+                    " --app-name 'Screen Recording'" +
                     " --icon 'video-x-generic'" +
                     " --action 'view=View Folder'" +
                     " --action 'open=Open in MPV'" +
@@ -428,7 +428,7 @@ QtObject {
                 _discardDeleteProc.command = ["bash", "-c",
                     "rm -f -- " + root._shq(f) + " && " +
                     "notify-send" +
-                    " --app-name 'ScreenRec'" +
+                    " --app-name 'Screen Recording'" +
                     " --icon 'video-x-generic'" +
                     " 'Recording Discarded'" +
                     " 'The recording was deleted.'"]

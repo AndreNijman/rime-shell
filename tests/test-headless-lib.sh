@@ -158,6 +158,62 @@ else
 fi
 
 # ═════════════════════════════════════════════════════════════════════════════
+#  Part 1b — the privilege helpers are stubs, and stay stubs
+# ═════════════════════════════════════════════════════════════════════════════
+#
+# A headless capture once ran the shell's wallpaper apply, which ends in
+# `sudo -n /usr/libexec/rime-greet-wallpaper`; sudoers on a Rime host allows
+# that without a password, so the real helper rewrote the greeter's wallpaper
+# under /var/lib on the machine running the suite. Pure PATH and filesystem,
+# no compositor.
+
+priv_out="$(
+    set +e
+    . tests/lib/headless.sh
+    headless_begin
+    for n in $HEADLESS_PRIVILEGED nmcli bluetoothctl rfkill; do
+        printf 'resolve %s %s\n' "$n" "$(command -v "$n")"
+    done
+    printf 'binroot %s\n' "$HEADLESS_W/bin"
+    # The exact line WallpaperService runs, through bash as the shell runs it.
+    bash -c 'sudo -n /usr/libexec/rime-greet-wallpaper >/dev/null 2>&1'
+    printf 'wallrc %s\n' "$?"
+    printf 'calls %s\n' "$(headless_privileged_calls | tr '\n' '|')"
+    headless_unstub sudo >/dev/null 2>&1
+    printf 'unstubrc %s\n' "$?"
+    printf 'after %s\n' "$(command -v sudo)"
+    headless_cleanup >/dev/null 2>&1
+)"
+binroot="$(sed -n 's/^binroot //p' <<<"$priv_out")"
+stray="$(awk -v b="$binroot/" '$1 == "resolve" && index($3, b) != 1 { print $2 }' <<<"$priv_out" | tr '\n' ' ')"
+if [ -n "$binroot" ] && [ -z "$stray" ]; then
+    ok "sudo, pkexec, doas, run0, su and the radio tools resolve to the sandbox's stubs"
+else
+    bad "every privilege and radio helper resolves to a stub" "not stubbed: ${stray:-?} ($priv_out)"
+fi
+if grep -q '^wallrc 1$' <<<"$priv_out" \
+   && grep -q '^calls sudo -n /usr/libexec/rime-greet-wallpaper|$' <<<"$priv_out"; then
+    ok "the wallpaper's sudo -n helper call is refused and logged, never run"
+else
+    bad "the wallpaper's sudo -n helper call is refused and logged" "$priv_out"
+fi
+if grep -q '^unstubrc 2$' <<<"$priv_out" && grep -q "^after $binroot/sudo$" <<<"$priv_out"; then
+    ok "headless_unstub refuses to hand a runner the real sudo"
+else
+    bad "headless_unstub refuses to hand a runner the real sudo" "$priv_out"
+fi
+
+# A stub on PATH cannot catch a call by absolute path, so the shipped code must
+# make none: every privilege helper is reached through PATH.
+abs="$(grep -rnE '/(usr/)?s?bin/(sudo|pkexec|doas|run0|su)\b' src shell.qml settings.qml 2>/dev/null \
+       | grep -vE '^[^:]+:[0-9]+:\s*(//|#)' || true)"
+if [ -z "$abs" ]; then
+    ok "no shipped file calls a privilege helper by absolute path, around the stub"
+else
+    bad "no shipped file calls a privilege helper by absolute path" "$abs"
+fi
+
+# ═════════════════════════════════════════════════════════════════════════════
 #  Part 2 — the mode is the mode the output actually has
 # ═════════════════════════════════════════════════════════════════════════════
 #

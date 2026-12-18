@@ -135,6 +135,7 @@ QtObject {
     property int notificationsWidth: Metrics.notificationsWidth
     property int notificationToastWidth: Metrics.notificationToastWidth
     property int networkPopupWidth:  Metrics.networkPopupWidth
+    property int batteryPopupWidth:  Metrics.batteryPopupWidth
 
     property int popupMinWidth:   Metrics.popupMinWidth
     property int popupMaxWidth:   Metrics.popupMaxWidth

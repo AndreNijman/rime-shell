@@ -40,7 +40,7 @@ IconBtn {
     text: Brand.ridge || logo.status === Image.Ready
               ? ""
               : (distroGlyphs[distroId] !== undefined ? distroGlyphs[distroId] : "")
-    label: "Rime menu"
+    label: "Power menu"
     // The Rime mark is accent-coloured by design (brief §D.3's one exception).
     textColor: Theme.accentText
 
@@ -123,5 +123,11 @@ IconBtn {
         var next = !Popups.archMenuOpen
         Popups.closeAll()
         Popups.archMenuOpen = next
+    }
+
+    BarTooltip {
+        target: root
+        text: KeybindService.hint("Power menu", "PowerMenu-toggle")
+        shown: root.hovered && !root.pressed && !Popups.archMenuOpen
     }
 }

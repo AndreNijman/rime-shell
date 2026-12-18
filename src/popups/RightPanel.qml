@@ -145,6 +145,7 @@ PanelWindow {
     readonly property int paneDepth: root.pane === "network"       ? root.networkDepth
                                    : root.pane === "notifications" ? root.notificationsDepth
                                    : root.pane === "audio"         ? root.audioDepth
+                                   : root.pane === "battery"       ? battery.bodyHeight
                                    : root.pane === "toast"         ? toast.bodyHeight
                                    : 0
 
@@ -334,6 +335,23 @@ PanelWindow {
                 AudioControl {
                     id: audio
                     anchors.fill: parent
+                }
+            }
+
+            PaneSlot {
+                key: "battery"
+                readonly property int bodyW: theme.batteryPopupWidth + theme.notchRadius
+                x: root.width - bodyW + theme.popupPadding
+                y: theme.notchHeight + theme.popupPadding
+                width:  bodyW - theme.popupPadding * 2
+                height: battery.implicitHeight
+
+                BatteryPane {
+                    id: battery
+                    theme: root.theme
+                    width: parent.width
+                    onScreen: root.pane === "battery" && root.life.mapped
+                    screenName: root.screen ? root.screen.name : ""
                 }
             }
 

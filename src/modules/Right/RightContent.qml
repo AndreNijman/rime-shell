@@ -50,7 +50,7 @@ Item {
         // Percentages beside the icons: on hover, or always (Settings → Layout → Bar).
         Audio   { showPercentage: SettingsService.showVolumePercent }
         Battery { showPercentage: SettingsService.showBatteryPercent }
-        Clock{}
+        Clock { screenName: root.screenName }
         Notifications{}
     }
 }

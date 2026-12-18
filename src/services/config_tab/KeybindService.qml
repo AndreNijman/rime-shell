@@ -71,7 +71,7 @@ QtObject {
         "hotspot-toggle":     { mods: "SUPER + ALT",   key: "H",      label: "Network: Hotspot",     group: "Network Tabs"   },
         "audioOut-toggle":    { mods: "SUPER",        key: "A",      label: "Audio: Output",        group: "Audio Tabs"     },
         "audioIn-toggle":     { mods: "SUPER + ALT",   key: "I",      label: "Audio: Input",         group: "Audio Tabs"     },
-        "audioMix-toggle":    { mods: "SUPER",        key: "M",      label: "Audio: Mixer",         group: "Audio Tabs"     },
+        "audioMix-toggle":    { mods: "SUPER",        key: "M",      label: "Audio: Devices",       group: "Audio Tabs"     },
         // Media keys on CTRL+SUPER, which nothing else in either session uses.
         // These duplicate the XF86 hardware keys deliberately: laptops without
         // dedicated media keys, and external keyboards that do not emit them,
@@ -91,7 +91,7 @@ QtObject {
         "brightness-up":      { mods: "CTRL + SUPER", key: "UP",     label: "Brightness Up",        group: "Media", type: "exec", repeat: true, command: "brightnessctl set 5%+" },
         "brightness-down":    { mods: "CTRL + SUPER", key: "DOWN",   label: "Brightness Down",      group: "Media", type: "exec", repeat: true, command: "brightnessctl set 5%-" },
         "focus-toggle":       { mods: "SUPER",        key: "B",      label: "Focus Mode",           group: "Quick Settings" },
-        "screenrec-on":       { mods: "ALT",          key: "F9",     label: "Screen Record",        group: "Quick Settings" },
+        "screenrec-on":       { mods: "ALT",          key: "F9",     label: "Screen Recording",     group: "Quick Settings" },
         // Roadmap P1-023, ROADMAP.md §8.2. Deliberately NO `type` field, and
         // that is not a style choice — it is the only form that reaches all
         // three compositors. An untyped entry becomes
@@ -350,6 +350,21 @@ QtObject {
     // staged edit still carries the raw captured casing ("Escape") and a
     // hand-edited keybinds.json can carry any casing or spacing ("super+shift"),
     // so both sides are folded — the same way _modsToMask() already ignores both.
+    // The combination an action is bound to, written the way the Keybinds
+    // page writes it ("SUPER + N"), or "" when it has none. The user's binding
+    // once the file has loaded, the default before that. For the bar's
+    // tooltips and the shortcut sheet.
+    function shortcutText(action) {
+        const b = root.keybinds[action] ?? root._defaults[action]
+        if (!b || !b.key) return ""
+        return b.mods ? b.mods + " + " + b.key : b.key
+    }
+    // A bar tooltip: the control's name and, when it has one, its shortcut.
+    function hint(name, action) {
+        const s = action ? root.shortcutText(action) : ""
+        return s !== "" ? name + "  ·  " + s : name
+    }
+
     function _combo(mods, key) {
         return (mods || "").toUpperCase().replace(/\s+/g, "") + "+" + (key || "").toUpperCase().trim()
     }

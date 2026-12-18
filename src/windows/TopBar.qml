@@ -187,6 +187,7 @@ PanelWindow {
     readonly property string rightWanted: Popups.notificationsOpen ? "notifications"
                                         : Popups.networkOpen       ? "network"
                                         : Popups.audioOpen         ? "audio"
+                                        : Popups.batteryOpen       ? "battery"
                                         : root.rightToastShowing   ? "toast" : ""
     // Pushed by RightPanel: whether its toast pane has something to show (per
     // screen — the old global flag let one screen's dismiss close every bar),
@@ -227,6 +228,7 @@ PanelWindow {
     readonly property int rightPaneWidth: root.rightPane === "network"       ? theme.networkPopupWidth + theme.notchRadius
                                         : root.rightPane === "notifications" ? theme.notificationsWidth + theme.notchRadius
                                         : root.rightPane === "audio"         ? theme.px(Popups.audioPage === "mixer" ? 300 : 200) + theme.notchRadius
+                                        : root.rightPane === "battery"       ? theme.batteryPopupWidth + theme.notchRadius
                                         : root.rightPane === "toast"         ? theme.notificationToastWidth + theme.notchRadius
                                         : root.rNaturalWidth
     // Switching pane while the panel is up retargets the width on the page

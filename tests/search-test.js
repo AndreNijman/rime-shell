@@ -1033,6 +1033,33 @@ check("a plain word finds its page",
       S.SETTINGS.filter(s => S.scoreFields(s.name, s.keywords, "touchpad") > 0)
           .map(s => s.page), ["input"]);
 
+// "set" has to put Rime's own Settings first. The app rows are scored here the
+// way AppsProvider scores a desktop entry (name, then GenericName/Comment and
+// Keywords), and merged with the shell's row exactly as the launcher merges
+// them. The competitors are the ones a Fedora laptop really has, plus GNOME's
+// plain "Settings", which ties on score and used to win on provider order.
+(function () {
+    const apps = [
+        ["Qt6 Settings", "Qt6 Configuration Tool"],
+        ["Print Settings", "Configure printers"],
+        ["NVIDIA X Server Settings", "Configure NVIDIA X Server Settings"],
+        ["Rime Settings", "Settings Rime's power, gaming, update, desktop and privacy settings"],
+        ["Settings", "GNOME Settings preferences"],
+        ["Bluetooth Adapters", "Set Bluetooth Adapter Properties"]
+    ];
+    for (const term of ["set", "sett", "settings"]) {
+        const appRows = apps.map((a, i) => ({ provider: "apps", name: a[0], index: i,
+                                              score: S.scoreFields(a[0], a[1], term) }));
+        const own = [{ provider: "settings", name: S.SHELL_SETTINGS.name, index: 0,
+                       score: S.shellSettingsScore(term), payload: "" }];
+        const top = S.merge([appRows, own])[0];
+        check(`"${term}" ranks Rime's own Settings first`,
+              top.provider + ":" + top.name, "settings:Settings");
+    }
+    check("the shell's Settings row does not answer an unrelated term",
+          S.shellSettingsScore("firefox"), 0);
+})();
+
 // ─────────────────────────────────────────────────────────────────────────────
 
 console.log("");

@@ -188,7 +188,7 @@ Item {
             model: [
                 { key: "output", icon: "󰕾", spoken: "Output" },
                 { key: "input",  icon: "󰍬", spoken: "Input" },
-                { key: "mixer",  icon: "󰙪", spoken: "Audio devices" },
+                { key: "mixer",  icon: "󰙪", spoken: "Devices" },
             ]
             currentPage: root.page
             onPageChanged: function(key) { Popups.audioPage = key }

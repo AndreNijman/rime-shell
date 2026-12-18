@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import "../../../"
 import "../../../theme"
+import "../../"
 import "../../../components/config"
 
 // Config → Layout & Behavior
@@ -87,14 +88,6 @@ CfgScroll {
     CfgSection {
         title: "Bar & Frame"
 
-        CfgRow {
-            label:       "Top bar"
-            description: "Show the top status bar"
-            CfgSwitch {
-                checked:   SettingsService.barEnabled
-                onToggled: function(v) { SettingsService.set("barEnabled", v) }
-            }
-        }
         // The readouts beside the volume and battery icons. Off, each still
         // slides out while the pointer is over its icon.
         CfgRow {
@@ -134,6 +127,23 @@ CfgScroll {
                 ]
                 value:      SettingsService.clockFormat
                 onSelected: function(v) { SettingsService.set("clockFormat", v) }
+            }
+        }
+        // The bar clock's extras. A click on the bar clock opens the calendar.
+        CfgRow {
+            label:       "Seconds in the bar"
+            description: "Show seconds on the bar clock"
+            CfgSwitch {
+                checked:   SettingsService.clockSeconds
+                onToggled: function(v) { SettingsService.set("clockSeconds", v) }
+            }
+        }
+        CfgRow {
+            label:       "Date in the bar"
+            description: "Show the date before the time on the bar clock"
+            CfgSwitch {
+                checked:   SettingsService.clockShowDate
+                onToggled: function(v) { SettingsService.set("clockShowDate", v) }
             }
         }
     }
@@ -222,6 +232,32 @@ CfgScroll {
     }
 
     // ── Reset ─────────────────────────────────────────────────────────────────
+    // ── Notifications ─────────────────────────────────────────────────────────
+    // Here rather than under Data & Storage, where it sat between the
+    // clipboard and screen-recording audio: both rows are the shell's own
+    // behaviour, and in Rime Settings (the standalone app, which does not show
+    // this page) they acted on that app's process, not on the shell.
+    CfgSection {
+        title: "Notifications"
+
+        CfgRow {
+            label:       "Stored"
+            description: NotificationService.count + " in history"
+            CfgButton {
+                label:   "Clear all"
+                onClicked: NotificationService.dismissAll()
+            }
+        }
+        CfgRow {
+            label:       "Do Not Disturb"
+            description: "Silence incoming notifications"
+            CfgSwitch {
+                checked: ShellState.dnd
+                onToggled: function(v) { ShellState.dnd = v }
+            }
+        }
+    }
+
     CfgSection {
         title: "Reset"
 
@@ -233,7 +269,6 @@ CfgScroll {
                 label: "Reset"
                 icon:  "↺"
                 onClicked: {
-                    SettingsService.set("barEnabled",         false)
                     SettingsService.set("reduceMotion",       false)
                     SettingsService.set("motionSpeed",        "balanced")
                     SettingsService.set("motionScale",        1.0)

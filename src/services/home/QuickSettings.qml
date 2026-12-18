@@ -774,18 +774,36 @@ StatCard {
 
         // ── Tile grid ─────────────────────────────────────────────────────────
         Item {
+            id: gridBox
             width:  parent.width
             height: root.height - 12 - 52 - 1 - 8 - qsLbl.height - 8
+
+            // Whole rows only. The grid scrolls when there are more tiles than
+            // room, and the window onto it used to stop wherever the card did,
+            // so at 1920x1080 the last row it showed was cut through its
+            // labels. The window is now a whole number of rows tall, at rest
+            // at either end of the scroll; the bar at its right edge says
+            // there is more.
+            readonly property real rowStep: tileGrid.btnH + tileGrid.spacing
+            readonly property int  rowsTotal: {
+                let n = 0
+                for (const c of tileGrid.visibleChildren)
+                    if (c.width > 0 && c.height > 0) n++      // a Repeater is a child too
+                return Math.ceil(n / tileGrid.columns)
+            }
+            readonly property int  rowsFit: Math.max(1, Math.floor((gridBox.height + tileGrid.spacing) / gridBox.rowStep))
+            readonly property bool scrolls: gridBox.rowsTotal > gridBox.rowsFit
 
             Flickable {
                 id: flick
                 // 4 px past the column on every side, and the grid inset by the
                 // same 4: the tiles sit where they did, and the clip leaves room
                 // for a focus ring (RimeFocusRing draws 4 px outside its tile).
-                anchors.fill:   parent
-                anchors.margins: -4
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: -4 }
+                height: gridBox.scrolls ? gridBox.rowsFit * gridBox.rowStep - tileGrid.spacing + 8
+                                        : gridBox.height + 8
                 contentWidth:   width
-                contentHeight:  tileGrid.implicitHeight + 16
+                contentHeight:  tileGrid.implicitHeight + 8
                 clip:           true
                 boundsBehavior: Flickable.StopAtBounds
 
@@ -834,8 +852,12 @@ StatCard {
                         Behavior on color { MotionColor { role: "state" } }
                     }
                     Column {
-                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: theme.px(8) }
-                        spacing: theme.px(1)
+                        id: tileText
+                        // A two-line sublabel sits the block 2 px lower and
+                        // drops the gap, so the label stays clear of the icon.
+                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom
+                                  margins: theme.px(8); bottomMargin: subText.long ? theme.px(6) : theme.px(8) }
+                        spacing: subText.long ? 0 : theme.px(1)
                         // The caption size, shrinking to fit a narrow tile rather than
                         // eliding "Do Not Disturb" to "Do Not Dist…" — never under 9.
                         Text {
@@ -847,12 +869,29 @@ StatCard {
                             elide: Text.ElideRight
                             Behavior on color { MotionColor { role: "state" } }
                         }
+                        // One line in the mono caption while it fits. A longer
+                        // one ("lid behaviour unknown", "docked — logind
+                        // ignores the lid") takes two lines in the narrower UI
+                        // face instead of losing its end; the column grows
+                        // upward into the room under the icon.
                         Item {
-                            width: parent.width; height: theme.px(13)
-                            Text {
-                                anchors.fill: parent
-                                text: btn.sublabel
+                            width: parent.width
+                            height: Math.max(theme.px(13), subText.implicitHeight)
+                            TextMetrics {
+                                id: subOneLine
                                 font.pixelSize: theme.typeCaption; font.family: Theme.fontMono
+                                text: btn.sublabel
+                            }
+                            Text {
+                                id: subText
+                                readonly property bool long: subOneLine.advanceWidth > parent.width
+                                width: parent.width
+                                text: btn.sublabel
+                                font.pixelSize: long ? theme.fs(9) : theme.typeCaption
+                                font.family: long ? Theme.fontUi : Theme.fontMono
+                                lineHeight: long ? 0.85 : 1
+                                wrapMode: Text.Wrap
+                                maximumLineCount: 2
                                 color: btn.on ? Theme.textOnAccentContainer : Theme.textTertiary
                                 opacity: btn.on ? 0.8 : 1
                                 elide: Text.ElideRight
@@ -864,6 +903,7 @@ StatCard {
 
                 Grid {
                     id: tileGrid
+                    objectName: "quickTileGrid"
                     anchors.left: parent.left; anchors.leftMargin: 4; y: 4   // an anchor, so a mirrored row insets the same
                     width: flick.width - 8
                     columns: 2; spacing: 6
@@ -935,7 +975,8 @@ StatCard {
                         width: tileGrid.btnW; height: tileGrid.btnH
                         on:    ShellState.screenRecord || ScreenRecService.recording
                         icon:  ScreenRecService.recording ? "⏹" : "󰻂"
-                        label: ScreenRecService.recording ? "Recording" : "Screen Capture"
+                        label: "Screen Recording"
+                        sublabel: ScreenRecService.recording ? "Recording" : ""
                         onToggled: {
                             if (ScreenRecService.recording) {
                                 ScreenRecService.stopRecording()
@@ -1017,6 +1058,18 @@ StatCard {
                         }
                     }
                 }
+            }
+
+            // Where the window is in the list, while there is more than it shows.
+            Rectangle {
+                objectName: "quickTileScrollBar"
+                visible: gridBox.scrolls
+                x: gridBox.width + theme.px(4)
+                y: flick.y + 4 + flick.visibleArea.yPosition * (flick.height - 8)
+                width: theme.px(3)
+                height: flick.visibleArea.heightRatio * (flick.height - 8)
+                radius: width / 2
+                color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.22)
             }
         }
     }
