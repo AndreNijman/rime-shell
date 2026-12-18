@@ -23,6 +23,9 @@
 #   TOOLTIPS     every bar module that is an icon (or a code) says what it is
 #                on hover, and the bar's own ones say their shortcut through
 #                KeybindService.hint.
+#   SAVED-KEYS   every key SettingsService saves has its on<Key>Changed save
+#                hook: the clock's seconds and date had none, so turning
+#                either on saved nothing until some other setting changed.
 #   DND-HOME     Do Not Disturb and the notification history live with the
 #                shell's behaviour (Layout & Behavior), not under Data &
 #                Storage, and the settings search still finds them there.
@@ -63,6 +66,14 @@ writers = [p.name for p in pages if re.search(r'barEnabled', code(p.relative_to(
 svc = code("src/services/SettingsService.qml")
 verdict("NO-DEAD-BAR", not writers and re.search(r'property bool barEnabled', svc) is not None,
         "pages naming barEnabled: " + str(writers))
+
+# ── SAVED-KEYS ───────────────────────────────────────────────────────────────
+keys_block = re.search(r'readonly property var _keys:\s*\[(.*?)\n\s*\]', svc, re.S)
+keys = re.findall(r'"(\w+)"', keys_block.group(1)) if keys_block else []
+unhooked = [k for k in keys
+            if not re.search(r'\bon' + k[0].upper() + k[1:] + r'Changed\s*:[^\n]*_scheduleSave\(\)', svc)]
+verdict("SAVED-KEYS", len(keys) > 20 and not unhooked,
+        str(len(keys)) + " keys; without a save hook: " + str(unhooked))
 
 # ── DND-HOME ─────────────────────────────────────────────────────────────────
 layout = code("src/services/config_tab/pages/LayoutPage.qml")

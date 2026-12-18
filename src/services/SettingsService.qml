@@ -257,6 +257,8 @@ QtObject {
     onShowVolumePercentChanged: _scheduleSave()
     onShowBatteryPercentChanged:_scheduleSave()
     onClockFormatChanged:       _scheduleSave()
+    onClockSecondsChanged:      _scheduleSave()
+    onClockShowDateChanged:     _scheduleSave()
     onRecordingDirChanged:      _scheduleSave()
     onAvatarPathChanged:        _scheduleSave()
     onWindowLayoutChanged:      _scheduleSave()
