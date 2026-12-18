@@ -175,9 +175,11 @@ PanelWindow {
                 right: parent.right
             }
             height: 300
+            // Declutter shell turns the frame's zones off: the quick controls
+            // stay on their keybind and the Dashboard's sliders.
             HoverHandler {
                 id: quickHover
-                enabled: root.edge === "right"
+                enabled: root.edge === "right" && !SettingsService.declutterShell
             }
             // The surface sits flush with the screen's right edge, so the
             // pointer's distance from that edge is the zone's width less x.
@@ -192,7 +194,7 @@ PanelWindow {
                 onActiveChanged: if (root.edge === "right") Popups.quickTriggerHovered = active
             }
             TapHandler {
-                enabled: root.edge === "right"
+                enabled: root.edge === "right" && !SettingsService.declutterShell
                 onTapped: {
                     var next = !Popups.quickOpen
                     Popups.closeAll()
@@ -218,6 +220,8 @@ PanelWindow {
             width:                    420
 
             TapHandler {
+                objectName: "wallpaperZone"
+                enabled: !SettingsService.declutterShell   // SUPER+SHIFT+W stays
                 onTapped: {
                     var next = !Popups.wallpaperOpen
                     Popups.closeAll()
@@ -235,6 +239,8 @@ PanelWindow {
             width:          80
 
             TapHandler {
+                objectName: "clipboardZone"
+                enabled: !SettingsService.declutterShell   // SUPER+V stays
                 onTapped: {
                     var next = !Popups.clipboardOpen
                     Popups.closeAll()

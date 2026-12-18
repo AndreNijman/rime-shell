@@ -84,7 +84,10 @@ Rectangle {
     // One implementation now. It cycles the *occupied* ones, which on a dynamic
     // compositor is the whole list and on Hyprland skips the empty slots —
     // matching what each did separately before.
+    // Off under Declutter shell: the workspaces are a click away.
     WheelHandler {
+        objectName: "workspaceWheel"
+        enabled: !SettingsService.declutterShell
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: function(event) {
             if (root.scrollBusy) return
