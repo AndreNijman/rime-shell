@@ -30,8 +30,10 @@ import "../src/popups"
 //            shortcut, read from KeybindService (the bell's SUPER + N, the
 //            clock's SUPER + D; the battery has no default binding).
 //   osd      the level capsule shown while the Dashboard has the notch sits
-//            below the Dashboard on that screen, not on its clock, and in
-//            the notch's band everywhere else.
+//            below the Dashboard on that screen, not on its clock (at the
+//            bottom edge when the Dashboard leaves no room below it), at
+//            the bottom edge under Settings, and in the notch's band
+//            everywhere else.
 // ─────────────────────────────────────────────────────────────────────────────
 
 ShellRoot {
@@ -216,10 +218,25 @@ ShellRoot {
             root.check("with the Dashboard open on its screen it sits below the Dashboard",
                        osd.margins.top >= t.notchHeight + t.dashboardHeight,
                        osd.margins.top + " < " + (t.notchHeight + t.dashboardHeight))
+            root.check("…anchored to the top", osd.anchors.top && !osd.anchors.bottom)
+            SettingsService.dashboardHeight = 2000   // past any screen here; 900 is past a 768-line one
+            root.check("a Dashboard too tall for the capsule below it sends it to the bottom edge",
+                       osd.anchors.bottom && !osd.anchors.top,
+                       "height " + t.dashboardHeight + " on " + Quickshell.screens[0].height)
+            SettingsService.dashboardHeight = 520
             Popups.dashboardScreen = "ELSEWHERE"
             root.check("the Dashboard on another screen leaves it where it was",
-                       osd.margins.top === t.notchHeight + 14, osd.margins.top)
+                       osd.margins.top === t.notchHeight + 14 && osd.anchors.top, osd.margins.top)
             Popups.dashboardOpen = false
+            NexusState.openAt("power", Quickshell.screens[0].name)
+        },
+        function () {
+            root.check("with Settings open on its screen it sits at the bottom edge",
+                       osd.anchors.bottom && !osd.anchors.top,
+                       "nexus " + NexusState.open + " on " + NexusState.effectiveScreen)
+            NexusState.close()
+            root.check("Settings closed puts it back in the notch's band",
+                       osd.anchors.top && !osd.anchors.bottom && osd.margins.top === osd.theme.notchHeight + 14)
         }
     ]
     Timer {

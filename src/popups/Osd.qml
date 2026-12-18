@@ -33,10 +33,18 @@ PanelWindow {
     // Dashboard's body. The Nexus card is centred on the screen and reaches
     // the notch's band on a 768-line panel, so on the Nexus's screen it sits
     // at the bottom edge instead. Elsewhere (a fullscreen window, Focus Mode)
-    // it stays where the notch would be.
-    readonly property bool _underDashboard: Popups.dashboardOpen && Popups.dashboardScreen === root._screenName
-    readonly property bool _atBottom: !root._underDashboard && NexusState.open
-                                      && NexusState.effectiveScreen === root._screenName
+    // it stays where the notch would be. A Dashboard made so tall (Settings →
+    // Layout, up to 900) that the capsule would not fit below it sends it to
+    // the bottom edge too, over the Dashboard's lower edge rather than off
+    // the screen.
+    readonly property bool _dashboardHere: Popups.dashboardOpen && Popups.dashboardScreen === root._screenName
+    readonly property bool _roomBelowDashboard: !root.screen
+        || theme.notchHeight + theme.dashboardHeight + 14 + root.implicitHeight
+           <= root.screen.height - theme.borderWidth
+    readonly property bool _underDashboard: root._dashboardHere && root._roomBelowDashboard
+    readonly property bool _atBottom: (root._dashboardHere && !root._roomBelowDashboard)
+                                      || (!root._dashboardHere && NexusState.open
+                                          && NexusState.effectiveScreen === root._screenName)
     color: "transparent"
     anchors { top: !root._atBottom; bottom: root._atBottom; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
