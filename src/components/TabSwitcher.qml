@@ -412,29 +412,31 @@ Item {
 							Behavior on color { MotionColor { role: "state" } }
 						}
 					}
+
+					// The stacked form: the icon over its label (stackFallback),
+					// inside the pill like the Row, so the same clip holds it.
+					Column {
+						anchors.centerIn: parent
+						visible: root.hStackLabels
+						spacing: 0
+						Text {
+							id: hIconS
+							anchors.horizontalCenter: parent.horizontalCenter
+							text:           modelData.icon
+							font.pixelSize: root.hIconSize
+							color: hIcon.color
+						}
+						Text {
+							id: hLabelS
+							anchors.horizontalCenter: parent.horizontalCenter
+							text:           modelData.label ?? ""
+							font.pixelSize: root.hStackLabelSize
+							font.weight:    hTab.isActive ? Font.Medium : Font.Normal
+							color: hIcon.color
+						}
+					}
 				}
 
-				// The stacked form: the icon over its label (stackFallback).
-				Column {
-					anchors.centerIn: hBg
-					visible: root.hStackLabels
-					spacing: 0
-					Text {
-						id: hIconS
-						anchors.horizontalCenter: parent.horizontalCenter
-						text:           modelData.icon
-						font.pixelSize: root.hIconSize
-						color: hIcon.color
-					}
-					Text {
-						id: hLabelS
-						anchors.horizontalCenter: parent.horizontalCenter
-						text:           modelData.label ?? ""
-						font.pixelSize: root.hStackLabelSize
-						font.weight:    hTab.isActive ? Font.Medium : Font.Normal
-						color: hIcon.color
-					}
-				}
 
 				// An action's keyboard ring, on its pill (the pill clips, so the
 				// ring sits beside it rather than in it).
