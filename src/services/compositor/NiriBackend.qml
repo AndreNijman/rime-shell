@@ -78,7 +78,9 @@ QtObject {
         nightLight:           true,
         keyboardLayouts:     false,
         motion:               false,
-        launchEvent:          false
+        launchEvent:          false,
+        // The shell writes the binds niri reads (KeybindService._genKdl).
+        shellKeybinds:        true
     })
 
     // Nothing here costs anything — the event stream runs for the workspace

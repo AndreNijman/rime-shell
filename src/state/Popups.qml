@@ -107,6 +107,7 @@ QtObject {
         clipboardOpen     = false
         contextMenuOpen   = false
         overviewOpen      = false
+        cheatSheetOpen    = false
         notificationReplyId = null
         allClosed()
     }

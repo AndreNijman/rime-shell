@@ -182,7 +182,8 @@ QtObject {
         nightLight:           false,   // has a colour-temperature shifter
         keyboardLayouts:      false,   // can list the loaded keyboard layouts and switch between them
         motion:               false,   // its animations can follow the shell's Motion
-        launchEvent:          false    // something boosts an app's start-up on an event Rime posts
+        launchEvent:          false,   // something boosts an app's start-up on an event Rime posts
+        shellKeybinds:        false    // the shell writes this compositor's keybinds itself, so every bound combination is delivered
     })
 
     readonly property var can: {

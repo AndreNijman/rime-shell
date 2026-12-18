@@ -1,7 +1,9 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import "../"
+import "../nexus"
 import "../components"
 import "../components/controls"
 
@@ -10,9 +12,17 @@ import "../components/controls"
 //
 // Grouped as Settings → Keybinds groups them (KeybindService.groupedActions),
 // with the combination each action has now: the user's binding once
-// keybinds.json has loaded, the default before. The field at the top filters
-// by name, key or group. Escape clears a filter, then closes; so does a click
-// outside the sheet.
+// keybinds.json has loaded, the default before, and only where this session's
+// compositor delivers that combination (`delivered`). The field at the top
+// filters by name, key or group. Escape, from anywhere on the sheet, clears a
+// filter, then closes; so does a click outside the sheet.
+//
+// It gets out of the way of what it lists. It closes when a shortcut it shows
+// is used: a shell surface opening (they all call Popups.closeAll(), which
+// closes this too, or set one of the flags watched below), a new window (a
+// launched app), another window becoming the active one (a focus or
+// workspace move), and the session locking, so it is not there again after
+// the unlock.
 //
 // Built while open and destroyed on close (shell.qml's LazyLoader): nothing of
 // it runs while it is not on screen. It is the same in both modes of Declutter
@@ -43,11 +53,85 @@ PanelWindow {
         }
     }
     // Built already open, so `mapped` starts true and never changes into it.
-    Component.onCompleted: Popups.cheatSheetMapped = life.mapped
+    Component.onCompleted: {
+        Popups.cheatSheetMapped = life.mapped
+        root._openedOver = ToplevelManager.activeToplevel
+        root._windowsAtOpen = root._windows
+    }
     Component.onDestruction: Popups.cheatSheetMapped = false
 
     property string query: ""
     function close() { Popups.cheatSheetOpen = false }
+    function escapePressed() {
+        if (root.query !== "") { root.query = ""; filter.text = "" }
+        else root.close()
+    }
+    Shortcut { sequence: "Escape"; enabled: life.open; onActivated: root.escapePressed() }
+
+    // Something else came up: a shell surface, Settings, the notepad, or the
+    // lock. Already up when the sheet opened (Settings behind it) is no reason.
+    readonly property bool _overtaken: Popups.anyOpen || NexusState.open || NotepadState.open || LockState.locked
+    on_OvertakenChanged: if (root._overtaken) root.close()
+    // Another window: one more than there were (an app a listed shortcut
+    // started; labwc does not activate it while the sheet has the keyboard,
+    // measured), or another becoming the active one (a focus or workspace
+    // move). The one active under the sheet when it opened does not count,
+    // nor does none: a compositor may take the toplevel's activation away
+    // while an exclusive layer has the keyboard.
+    property var _openedOver: null
+    property int _windowsAtOpen: 0
+    readonly property int _windows: ToplevelManager.toplevels.values.length
+    on_WindowsChanged: if (root._windows > root._windowsAtOpen) root.close()
+    Connections {
+        target: ToplevelManager
+        function onActiveToplevelChanged() {
+            const t = ToplevelManager.activeToplevel
+            if (t && t !== root._openedOver) root.close()
+        }
+    }
+
+    // ── What this session delivers ───────────────────────────────────────────
+    // Where the shell writes the compositor's keybinds (Hyprland, niri), every
+    // bound combination reaches the shell. On labwc rime-os writes them, into
+    // rc.xml, from an allowlist of actions, so a combination is listed only
+    // when rc.xml's generated region binds it. Read once, while the sheet is
+    // up; anywhere else nothing is known to be delivered.
+    readonly property bool _rcXmlSession: !CompositorService.can.shellKeybinds && Compositor.isLabwc
+    FileView {
+        id: rcXml
+        path: root._rcXmlSession ? Quickshell.env("HOME") + "/.config/labwc/rc.xml" : ""
+        printErrors: false
+    }
+    // Shell "SUPER + SHIFT + N" and labwc "W-S-n" both to "S W n" form.
+    function _norm(mods, key) {
+        return mods.slice().sort().join(" ") + " " + String(key).toLowerCase()
+    }
+    readonly property var _rcXmlCombos: {
+        const out = {}
+        if (!root._rcXmlSession) return out
+        const text = rcXml.text() || ""
+        let begin = text.indexOf("RIME-KEYBINDS-BEGIN")
+        if (begin < 0) begin = text.indexOf("APEX-KEYBINDS-BEGIN")
+        if (begin < 0) return out
+        let end = text.indexOf("KEYBINDS-END", begin)
+        if (end < 0) end = text.length
+        const re = /<keybind\s+key="([^"]+)"/g
+        const region = text.slice(begin, end)
+        let m
+        while ((m = re.exec(region)) !== null) {
+            const parts = m[1].split("-")
+            out[root._norm(parts.slice(0, -1), parts[parts.length - 1])] = true
+        }
+        return out
+    }
+    readonly property var _modLetter: ({ SUPER: "W", CTRL: "C", ALT: "A", SHIFT: "S" })
+    function delivered(combo) {
+        if (CompositorService.can.shellKeybinds) return true
+        if (!root._rcXmlSession) return false
+        const parts = combo.split("+").map(p => p.trim()).filter(p => p !== "")
+        const key = parts.pop()
+        return root._rcXmlCombos[root._norm(parts.map(p => root._modLetter[p.toUpperCase()] || p), key)] === true
+    }
 
     // The rows: one per action with a combination, in its group.
     readonly property var sections: {
@@ -58,7 +142,7 @@ PanelWindow {
             for (const a of g.actions) {
                 const def = KeybindService._defaults[a]
                 const combo = KeybindService.shortcutText(a)
-                if (combo === "" || !def) continue
+                if (combo === "" || !def || !root.delivered(combo)) continue
                 const label = def.label || a
                 if (q !== "" && label.toLowerCase().indexOf(q) < 0 && combo.toLowerCase().indexOf(q) < 0
                         && String(g.name).toLowerCase().indexOf(q) < 0)
@@ -135,8 +219,7 @@ PanelWindow {
                     Keys.onPressed: function (event) {
                         InputModality.key(event)
                         if (event.key === Qt.Key_Escape) {
-                            if (filter.text !== "") { filter.text = ""; root.query = "" }
-                            else root.close()
+                            root.escapePressed()
                         } else if (event.key === Qt.Key_Down) {
                             body.contentY = Math.min(Math.max(0, body.contentHeight - body.height), body.contentY + root.theme.px(60))
                         } else if (event.key === Qt.Key_Up) {
@@ -223,7 +306,8 @@ PanelWindow {
         Text {
             anchors.centerIn: body
             visible: root.sections.length === 0
-            text: "No shortcut matches “" + root.query + "”"
+            text: root.query !== "" ? "No shortcut matches “" + root.query + "”"
+                                    : "No shortcut is bound in this session"
             color: Theme.textTertiary
             font.pixelSize: root.theme.typeBody
         }
