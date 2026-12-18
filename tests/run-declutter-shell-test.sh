@@ -18,6 +18,9 @@
 #      up with the zones already inert;
 #    * `cheatsheet-toggle` opens the shortcut sheet and closes it again, with
 #      the setting on and off;
+#    * the sheet gets out of the way: Escape away from its filter field clears
+#      the filter, then closes it (needs wtype, else that case skips); a listed
+#      shortcut's pane, a new window and the lock each close it;
 #    * the shell's log has no QML warning from a file this feature touched.
 #
 #  Skips (status 0) without quickshell, labwc or python3.
@@ -38,7 +41,9 @@ headless_begin
 qs=""
 cleanup() { [ -n "$qs" ] && kill "$qs" 2>/dev/null; headless_cleanup; }
 trap cleanup EXIT INT TERM
-headless_start labwc "${W}x${H}" || exit 0
+# labwc and quickshell are required above (their absence is the skip), so a
+# compositor that does not come up here is a failure, not a pass.
+headless_start labwc "${W}x${H}" || { echo "FAIL: the headless compositor did not start"; echo "RESULT: declutter-shell could not run"; exit 1; }
 
 ud="$HOME/.config/rime-shell/src/user_data"; mkdir -p "$ud" "$HOME/.cache/rime-shell"
 settings="$ud/settings.json"
@@ -135,6 +140,51 @@ check_zones inert "on after a restart"
 [ "$(ipc declutter set false)" = false ] && ok "declutter set false turns it off" || bad "declutter set false failed"
 saved_becomes False && ok "off: settings.json says declutterShell false" || bad "off: settings.json says $(saved)"
 check_zones open "off again"
+
+# ── the shortcut sheet gets out of the way ──────────────────────────────────
+# Escape from somewhere other than the filter field: type into the filter, Tab
+# to the close button, Escape clears the filter, Escape again closes.
+if command -v wtype >/dev/null 2>&1; then
+    ipc cheatsheet-toggle toggle >/dev/null; sleep 1
+    wtype -k Shift_L; sleep 0.3                      # the first key of a session is lost
+    wtype zz; sleep 0.3; wtype -k Tab; sleep 0.3; wtype -k Escape; sleep 0.8
+    is_open cheatsheet && ok "Escape off the filter field clears the filter first" \
+        || bad "Escape off the filter field closed the sheet with a filter in it"
+    wtype -k Escape; sleep 1
+    is_open cheatsheet && bad "a second Escape off the filter field left the sheet open" \
+        || ok "a second Escape, off the filter field, closes the sheet"
+else
+    echo "  SKIP  Escape off the filter field: wtype is not installed"
+fi
+# Each case below starts from the sheet closed, whatever the one before left.
+sheet_closed() { is_open cheatsheet && { ipc cheatsheet-toggle toggle >/dev/null; sleep 1; }; }
+# A shortcut it lists opens its surface in front, not behind it.
+sheet_closed
+ipc cheatsheet-toggle toggle >/dev/null; sleep 1
+is_open cheatsheet || bad "the sheet did not open for the next case"
+ipc notification-toggle toggle >/dev/null; sleep 1
+is_open cheatsheet && bad "a listed shortcut (SUPER+N) opened its pane behind the sheet" \
+    || ok "a listed shortcut (SUPER+N) closes the sheet and opens its pane"
+ipc notification-toggle toggle >/dev/null; sleep 0.7
+# A shortcut that starts an app (SUPER+T): another window becoming the active
+# one closes the sheet. A second quickshell with a plain window stands in for
+# the app.
+sheet_closed
+ipc cheatsheet-toggle toggle >/dev/null; sleep 1
+printf 'import Quickshell\nFloatingWindow { visible: true; implicitWidth: 300; implicitHeight: 200 }\n' > "$HEADLESS_W/app.qml"
+quickshell -p "$HEADLESS_W/app.qml" >"$HEADLESS_W/app.log" 2>&1 &
+app=$!
+for _ in $(seq 1 40); do is_open cheatsheet || break; sleep 0.25; done   # the app takes a while to map
+is_open cheatsheet && bad "a new window appeared and the sheet stayed over it" \
+    || ok "a new window (a launched app) closes the sheet"
+kill "$app" 2>/dev/null; wait "$app" 2>/dev/null; sleep 0.5
+# The lock closes it, and the unlock does not bring it back. Last: nothing
+# here unlocks a headless session.
+sheet_closed
+ipc cheatsheet-toggle toggle >/dev/null; sleep 1
+is_open cheatsheet || bad "the sheet did not open for the lock case"
+ipc lockscreen lock >/dev/null; sleep 2
+is_open cheatsheet && bad "the sheet stayed open under the lock" || ok "locking closes the shortcut sheet"
 
 errs="$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E 'ReferenceError|TypeError|Unable to assign|is not a function' \
         | grep -E 'Border|QuickSettings|DashTabBar|DashMoreMenu|CheatSheet|NavPane|SettingsHost|IpcManager|ClockCard|DashStats|PowerLinkRow' || true)"

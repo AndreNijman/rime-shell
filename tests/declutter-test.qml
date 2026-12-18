@@ -3,6 +3,8 @@ import Quickshell
 import "../src"
 import "../src/popups"
 import "../src/nexus"
+import "../src/windows"
+import "../src/services/search.js" as Search
 
 // ─────────────────────────────────────────────────────────────────────────────
 // declutter-test.qml — Declutter shell, on the real Dashboard and the real
@@ -45,6 +47,12 @@ ShellRoot {
 
     QtObject { id: fakeBar; property var screen: root.scr; property int cWidth: 300 }
     Dashboard { id: dash; anchorWindow: fakeBar }
+    // The shortcut sheet, built as shell.qml builds it.
+    LazyLoader {
+        id: sheetLoader
+        active: Popups.cheatSheetOpen || Popups.cheatSheetMapped
+        CheatSheet {}
+    }
 
     // The settings host at the size Nexus gives it on this output.
     FloatingWindow {
@@ -248,12 +256,20 @@ ShellRoot {
             const m = root.find(dash.contentItem, x => x.objectName === "dashMoreMenu")
             const rows = m ? root.all(m, x => x.modelData !== undefined && x.modelData.key !== undefined
                                               && x.activated !== undefined) : []
-            root.check(root.tag("More opens a menu of Agents, Tasks and Phone"),
-                       m && m.visible && JSON.stringify(rows.map(r => r.modelData.label)) === JSON.stringify(["Agents", "Tasks", "Phone"]),
+            root.check(root.tag("More opens a menu of Agents, Tasks, Phone, and Volume & brightness"),
+                       m && m.visible && JSON.stringify(rows.map(r => r.modelData.label))
+                           === JSON.stringify(["Agents", "Tasks", "Phone", "Volume & brightness"]),
                        JSON.stringify(rows.map(r => r.modelData.label)))
+            // A row names its shortcut only when it has one: Tasks and the
+            // panel are bound by default, Agents and Phone are not.
+            const named = rows.map(r => String(r.Accessible.name))
+            root.check(root.tag("the menu shows a shortcut only where one is bound"),
+                       JSON.stringify(named) === JSON.stringify(["Agents", "Tasks, SUPER + Z", "Phone",
+                                                                 "Volume & brightness, SUPER + ALT + A"]),
+                       JSON.stringify(named))
             root.check(root.tag("the menu is a named menu of named items"),
                        m && m.Accessible.role === Accessible.PopupMenu && String(m.Accessible.name) !== ""
-                       && rows.length === 3
+                       && rows.length === 4
                        && rows.every(r => r.Accessible.role === Accessible.MenuItem && String(r.Accessible.name) !== ""),
                        JSON.stringify(rows.map(r => r.Accessible.name)))
             const tasks = rows.find(r => r.modelData.key === "kanban")
@@ -345,8 +361,155 @@ ShellRoot {
             SettingsService.set("declutterShell", true)
         },
         function () {},
-        function () { root.checkOn("on again") }
-    ]
+        function () { root.checkOn("on again") },
+
+        // ── The More menu's panel row, and the arrows beside More ─────────
+        function () {
+            Popups.dashboardPage = "agents"
+            const bar = root.tabBar()
+            const r = bar ? bar.stepKey(Qt.Key_Left) : false
+            root.check(root.tag("from Agents (on More), Left goes to the tab before More, not from the first"),
+                       r && Popups.dashboardPage === "launcher", Popups.dashboardPage)
+            Popups.dashboardPage = "agents"
+            if (bar) bar.stepKey(Qt.Key_Right)
+            root.check(root.tag("…and Right does not go to System"),
+                       Popups.dashboardPage !== "stats" && Popups.dashboardPage !== "agents", Popups.dashboardPage)
+            Popups.dashboardPage = "agents"
+            if (bar) bar.actionTriggered("more")
+        },
+        function () {
+            const m = root.find(dash.contentItem, x => x.objectName === "dashMoreMenu")
+            const q = m ? root.find(m, x => x.objectName === "dashMore-quick") : null
+            root.check(root.tag("the menu has the volume and brightness panel"), q !== null && root.shown(q))
+            if (q) q.activated()
+        },
+        function () {
+            root.check(root.tag("…and opens it, as quick-toggle does"),
+                       Popups.quickOpen && !Popups.dashboardOpen, "quick " + Popups.quickOpen)
+            root.backHome()
+        },
+        function () {},
+
+        // ── Switched off and on in the middle of things ──────────────────
+        function () {
+            Popups.dashboardPage = "agents"
+            SettingsService.set("declutterShell", false)
+        },
+        function () {},
+        function () {
+            const bar = root.tabBar()
+            const b = root.find(dash.contentItem, x => x.family === "centerBloom")
+            root.check(root.tag("off while on Agents: Agents stays the page, with its own tab selected"),
+                       Popups.dashboardPage === "agents" && bar && bar.currentIndex >= 0
+                       && bar.model[bar.currentIndex].key === "agents",
+                       Popups.dashboardPage + " / " + (bar && bar.currentIndex >= 0 ? bar.model[bar.currentIndex].key : "none"))
+            root.check(root.tag("…and the panel is not blank"), b && b.result.bounds.h > 0)
+            SettingsService.set("declutterShell", true)
+        },
+        function () {},
+        function () {
+            const bar = root.tabBar()
+            root.check(root.tag("on again while on Agents: More is the selected slot"),
+                       Popups.dashboardPage === "agents" && bar && bar.currentIndex >= 0
+                       && bar.model[bar.currentIndex].key === "more")
+            NexusState.page = "firewall"
+            SettingsService.set("declutterShell", false)
+        },
+        function () {},
+        function () {
+            const n = root.nav()
+            const cur = n ? n.list.find(e => n._isCurrent(e, -1)) : null
+            root.check(root.tag("off on an Advanced page: the page stays, and is the selected row"),
+                       NexusState.page === "firewall" && cur && cur.id === "firewall", cur ? cur.id : "none")
+            SettingsService.set("declutterShell", true)
+        },
+        function () {},
+        function () {
+            const n = root.nav()
+            const cur = n ? n.list.find(e => n._isCurrent(e, -1)) : null
+            root.check(root.tag("on on an Advanced page: Advanced unfolds to show it"),
+                       n && n.advancedShown && cur && cur.id === "firewall", cur ? cur.id : "none")
+            NexusState.page = "layout"
+            if (n) { n.query = "notif"; n._hit = 0 }
+        },
+        function () {
+            const n = root.nav()
+            const before = NexusState.page
+            const handled = n ? n.stepKey(Qt.Key_Down) : false
+            root.check(root.tag("searching, Down moves to the next result and leaves the page alone"),
+                       handled && n._hit === 1 && NexusState.page === before, "hit " + (n ? n._hit : "?") + ", page " + NexusState.page)
+            SettingsService.set("declutterShell", false)
+        },
+        function () {},
+        function () {
+            const n = root.nav()
+            const cur = n ? n.list.find(e => n._isCurrent(e, -1)) : null
+            root.check(root.tag("off mid-search: the search is gone and the list is every page, the current one selected"),
+                       n && n.query === "" && n.list.length === PageRegistry.pages.length && cur && cur.id === NexusState.page,
+                       n ? "query '" + n.query + "', " + n.list.length + " rows, current " + (cur ? cur.id : "none") : "no list")
+            SettingsService.set("declutterShell", true)
+        },
+        function () {},
+
+        // ── The shortcut sheet ───────────────────────────────────────────
+        // run-declutter-test.sh writes an rc.xml whose generated region binds
+        // only W-slash, with W-t bound outside it: on labwc the sheet lists
+        // what that region delivers and nothing else.
+        function () { Popups.closeAll(); NexusState.close(); Popups.cheatSheetOpen = true },
+        function () {},
+        function () {
+            const sh = sheetLoader.item
+            const combos = sh ? [].concat(...sh.sections.map(g => g.rows.map(r => r.combo))) : []
+            root.check(root.tag("on labwc the sheet lists only what rc.xml's generated region binds"),
+                       JSON.stringify(combos) === JSON.stringify(["SUPER + SLASH"]), JSON.stringify(combos))
+            Popups.notificationsOpen = true
+        },
+        function () {
+            root.check(root.tag("a shell surface opening closes the sheet (not left open over it)"),
+                       !Popups.cheatSheetOpen)
+            Popups.closeAll()
+            Popups.cheatSheetOpen = true
+        },
+        function () { Popups.closeAll() },
+        function () {
+            root.check(root.tag("Popups.closeAll() closes the sheet"), !Popups.cheatSheetOpen)
+            Popups.cheatSheetOpen = true
+        },
+        function () { LockState.locked = true },
+        function () {
+            root.check(root.tag("the session locking closes the sheet"), !Popups.cheatSheetOpen)
+            LockState.locked = false
+        },
+        function () {
+            root.check(root.tag("…and it is not there again after the unlock"), !Popups.cheatSheetOpen)
+        },
+        function () {}
+    ].concat(root.jumpSteps())
+
+    // Every settings-search entry lands on something: a section or row its
+    // page has (CfgScroll.jumpTo), or, with `jump: ""`, the page itself.
+    function jumpSteps() {
+        const pages = []
+        for (const e of Search.SETTINGS) if (pages.indexOf(e.page) < 0) pages.push(e.page)
+        const out = []
+        for (const pg of pages) {
+            out.push(function () { NexusState.page = pg })
+            out.push(function () {})
+            out.push(function () {
+                const it = host.pageItem(pg)
+                for (const e of Search.SETTINGS.filter(x => x.page === pg)) {
+                    const target = e.jump !== undefined ? e.jump : e.name
+                    if (target === "") {
+                        root.check(root.tag("search \"" + e.name + "\" opens " + pg), it !== null && NexusState.page === pg)
+                        continue
+                    }
+                    const hit = it && typeof it.jumpTo === "function" ? it.jumpTo(target) : false
+                    root.check(root.tag("search \"" + e.name + "\" lands on \"" + target + "\" in " + pg), hit === true)
+                }
+            })
+        }
+        return out
+    }
     property int stepAt: 0
 
     Component.onCompleted: {
