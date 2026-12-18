@@ -65,6 +65,10 @@ QtObject {
         // sessions like the entries around it; free in the shell's table, in
         // rime-os's own Hyprland binds and in niri's default config.
         "notepad-toggle":     { mods: "SUPER + SHIFT", key: "N",      label: "Notepad",              group: "Popups"         },
+        // The keyboard shortcut sheet (windows/CheatSheet.qml), in both
+        // modes. SUPER+/ is free in this table, in rime-os's Hyprland binds
+        // and in niri's default config (whose hotkey overlay is SUPER+SHIFT+/).
+        "cheatsheet-toggle":  { mods: "SUPER",        key: "SLASH",  label: "Keyboard Shortcuts",   group: "Popups"         },
         "wifi-toggle":        { mods: "SUPER + ALT",   key: "W",      label: "Network: Wi-Fi",       group: "Network Tabs"   },
         "bluetooth-toggle":   { mods: "SUPER + ALT",   key: "B",      label: "Network: Bluetooth",   group: "Network Tabs"   },
         "vpn-toggle":         { mods: "SUPER + ALT",   key: "G",      label: "Network: VPN",         group: "Network Tabs"   },
@@ -343,6 +347,19 @@ QtObject {
             }
         }
         return ""
+    }
+
+    // The actions by group, in the order the groups first appear in
+    // _defaults: the Keybinds page's sections and the shortcut sheet's.
+    readonly property var groupedActions: {
+        var groups = {}; var order = []
+        var ks = Object.keys(root._defaults)
+        for (var i = 0; i < ks.length; i++) {
+            var g = root._defaults[ks[i]].group
+            if (!groups[g]) { groups[g] = []; order.push(g) }
+            groups[g].push(ks[i])
+        }
+        return order.map(function (g) { return { name: g, actions: groups[g] } })
     }
 
     // ── Internal duplicate detection ──────────────────────────────────────────

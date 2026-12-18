@@ -201,6 +201,21 @@ ShellRoot {
                         // Nexus: both are Overlay surfaces, and a modal you cannot see
                         // is the bug, not the fix.
                         DisplayConfirm { screen: modelData; screenName: modelData.name }
+
+                        // The keyboard shortcut sheet (SUPER+/), on the output it
+                        // was asked for on, or the first when that one is gone.
+                        // Built while open only.
+                        LazyLoader {
+                            active: {
+                                if (!Popups.cheatSheetOpen && !Popups.cheatSheetMapped) return false
+                                const all = Quickshell.screens
+                                for (let i = 0; i < all.length; i++)
+                                    if (all[i].name === Popups.cheatSheetScreen)
+                                        return all[i].name === modelData.name
+                                return all.length > 0 && all[0].name === modelData.name
+                            }
+                            CheatSheet { screen: modelData }
+                        }
                     }
                 }
             }
