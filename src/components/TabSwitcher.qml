@@ -306,7 +306,7 @@ Item {
 		                 target: hSel.cur ? hSel.cur.x + (hSel.cur.width - hSel.cur.pillW) / 2 : 0 }
 		SpringFollower { id: hSelW; live: root._pillPlaced
 		                 target: hSel.cur ? hSel.cur.pillW : 0 }
-		height: Math.max(0, root.height - theme.px(8))
+		height: hSel.cur ? hSel.cur.pillH : Math.max(0, root.height - theme.px(8))
 		y:      (root.height - height) / 2
 		radius: height / 2
 		// The one selected tint the shell uses (the nav and open pills').
@@ -365,13 +365,18 @@ Item {
 
 				// This tab's pill extent, which the shared selection takes.
 				readonly property real pillW: hBg.width
+				readonly property real pillH: hBg.height
 
 				// Pill background
 				Rectangle {
 					id: hBg
 					anchors.centerIn: parent
 					width:  Math.min(root.hSlotRoom, hTab.contentWidth + 2 * hTab.pad)
-					height: Math.max(0, parent.height - theme.px(8))
+					// The stacked form is two lines: the pill takes their height,
+					// up to the slot's, so its clip cuts neither.
+					height: root.hStackLabels
+					        ? Math.min(parent.height, Math.max(parent.height - theme.px(8), hStack.implicitHeight))
+					        : Math.max(0, parent.height - theme.px(8))
 					radius: height / 2
 					clip:   true
 
@@ -416,6 +421,7 @@ Item {
 					// The stacked form: the icon over its label (stackFallback),
 					// inside the pill like the Row, so the same clip holds it.
 					Column {
+						id: hStack
 						anchors.centerIn: parent
 						visible: root.hStackLabels
 						spacing: 0
