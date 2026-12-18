@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.UPower
 import "../src"
 import "../src/services"
 import "../src/nexus"
@@ -167,12 +168,41 @@ ShellRoot {
             const st = root.find(pane, "batteryStatus")
             root.check("the pane shows the level", pct && pct.text === "80%", pct ? pct.text : "none")
             root.check("the pane shows the time left", st && st.text === "On battery, 8 h left", st ? st.text : "none")
+            root.check("the pane's battery state is not Item.state",
+                       pane.batState === UPowerDeviceState.Discharging && typeof pane.state === "string",
+                       pane.batState + " / " + typeof pane.state)
+            // Two monitors: the Dashboard last opened on one, the battery
+            // clicked on the other. Settings follows the click.
+            pane.screenName = "TEST-B"
+            Popups.dashboardScreen = "TEST-A"
+            NexusState.screenName = "TEST-A"
             const link = root.find(pane, "batteryChargeLimitLink")
             root.check("the pane links to the charge limit", link !== null)
             if (link) link.activated()
             root.check("the link opens Settings at Power", NexusState.open && NexusState.page === "power",
                        NexusState.open + " " + NexusState.page)
+            root.check("…on the screen of the bar the pane opened from, not the Dashboard's",
+                       NexusState.screenName === "TEST-B", NexusState.screenName)
             NexusState.close()
+            Popups.dashboardScreen = ""
+            // What the pane says for the states it has no time estimate for.
+            root.check("Unknown does not claim to be on battery",
+                       pane.statusFor(UPowerDeviceState.Unknown) === "Charging state unknown",
+                       pane.statusFor(UPowerDeviceState.Unknown))
+            root.check("Empty and PendingDischarge say what they are",
+                       pane.statusFor(UPowerDeviceState.Empty) === "Battery empty"
+                       && pane.statusFor(UPowerDeviceState.PendingDischarge) === "Not charging",
+                       pane.statusFor(UPowerDeviceState.Empty) + " / " + pane.statusFor(UPowerDeviceState.PendingDischarge))
+            // No battery: the keybind's target opens nothing (the bar hides
+            // the icon on such a machine).
+            const had = ShellState.hasBattery
+            ShellState.hasBattery = false
+            IpcManager.battery.toggle()
+            root.check("battery-toggle opens nothing on a machine with no battery", !Popups.batteryOpen)
+            ShellState.hasBattery = had
+            IpcManager.battery.toggle()
+            root.check("…and opens the pane when there is one", Popups.batteryOpen === had)
+            Popups.closeAll()
         },
         // ── clock ────────────────────────────────────────────────────────────
         function () {
@@ -195,6 +225,9 @@ ShellRoot {
             const t = clock.text
             root.check("the seconds setting shows seconds", /\d:\d\d:\d\d/.test(t), t)
             root.check("the date setting shows the date first", t.indexOf(Time.format("ddd d MMM")) === 0, t)
+            const name = String(clock.Accessible.name)
+            root.check("the clock's accessible name leaves the seconds out (no announcement every second)",
+                       !/\d:\d\d:\d\d/.test(name) && name.indexOf(Time.clock(false)) >= 0, name)
             SettingsService.set("clockSeconds", false)
             SettingsService.set("clockShowDate", false)
         },
