@@ -84,7 +84,7 @@ Item {
             const p = PageRegistry.pageFor(r.page)
             if (!p) continue
             const sc = Search.scoreFields(r.name, r.keywords, term)
-            if (sc > 0) hits.push({ sc: sc, e: Object.assign({}, p, { title: r.name, control: r.name, detail: p.title }) })
+            if (sc > 0) hits.push({ sc: sc, e: Object.assign({}, p, { title: r.name, control: r.jump !== undefined ? r.jump : r.name, detail: p.title }) })
         }
         hits.sort((a, b) => b.sc - a.sc)
         return hits.slice(0, 12).map(h => h.e)
@@ -133,14 +133,36 @@ Item {
         for (let i = 0; i < list.length; i++) if (root._isCurrent(list[i], -1)) return i
         return 0
     }
+    // While searching, the arrows move through the results as they do in the
+    // field, from the one marked, and Return opens it; they used to step the
+    // page from the first row.
+    function _stepHit(i) {
+        const n = root._results.length
+        if (n > 0) root._hit = Math.max(0, Math.min(n - 1, i))
+    }
     Keys.onPressed: function(event) {
         InputModality.key(event)
-        if      (event.key === Qt.Key_Down) root._stepTo(root._index() + 1)
-        else if (event.key === Qt.Key_Up)   root._stepTo(root._index() - 1)
-        else if (event.key === Qt.Key_Home) root._stepTo(0)
-        else if (event.key === Qt.Key_End)  root._stepTo(root._pageRows.length - 1)
-        else return
-        event.accepted = true
+        if (root.stepKey(event.key)) event.accepted = true
+    }
+    // One key's move, true when the key is one of the list's (a function so a
+    // test can press it without a keyboard).
+    function stepKey(key) {
+        if (root.searching) {
+            if      (key === Qt.Key_Down) root._stepHit(root._hit + 1)
+            else if (key === Qt.Key_Up)   root._stepHit(root._hit - 1)
+            else if (key === Qt.Key_Home) root._stepHit(0)
+            else if (key === Qt.Key_End)  root._stepHit(root._results.length - 1)
+            else if ((key === Qt.Key_Return || key === Qt.Key_Enter) && root._results.length > 0)
+                root._choose(root._results[root._hit])
+            else return false
+            return true
+        }
+        if      (key === Qt.Key_Down) root._stepTo(root._index() + 1)
+        else if (key === Qt.Key_Up)   root._stepTo(root._index() - 1)
+        else if (key === Qt.Key_Home) root._stepTo(0)
+        else if (key === Qt.Key_End)  root._stepTo(root._pageRows.length - 1)
+        else return false
+        return true
     }
 
     // Scrolls, and is clipped to the window. The list is sixteen pages and

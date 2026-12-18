@@ -353,39 +353,44 @@ function requestArgv(id, parsed, ctx) {
 //
 // It is a hand-written index rather than something derived from the pages,
 // because the pages are QML and their controls have no machine-readable names.
+// `jump`, where the entry's name is not what the page calls it, is the
+// section or row the settings list's search scrolls to (CfgScroll.jumpTo);
+// "" opens the page at its top. tests/declutter-test.qml asserts every entry
+// lands on something.
+//
 // Deliberately shallow: it points at a page, it does not change a value. A
 // launcher that could set a refresh rate from a fuzzy match would be a
 // launcher that changes hardware state on Enter, which is the thing §15's
 // fourth bullet is about.
 var SETTINGS = [
     { page: "appearance", name: "Wallpaper",            keywords: "wallpaper background image desktop picture" },
-    { page: "appearance", name: "Accent colour",        keywords: "accent colour color palette theme material you" },
+    { page: "appearance", name: "Accent colour",        keywords: "accent colour color palette theme material you", jump: "Palette" },
     { page: "appearance", name: "Lock screen",          keywords: "lock screen lockscreen background hyprlock" },
-    { page: "appearance", name: "Shape and corners",    keywords: "shape corner radius rounding notch" },
+    { page: "appearance", name: "Shape and corners",    keywords: "shape corner radius rounding notch", jump: "Shape" },
     { page: "layout",     name: "Declutter shell",      keywords: "declutter simple simpler minimal clutter clean fewer tiles tabs" },
-    { page: "layout",     name: "Interface scaling",    keywords: "scaling scale ui size bigger smaller dpi" },
-    { page: "layout",     name: "Bar",                  keywords: "bar panel top bar exclusion gap" },
-    { page: "layout",     name: "Motion and animation", keywords: "motion animation reduce motion speed duration" },
-    { page: "layout",     name: "Dashboard size",       keywords: "dashboard width height size popup" },
+    { page: "layout",     name: "Interface scaling",    keywords: "scaling scale ui size bigger smaller dpi", jump: "Display scaling" },
+    { page: "layout",     name: "Bar",                  keywords: "bar panel top bar exclusion gap", jump: "Bar & Frame" },
+    { page: "layout",     name: "Motion and animation", keywords: "motion animation reduce motion speed duration", jump: "Motion" },
+    { page: "layout",     name: "Dashboard size",       keywords: "dashboard width height size popup", jump: "Dashboard & Popups" },
     { page: "layout",     name: "Clock",                keywords: "clock time 12 hour 24 hour seconds date format" },
     { page: "data",       name: "Disks",                keywords: "disk storage drive space usage" },
-    { page: "data",       name: "Clipboard history",    keywords: "clipboard history cliphist wipe pins" },
+    { page: "data",       name: "Clipboard history",    keywords: "clipboard history cliphist wipe pins", jump: "Clipboard" },
     { page: "layout",     name: "Notifications",        keywords: "notification toast history clear" },
     { page: "layout",     name: "Do Not Disturb",       keywords: "do not disturb dnd silence quiet mute notifications" },
     { page: "input",      name: "Touchpad",             keywords: "touchpad trackpad tap natural scroll" },
     { page: "input",      name: "Mouse",                keywords: "mouse pointer sensitivity acceleration" },
-    { page: "input",      name: "Keyboard repeat",      keywords: "keyboard repeat rate delay layout" },
-    { page: "display",    name: "Resolution",           keywords: "resolution 1080p 1440p 4k mode pixels" },
-    { page: "display",    name: "Refresh rate",         keywords: "refresh rate hz 60 hz 120 hz 144 hz 165 hz 240 hz vrr" },
-    { page: "display",    name: "Display scale",        keywords: "display scale hidpi fractional per monitor" },
-    { page: "display",    name: "Rotation",             keywords: "rotate rotation portrait landscape orientation" },
-    { page: "display",    name: "Monitor arrangement",  keywords: "monitor arrangement position layout second screen" },
-    { page: "blueprint",  name: "Blueprint",            keywords: "blueprint declarative apply diff machine" },
-    { page: "keybinds",   name: "Keybinds",             keywords: "keybind shortcut hotkey binding keyboard" },
+    { page: "input",      name: "Keyboard repeat",      keywords: "keyboard repeat rate delay layout", jump: "Keyboard" },
+    { page: "display",    name: "Resolution",           keywords: "resolution 1080p 1440p 4k mode pixels", jump: "Outputs" },
+    { page: "display",    name: "Refresh rate",         keywords: "refresh rate hz 60 hz 120 hz 144 hz 165 hz 240 hz vrr", jump: "Outputs" },
+    { page: "display",    name: "Display scale",        keywords: "display scale hidpi fractional per monitor", jump: "Outputs" },
+    { page: "display",    name: "Rotation",             keywords: "rotate rotation portrait landscape orientation", jump: "Outputs" },
+    { page: "display",    name: "Monitor arrangement",  keywords: "monitor arrangement position layout second screen", jump: "Outputs" },
+    { page: "blueprint",  name: "Blueprint",            keywords: "blueprint declarative apply diff machine", jump: "" },
+    { page: "keybinds",   name: "Keybinds",             keywords: "keybind shortcut hotkey binding keyboard", jump: "" },
     { page: "misc",       name: "Default terminal",     keywords: "terminal ghostty alacritty default emulator console" },
     { page: "misc",       name: "Compositor",           keywords: "compositor hyprland niri labwc session" },
     { page: "misc",       name: "Updates",              keywords: "update upgrade version changelog" },
-    { page: "misc",       name: "About this machine",   keywords: "about system info kernel distro uptime" }
+    { page: "misc",       name: "About this machine",   keywords: "about system info kernel distro uptime", jump: "About" }
 ];
 
 // Rime's own Settings: the row "set" and "settings" have to find first. As an
