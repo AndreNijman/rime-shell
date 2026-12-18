@@ -42,7 +42,7 @@ QtObject {
     // Nexus and is never the selected tab (TabSwitcher, `action`). Not a page:
     // `tabs` above is the pages; `tabBar` is what the bar draws.
     readonly property var settingsTab: ({ key: "settings", icon: "󰒓", label: "Settings", action: true })
-    readonly property var tabBar: SettingsService.declutterShell
+    readonly property var tabBar: SettingsService.declutterShell   // declutter-route: dash-tabs
         ? root.declutterTabBar : root.tabs.concat([root.settingsTab])
 
     // ── Declutter shell ──────────────────────────────────────────────────────

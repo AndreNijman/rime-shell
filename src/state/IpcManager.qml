@@ -773,15 +773,15 @@ QtObject {
     property var declutter: IpcHandler {
         target: "declutter"
         function toggle(): bool {
-            SettingsService.set("declutterShell", !SettingsService.declutterShell)
-            return SettingsService.declutterShell
+            SettingsService.set("declutterShell", !SettingsService.declutterShell)   // declutter-route: the-setting
+            return SettingsService.declutterShell   // declutter-route: the-setting
         }
         function set(on: bool): bool {
             SettingsService.set("declutterShell", on)
-            return SettingsService.declutterShell
+            return SettingsService.declutterShell   // declutter-route: the-setting
         }
         function state(): bool {
-            return SettingsService.declutterShell
+            return SettingsService.declutterShell   // declutter-route: the-setting
         }
     }
 

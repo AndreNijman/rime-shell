@@ -36,12 +36,12 @@ Item {
     // still in PageRegistry.pages, so `nexus open firewall`, SUPER+C and the
     // launcher reach them all; opening an Advanced page unfolds the group.
     // Not in Rime Settings (the app has no Shell to declutter).
-    readonly property bool declutter: SettingsService.declutterShell && !PageRegistry.appMode
+    readonly property bool declutter: SettingsService.declutterShell && !PageRegistry.appMode   // declutter-route: settings-sidebar
     readonly property var advancedIds: ["gaming", "firewall", "agents", "recovery", "blueprint", "misc"]
     property bool _advOpen: false
     readonly property bool advancedShown: root._advOpen || root.advancedIds.indexOf(root.currentPage) >= 0
     property string query: ""
-    readonly property bool searching: root.declutter && root.query.trim() !== ""
+    readonly property bool searching: root.declutter && root.query.trim() !== ""   // declutter-route: settings-sidebar
     property int _hit: 0
     onDeclutterChanged: { root._advOpen = false; root.query = "" }
 
@@ -74,7 +74,7 @@ Item {
     // Pages by title and subtitle, settings by name and keywords, best first.
     readonly property var _results: {
         const term = root.query.trim()
-        if (!root.declutter || term === "") return []
+        if (!root.declutter || term === "") return []   // declutter-route: settings-sidebar
         const hits = []
         for (const p of PageRegistry.pages) {
             const sc = Search.scoreFields(p.title, p.subtitle || "", term)
@@ -92,15 +92,15 @@ Item {
 
     // What the list shows: the registry as it was, or the decluttered rows,
     // or the search's results.
-    readonly property var list: root.searching ? root._results
-                              : root.declutter ? root._navModel : PageRegistry.pages
+    readonly property var list: root.searching ? root._results   // declutter-route: settings-sidebar
+                              : root.declutter ? root._navModel : PageRegistry.pages   // declutter-route: settings-sidebar
     function _isCurrent(e, i) {
-        if (root.searching) return i === root._hit
+        if (root.searching) return i === root._hit   // declutter-route: settings-sidebar
         return e.id === root.currentPage || (e.alsoFor !== undefined && e.alsoFor.indexOf(root.currentPage) >= 0)
     }
     function _choose(e) {
         if (e.header) { root._advOpen = !root.advancedShown; return }
-        if (root.searching) {
+        if (root.searching) {   // declutter-route: settings-sidebar
             root.query = ""
             root.pageSelected(e.id)
             NexusState.jumpTo(e.id, e.control)
@@ -147,7 +147,7 @@ Item {
     // One key's move, true when the key is one of the list's (a function so a
     // test can press it without a keyboard).
     function stepKey(key) {
-        if (root.searching) {
+        if (root.searching) {   // declutter-route: settings-sidebar
             if      (key === Qt.Key_Down) root._stepHit(root._hit + 1)
             else if (key === Qt.Key_Up)   root._stepHit(root._hit - 1)
             else if (key === Qt.Key_Home) root._stepHit(0)
@@ -177,7 +177,7 @@ Item {
         anchors { top: parent.top; left: parent.left; right: parent.right }
         height: root.theme.px(56)
         Text {
-            visible: !root.declutter
+            visible: !root.declutter   // declutter-route: settings-sidebar
             anchors {
                 left: parent.left
                 leftMargin: root.theme.px(20)
@@ -192,7 +192,7 @@ Item {
 
         // Declutter shell: the search field where the heading was.
         Loader {
-            active: root.declutter
+            active: root.declutter   // declutter-route: settings-sidebar
             anchors {
                 left: parent.left; right: parent.right
                 leftMargin: root.theme.px(10); rightMargin: root.theme.px(10)
@@ -354,13 +354,13 @@ Item {
 
                 required property var modelData
                 required property int index
-                readonly property bool firstOfGroup: !root.declutter && (slot.index === 0
+                readonly property bool firstOfGroup: !root.declutter && (slot.index === 0   // declutter-route: settings-sidebar
                     || PageRegistry.pages[slot.index - 1].group !== slot.modelData.group)
                 readonly property Item row: row
                 // Above the row: its group's label, or under Declutter shell a
                 // gap where a group starts.
-                readonly property real lead: root.declutter
-                    ? (slot.modelData.gapBefore && !root.searching ? root.theme.px(8) : 0)
+                readonly property real lead: root.declutter   // declutter-route: settings-sidebar
+                    ? (slot.modelData.gapBefore && !root.searching ? root.theme.px(8) : 0)   // declutter-route: settings-sidebar
                     : (slot.firstOfGroup ? groupLabel.height : 0)
 
                 width: parent.width

@@ -135,12 +135,12 @@ Item {
                     spacing: theme.spaceXL
                     NetStatsPanel { width: parent.width; service: NetService }
                     PowerPanel    { width: parent.width; powerProfileService: PowerProfileService
-                                    visible: !SettingsService.declutterShell }
+                                    visible: !SettingsService.declutterShell }   // declutter-route: power-pills
                     // Declutter shell: the profile's home is Settings → Power
                     // (and the battery pane); here it is a line that goes there.
                     Loader {
                         width: parent.width
-                        active: SettingsService.declutterShell
+                        active: SettingsService.declutterShell   // declutter-route: power-pills
                         visible: active   // the Column spaces a visible empty one
                         sourceComponent: PowerLinkRow {}
                     }

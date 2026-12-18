@@ -188,7 +188,7 @@ Item {
             // each says where the other is.
             Loader {
                 id: devSwitch
-                active: SettingsService.declutterShell && !PageRegistry.appMode
+                active: SettingsService.declutterShell && !PageRegistry.appMode   // declutter-route: devices-pages
                         && (host.page === "remote-devices" || host.page === "remote-pair")
                 anchors { right: closeBtn.left; rightMargin: theme.px(8); verticalCenter: closeBtn.verticalCenter }
                 sourceComponent: RimePressable {

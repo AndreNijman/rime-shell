@@ -648,7 +648,7 @@ StatCard {
     // exists under it. A tile holds no state of its own (it binds to this
     // card and to services), so the two are the same tile, and the first grid
     // with the setting off is the grid as it was.
-    readonly property bool declutter: SettingsService.declutterShell
+    readonly property bool declutter: SettingsService.declutterShell   // declutter-route: quick-tiles
     property bool moreOpen: false
     onDeclutterChanged: root.moreOpen = false
 
@@ -976,7 +976,7 @@ StatCard {
 
                     Loader {
                         anchors.fill: parent
-                        active: root.declutter && btn.homeTarget !== ""
+                        active: root.declutter && btn.homeTarget !== ""   // declutter-route: quick-tiles
                         sourceComponent: Item {
                             // A press starts clean: a long press whose release
                             // never arrived (the Dashboard closed under it)
@@ -1056,7 +1056,7 @@ StatCard {
                     }
                     HotspotTile {
                         id: hotspotTile
-                        visible: !root.declutter
+                        visible: !root.declutter   // declutter-route: quick-tiles
                         width: tileGrid.btnW; height: tileGrid.btnH
                     }
                     TglBtn {
@@ -1115,7 +1115,7 @@ StatCard {
                     // can.screenShader answers.
                     FilterTile {
                         id: filterTile
-                        visible: CompositorService.can.screenShader && !root.declutter
+                        visible: CompositorService.can.screenShader && !root.declutter   // declutter-route: quick-tiles
                         width: tileGrid.btnW; height: tileGrid.btnH
                     }
 
@@ -1126,7 +1126,7 @@ StatCard {
                     // Night Light are unconditional.
                     LidTile {
                         id: lidTileBtn
-                        visible: !root.declutter
+                        visible: !root.declutter   // declutter-route: quick-tiles
                         width: tileGrid.btnW; height: tileGrid.btnH
                     }
 
@@ -1135,7 +1135,7 @@ StatCard {
                     // given there.
                     NotepadTile {
                         id: notepadTile
-                        visible: !root.declutter
+                        visible: !root.declutter   // declutter-route: quick-tiles
                         width: tileGrid.btnW; height: tileGrid.btnH
                     }
 
@@ -1158,7 +1158,7 @@ StatCard {
                             required property var modelData
 
                             // Under Declutter shell they are in the More grid.
-                            visible: !root.declutter
+                            visible: !root.declutter   // declutter-route: quick-tiles
                             width: tileGrid.btnW; height: tileGrid.btnH
                             on:       modelData.on
                             icon:     modelData.icon
@@ -1172,7 +1172,7 @@ StatCard {
                 // ── Declutter shell: More, and the grid it opens ──────────
                 Loader {
                     id: moreLoader
-                    active: root.declutter
+                    active: root.declutter   // declutter-route: quick-tiles
                     anchors.left: parent.left; anchors.leftMargin: 4
                     y: tileGrid.y + tileGrid.height + tileGrid.spacing
                     width: tileGrid.width
@@ -1231,7 +1231,7 @@ StatCard {
                             LidTile { width: tileGrid.btnW; height: tileGrid.btnH }
                             NotepadTile { width: tileGrid.btnW; height: tileGrid.btnH }
                             Repeater {
-                                model: root.declutter ? pluginTiles.tiles : []
+                                model: root.declutter ? pluginTiles.tiles : []   // declutter-route: quick-tiles
                                 delegate: TglBtn {
                                     required property var modelData
 

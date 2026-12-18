@@ -33,7 +33,7 @@ CfgScroll {
             label:       "Declutter shell"
             description: "Fewer tiles, tabs and settings pages on show; everything else one click or key away"
             CfgSwitch {
-                checked:   SettingsService.declutterShell
+                checked:   SettingsService.declutterShell   // declutter-route: the-setting
                 onToggled: function(v) { SettingsService.set("declutterShell", v) }
             }
         }

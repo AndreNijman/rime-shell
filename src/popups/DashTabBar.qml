@@ -31,7 +31,7 @@ Item {
         orientation: "horizontal"
         anchors.fill: parent
         currentPage: row.currentPage
-        model:       DashboardLayout.tabBar
+        model:       DashboardLayout.tabBar   // declutter-route: dash-tabs
         onPageChanged: function (key) { row.picked(key) }
         // Settings: the Nexus, where it was last left; the Dashboard closes.
         onActionTriggered: function (key) {
@@ -51,11 +51,11 @@ Item {
     // bar, so a click anywhere else closes it.
     Loader {
         id: moreLoader
-        active: SettingsService.declutterShell
+        active: SettingsService.declutterShell   // declutter-route: dash-tabs
         width: row.width
         height: row.parent ? row.parent.height : row.height
         sourceComponent: DashMoreMenu {
-            readonly property int _slot: DashboardLayout.tabBar.findIndex(t => t.key === "more")
+            readonly property int _slot: DashboardLayout.tabBar.findIndex(t => t.key === "more")   // declutter-route: dash-tabs
             anchorX: (_slot + 0.5) * tabBar.hSlotWidth
             anchorY: tabBar.height
             currentPage: row.currentPage
