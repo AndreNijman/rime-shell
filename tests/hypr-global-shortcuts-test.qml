@@ -52,12 +52,22 @@ ShellRoot {
         check("the launcher is one of them", names.indexOf("dashboard-launcher") >= 0)
         check("the app id is rime-shell", KeybindService.globalAppId === "rime-shell")
 
-        // The harness runs on the defaults (no saved keybinds.json), and every
-        // default names a key: an action with none, or missing from the model,
-        // is a failure here, not something to skip.
+        // The harness runs on the defaults (no saved keybinds.json). A toggle
+        // missing from the model, or with no key, is a failure here, not
+        // something to skip, unless its default is deliberately unbound
+        // (`key: ""` in _defaults, e.g. dashboard-agents): then it must get no
+        // bind at all until the user gives it a key.
         const missing = []
+        const unbound = []
         for (const n of names) {
             const kb = KeybindService.keybinds[n]
+            const def = KeybindService._defaults[n]
+            if (kb && !kb.key && def && def.key === "") {
+                unbound.push(n)
+                if (binds.some(function (l) { return l.indexOf('"rime-shell:' + n + '"') >= 0 }))
+                    missing.push(n + " (unbound, but bound anyway)")
+                continue
+            }
             if (!kb || !kb.key) {
                 missing.push(n + " (no key)")
                 continue
@@ -67,9 +77,12 @@ ShellRoot {
             if (binds.indexOf(want) < 0)
                 missing.push(n)
         }
-        check("every toggle is bound as hl.dsp.global on its own combo"
+        check("every toggle is bound as hl.dsp.global on its own combo, and an unbound default ("
+              + unbound.join(", ") + ") on none"
               + (missing.length ? " (missing: " + missing.join(", ") + ")" : ""),
               missing.length === 0)
+        check("most toggles have a default key (" + unbound.length + " of " + names.length + " unbound)",
+              unbound.length * 4 < names.length)
 
         const spawning = binds.filter(function (l) { return l.indexOf(" ipc call ") >= 0 && l.indexOf(" toggle") >= 0 })
         check("no bind starts a qs ipc call toggle process"
