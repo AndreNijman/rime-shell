@@ -20,7 +20,6 @@ CfgScroll {
     lifecycle: "live"
     lifecycleError: SettingsService.lastError
 
-    // ── Display scaling ───────────────────────────────────────────────────────
     // ── Declutter ─────────────────────────────────────────────────────────────
     // First, because it changes more of the shell than anything below it.
     // SettingsService.declutterShell says what it hides; nothing it hides
@@ -40,6 +39,7 @@ CfgScroll {
         }
     }
 
+    // ── Display scaling ───────────────────────────────────────────────────────
     CfgSection {
         title: "Display scaling"
 
