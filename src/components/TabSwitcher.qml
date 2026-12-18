@@ -650,12 +650,15 @@ Item {
 
 					// An icon-only tab says what it is on hover. Built only
 					// while pointed at, so a column of tabs holds no windows.
+					// A tab with no name to give (neither spoken nor a label)
+					// gets none rather than its internal key.
 					LazyLoader {
 						active: !vCol.hasLabels && vHov.hovered
+						        && (modelData.spoken || modelData.label || "") !== ""
 						BarTooltip {
 							target: vTab
 							leftOf: true
-							text: modelData.spoken || modelData.key
+							text: modelData.spoken || modelData.label || ""
 							shown: true
 						}
 					}

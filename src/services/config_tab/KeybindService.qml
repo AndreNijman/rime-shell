@@ -71,7 +71,7 @@ QtObject {
         "hotspot-toggle":     { mods: "SUPER + ALT",   key: "H",      label: "Network: Hotspot",     group: "Network Tabs"   },
         "audioOut-toggle":    { mods: "SUPER",        key: "A",      label: "Audio: Output",        group: "Audio Tabs"     },
         "audioIn-toggle":     { mods: "SUPER + ALT",   key: "I",      label: "Audio: Input",         group: "Audio Tabs"     },
-        "audioMix-toggle":    { mods: "SUPER",        key: "M",      label: "Audio: Mixer",         group: "Audio Tabs"     },
+        "audioMix-toggle":    { mods: "SUPER",        key: "M",      label: "Audio: Devices",       group: "Audio Tabs"     },
         // Media keys on CTRL+SUPER, which nothing else in either session uses.
         // These duplicate the XF86 hardware keys deliberately: laptops without
         // dedicated media keys, and external keyboards that do not emit them,
