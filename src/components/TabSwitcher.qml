@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 import "../"
 import "controls"
 
@@ -664,15 +663,19 @@ Item {
 					// An icon-only tab says what it is on hover. Built only
 					// while pointed at, so a column of tabs holds no windows.
 					// A tab with no name to give (neither spoken nor a label)
-					// gets none rather than its internal key.
-					LazyLoader {
-						active: !vCol.hasLabels && vHov.hovered
-						        && (modelData.spoken || modelData.label || "") !== ""
-						BarTooltip {
-							target: vTab
-							leftOf: true
-							text: modelData.spoken || modelData.label || ""
-							shown: true
+					// gets none rather than its internal key. Loaded by URL:
+					// BarTooltip is a Quickshell window, and naming the type
+					// here would make this file need Quickshell to load at
+					// all (qmltestrunner, keyboard-nav-test, has none).
+					Loader {
+						readonly property string tipText: modelData.spoken || modelData.label || ""
+						active: !vCol.hasLabels && vHov.hovered && tipText !== ""
+						onActiveChanged: {
+							if (active)
+								setSource(Qt.resolvedUrl("BarTooltip.qml"),
+								          { target: vTab, leftOf: true, text: tipText, shown: true })
+							else
+								source = ""
 						}
 					}
 				}
