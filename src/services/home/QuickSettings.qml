@@ -6,6 +6,7 @@ import "../../"
 import "../../components"
 import "../../components/controls"
 import "../"
+import "../../nexus"
 
 // Right column — brightness slider + scrollable quick-settings grid.
 
@@ -638,6 +639,34 @@ StatCard {
     // whatever it was granted. See PluginTiles.qml.
     PluginTiles { id: pluginTiles }
 
+    // ── Declutter shell ──────────────────────────────────────────────────────
+    // Eight tiles: Wi-Fi, Bluetooth, Airplane Mode, Night Light, Caffeine,
+    // Focus Mode, Do Not Disturb and Screen Recording. Hotspot, Filter, the lid,
+    // the notepad and the plugins' tiles are in a second grid behind a More
+    // row that opens in place. Each of those is one component used twice: in
+    // the first grid, hidden under the setting, and in the second, which only
+    // exists under it. A tile holds no state of its own (it binds to this
+    // card and to services), so the two are the same tile, and the first grid
+    // with the setting off is the grid as it was.
+    readonly property bool declutter: SettingsService.declutterShell   // declutter-route: quick-tiles
+    property bool moreOpen: false
+    onDeclutterChanged: root.moreOpen = false
+
+    // Where a tile's own settings are, for its chevron, a right-click or a
+    // long press under Declutter shell. The Dashboard closes on the way.
+    function openTileHome(target) {
+        const at = target.indexOf(":")
+        const kind = target.slice(0, at), arg = target.slice(at + 1)
+        const screen = Popups.dashboardScreen
+        Popups.closeAll()
+        if (kind === "network") {
+            Popups.networkPage = arg
+            Popups.networkOpen = true
+        } else if (kind === "nexus") {
+            NexusState.openAt(arg, screen)
+        }
+    }
+
     // ─────────────────────────────────────────────────────────────────────────
     //  UI
     // ─────────────────────────────────────────────────────────────────────────
@@ -804,6 +833,7 @@ StatCard {
                                         : gridBox.height + 8
                 contentWidth:   width
                 contentHeight:  tileGrid.implicitHeight + 8
+                                + (moreLoader.item ? tileGrid.spacing + moreLoader.item.implicitHeight : 0)
                 clip:           true
                 boundsBehavior: Flickable.StopAtBounds
 
@@ -817,12 +847,54 @@ StatCard {
                                                   y + item.height + 4 - flick.height)
                 }
 
+                // The four tiles the More grid holds under Declutter shell,
+                // one definition for both grids.
+                component HotspotTile: TglBtn {
+                    homeTarget: "network:hotspot"
+                    on: root.hotspotOn || root.hotspotBusy
+                    icon: "󰀃"
+                    label: "Hotspot"
+                    sublabel: root.hotspotLabel
+                    onToggled: root._hotspotToggle()
+                }
+                component FilterTile: TglBtn {
+                    on:       root.currentFilter !== ""
+                    icon:     "󱡓"
+                    label:    "Filter"
+                    sublabel: root.currentFilter !== "" ? root.currentFilter : ""
+                    onToggled: root._filterOpen()
+                }
+                component LidTile: TglBtn {
+                    homeTarget: "nexus:lid"
+                    on:       root.lidTile.on
+                    icon:     root.lidTile.icon
+                    label:    root.lidTile.label
+                    sublabel: root.lidTile.sublabel
+                    onToggled: root._lidToggle()
+                }
+                component NotepadTile: TglBtn {
+                    on:    NotepadState.open
+                    icon:  "󰎞"
+                    label: "Notepad"
+                    onToggled: {
+                        if (NotepadState.open) { NotepadState.close(); return }
+                        const screen = Popups.dashboardScreen !== "" ? Popups.dashboardScreen : IpcManager.focusedScreenName()
+                        Popups.closeAll()
+                        NotepadState.openAt(screen)
+                    }
+                }
+
                 component TglBtn: RimePressable {
                     id: btn
                     required property bool   on
                     required property string icon
                     required property string label
                     property  string sublabel: ""
+                    // Where this tile's own settings are ("network:<tab>" or
+                    // "nexus:<page>"): under Declutter shell a chevron, a
+                    // right-click and a long press go there.
+                    property  string homeTarget: ""
+                    property  bool   _held: false
                     signal toggled()
 
                     // The tile (UI/UX Phase 17): one surface and one label say
@@ -836,7 +908,9 @@ StatCard {
                     Accessible.checkable: true
                     Accessible.checked: btn.on
                     Accessible.name: btn.label + (btn.sublabel !== "" ? ", " + btn.sublabel : "")
-                    onActivated: btn.toggled()
+                    // A long press went to the tile's settings: its release
+                    // is not also a toggle.
+                    onActivated: { if (btn._held) { btn._held = false; return } btn.toggled() }
                     onActiveFocusChanged: if (btn.activeFocus) flick.keepInView(btn)
 
                     Rectangle {
@@ -899,6 +973,52 @@ StatCard {
                         }
                     }
                     RimeFocusRing { target: btn }
+
+                    Loader {
+                        anchors.fill: parent
+                        active: root.declutter && btn.homeTarget !== ""   // declutter-route: quick-tiles
+                        sourceComponent: Item {
+                            // A press starts clean: a long press whose release
+                            // never arrived (the Dashboard closed under it)
+                            // must not eat the next click.
+                            Connections {
+                                target: btn
+                                function onPressedChanged() { if (btn.pressed) btn._held = false }
+                            }
+                            TapHandler {
+                                acceptedButtons: Qt.RightButton
+                                onTapped: root.openTileHome(btn.homeTarget)
+                            }
+                            TapHandler {
+                                acceptedButtons: Qt.LeftButton
+                                onLongPressed: { btn._held = true; root.openTileHome(btn.homeTarget) }
+                            }
+                            RimePressable {
+                                id: chevron
+                                objectName: "tileChevron"
+                                // A full hitMin target in the tile's corner;
+                                // the circle drawn in it is smaller.
+                                anchors { top: parent.top; right: parent.right }
+                                width: theme.hitMin; height: theme.hitMin
+                                radius: width / 2
+                                Accessible.name: btn.label + " settings"
+                                onActivated: root.openTileHome(btn.homeTarget)
+                                onActiveFocusChanged: if (chevron.activeFocus) flick.keepInView(btn)
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: theme.px(22); height: width; radius: width / 2
+                                    color: chevron.stateLayer()
+                                }
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "󰅂"
+                                    font.pixelSize: theme.fs(13)
+                                    color: btn.on ? Theme.textOnAccentContainer : Theme.iconDefault
+                                }
+                                RimeFocusRing { target: chevron }
+                            }
+                        }
+                    }
                 }
 
                 Grid {
@@ -914,6 +1034,7 @@ StatCard {
                     readonly property real btnH: theme.tileHeight
 
                     TglBtn {
+                        homeTarget: "network:wifi"
                         width: tileGrid.btnW; height: tileGrid.btnH
                         on: root.wifiOn && !root.hotspotOn
                         icon: (root.wifiOn && !root.hotspotOn) ? "󰤨" : "󰤭"; label: "Wi-Fi"
@@ -921,23 +1042,22 @@ StatCard {
                         onToggled: root._wifiToggle()
                     }
                     TglBtn {
+                        homeTarget: "network:bluetooth"
                         width: tileGrid.btnW; height: tileGrid.btnH
                         on: root.btOn; icon: root.btOn ? "󰂱" : "󰂲"; label: "Bluetooth"
                         sublabel: root.btOn && root.btDevice !== "" ? root.btDevice : ""
                         onToggled: root._btToggle()
                     }
                     TglBtn {
+                        homeTarget: "network:wifi"
                         width: tileGrid.btnW; height: tileGrid.btnH
                         on: root.airplaneOn; icon: "󰀝"; label: "Airplane Mode"
                         onToggled: root._airplaneToggle()
                     }
-                    TglBtn {
+                    HotspotTile {
+                        id: hotspotTile
+                        visible: !root.declutter   // declutter-route: quick-tiles
                         width: tileGrid.btnW; height: tileGrid.btnH
-                        on: root.hotspotOn || root.hotspotBusy
-                        icon: "󰀃"
-                        label: "Hotspot"
-                        sublabel: root.hotspotLabel
-                        onToggled: root._hotspotToggle()
                     }
                     TglBtn {
                         // NOT hidden on a capability any more. Every compositor
@@ -949,6 +1069,7 @@ StatCard {
                         // is how a feature quietly stops existing on the
                         // compositor nobody tested; Caffeine next to it made the
                         // same argument first.
+                        homeTarget: "nexus:appearance"
                         width: tileGrid.btnW; height: tileGrid.btnH
                         on: root.nightLightOn; icon: "󰖐"; label: "Night Light"
                         sublabel: root.nightLightSub
@@ -966,6 +1087,7 @@ StatCard {
                         onToggled: FocusMode.toggle()
                     }
                     TglBtn {
+                        homeTarget: "nexus:layout"
                         width: tileGrid.btnW; height: tileGrid.btnH
                         on: ShellState.dnd; icon: ShellState.dnd ? "󰂛" : "󰂚"
                         label: "Do Not Disturb"
@@ -991,14 +1113,10 @@ StatCard {
                     // Filter tile — opens picker, does not toggle directly.
                     // Only Hyprland has a fullscreen-shader hook, which is what
                     // can.screenShader answers.
-                    TglBtn {
-                        visible: CompositorService.can.screenShader
+                    FilterTile {
+                        id: filterTile
+                        visible: CompositorService.can.screenShader && !root.declutter   // declutter-route: quick-tiles
                         width: tileGrid.btnW; height: tileGrid.btnH
-                        on:       root.currentFilter !== ""
-                        icon:     "󱡓"
-                        label:    "Filter"
-                        sublabel: root.currentFilter !== "" ? root.currentFilter : ""
-                        onToggled: root._filterOpen()
                     }
 
                     // Next to Caffeine deliberately: see the note above for
@@ -1006,29 +1124,19 @@ StatCard {
                     // away — a machine that reports no lid says so on the tile
                     // rather than losing it, for the same reason Caffeine and
                     // Night Light are unconditional.
-                    TglBtn {
+                    LidTile {
+                        id: lidTileBtn
+                        visible: !root.declutter   // declutter-route: quick-tiles
                         width: tileGrid.btnW; height: tileGrid.btnH
-                        on:       root.lidTile.on
-                        icon:     root.lidTile.icon
-                        label:    root.lidTile.label
-                        sublabel: root.lidTile.sublabel
-                        onToggled: root._lidToggle()
                     }
 
                     // The notepad (windows/Notepad.qml), opened where the
                     // Dashboard is. Before the plugin tiles, for the reason
                     // given there.
-                    TglBtn {
+                    NotepadTile {
+                        id: notepadTile
+                        visible: !root.declutter   // declutter-route: quick-tiles
                         width: tileGrid.btnW; height: tileGrid.btnH
-                        on:    NotepadState.open
-                        icon:  "󰎞"
-                        label: "Notepad"
-                        onToggled: {
-                            if (NotepadState.open) { NotepadState.close(); return }
-                            const screen = Popups.dashboardScreen !== "" ? Popups.dashboardScreen : IpcManager.focusedScreenName()
-                            Popups.closeAll()
-                            NotepadState.openAt(screen)
-                        }
                     }
 
                     // ── Plugin tiles (roadmap §16) ────────────────────────
@@ -1049,12 +1157,92 @@ StatCard {
                         delegate: TglBtn {
                             required property var modelData
 
+                            // Under Declutter shell they are in the More grid.
+                            visible: !root.declutter   // declutter-route: quick-tiles
                             width: tileGrid.btnW; height: tileGrid.btnH
                             on:       modelData.on
                             icon:     modelData.icon
                             label:    modelData.label
                             sublabel: modelData.sublabel
                             onToggled: pluginTiles.toggle(modelData.pluginId)
+                        }
+                    }
+                }
+
+                // ── Declutter shell: More, and the grid it opens ──────────
+                Loader {
+                    id: moreLoader
+                    active: root.declutter   // declutter-route: quick-tiles
+                    anchors.left: parent.left; anchors.leftMargin: 4
+                    y: tileGrid.y + tileGrid.height + tileGrid.spacing
+                    width: tileGrid.width
+                    sourceComponent: Column {
+                        readonly property alias grid: moreGrid
+                        spacing: tileGrid.spacing
+
+                        RimePressable {
+                            id: moreRow
+                            objectName: "quickMoreRow"
+                            width: parent.width
+                            height: theme.px(32)
+                            radius: theme.radiusM
+                            // Hotspot, the lid and the notepad, Filter where
+                            // there is a shader hook, and the plugins' tiles.
+                            readonly property int count: (CompositorService.can.screenShader ? 4 : 3)
+                                                         + pluginTiles.tiles.length
+                            Accessible.name: (root.moreOpen ? "Fewer" : "More") + " quick settings, " + moreRow.count
+                            Accessible.checkable: true
+                            Accessible.checked: root.moreOpen
+                            onActivated: {
+                                root.moreOpen = !root.moreOpen
+                                if (root.moreOpen) Qt.callLater(() => flick.keepInView(moreGrid))
+                            }
+                            onActiveFocusChanged: if (moreRow.activeFocus) flick.keepInView(moreRow)
+                            Rectangle {
+                                anchors.fill: parent; radius: parent.radius
+                                color: moreRow.tint(Theme.surfaceOverlay)
+                            }
+                            Text {
+                                anchors { left: parent.left; leftMargin: theme.px(10); verticalCenter: parent.verticalCenter }
+                                text: (root.moreOpen ? "Fewer" : "More") + "  ·  " + moreRow.count
+                                font.pixelSize: theme.typeCaption; font.weight: Font.Medium
+                                color: Theme.textSecondary
+                            }
+                            Text {
+                                anchors { right: parent.right; rightMargin: theme.px(10); verticalCenter: parent.verticalCenter }
+                                text: root.moreOpen ? "󰅃" : "󰅀"
+                                font.pixelSize: theme.fs(14)
+                                color: Theme.iconDefault
+                            }
+                            RimeFocusRing { target: moreRow }
+                        }
+
+                        Grid {
+                            id: moreGrid
+                            objectName: "quickMoreGrid"
+                            visible: root.moreOpen
+                            width: parent.width
+                            columns: 2; spacing: tileGrid.spacing
+                            HotspotTile { width: tileGrid.btnW; height: tileGrid.btnH }
+                            FilterTile {
+                                visible: CompositorService.can.screenShader
+                                width: tileGrid.btnW; height: tileGrid.btnH
+                            }
+                            LidTile { width: tileGrid.btnW; height: tileGrid.btnH }
+                            NotepadTile { width: tileGrid.btnW; height: tileGrid.btnH }
+                            Repeater {
+                                model: root.declutter ? pluginTiles.tiles : []   // declutter-route: quick-tiles
+                                delegate: TglBtn {
+                                    required property var modelData
+
+                                    width: tileGrid.btnW; height: tileGrid.btnH
+                                    on:       modelData.on
+                                    icon:     modelData.icon
+                                    label:    modelData.label
+                                    sublabel: modelData.sublabel
+                                    onToggled: pluginTiles.toggle(modelData.pluginId)
+                                }
+                            }
                         }
                     }
                 }

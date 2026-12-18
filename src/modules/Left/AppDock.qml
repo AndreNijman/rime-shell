@@ -132,7 +132,10 @@ Row {
             width: 26
             height: 26
             hoverEnabled: true
-            acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+            // Middle-click closes the app; Declutter shell turns that off
+            // (SUPER+Q and the window's own close stay).
+            acceptedButtons: SettingsService.declutterShell ? Qt.LeftButton   // declutter-route: dock-close
+                                                            : Qt.LeftButton | Qt.MiddleButton
             cursorShape: Qt.PointingHandCursor
 
             Rectangle {

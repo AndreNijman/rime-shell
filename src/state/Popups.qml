@@ -23,6 +23,13 @@ QtObject {
     // group of ten, its windows live, out of the centre notch. popups/Overview.qml.
     property bool overviewOpen:      false
     property string overviewScreen:  ""
+    // The keyboard shortcut sheet (windows/CheatSheet.qml), SUPER+/. It takes
+    // the keyboard, like the Nexus and the notepad, so closeAll() (which a
+    // compositor focus change calls) leaves it alone; Escape and a click
+    // outside close it.
+    property bool cheatSheetOpen:    false
+    property string cheatSheetScreen: ""
+    property bool cheatSheetMapped:  false   // still on screen while it leaves
 
     // ── Notification reply ───────────────────────────────────────────────────
     // The id of the notification whose card the centre opens in reply mode, or
@@ -100,6 +107,7 @@ QtObject {
         clipboardOpen     = false
         contextMenuOpen   = false
         overviewOpen      = false
+        cheatSheetOpen    = false
         notificationReplyId = null
         allClosed()
     }

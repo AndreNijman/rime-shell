@@ -298,6 +298,12 @@ jobs:
           # here; tests/run-rough-edges-test.sh is the behavioural half.
           ./tests/check-shell-rough-edges.sh
 
+      - name: Declutter shell turns things off, never a way in
+        run: |
+          # Every click zone and bar gesture the setting turns off names the
+          # keybind or visible control that stays (tests/declutter-routes.tsv).
+          ./tests/check-declutter-routes.sh
+
       - name: The shell talks to Hyprland in Lua only
         run: |
           # Hyprland's only config manager is Lua. The shell's old "conf"
@@ -509,6 +515,23 @@ jobs:
           # the player title given room. Needs a compositor and skips cleanly
           # without one.
           ./tests/run-home-fit-test.sh
+
+      - name: Declutter shell trims Home, the tabs and Settings, and puts them back
+        run: |
+          # The setting on the real Dashboard and settings host at 1366x768
+          # and 1920x1080: eight tiles and a More row, one panel height, More
+          # in the tab bar, the folded Advanced group, deep links into it, and
+          # everything back in its own order when it goes off. Skips cleanly
+          # without a compositor.
+          ./tests/run-declutter-test.sh
+
+      - name: Declutter shell toggles over IPC, persists, and quiets the frame
+        run: |
+          # The whole shell: the declutter IPC target, settings.json across a
+          # restart, the frame's three click zones opening nothing while the
+          # keybinds' targets still work, and the shortcut sheet. Skips
+          # cleanly without a compositor.
+          ./tests/run-declutter-shell-test.sh
 
       - name: AgentService runs rime only once the agent runtime has started
         run: |
@@ -808,6 +831,11 @@ jobs:
           # The untyped shell actions as Hyprland global shortcuts, and the
           # IPC toggle each one reaches; skips without a compositor.
           ./tests/run-hypr-global-shortcuts-test.sh
+          # A default the user never set gives way when they already use its
+          # combination, and no combination is written twice (niri refuses a
+          # duplicate bind, and the whole config with it); skips without
+          # quickshell, and the niri half skips loudly without niri.
+          ./tests/run-keybind-yield-test.sh
           # niri's and labwc's shell binds write the toggle to the shell's IPC
           # socket (src/scripts/shell-ipc.sh); skips without quickshell or socat.
           ./tests/run-shell-ipc-test.sh

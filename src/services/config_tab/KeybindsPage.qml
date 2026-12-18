@@ -46,17 +46,7 @@ Item {
     function _applyPending() { KeybindService.applyStaged() }
 
     // ── Groups ────────────────────────────────────────────────────────────────
-    readonly property var _groups: {
-        var groups = {}; var order = []
-        var defs = KeybindService._defaults
-        var ks   = Object.keys(defs)
-        for (var i = 0; i < ks.length; i++) {
-            var g = defs[ks[i]].group
-            if (!groups[g]) { groups[g] = []; order.push(g) }
-            groups[g].push(ks[i])
-        }
-        return order.map(function(g) { return { name: g, actions: groups[g] } })
-    }
+    readonly property var _groups: KeybindService.groupedActions
 
     // ── Keyboard (UI/UX roadmap v3 Phase 21) ─────────────────────────────────
     // The list template (src/popups/WifiTab.qml): the whole scroller is ONE

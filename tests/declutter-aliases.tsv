@@ -1,0 +1,10 @@
+# The properties bound from SettingsService.declutterShell, directly or
+# through another of them (tests/check-declutter-routes.sh). A use of one of
+# these is a read of the setting, and needs its `// declutter-route:` marker.
+#
+# file	property
+src/nexus/NavPane.qml	declutter
+src/nexus/NavPane.qml	searching
+src/nexus/NavPane.qml	firstOfGroup
+src/services/home/QuickSettings.qml	declutter
+src/state/DashboardLayout.qml	tabBar

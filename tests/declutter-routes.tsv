@@ -1,0 +1,24 @@
+# What Declutter shell hides or turns off, and the way that stays for each
+# (tests/check-declutter-routes.sh). Every read of the setting in src/ names
+# one of these rows. The design rule is that
+# Declutter shell loses nothing: every row names a keybind action
+# that ships with a key (KeybindService._defaults, so it is on the shortcut
+# sheet and can be rebound in Settings → Keybinds) or a visible control (a
+# literal that must stay in the file), and some name both. "-" is none. The
+# file column lists every file that marks the row, comma-separated.
+#
+# id	files	what it hides	keybind	visible control (file:literal)
+quick-zone	src/windows/Border.qml	the right edge opened the volume and brightness panel	quick-toggle	src/state/DashboardLayout.qml:action: "quick-toggle"
+wallpaper-zone	src/windows/Border.qml	the bottom edge opened the wallpaper picker	wallpaper-toggle	src/services/config_tab/pages/AppearancePage.qml:WallpaperService.wallpapers
+clipboard-zone	src/windows/Border.qml	the bottom-right corner opened the clipboard	clipboard-toggle	-
+audio-mute	src/modules/Right/Audio.qml	a right-click on the volume icon muted	volume-mute	src/popups/ChannelColumn.qml:"Mute"
+layout-prev	src/modules/Right/KeyboardLayout.qml	a right-click went back a keyboard layout	-	src/modules/Right/KeyboardLayout.qml:KeyboardLayoutService.next()
+dock-close	src/modules/Left/AppDock.qml	a middle-click on a dock icon closed its window	window-close	-
+workspace-wheel	src/modules/Left/Workspaces.qml	the wheel over the workspaces moved between them	workspace-1	src/modules/Left/Workspaces.qml:CompositorService.focusWorkspace(
+dash-tabs	src/state/DashboardLayout.qml,src/popups/DashTabBar.qml	Agents, Tasks and Phone leave the Dashboard tab bar for the More menu	dashboard-kanban	src/state/DashboardLayout.qml:readonly property var moreMenu
+power-pills	src/modules/Center/DashStats.qml	System's power-profile pills become a row that opens Settings → Power	-	src/modules/Center/DashStats.qml:PowerLinkRow {}
+settings-sidebar	src/nexus/NavPane.qml	six settings pages fold into Advanced; the group labels and the heading make way for the search field	dashboard-config	src/nexus/NavPane.qml:title: "Advanced"
+devices-pages	src/nexus/SettingsHost.qml	Pair a device and Paired devices are listed as one page, Devices, with a switch between them	-	src/nexus/SettingsHost.qml:objectName: "devicesSwitch"
+quick-tiles	src/services/home/QuickSettings.qml	the quick settings past the eighth move behind a More row	-	src/services/home/QuickSettings.qml:objectName: "quickMoreRow"
+clock-tabs	src/services/home/ClockCard.qml	the clock card's Timer, Alarm and Stopwatch tabs wait behind Timer & alarms	-	src/services/home/ClockCard.qml:Accessible.name: "Timer & alarms"
+the-setting	src/services/config_tab/pages/LayoutPage.qml,src/state/IpcManager.qml	the setting's own switch and IPC target: they set it and hide nothing	-	src/services/config_tab/pages/LayoutPage.qml:SettingsService.set("declutterShell", v)

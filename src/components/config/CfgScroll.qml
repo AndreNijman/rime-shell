@@ -134,4 +134,32 @@ Item {
         else if (bottom > flick.contentY + view)
             flick.contentY = Math.min(Math.max(0, flick.contentHeight - flick.height), bottom - view)
     }
+
+    // Bring the section or row called `name` to the top of the view (the
+    // settings list's search, through NexusState.jumpTo). Sections match by
+    // title, rows by label, ignoring case; false when the page has neither.
+    function jumpTo(name) {
+        const want = String(name || "").toLowerCase()
+        if (want === "") return false
+        let hit = null
+        const visit = function (it) {
+            if (hit || !it || !it.visible) return
+            if ((it.title !== undefined && String(it.title).toLowerCase() === want)
+                    || (it.label !== undefined && typeof it.label === "string"
+                        && it.label.toLowerCase() === want)) { hit = it; return }
+            for (const c of it.children) visit(c)
+        }
+        visit(col)
+        if (!hit) return false
+        // A page built a moment ago may not be laid out yet: the positioners
+        // place their children at the next polish, and y would read 0.
+        const settle = function (it) {
+            for (const c of it.children) settle(c)
+            if (typeof it.forceLayout === "function") it.forceLayout()
+        }
+        settle(col)
+        const y = hit.mapToItem(col, 0, 0).y
+        flick.contentY = Math.max(0, Math.min(Math.max(0, flick.contentHeight - flick.height), y - 8))
+        return true
+    }
 }

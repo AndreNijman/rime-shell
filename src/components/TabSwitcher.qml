@@ -83,18 +83,33 @@ Item {
 	}
 	Keys.onPressed: function(event) {
 		InputModality.key(event)
+		if (root.stepKey(event.key)) event.accepted = true
+	}
+	// One key's move, true when the key is one of the list's. A function of
+	// its own so a test can press it without a keyboard.
+	function stepKey(key) {
 		var horizontal = root.orientation === "horizontal"
 		// A mirrored (right-to-left) row runs the other way under the arrows.
 		var flip = horizontal && root.LayoutMirroring.enabled ? -1 : 1
 		var next = horizontal ? Qt.Key_Right : Qt.Key_Down
 		var prev = horizontal ? Qt.Key_Left  : Qt.Key_Up
-		var i = Math.max(0, root._places.indexOf(root.currentIndex))
-		if      (event.key === next)        root._stepTo(i + flip)
-		else if (event.key === prev)        root._stepTo(i - flip)
-		else if (event.key === Qt.Key_Home) root._stepTo(0)
-		else if (event.key === Qt.Key_End)  root._stepTo(root._places.length - 1)
-		else return
-		event.accepted = true
+		var i = root._places.indexOf(root.currentIndex)
+		if (i < 0) {
+			// The selection is on an action slot (Declutter shell's More,
+			// selected while one of its pages is open) or on nothing: step to
+			// the place beside that slot, not from the first place.
+			var after = 0
+			while (after < root._places.length && root._places[after] < root.currentIndex) after++
+			if      (key === next) { root._stepTo(flip > 0 ? after : after - 1); return true }
+			else if (key === prev) { root._stepTo(flip > 0 ? after - 1 : after); return true }
+			i = 0
+		}
+		if      (key === next)        root._stepTo(i + flip)
+		else if (key === prev)        root._stepTo(i - flip)
+		else if (key === Qt.Key_Home) root._stepTo(0)
+		else if (key === Qt.Key_End)  root._stepTo(root._places.length - 1)
+		else return false
+		return true
 	}
 
 
@@ -281,8 +296,14 @@ Item {
 	readonly property int currentIndex: {
 		var m = root.model
 		for (var i = 0; i < m.length; i++)
-			if (m[i].key === root.currentPage) return i
+			if (m[i].key === root.currentPage || root._standsFor(m[i])) return i
 		return -1
+	}
+	// An action may stand for pages that have no slot of their own (the
+	// Dashboard's More under Declutter shell: `activeFor`), and is the
+	// selected slot while one of them is the page.
+	function _standsFor(entry) {
+		return entry.activeFor !== undefined && entry.activeFor.indexOf(root.currentPage) >= 0
 	}
 	// Behaviours on the pill are armed only after it has been placed once, so
 	// the first time a switcher appears the pill is where it belongs rather
@@ -326,7 +347,8 @@ Item {
 			delegate: Item {
 				id: hTab
 				readonly property bool isAction: modelData.action === true
-				readonly property bool isActive: !isAction && root.currentPage === modelData.key
+				readonly property bool isActive: (!isAction && root.currentPage === modelData.key)
+				                                 || root._standsFor(modelData)
 				Accessible.role: isAction ? Accessible.Button : Accessible.PageTab
 				Accessible.name: modelData.spoken || modelData.label || modelData.key
 				Accessible.selectable: !isAction

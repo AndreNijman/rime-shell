@@ -87,7 +87,9 @@ QtObject {
         nightLight:           true,
         keyboardLayouts:     false,
         motion:               false,
-        launchEvent:          false
+        launchEvent:          false,
+        // rime-os's rime-labwc-keybinds writes rc.xml from an allowlist, so an action it does not know is not delivered.
+        shellKeybinds:        false
     })
 
     // Both feeds are protocol objects the compositor pushes. Nothing polls, so

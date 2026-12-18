@@ -48,7 +48,9 @@ QtObject {
         nightLight:           false,
         keyboardLayouts:     false,
         motion:               false,
-        launchEvent:          false
+        launchEvent:          false,
+        // Nothing writes this compositor's keybinds.
+        shellKeybinds:        false
     })
 
     // Demand, pushed in by CompositorService. Nothing here costs anything, so

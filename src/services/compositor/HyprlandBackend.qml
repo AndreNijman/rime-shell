@@ -106,7 +106,9 @@ QtObject {
         nightLight:           true,
         keyboardLayouts:     true,
         motion:               true,
-        launchEvent:          true
+        launchEvent:          true,
+        // The shell writes rime/shell-keybinds.lua (KeybindService._genLua).
+        shellKeybinds:        true
     })
 
     property bool windowsWanted: false
