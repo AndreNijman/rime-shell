@@ -56,7 +56,11 @@ Text {
     }
 
     Accessible.role: Accessible.Button
-    Accessible.name: "Clock, " + clock.text + ". Open the calendar"
+    // Without the seconds even when they are shown: a name that changed every
+    // second would have a screen reader announce the clock once a second.
+    Accessible.name: "Clock, "
+        + (SettingsService.clockShowDate ? Time.format("ddd d MMM") + ", " : "")
+        + Time.clock(false) + ". Open the calendar"
     Accessible.onPressAction: clock.openCalendar()
 
     HoverHandler { id: clockHov; cursorShape: Qt.PointingHandCursor }

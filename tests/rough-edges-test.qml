@@ -225,6 +225,9 @@ ShellRoot {
             const t = clock.text
             root.check("the seconds setting shows seconds", /\d:\d\d:\d\d/.test(t), t)
             root.check("the date setting shows the date first", t.indexOf(Time.format("ddd d MMM")) === 0, t)
+            const name = String(clock.Accessible.name)
+            root.check("the clock's accessible name leaves the seconds out (no announcement every second)",
+                       !/\d:\d\d:\d\d/.test(name) && name.indexOf(Time.clock(false)) >= 0, name)
             SettingsService.set("clockSeconds", false)
             SettingsService.set("clockShowDate", false)
         },
