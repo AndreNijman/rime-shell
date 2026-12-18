@@ -101,13 +101,34 @@ ShellRoot {
     }
     property var baselineTabs: []
 
-    // A control the setting adds: reachable with Tab and named for a reader.
-    function reachable(stage, objName) {
-        const it = root.find(dash.contentItem, x => x.objectName === objName)
+    // A control the setting adds: reachable with Tab, and given a role and a
+    // name for a reader.
+    function reachable(stage, objName, item) {
+        const it = item || root.find(dash.contentItem, x => x.objectName === objName)
                    || root.find(host, x => x.objectName === objName)
-        root.check(root.tag(stage + ": " + objName + " is a named Tab stop"),
-                   it && it.activeFocusOnTab === true && String(it.Accessible.name) !== "",
-                   it ? "tab " + it.activeFocusOnTab + ", name '" + it.Accessible.name + "'" : "not found")
+        root.check(root.tag(stage + ": " + objName + " is a named Tab stop with a role"),
+                   it && it.activeFocusOnTab === true && String(it.Accessible.name) !== ""
+                      && it.Accessible.role !== Accessible.NoRole,
+                   it ? "tab " + it.activeFocusOnTab + ", role " + it.Accessible.role
+                        + ", name '" + it.Accessible.name + "'" : "not found")
+    }
+    // The tile's own handlers: the chevron, and the right-click and long-press
+    // TapHandlers beside it (pointer handlers live in data, not children).
+    function tileChevron(label) {
+        return root.find(dash.contentItem, x => x.objectName === "tileChevron"
+                                                && x.Accessible.name === label + " settings")
+    }
+    function tileHandler(label, button) {
+        const c = root.tileChevron(label)
+        const d = c ? Array.from(c.parent.data) : []
+        return d.find(h => h.acceptedButtons === button && h.longPressed !== undefined) || null
+    }
+    function backHome() {
+        Popups.closeAll()
+        NexusState.close()
+        Popups.dashboardScreen = root.scr.name
+        Popups.dashboardPage = "home"
+        Popups.dashboardOpen = true
     }
 
     function checkOn(stage) {
@@ -143,6 +164,8 @@ ShellRoot {
                    f ? Math.round(f.contentHeight) + " in " + Math.round(f.height) : "no list")
         for (const o of ["quickMoreRow", "tileChevron", "clockTimersButton", "navSearch"])
             root.reachable(stage, o)
+        const adv = n ? root.find(n, x => x.header === true && x.modelData !== undefined) : null
+        root.reachable(stage, "Advanced header", adv)
     }
 
     property var steps: [
@@ -162,7 +185,38 @@ ShellRoot {
                                  "Focus Mode", "Do Not Disturb", "Screen Recording"]
             }
         },
-        function () { root.checkOn(root.start === "off" ? "switched on" : "on at start"); root.noteHeight() },
+        function () {
+            root.checkOn(root.start === "off" ? "switched on" : "on at start"); root.noteHeight()
+            const c = root.tileChevron("Wi-Fi")
+            if (c) c.activated()
+        },
+        function () {
+            root.check(root.tag("a tile's chevron opens its settings (Wi-Fi → the Wi-Fi pane)"),
+                       Popups.networkOpen && Popups.networkPage === "wifi",
+                       "network " + Popups.networkOpen + " on " + Popups.networkPage)
+            root.backHome()
+        },
+        function () {
+            const h = root.tileHandler("Night Light", Qt.LeftButton)
+            root.check(root.tag("a tile has a long-press handler"), h !== null)
+            if (h) h.longPressed()
+        },
+        function () {
+            root.check(root.tag("a long press opens the tile's settings (Night Light → Appearance)"),
+                       NexusState.open && NexusState.page === "appearance", NexusState.page)
+            root.backHome()
+        },
+        function () {
+            const h = root.tileHandler("Do Not Disturb", Qt.RightButton)
+            root.check(root.tag("a tile has a right-click handler"), h !== null)
+            if (h) h.tapped(null, Qt.RightButton)
+        },
+        function () {
+            root.check(root.tag("a right-click opens the tile's settings (Do Not Disturb → Layout & Behavior)"),
+                       NexusState.open && NexusState.page === "layout", NexusState.page)
+            root.backHome()
+        },
+        function () {},
         function () {
             const more = root.find(dash.contentItem, x => x.objectName === "quickMoreRow")
             if (more) more.activated()
@@ -197,6 +251,11 @@ ShellRoot {
             root.check(root.tag("More opens a menu of Agents, Tasks and Phone"),
                        m && m.visible && JSON.stringify(rows.map(r => r.modelData.label)) === JSON.stringify(["Agents", "Tasks", "Phone"]),
                        JSON.stringify(rows.map(r => r.modelData.label)))
+            root.check(root.tag("the menu is a named menu of named items"),
+                       m && m.Accessible.role === Accessible.PopupMenu && String(m.Accessible.name) !== ""
+                       && rows.length === 3
+                       && rows.every(r => r.Accessible.role === Accessible.MenuItem && String(r.Accessible.name) !== ""),
+                       JSON.stringify(rows.map(r => r.Accessible.name)))
             const tasks = rows.find(r => r.modelData.key === "kanban")
             if (tasks) tasks.activated()
         },
@@ -254,6 +313,9 @@ ShellRoot {
             const f = page ? root.navFlick(page) : null
             const row = page ? root.find(page, x => x.label === "Do Not Disturb") : null
             const y = row && f ? row.mapToItem(f, 0, 0).y : -1
+            const dr = page ? root.find(page, x => x.objectName === "declutterRow") : null
+            const dsw = dr ? root.find(dr, x => x !== dr && x.activeFocusOnTab === true) : null
+            root.reachable("Layout", "the Declutter shell switch", dsw)
             root.check(root.tag("…and opens Layout & Behavior at it"),
                        NexusState.page === "layout" && f && f.contentY > 0 && y >= 0 && y < f.height,
                        "page " + NexusState.page + ", scrolled " + (f ? Math.round(f.contentY) : "?") + ", row at " + Math.round(y))
