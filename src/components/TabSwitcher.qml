@@ -282,8 +282,14 @@ Item {
 	readonly property int currentIndex: {
 		var m = root.model
 		for (var i = 0; i < m.length; i++)
-			if (m[i].key === root.currentPage) return i
+			if (m[i].key === root.currentPage || root._standsFor(m[i])) return i
 		return -1
+	}
+	// An action may stand for pages that have no slot of their own (the
+	// Dashboard's More under Declutter shell: `activeFor`), and is the
+	// selected slot while one of them is the page.
+	function _standsFor(entry) {
+		return entry.activeFor !== undefined && entry.activeFor.indexOf(root.currentPage) >= 0
 	}
 	// Behaviours on the pill are armed only after it has been placed once, so
 	// the first time a switcher appears the pill is where it belongs rather
@@ -327,7 +333,8 @@ Item {
 			delegate: Item {
 				id: hTab
 				readonly property bool isAction: modelData.action === true
-				readonly property bool isActive: !isAction && root.currentPage === modelData.key
+				readonly property bool isActive: (!isAction && root.currentPage === modelData.key)
+				                                 || root._standsFor(modelData)
 				Accessible.role: isAction ? Accessible.Button : Accessible.PageTab
 				Accessible.name: modelData.spoken || modelData.label || modelData.key
 				Accessible.selectable: !isAction
