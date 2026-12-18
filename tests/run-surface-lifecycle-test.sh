@@ -100,6 +100,20 @@ PY
         fi
     ) > "$m.verdict" &
 }
+# The control: the unmutated suite, run in the same batch as the mutants, so
+# under the same load. A failure it shows is the load's, not a mutant's, and
+# would otherwise count as a catch: it must pass, all of its tests, or no
+# verdict in this batch is trusted.
+cp -r "$stage" "$work/control"
+(
+    out="$(run_suite "$work/control")"; rc=$?
+    read -r n f < <(ran <<<"$out"; echo)
+    if [ $rc -eq 0 ] && [ "${n:-0}" = "$total" ] && [ "${f:-1}" = 0 ]; then
+        echo "  ok   control: the unmutated suite passes in the batch (${n} tests)"
+    else
+        echo "  FAIL control: the unmutated suite did not pass in the batch (rc $rc, ${n:-no} of $total tests, ${f:-?} failed): the batch's verdicts are not trusted"
+    fi
+) > "$work/control.verdict" &
 mutant "window hidden on close (not kept)" \
     'readonly property bool windowVisible: life.mapped
         || (life.keepWindow && life.parkable && life._everOpened)' \
@@ -117,6 +131,12 @@ mutant "a parked window keeps its focused field" \
 mutant "frame republished when nothing moved" \
     'if (f.body === B.value' 'if (false && f.body === B.value'
 wait
+if [ -s "$work/control.verdict" ]; then
+    cat "$work/control.verdict"
+    grep -q '^  ok ' "$work/control.verdict" || selffail=1
+else
+    echo "  FAIL control: no verdict was recorded"; selffail=1
+fi
 for i in $(seq 1 "$nmut"); do
     if [ -s "$work/m$i.verdict" ]; then
         cat "$work/m$i.verdict"
@@ -125,5 +145,5 @@ for i in $(seq 1 "$nmut"); do
         echo "  FAIL self-test $(cat "$work/m$i.label"): no verdict was recorded"; selffail=1
     fi
 done
-[[ $selffail -eq 0 ]] || { echo "RESULT: a mutant was not caught"; exit 1; }
+[[ $selffail -eq 0 ]] || { echo "RESULT: a mutant was not caught, or the control did not pass"; exit 1; }
 echo "RESULT: the surface lifecycle maps, reverses and unmaps on completion; kept windows park, released channels start at the crossing, the path builds once a moved frame"
