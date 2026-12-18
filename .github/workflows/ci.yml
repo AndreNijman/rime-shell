@@ -510,6 +510,23 @@ jobs:
           # without one.
           ./tests/run-home-fit-test.sh
 
+      - name: Declutter shell trims Home, the tabs and Settings, and puts them back
+        run: |
+          # The setting on the real Dashboard and settings host at 1366x768
+          # and 1920x1080: eight tiles and a More row, one panel height, More
+          # in the tab bar, the folded Advanced group, deep links into it, and
+          # everything back in its own order when it goes off. Skips cleanly
+          # without a compositor.
+          ./tests/run-declutter-test.sh
+
+      - name: Declutter shell toggles over IPC, persists, and quiets the frame
+        run: |
+          # The whole shell: the declutter IPC target, settings.json across a
+          # restart, the frame's three click zones opening nothing while the
+          # keybinds' targets still work, and the shortcut sheet. Skips
+          # cleanly without a compositor.
+          ./tests/run-declutter-shell-test.sh
+
       - name: AgentService runs rime only once the agent runtime has started
         run: |
           # The runtime is opt-in, and the shell ran `rime agent list` and
