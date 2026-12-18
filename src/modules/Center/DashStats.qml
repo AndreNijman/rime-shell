@@ -134,7 +134,16 @@ Item {
                     width: Math.round((parent.width - parent.spacing) * 0.4)
                     spacing: theme.spaceXL
                     NetStatsPanel { width: parent.width; service: NetService }
-                    PowerPanel    { width: parent.width; powerProfileService: PowerProfileService }
+                    PowerPanel    { width: parent.width; powerProfileService: PowerProfileService
+                                    visible: !SettingsService.declutterShell }
+                    // Declutter shell: the profile's home is Settings → Power
+                    // (and the battery pane); here it is a line that goes there.
+                    Loader {
+                        width: parent.width
+                        active: SettingsService.declutterShell
+                        visible: active   // the Column spaces a visible empty one
+                        sourceComponent: PowerLinkRow {}
+                    }
                 }
                 DiskPanel {
                     width: parent.width - Math.round((parent.width - parent.spacing) * 0.4) - parent.spacing

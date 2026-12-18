@@ -284,6 +284,10 @@ StatCard {
             id: tabs
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             orientation: "horizontal"; width: parent.width
+            // Declutter shell: the clock alone, and one button where the tabs
+            // were. The tabs come back once a timer, an alarm or the
+            // stopwatch is showing, so the way back to the clock is there.
+            visible: !SettingsService.declutterShell || root._mode !== "clock"
             stackFallback: true   // all four labels at 1366x768, under their icons
             currentPage: root._mode
             model: [
@@ -293,6 +297,29 @@ StatCard {
                 { key: "stopwatch", icon: "󰔚", label: "Stopwatch" }
             ]
             onPageChanged: function(key) { root._mode = key }
+        }
+
+        Loader {
+            active: SettingsService.declutterShell && root._mode === "clock"
+            anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: tabs.verticalCenter }
+            sourceComponent: RimePressable {
+                id: timersBtn
+                objectName: "clockTimersButton"
+                width: timersText.implicitWidth + 2 * theme.px(14)
+                height: tabs.height - theme.px(8)
+                radius: height / 2
+                Accessible.name: "Timer & alarms"
+                onActivated: root._mode = "timer"
+                Rectangle { anchors.fill: parent; radius: parent.radius; color: timersBtn.tint(Theme.surfaceOverlay) }
+                Text {
+                    id: timersText
+                    anchors.centerIn: parent
+                    text: "󱎫  Timer & alarms"
+                    font.pixelSize: theme.typeCaption; font.weight: Font.Medium
+                    color: Theme.textSecondary
+                }
+                RimeFocusRing { target: timersBtn }
+            }
         }
 
         // ── CLOCK ─────────────────────────────────────────────────────────────
