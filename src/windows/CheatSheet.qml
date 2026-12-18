@@ -72,6 +72,13 @@ PanelWindow {
     // lock. Already up when the sheet opened (Settings behind it) is no reason.
     readonly property bool _overtaken: Popups.anyOpen || NexusState.open || NotepadState.open || LockState.locked
     on_OvertakenChanged: if (root._overtaken) root.close()
+    // The lock on its own as well: with Settings or the notepad already up,
+    // _overtaken is already true and locking would not change it, so the
+    // sheet would be there again after the unlock.
+    Connections {
+        target: LockState
+        function onLockedChanged() { if (LockState.locked) root.close() }
+    }
     // Another window: one more than there were (an app a listed shortcut
     // started; labwc does not activate it while the sheet has the keyboard,
     // measured), or another becoming the active one (a focus or workspace
@@ -106,6 +113,10 @@ PanelWindow {
     function _norm(mods, key) {
         return mods.slice().sort().join(" ") + " " + String(key).toLowerCase()
     }
+    // combination -> the shell action its <keybind> runs: the action id
+    // shell-ipc.sh is handed, or the target of `rime shell ipc`. "" when the
+    // bind runs something else (an app, a window action, `rime shell lock`),
+    // which the sheet takes as delivered without knowing whose it is.
     readonly property var _rcXmlCombos: {
         const out = {}
         if (!root._rcXmlSession) return out
@@ -115,22 +126,29 @@ PanelWindow {
         if (begin < 0) return out
         let end = text.indexOf("KEYBINDS-END", begin)
         if (end < 0) end = text.length
-        const re = /<keybind\s+key="([^"]+)"/g
+        const re = /<keybind\s+key="([^"]+)"\s*>([\s\S]*?)<\/keybind>/g
         const region = text.slice(begin, end)
         let m
         while ((m = re.exec(region)) !== null) {
             const parts = m[1].split("-")
-            out[root._norm(parts.slice(0, -1), parts[parts.length - 1])] = true
+            const run = /shell-ipc\.sh\s+\S+\s+([A-Za-z0-9_-]+)"/.exec(m[2])
+                     || /rime shell ipc\s+([A-Za-z0-9_-]+)/.exec(m[2])
+            out[root._norm(parts.slice(0, -1), parts[parts.length - 1])] = run ? run[1] : ""
         }
         return out
     }
     readonly property var _modLetter: ({ SUPER: "W", CTRL: "C", ALT: "A", SHIFT: "S" })
-    function delivered(combo) {
+    // Delivered for `action`: rc.xml binds the combination, and when the bind
+    // runs a shell action, it is this one (a stale rc.xml can have the key on
+    // another action, and then the row would name the wrong thing).
+    function delivered(combo, action) {
         if (CompositorService.can.shellKeybinds) return true
         if (!root._rcXmlSession) return false
         const parts = combo.split("+").map(p => p.trim()).filter(p => p !== "")
         const key = parts.pop()
-        return root._rcXmlCombos[root._norm(parts.map(p => root._modLetter[p.toUpperCase()] || p), key)] === true
+        const runs = root._rcXmlCombos[root._norm(parts.map(p => root._modLetter[p.toUpperCase()] || p), key)]
+        if (runs === undefined) return false
+        return runs === "" || runs === action
     }
 
     // The rows: one per action with a combination, in its group.
@@ -142,7 +160,7 @@ PanelWindow {
             for (const a of g.actions) {
                 const def = KeybindService._defaults[a]
                 const combo = KeybindService.shortcutText(a)
-                if (combo === "" || !def || !root.delivered(combo)) continue
+                if (combo === "" || !def || !root.delivered(combo, a)) continue
                 const label = def.label || a
                 if (q !== "" && label.toLowerCase().indexOf(q) < 0 && combo.toLowerCase().indexOf(q) < 0
                         && String(g.name).toLowerCase().indexOf(q) < 0)

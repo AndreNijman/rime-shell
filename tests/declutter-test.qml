@@ -453,15 +453,17 @@ ShellRoot {
 
         // ── The shortcut sheet ───────────────────────────────────────────
         // run-declutter-test.sh writes an rc.xml whose generated region binds
-        // only W-slash, with W-t bound outside it: on labwc the sheet lists
-        // what that region delivers and nothing else.
+        // W-slash to cheatsheet-toggle, W-v to clipboard-toggle and W-A-a to
+        // clipboard-toggle as well (quick-toggle's key on another action),
+        // with W-t outside it: on labwc the sheet lists a combination when the
+        // region binds it to that row's action, and nothing else.
         function () { Popups.closeAll(); NexusState.close(); Popups.cheatSheetOpen = true },
         function () {},
         function () {
             const sh = sheetLoader.item
             const combos = sh ? [].concat(...sh.sections.map(g => g.rows.map(r => r.combo))) : []
-            root.check(root.tag("on labwc the sheet lists only what rc.xml's generated region binds"),
-                       JSON.stringify(combos) === JSON.stringify(["SUPER + SLASH"]), JSON.stringify(combos))
+            root.check(root.tag("on labwc the sheet lists what rc.xml's region binds to that action, and only that"),
+                       JSON.stringify(combos.slice().sort()) === JSON.stringify(["SUPER + SLASH", "SUPER + V"]), JSON.stringify(combos))
             Popups.notificationsOpen = true
         },
         function () {
@@ -482,6 +484,21 @@ ShellRoot {
         },
         function () {
             root.check(root.tag("…and it is not there again after the unlock"), !Popups.cheatSheetOpen)
+        },
+        // Settings already up when the sheet opens: nothing it watches can
+        // change for the lock, so the lock needs its own handler.
+        function () { NexusState.open = true; Popups.cheatSheetOpen = true },
+        function () {
+            root.check(root.tag("the sheet opens over Settings already up (not closed by it)"), Popups.cheatSheetOpen)
+            LockState.locked = true
+        },
+        function () {
+            root.check(root.tag("with Settings up, locking still closes the sheet"), !Popups.cheatSheetOpen)
+            LockState.locked = false
+        },
+        function () {
+            root.check(root.tag("…and it is not there after the unlock"), !Popups.cheatSheetOpen)
+            NexusState.open = false
         },
         function () {}
     ].concat(root.jumpSteps())
