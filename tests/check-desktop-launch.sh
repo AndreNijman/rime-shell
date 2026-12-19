@@ -10,6 +10,10 @@
 #  offloaded" is graded on the launched process's own environment, the same
 #  signal the Mesa/NVIDIA loaders read, not on which branch the script took.
 #
+#  A program that is not on PATH is told to the person (a stub notify-send
+#  records it) and to the journal (a stub logger), instead of an exec that fails
+#  where nobody sees it.
+#
 #  No compositor, no GPU, no D-Bus. Runs anywhere bash does.
 # ─────────────────────────────────────────────────────────────────────────────
 set -uo pipefail
@@ -51,7 +55,16 @@ cat > "$w/bin/steam" <<'REC'
     for a in "$@"; do printf 'arg=%s\n' "$a"; done
 } > "$OUT/steam.last"
 REC
-chmod +x "$w/bin/switcherooctl" "$w/bin/probe" "$w/bin/steam"
+# The notification and the journal line a launch that cannot start leaves.
+cat > "$w/bin/notify-send" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$OUT/notify.calls"
+STUB
+cat > "$w/bin/logger" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$OUT/logger.calls"
+STUB
+chmod +x "$w/bin/switcherooctl" "$w/bin/probe" "$w/bin/steam" "$w/bin/notify-send" "$w/bin/logger"
 
 entry() {  # entry <dir> <file-id> <body…>
     local d="$1" f="$2"; shift 2
@@ -176,6 +189,48 @@ echo
 echo "── refusals ──"
 if run wants-dgpu -- 2>/dev/null; then bad "no command is refused"; else
     [ $? -eq 2 ] && ok "no command is refused with status 2" || bad "no command is refused with status 2"; fi
+
+echo
+echo "── a program that is not on PATH is said, not swallowed ──"
+if [ -e "$w/out/notify.calls" ] || [ -e "$w/out/logger.calls" ]; then
+    bad "no launch above notified or logged (they all found their program)"
+else ok "no launch above notified or logged (they all found their program)"; fi
+printf '[Desktop Entry]\nType=Application\nName=Claude\nExec=rime-not-installed %%U\nPrefersNonDefaultGPU=true\n' \
+    > "$H/com.example.Missing.desktop"
+before="$(calls)"
+rc=0; err="$(run com.example.Missing -- rime-not-installed 2>&1 >/dev/null)" || rc=$?
+[ "$rc" -eq 127 ] && ok "the launch exits 127" || bad "the launch exits 127 (got $rc)"
+[ "$(calls)" = "$before" ] && ok "switcherooctl is not asked to run it" || bad "switcherooctl is not asked to run it"
+if [ "$(grep -c . "$w/out/notify.calls" 2>/dev/null)" = 1 ] \
+   && grep -qF -- "-a Rime Shell -i dialog-error -- Could not open Claude 'rime-not-installed' was not found on this session's PATH." \
+        "$w/out/notify.calls"; then
+    ok "one notification names the entry (its Name=) and the program"
+else bad "one notification names the entry (its Name=) and the program"; sed 's/^/        /' "$w/out/notify.calls" 2>/dev/null; fi
+if grep -qF "desktop-launch: cannot open 'com.example.Missing': 'rime-not-installed' was not found on this session's PATH ($w/bin:/usr/bin:/bin)" \
+        "$w/out/logger.calls" 2>/dev/null && grep -q '^-t rime-shell -p user.warning -- ' "$w/out/logger.calls"; then
+    ok "the journal line names the id, the program and the PATH it was looked up in"
+else bad "the journal line names the id, the program and the PATH"; sed 's/^/        /' "$w/out/logger.calls" 2>/dev/null; fi
+grep -qF "cannot open 'com.example.Missing'" <<<"$err" && ok "stderr says it too" || bad "stderr says it too ($err)"
+rm -f "$w/out/notify.calls" "$w/out/logger.calls"
+run no-such-id -- rime-not-installed 2>/dev/null
+grep -qF -- "Could not open no-such-id " "$w/out/notify.calls" 2>/dev/null \
+    && ok "with no desktop file, the notification names the id" || bad "with no desktop file, the notification names the id"
+rm -f "$w/out/notify.calls" "$w/out/logger.calls"
+rm -f "$w/out/abs"
+run no-key -- "$w/bin/probe" abs
+[ -f "$w/out/abs" ] && [ ! -e "$w/out/notify.calls" ] && ok "a program given by its full path is found" \
+    || bad "a program given by its full path is found"
+
+mutant3="$w/mutant3.sh"
+sed 's/^if ! command -v -- "\$1" >\/dev\/null 2>&1; then$/if false; then/' "$script" > "$mutant3"
+if cmp -s "$script" "$mutant3"; then
+    bad "the not-found mutation applied (the check line moved; update the sed)"
+else
+    OUT="$w/out" PATH="$w/bin:/usr/bin:/bin" XDG_DATA_HOME="$w/home" XDG_DATA_DIRS="$w/sys" \
+        bash "$mutant3" com.example.Missing -- rime-not-installed 2>/dev/null
+    if [ ! -e "$w/out/notify.calls" ]; then ok "a launcher without the check is caught (nothing tells the person)"
+    else bad "a launcher without the check is caught (nothing tells the person)"; fi
+fi
 
 echo
 echo "── the suite fails against a launcher that ignores the key ──"

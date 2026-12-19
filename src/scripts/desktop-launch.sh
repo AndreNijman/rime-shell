@@ -117,6 +117,31 @@ runs_steam() {
     return 1
 }
 
+# The program has to be found before anything is exec'd. This script runs
+# detached from the shell (Quickshell.execDetached), so a failed exec says
+# "command not found" to nobody and the click looks like it did nothing:
+# measured on a NixOS machine, where an app `rime install` had just put in a
+# profile missing from the session's PATH did exactly that. The person is told
+# which program was not found, and the journal gets the PATH it was looked up in.
+if ! command -v -- "$1" >/dev/null 2>&1; then
+    label="$id"
+    if entry="$(find_entry "$id")"; then
+        name="$(sed -n '/^\[Desktop Entry\]/,/^\[/{s/^Name=//p}' "$entry" | head -n1)"
+        [ -n "$name" ] && label="$name"
+    fi
+    msg="'$1' was not found on this session's PATH"
+    echo "desktop-launch: cannot open '${id}': ${msg} (${PATH})" >&2
+    if command -v logger >/dev/null 2>&1; then
+        logger -t rime-shell -p user.warning -- "desktop-launch: cannot open '${id}': ${msg} (${PATH})" \
+            || echo "desktop-launch: logger failed" >&2
+    fi
+    if command -v notify-send >/dev/null 2>&1; then
+        notify-send -a "Rime Shell" -i dialog-error -- "Could not open ${label}" "${msg}." \
+            || echo "desktop-launch: notify-send failed" >&2
+    fi
+    exit 127
+fi
+
 want=""
 if file="$(find_entry "$id")"; then want="$(gpu_pref "$file")"; fi
 if [ -z "$want" ] && runs_steam "$@"; then
