@@ -464,6 +464,8 @@ jobs:
           # desktop-launch.sh reads the key and goes through switcherooctl;
           # this grades which entries are offloaded against a stub GPU, with
           # no compositor, and fails against a launcher that ignores the key.
+          # A program that is not on PATH is reported (a notification naming
+          # the entry, a journal line with the PATH), not exec'd into silence.
           bash tests/check-desktop-launch.sh
 
       - name: The quick controls open on purpose, not when the pointer passes
