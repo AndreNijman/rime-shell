@@ -1985,10 +1985,10 @@ jobs:
       - name: Bar open pills are centred on their glyphs
         run: ./tests/run-open-pill-centre-test.sh
 
-      # The Rime layered ridge as drawn: the brand masters' geometry, plane 3
-      # in the accent (Rime Blue when the palette's accent would vanish into
-      # the ink), at 16-240 px on light and dark, redrawn when the accent
-      # moves; the bar's and About's marks bound to Theme. Three mutants.
+      # The Rime Drift mark as drawn: the brand masters' corners, both plates
+      # in the accent (the ink when the accent would vanish into the surface),
+      # the cut open, at 16-240 px on light and dark, redrawn when the accent
+      # moves; the bar's and About's marks bound to Theme. Four mutants.
       # Needs labwc and PIL; skips cleanly without quickshell.
       - name: The Rime mark is drawn as the brand says
         run: ./tests/run-rime-mark-test.sh

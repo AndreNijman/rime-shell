@@ -11,9 +11,9 @@ import "./src/services/config_tab/pages" as Pages
 // pictures this writes (tests/lib/rime-mark-check.py).
 //
 // What can only be seen in pixels:
-//   - every body (coat, ring, core) is the accent and both gaps are open
-//     (the surface shows through), on a light and on a dark surface, at every
-//     size from the brand's 16 px minimum up;
+//   - both plates are the accent and the gap across the cut is open (the
+//     surface shows through), on a light and on a dark surface, at every size
+//     from the brand's 16 px minimum up;
 //   - an accent that changes while the mark is on screen is redrawn (the
 //     wallpaper palette moves under a running shell);
 //   - the bar's mark (Left/ControlPanel) and the About mark (Settings → Misc)
@@ -41,12 +41,6 @@ ShellRoot {
         readonly property color testAccent: "#91C2DC"
         readonly property color changedAccent: "#E0457B"
 
-        // The modules draw the mark only where the NixOS build flipped
-        // Brand.ridge (the bootc image keeps the spark); the default is
-        // recorded, then the switch is turned on for the pictures.
-        property bool brandDefault: true
-        Component.onCompleted: { brandDefault = Brand.ridge; Brand.ridge = true }
-
         Flow {
             id: flow
             width: parent.width
@@ -67,7 +61,7 @@ ShellRoot {
                             objectName: "mark"
                             anchors.centerIn: parent
                             width: modelData
-                            height: modelData
+                            height: Math.round(modelData * 36.194 / 44)
                             accent: win.testAccent
                             surface: win.surfaces[perSurface.surface].bg
                             foreground: win.surfaces[perSurface.surface].ink
@@ -85,7 +79,7 @@ ShellRoot {
                 RimeMark {
                     objectName: "mark"
                     anchors.centerIn: parent
-                    width: 120; height: 120
+                    width: 120; height: 99
                     accent: "#eceaee"
                     surface: "#faf9fb"
                     foreground: "#1b1c1e"
@@ -138,8 +132,7 @@ ShellRoot {
             const r = {
                 pass: win.pass, scheme: win.scheme, name: cell.cellName, kind: cell.kind, file: file,
                 dpr: win.devicePixelRatio === undefined ? 1 : win.devicePixelRatio,
-                missing: !mark,
-                brandDefault: win.brandDefault
+                missing: !mark
             }
             if (mark) {
                 const o = mark.mapToItem(cell, 0, 0)
@@ -147,7 +140,7 @@ ShellRoot {
                 r.small = mark.small
                 r.accent = hex(mark.accent); r.foreground = hex(mark.foreground)
                 r.surface = hex(mark.surface)
-                r.bodies = [hex(mark.bodyColor(0)), hex(mark.bodyColor(1)), hex(mark.bodyColor(2))]
+                r.plates = [hex(mark.plateColor(0)), hex(mark.plateColor(1))]
                 r.themeActive = hex(Theme.active); r.themeText = hex(Theme.text)
                 r.themeBackground = hex(Theme.background)
                 r.accessibleName = mark.Accessible.name

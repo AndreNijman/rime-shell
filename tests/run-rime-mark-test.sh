@@ -1,25 +1,26 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────────────────
-#  run-rime-mark-test.sh — the Rime Origin mark, as the shell draws it.
+#  run-rime-mark-test.sh — the Rime Drift mark, as the shell draws it.
 #
-#  src/components/RimeMark.qml draws the brand mark as five vector circles,
-#  tangent at one origin and filled even-odd into three bodies (coat, ring,
-#  core), all in ONE colour: the accent, or the ink where the accent would
-#  vanish into the surface. This holds it to that, in pixels, in a private
-#  headless compositor (tests/lib/headless.sh), against a STAGED copy of src/:
-#    - its origin and radii are the brand masters in src/assets/brand/;
-#    - drawn on charcoal and on off-white at 16-240 px, every body is the
-#      accent and both gaps show the surface, and the 24 px-and-below small
-#      master takes over where it should;
+#  src/components/RimeMark.qml draws the brand mark as two vector plates of a
+#  hexagon cut on its 30 degree line, in ONE colour: the accent, or the ink
+#  where the accent would vanish into the surface. This holds it to that, in
+#  pixels, in a private headless compositor (tests/lib/headless.sh), against a
+#  STAGED copy of src/:
+#    - its plate corners are the brand masters in src/assets/brand/;
+#    - drawn on charcoal and on off-white at 16-240 px wide, both plates are
+#      the accent and the gap across the cut shows the surface, and the 24
+#      px-and-below small master takes over where it should;
 #    - an accent changed while it is on screen is redrawn;
 #    - the bar's mark and Settings → About's mark follow Theme.active, sit on
 #      Theme.background and fall back to Theme.text, with the shipped Rime
 #      palette, dark and light (every palette in
 #      tests/fixtures/palettes-matugen-4.2.0.json is at dE >= 60.3);
 #    - an accent within CIE76 dE 15 of its surface is drawn in the ink.
-#  Then four defects are planted in the staged tree (the core in the ink, the
-#  coat filled without even-odd, a circle drifted, the fallback removed) and
-#  each run must FAIL, so a test that cannot see the defect cannot pass.
+#  Then four defects are planted in the staged tree (the bottom plate in the
+#  ink, the plates pushed together over the cut, a corner moved off the
+#  master, the fallback removed) and each run must FAIL, so a test that cannot
+#  see the defect cannot pass.
 #
 #  MARK_SHOTS=<dir> also copies the review pictures there (bar and About, dark
 #  and light, plus the 240 px marks) as shell-*.png.
@@ -105,12 +106,13 @@ PY
     fi
     echo "  ok   self-test: $5 is caught"
 }
-mutate swapped dark "function bodyColor(i) { return root.drawnAccent }" \
-    "function bodyColor(i) { return i === 2 ? root.foreground : root.drawnAccent }" "the core drawn in the ink"
-mutate winding dark "fillRule: ShapePath.OddEvenFill" "fillRule: ShapePath.WindingFill" \
-    "the coat filled without even-odd (its gap closed)"
-mutate drift dark "masterRadii: [42, 33, 26, 20, 15]" "masterRadii: [42, 33, 26.5, 20, 15]" \
-    "a circle drifted from the brand master"
+mutate swapped dark "function plateColor(i) { return root.drawnAccent }" \
+    "function plateColor(i) { return i === 1 ? root.foreground : root.drawnAccent }" "the bottom plate drawn in the ink"
+mutate closed dark "d += (k ? \"L\" : \"M\") + (root._ox + p[k][0] * root._s) + \" \" + (root._oy + p[k][1] * root._s)" \
+    "d += (k ? \"L\" : \"M\") + (root._ox + (p[k][0] + (i ? -1 : 1) * 0.6) * root._s) + \" \" + (root._oy + (p[k][1] + (i ? -1 : 1) * 1.04) * root._s)" \
+    "the plates pushed together over the cut (the gap closed)"
+mutate drift dark "[[44, 6.183], [44, 26.191], [26.673, 36.194], [9.346, 26.191]]" \
+    "[[44, 6.183], [44, 26.5], [26.673, 36.194], [9.346, 26.191]]" "a corner moved off the brand master"
 mutate noseparation light "root.deltaE(root.accent, root.surface) >= root.minSeparation" "true" \
     "an accent its surface swallows, drawn as is"
-echo "RESULT: the Rime mark is the brand master, one colour, gaps open, crisp at 16-240 px, on light and dark, live"
+echo "RESULT: the Rime mark is the brand master, one colour, the cut open, crisp at 16-240 px, on light and dark, live"
