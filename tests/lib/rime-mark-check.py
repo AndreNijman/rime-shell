@@ -1,16 +1,14 @@
 #!/usr/bin/env python3
 """rime-mark-check.py ROOT < MARK records — judge tests/rime-mark-test.qml's pictures.
 
-  geometry   RimeMark.qml's origin and radii equal the brand masters in
-             src/assets/brand/rime-origin-symbol{,-small}.svg, circle for
-             circle (drift = FAIL), and every master circle touches the outer
-             one at the origin.
-  colours    for every drawn mark, along the axis from the origin through the
-             centres (where every band is at its widest): the middle of each
-             body (coat, ring, core) is the mark's colour and the middle of each
-             gap is the surface, within a small tolerance, wherever the band is
-             at least 3 px wide; a thinner band must still show its colour
-             somewhere along its stretch of the axis.
+  geometry   RimeMark.qml's plate corners equal the brand masters in
+             src/assets/brand/rime-drift-symbol{,-small}.svg, corner for
+             corner (drift = FAIL).
+  colours    for every drawn mark: the middle of each plate is the mark's
+             colour and the middle of the gap across the cut is the surface,
+             within a small tolerance, where the gap is at least 3 px wide; a
+             thinner gap must still show the surface through it, and the box's
+             empty corners are the surface.
   live       after the accent changed, the mark shows the NEW accent.
   binding    the bar's and the About page's mark: accent == Theme.active,
              surface == Theme.background, ink == Theme.text, read back from the
@@ -19,7 +17,6 @@
 Prints "  ok   ..." / "  FAIL ..." lines and a summary; exit 1 on any FAIL.
 """
 import json
-import math
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -48,62 +45,61 @@ def bad(msg):
     print("  FAIL " + msg)
 
 
-VB = 84.0
+VB_W, VB_H = 44.0, 36.194
 NS = {"s": "http://www.w3.org/2000/svg"}
 
 
-def svg_circles(path):
-    cs = ET.parse(path).getroot().findall(".//s:circle", NS)
-    return [(c.get("id"), float(c.get("cx")), float(c.get("cy")), float(c.get("r"))) for c in cs]
+def svg_plates(path):
+    ps = ET.parse(path).getroot().findall(".//s:polygon", NS)
+    return [(p.get("id"), [tuple(float(v) for v in pt.split(",")) for pt in p.get("points").split()]) for p in ps]
 
 
 qml = open(root + "/src/components/RimeMark.qml", encoding="utf-8").read()
 
 
-def qnum(name):
-    m = re.search(r"readonly property real " + name + r":\s*([-\d.]+)", qml)
-    return float(m.group(1)) if m else None
+def qplates(name):
+    m = re.search(r"readonly property var " + name + r":\s*\[(.*?)\n\s*\]", qml, re.S)
+    if not m:
+        return None
+    rows = re.findall(r"\[(\[[^\n]*\])\]", m.group(1))
+    return [[(float(x), float(y)) for x, y in re.findall(r"\[([-\d.]+),\s*([-\d.]+)\]", row)] for row in rows]
 
 
-def qlist(name):
-    m = re.search(r"readonly property var " + name + r":\s*\[([^\]]*)\]", qml)
-    return [float(v) for v in m.group(1).split(",")] if m else None
-
-
-OX, OY, AX = qnum("originX"), qnum("originY"), qnum("axis")
-RADII = {}
-for name, svg in (("masterRadii", "rime-origin-symbol.svg"), ("smallRadii", "rime-origin-symbol-small.svg")):
-    cs = svg_circles(root + "/src/assets/brand/" + svg)
-    radii = qlist(name)
-    RADII[name] = radii
+PLATES = {}
+for name, svg in (("masterPlates", "rime-drift-symbol.svg"), ("smallPlates", "rime-drift-symbol-small.svg")):
+    ps = svg_plates(root + "/src/assets/brand/" + svg)
+    q = qplates(name)
+    PLATES[name] = q
     errs = []
-    if [c[0] for c in cs] != ["c1", "c2", "c3", "c4", "c5"]:
-        errs.append("the master is not five circles c1..c5: %r" % [c[0] for c in cs])
-    elif radii is None or None in (OX, OY, AX) or len(radii) != 5:
-        errs.append("RimeMark has no origin/axis/%s" % name)
+    if [i for i, _ in ps] != ["top", "bottom"]:
+        errs.append("the master is not two plates, top then bottom: %r" % [i for i, _ in ps])
+    elif q is None or len(q) != 2:
+        errs.append("RimeMark has no %s" % name)
     else:
-        for (cid, cx, cy, r), qr in zip(cs, radii):
-            qx, qy = OX + AX * qr, OY - AX * qr
-            if abs(r - qr) > 1e-9 or abs(cx - qx) > 0.002 or abs(cy - qy) > 0.002:
-                errs.append("%s: master (%g, %g) r %g, RimeMark (%.3f, %.3f) r %g" % (cid, cx, cy, r, qx, qy, qr))
-        x1, y1, r1 = cs[0][1:]
-        for cid, cx, cy, r in cs[1:]:
-            if abs(math.hypot(cx - x1, cy - y1) - (r1 - r)) > 0.01:
-                errs.append("%s does not touch c1 at the origin" % cid)
+        for (pid, pts), qpts in zip(ps, q):
+            if len(pts) != len(qpts) or any(abs(a - c) > 0.002 or abs(b - d) > 0.002
+                                            for (a, b), (c, d) in zip(pts, qpts)):
+                errs.append("%s: master %s, RimeMark %s" % (pid, pts, qpts))
     if errs:
         for e in errs:
             bad("RimeMark %s vs src/assets/brand/%s: %s" % (name, svg, e))
     else:
-        ok("RimeMark %s matches src/assets/brand/%s circle for circle (one origin)" % (name, svg))
-
-BANDS = ("coat", "gap between coat and ring", "ring", "gap between ring and core", "core")
+        ok("RimeMark %s matches src/assets/brand/%s corner for corner" % (name, svg))
 
 
-def bands(radii):
-    """Along the axis from the origin, circle i covers [0, 2 r_i]; even-odd leaves
-    band k = [2 r_(k+1), 2 r_k] (r_6 = 0): ink for k even, open for k odd."""
-    d = [2 * r for r in radii] + [0.0]
-    return [(d[k + 1], d[k]) for k in range(5)]
+def centroid(pts):
+    return (sum(x for x, _ in pts) / len(pts), sum(y for _, y in pts) / len(pts))
+
+
+def gap_point(plates):
+    """The middle of the gap across the cut: halfway between the midpoints of the two cut edges
+    (the top plate's corners 1-2, the bottom plate's corners 3-0)."""
+    t, b = plates
+    m1 = ((t[1][0] + t[2][0]) / 2, (t[1][1] + t[2][1]) / 2)
+    m2 = ((b[3][0] + b[0][0]) / 2, (b[3][1] + b[0][1]) / 2)
+    width = abs((t[2][1] - t[1][1]) * m2[0] - (t[2][0] - t[1][0]) * m2[1] + t[2][0] * t[1][1] - t[2][1] * t[1][0]) \
+        / ((t[2][0] - t[1][0]) ** 2 + (t[2][1] - t[1][1]) ** 2) ** 0.5
+    return ((m1[0] + m2[0]) / 2, (m1[1] + m2[1]) / 2), width
 
 
 def lab(h):
@@ -138,39 +134,47 @@ def dist(a, b):
 
 
 def check_mark(r, label, mark_hex, surface_hex):
-    """Pixel colours of one drawn mark along its axis. Returns the findings (list of str)."""
-    if None in (OX, OY, AX):
+    """Pixel colours of one drawn mark. Returns the findings (list of str)."""
+    plates = PLATES["smallPlates" if r["small"] else "masterPlates"]
+    if not plates:
         return ["%s: no geometry to check against" % label]
     img = Image.open(r["file"]).convert("RGB")
     dpr = r.get("dpr", 1) or 1
-    s = min(r["w"], r["h"]) / VB
-    ox = r["x"] + (r["w"] - VB * s) / 2
-    oy = r["y"] + (r["h"] - VB * s) / 2
-    radii = RADII["smallRadii" if r["small"] else "masterRadii"]
+    s = min(r["w"] / VB_W, r["h"] / VB_H)
+    ox = r["x"] + (r["w"] - VB_W * s) / 2
+    oy = r["y"] + (r["h"] - VB_H * s) / 2
 
-    def px(t):  # the point t units from the origin along the axis, in image pixels
-        return ((ox + (OX + AX * t) * s) * dpr, (oy + (OY - AX * t) * s) * dpr)
+    def px(u, v):  # master units -> image pixels
+        return ((ox + u * s) * dpr, (oy + v * s) * dpr)
 
+    def near(x, y, want):  # the closest any pixel of the 3x3 around (x, y) comes to `want`
+        best = 999
+        for X in (int(x) - 1, int(x), int(x) + 1):
+            for Y in (int(y) - 1, int(y), int(y) + 1):
+                if 0 <= X < img.width and 0 <= Y < img.height:
+                    best = min(best, dist(img.getpixel((X, Y)), want))
+        return best
+
+    mark, surf = rgb(mark_hex), rgb(surface_hex)
     errs = []
-    for k, (a, b) in enumerate(bands(radii)):
-        want = rgb(mark_hex if k % 2 == 0 else surface_hex)
-        half = (b - a) / 2
-        if half * s * dpr >= 1.5:          # >= 3 px wide here: its middle pixel is pure
-            x, y = px((a + b) / 2)
-            got = img.getpixel((int(x), int(y)))
-            if dist(got, want) > 6:
-                errs.append("%s %s at (%d,%d) is %s, want %s" % (label, BANDS[k], x, y,
-                                                                 "#%02x%02x%02x" % got, "#%02x%02x%02x" % want))
-        else:
-            best = 999
-            for i in range(21):
-                x, y = px(a + (b - a) * i / 20)
-                for X in (int(x) - 1, int(x), int(x) + 1):
-                    for Y in (int(y) - 1, int(y), int(y) + 1):
-                        if 0 <= X < img.width and 0 <= Y < img.height:
-                            best = min(best, dist(img.getpixel((X, Y)), want))
-            if best > 48:
-                errs.append("%s %s (thin) never shows its colour (closest %d off)" % (label, BANDS[k], best))
+    for name, pts in zip(("top plate", "bottom plate"), plates):
+        x, y = px(*centroid(pts))
+        got = img.getpixel((int(x), int(y)))
+        if dist(got, mark) > 6 and near(x, y, mark) > 6:
+            errs.append("%s %s at (%d,%d) is %s, want %s" % (label, name, x, y, "#%02x%02x%02x" % got, mark_hex))
+    (gu, gv), gw = gap_point(plates)
+    x, y = px(gu, gv)
+    if gw * s * dpr >= 3:
+        got = img.getpixel((int(x), int(y)))
+        if dist(got, surf) > 6:
+            errs.append("%s the gap at (%d,%d) is %s, want the surface %s (closed?)" % (
+                label, x, y, "#%02x%02x%02x" % got, surface_hex))
+    elif near(x, y, surf) > 0.6 * dist(mark, surf):
+        errs.append("%s the thin gap never shows the surface (closest %d off)" % (label, near(x, y, surf)))
+    for u, v in ((1.5, 1.5), (VB_W - 1.5, VB_H - 1.5)):  # outside both plates
+        x, y = px(u, v)
+        if dist(img.getpixel((int(x), int(y))), surf) > 24:
+            errs.append("%s the empty corner at (%d,%d) is not the surface" % (label, x, y))
     return errs
 
 
@@ -190,23 +194,16 @@ for r in plain:
     want_small = min(r["w"], r["h"]) <= 24
     if r["small"] != want_small:
         bad("%s: small master %s at %d px" % (r["name"], "used" if r["small"] else "not used", r["w"]))
-    if r["bodies"] != [acc, acc, acc]:
-        bad("%s pass %d: bodyColor() = %s, want the accent %s for all three" % (r["name"], r["pass"], r["bodies"], acc))
+    if r["plates"] != [acc, acc]:
+        bad("%s pass %d: plateColor() = %s, want the accent %s for both" % (r["name"], r["pass"], r["plates"], acc))
         continue
     errs = check_mark(r, "%s pass %d" % (r["name"], r["pass"]), acc, bg)
     if errs:
         for e in errs:
             bad(e)
     else:
-        ok("%s%s: coat, ring, core %s, gaps open (%s master)" % (
+        ok("%s%s: both plates %s, the cut open (%s master)" % (
             r["name"], " after the accent changed" if r["pass"] else "", acc, "small" if r["small"] else "full"))
-
-# The bootc image keeps the spark: the modules draw the mark only where rime-os's
-# NixOS build flips Brand.ridge (src/state/Brand.qml). The test flips it itself.
-if recs and {r.get("brandDefault") for r in recs} == {False}:
-    ok("Brand.ridge is false as shipped (the bootc spark), so the Origin mark is the NixOS build's choice")
-else:
-    bad("Brand.ridge as shipped: %s, want false" % sorted({str(r.get("brandDefault")) for r in recs}))
 
 for kind, what in (("bar", "the bar's mark (Left/ControlPanel)"), ("about", "the About mark (Settings → Misc)")):
     rs = [r for r in recs if r["kind"] == kind]
@@ -218,7 +215,7 @@ for kind, what in (("bar", "the bar's mark (Left/ControlPanel)"), ("about", "the
             bad("%s: no RimeMark found in %s" % (what, r["name"]))
             continue
         if not r.get("visible"):
-            bad("%s (%s): the mark is not shown with Brand.ridge on" % (what, r["scheme"]))
+            bad("%s (%s): the mark is not shown" % (what, r["scheme"]))
             continue
         if (r["accent"], r["surface"], r["foreground"]) != (r["themeActive"], r["themeBackground"], r["themeText"]):
             bad("%s (%s): accent %s / surface %s / ink %s, but Theme.active %s / background %s / text %s" % (
@@ -229,9 +226,9 @@ for kind, what in (("bar", "the bar's mark (Left/ControlPanel)"), ("about", "the
             bad("%s: accessible name %r" % (what, r.get("accessibleName")))
             continue
         want = expected_colour(r["accent"], r["surface"], r["foreground"])
-        if r["bodies"] != [want] * 3:
-            bad("%s (%s): the bodies are %s, the rule says %s (accent %s on %s, dE %.1f)" % (
-                what, r["scheme"], r["bodies"], want, r["accent"], r["surface"], delta_e(r["accent"], r["surface"])))
+        if r["plates"] != [want] * 2:
+            bad("%s (%s): the plates are %s, the rule says %s (accent %s on %s, dE %.1f)" % (
+                what, r["scheme"], r["plates"], want, r["accent"], r["surface"], delta_e(r["accent"], r["surface"])))
             continue
         errs = check_mark(r, "%s (%s)" % (what, r["scheme"]), want, r["surface"])
         if errs:
@@ -249,9 +246,9 @@ for r in coll:
     if r.get("missing"):
         bad("collapse cell: no mark")
         continue
-    if r["bodies"] != [r["foreground"]] * 3:
+    if r["plates"] != [r["foreground"]] * 2:
         bad("an accent within dE 15 of its surface (%s on %s) is drawn as %s, not in the ink %s" % (
-            r["accent"], r["surface"], r["bodies"], r["foreground"]))
+            r["accent"], r["surface"], r["plates"], r["foreground"]))
         continue
     errs = check_mark(r, "collapse (pass %d)" % r["pass"], r["foreground"], r["surface"])
     if errs:

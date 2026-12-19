@@ -2,24 +2,23 @@ import QtQuick
 import QtQuick.Shapes
 
 // ─────────────────────────────────────────────────────────────────────────────
-// RimeMark — the Rime Origin mark, drawn as vectors.
+// RimeMark — the Rime Drift mark, drawn as vectors.
 //
-// Five circles, every one touching the outer disc at ONE point, the origin
-// (lower left, 135°), filled even-odd: three bodies, coat, ring and core, that
-// grow from that point the way rime ice grows from where it first touched.
-// One system, not a pile of parts. The whole mark is ONE colour: the accent,
-// or, where the accent would vanish into what the mark sits on, the ink.
-// It is drawn as vectors (the geometry renderer, multisampled) at any size, and it
-// follows the wallpaper the moment the palette changes. The bar and About draw
-// it only on NixOS (Brand.ridge: the switch keeps the name of the mark it
-// first carried); the bootc image keeps the spark PNG.
+// One ice hexagon, pointy side up, cut along the 30° lattice line through its
+// centre; the top plate has slid one lattice step down and to the left along
+// the cut, with an open gap across it. Two identical plates, the second turned
+// 180°. The whole mark is ONE colour: the accent, or, where the accent would
+// vanish into what the mark sits on, the ink. It is drawn as vectors (the
+// geometry renderer, multisampled) at any size, and it follows the wallpaper the
+// moment the palette changes. The bar and Settings → About draw it on every
+// build.
 //
 // GEOMETRY. The numbers below are the masters in src/assets/brand/
-// rime-origin-symbol.svg (and -small.svg, used at 24 px and below, where the
-// ring and core are thinner so the gaps survive), copies of rime-os
-// files/branding/ridge/src. viewBox 0 0 84 84; circle i has radius r and
-// centre origin + r·(cos 45°, −sin 45°). tests/run-rime-mark-test.sh fails if
-// these numbers and those files ever disagree.
+// rime-drift-symbol.svg (and -small.svg, used at 24 px and below, where each
+// plate is cut back from the cut so the gap survives), copies of rime-os
+// files/branding/ridge/src. viewBox 0 0 44 36.194, fitted inside the item and
+// centred. tests/run-rime-mark-test.sh fails if these numbers and those files
+// ever disagree.
 //
 // NO THEME IMPORT, on purpose: the caller passes the colours, so the login
 // screen (rime-greet, which loads components from this tree) can draw the same
@@ -46,39 +45,36 @@ Item {
     property bool small: Math.min(root.width, root.height) <= 24
 
     implicitWidth: 24
-    implicitHeight: 24
+    implicitHeight: 20
 
     Accessible.role: Accessible.Graphic
     Accessible.name: "Rime"
 
-    readonly property real _vb: 84
-    // The origin, where every circle touches the outer one, and the unit step
-    // from it toward every centre (cos 45°, −sin 45°).
-    readonly property real originX: 12.301515
-    readonly property real originY: 71.698485
-    readonly property real axis: 0.7071068
-    // Radii, outer to inner: c1 ink, c2 open, c3 ink, c4 open, c5 ink.
-    readonly property var masterRadii: [42, 33, 26, 20, 15]
-    readonly property var smallRadii: [42, 33, 25, 20, 13]
-    readonly property var radii: root.small ? root.smallRadii : root.masterRadii
+    readonly property real vbW: 44
+    readonly property real vbH: 36.194
+    // Corners [x, y] in master units: the top plate, then the bottom plate.
+    readonly property var masterPlates: [
+        [[17.327, 0], [34.654, 10.003], [0, 30.011], [0, 10.003]],
+        [[44, 6.183], [44, 26.191], [26.673, 36.194], [9.346, 26.191]]
+    ]
+    readonly property var smallPlates: [
+        [[17.327, 0], [33.804, 9.512], [0, 29.029], [0, 10.003]],
+        [[44, 7.165], [44, 26.191], [26.673, 36.194], [10.196, 26.682]]
+    ]
+    readonly property var plates: root.small ? root.smallPlates : root.masterPlates
 
-    // Fit the square viewBox inside the item, centred.
-    readonly property real _s: Math.min(root.width, root.height) / _vb
-    readonly property real _ox: (root.width - _vb * _s) / 2
-    readonly property real _oy: (root.height - _vb * _s) / 2
+    // Fit the viewBox inside the item, centred.
+    readonly property real _s: Math.min(root.width / vbW, root.height / vbH)
+    readonly property real _ox: (root.width - vbW * _s) / 2
+    readonly property real _oy: (root.height - vbH * _s) / 2
 
-    function cx(i) { return root._ox + (root.originX + root.axis * root.radii[i]) * root._s }
-    function cy(i) { return root._oy + (root.originY - root.axis * root.radii[i]) * root._s }
-    function r(i)  { return root.radii[i] * root._s }
-    // Circles i..j as SVG subpaths, two half-arcs each.
-    function _circles(i, j) {
+    // Plate i as an SVG path in item pixels.
+    function _plate(i) {
+        const p = root.plates[i]
         let d = ""
-        for (let k = i; k <= j; k++) {
-            const x = root.cx(k), y = root.cy(k), rr = root.r(k)
-            d += "M" + (x - rr) + " " + y + "a" + rr + " " + rr + " 0 1 0 " + (2 * rr) + " 0"
-               + "a" + rr + " " + rr + " 0 1 0 " + (-2 * rr) + " 0Z"
-        }
-        return d
+        for (let k = 0; k < p.length; k++)
+            d += (k ? "L" : "M") + (root._ox + p[k][0] * root._s) + " " + (root._oy + p[k][1] * root._s)
+        return d + "Z"
     }
 
     // CIE76 colour difference: sRGB in, Lab (D65) underneath.
@@ -101,48 +97,33 @@ Item {
     readonly property color drawnAccent: root.deltaE(root.accent, root.surface) >= root.minSeparation
                                          ? root.accent : root.foreground
 
-    // The fill each body gets, 0 coat, 1 ring, 2 core: what tests read back.
-    function bodyColor(i) { return root.drawnAccent }
+    // The fill each plate gets, 0 top, 1 bottom: what tests read back.
+    function plateColor(i) { return root.drawnAccent }
 
     Shape {
         id: shape
         anchors.fill: parent
-        // NOT the CurveRenderer the ridge used: measured (Quickshell 0.3.2, Qt 6),
-        // it resolves even-odd wrongly when the contours are TANGENT, as every
-        // circle here is at the origin: at 32 px it drew one solid disc, at
-        // 48 px torn shards. The geometry renderer triangulates them correctly;
-        // the 8x multisampled layer gives it the anti-aliased edge.
+        // The geometry renderer, as for Origin before it: it triangulates the
+        // straight-edged plates exactly, and the 8x multisampled layer gives
+        // the edges their anti-aliasing.
         preferredRendererType: Shape.GeometryRenderer
         layer.enabled: true
         layer.samples: 8
 
-        // Each body is two circles (one for the core), filled even-odd, so the
-        // inner circle opens the hole. One PathSvg string per body (rebuilt
-        // whole when the size changes) rather than a PathAngleArc per circle,
-        // whose late binding updates also left the holes uncut.
+        // One PathSvg string per plate, rebuilt whole when the size changes.
         ShapePath {
-            objectName: "coat"
+            objectName: "top"
             strokeWidth: -1
             strokeColor: "transparent"
-            fillColor: root.bodyColor(0)
-            fillRule: ShapePath.OddEvenFill
-            PathSvg { path: root._circles(0, 1) }
+            fillColor: root.plateColor(0)
+            PathSvg { path: root._plate(0) }
         }
         ShapePath {
-            objectName: "ring"
+            objectName: "bottom"
             strokeWidth: -1
             strokeColor: "transparent"
-            fillColor: root.bodyColor(1)
-            fillRule: ShapePath.OddEvenFill
-            PathSvg { path: root._circles(2, 3) }
-        }
-        ShapePath {
-            objectName: "core"
-            strokeWidth: -1
-            strokeColor: "transparent"
-            fillColor: root.bodyColor(2)
-            fillRule: ShapePath.OddEvenFill
-            PathSvg { path: root._circles(4, 4) }
+            fillColor: root.plateColor(1)
+            PathSvg { path: root._plate(1) }
         }
     }
 }

@@ -70,19 +70,10 @@ CfgScroll {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 12
 
-                // The same mark as Settings → Misc → About: the spark's glyph on
-                // the bootc image, the Origin mark on NixOS (Brand.ridge).
-                Text {
-                    visible: !Brand.ridge
-                    text: "󰧑"
-                    font.pixelSize: theme.fs(30)
-                    color: Theme.active
-                    anchors.verticalCenter: parent.verticalCenter
-                }
+                // The Drift mark in the live accent, as in Settings → Misc → About.
                 RimeMark {
-                    visible: Brand.ridge
                     width: theme.px(36)
-                    height: width
+                    height: Math.round(width * 36.194 / 44)
                     accent: Theme.active
                     surface: Theme.background
                     foreground: Theme.text

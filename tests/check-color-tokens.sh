@@ -93,7 +93,7 @@ src/windows/Lockscreen.qml|black|opaque lock base, so there is never a transpare
 src/nexus/Nexus.qml|black|desktop dim behind the settings window; the opacity does the work, the colour must not move
 src/popups/Overview.qml|black|desktop dim behind the workspace overview, the Nexus's own scrim; the opacity does the work, the colour must not move
 src/windows/CheatSheet.qml|black|desktop dim behind the keyboard shortcut sheet, the Nexus's own scrim; the opacity does the work, the colour must not move
-src/components/RimeMark.qml|#91c2dc|the brand's Rime Blue: the Origin mark's colour for a caller with no palette (rime-greet); the shell passes Theme.active
+src/components/RimeMark.qml|#91c2dc|the brand's Rime Blue: the Drift mark's colour for a caller with no palette (rime-greet); the shell passes Theme.active
 src/components/RimeMark.qml|#212224|the brand's charcoal: the default surface for the same caller, so the separation rule has something to measure against; the shell passes Theme.background
 src/components/RimeMark.qml|#fafafa|the brand's off-white ink: the mark's colour for the same caller when the accent would vanish into the surface; the shell passes Theme.text
 "

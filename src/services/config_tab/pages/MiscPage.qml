@@ -93,20 +93,11 @@ CfgScroll {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 12
 
-                Text {
-                    visible:        !Brand.ridge
-                    text:           "󰧑"
-                    font.pixelSize: theme.fs(30)
-                    color:          Theme.active
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-                // Rime on NixOS (Brand.ridge): the Origin mark in the live accent
-                // (src/components/RimeMark.qml).
+                // The Drift mark in the live accent (src/components/RimeMark.qml).
                 RimeMark {
                     objectName: "aboutRimeMark"
-                    visible:    Brand.ridge
                     width:      theme.px(36)
-                    height:     width
+                    height:     Math.round(width * 36.194 / 44)
                     accent:     Theme.active
                     surface:    Theme.background
                     foreground: Theme.text
