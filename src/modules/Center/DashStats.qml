@@ -66,9 +66,12 @@ Item {
             anchors.topMargin: 4
             height: 160
             spacing: 8
+            // A hybrid laptop's second GPU gets its own gauge.
+            readonly property int cards: GpuService.dgpu.present ? 4 : 3
+            readonly property real cardWidth: (width - spacing * (cards - 1)) / cards
 
             StatCard {
-                width: (parent.width - parent.spacing * 2) / 3
+                width: speedoRow.cardWidth
                 height: parent.height
                 Speedometer {
                     anchors.centerIn: parent
@@ -82,7 +85,7 @@ Item {
             }
 
             StatCard {
-                width: (parent.width - parent.spacing * 2) / 3
+                width: speedoRow.cardWidth
                 height: parent.height
                 Speedometer {
                     anchors.centerIn: parent
@@ -102,11 +105,11 @@ Item {
             }
 
             StatCard {
-                width: (parent.width - parent.spacing * 2) / 3
+                width: speedoRow.cardWidth
                 height: parent.height
                 Speedometer {
                     anchors.centerIn: parent
-                    label: "iGPU"
+                    label: GpuService.dgpu.present ? "iGPU" : "GPU"
                     percent: GpuService.igpu.usagePercent
                     centerText: GpuService.igpu.usagePercent + "%"
                     bottomText: GpuService.igpu.curMhz
@@ -114,8 +117,23 @@ Item {
                     accentColor: "#89dceb"   // KEPT — series colour, see the RAM gauge above
                 }
             }
+            StatCard {
+                visible: GpuService.dgpu.present
+                width: speedoRow.cardWidth
+                height: parent.height
+                Speedometer {
+                    anchors.centerIn: parent
+                    label: "dGPU"
+                    percent: GpuService.dgpu.usagePercent
+                    centerText: GpuService.dgpu.usagePercent + "%"
+                    bottomText: GpuService.dgpu.asleep ? GpuService.dgpu.name : GpuService.dgpu.curMhz
+                    active: GpuService.dgpu.hasUtil
+                    // Runtime PM powered the card down; asking it would wake it.
+                    offText: GpuService.dgpu.asleep ? "Asleep" : "Off"
+                    accentColor: "#a6e3a1"   // KEPT — series colour, see the RAM gauge above
+                }
+            }
         }
-
         // Net + Power | Disks — ONE card, two top-aligned columns (UI/UX
         // Phase 17). They were three cards of the full height, each over 70 %
         // empty: the network rows centred in a narrow one, one disk bar with

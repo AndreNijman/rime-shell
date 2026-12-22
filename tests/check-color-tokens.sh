@@ -85,6 +85,7 @@ ALLOW_RAW="
 src/components/config/CfgSwatch.qml|#000000|unset-property sentinel — a visible black chip means a caller forgot to pass a colour; a token would hide that
 src/modules/Center/DashStats.qml|#cba6f7|RAM gauge series colour — three gauges in one row must be told apart; the shell has no series palette to move it to
 src/modules/Center/DashStats.qml|#89dceb|iGPU gauge series colour — same row, same reason
+src/modules/Center/DashStats.qml|#a6e3a1|dGPU gauge series colour — same row, same reason
 src/modules/Center/CenterContent.qml|#ff4444|recording tally light, matching the Qt.rgba(0.9,0.2,0.2) fills around it — not a danger state
 src/modules/Center/CenterContent.qml|#ff9999|a LIGHT red reading on the dark red fill above it — fixed contrast, not the danger accent
 src/windows/ConfirmDialog.qml|#99000000|modal scrim — has to darken every wallpaper, so it must not follow the palette
@@ -111,7 +112,7 @@ src/components/RimeMark.qml|#fafafa|the brand's off-white ink: the mark's colour
 ALLOW_FRAC_RAW="
 "
 
-EXPECT_TOTAL=14  # 9 → 10: the workspace overview dims the desk as the Nexus does (2026-09-29); 10 → 12: the ridge mark's brand defaults (2026-11-02); 12 → 13: the Origin mark's ink default (2026-11-14); 13 → 14: the shortcut sheet dims the desk as the Nexus does
+EXPECT_TOTAL=15  # 9 → 10: the workspace overview dims the desk as the Nexus does (2026-09-29); 10 → 12: the ridge mark's brand defaults (2026-11-02); 12 → 13: the Origin mark's ink default (2026-11-14); 13 → 14: the shortcut sheet dims the desk as the Nexus does; 14 → 15: the dGPU gauge's series colour
 #                  10 → 9 earlier: the PowerMenu row tint is a tint of Theme.danger (UI/UX Phase 17)
 EXPECT_FRAC=0   # 2 → 0: TimeInput's digits are the palette's text (UI/UX Phase 21)
 

@@ -27,8 +27,12 @@ import Quickshell.Io
 // Utilisation source per vendor:
 //   • AMD    — sysfs `gpu_busy_percent` + hwmon `freq1_input`.
 //   • Intel  — no `gpu_busy_percent`; frequency via `gt_cur_freq_mhz`,
-//              utilisation left unavailable (tile greys).
+//              utilisation from RC6 residency (the share of each interval
+//              the GT spent NOT in its RC6 sleep state; world-readable).
 //   • NVIDIA — `nvidia-smi` if installed, with its exit status checked.
+//              A secondary NVIDIA card that runtime PM has suspended is
+//              reported asleep and NOT queried: nvidia-smi would wake it, and
+//              polling every second would keep a hybrid laptop's dGPU powered.
 //
 // Exposes:
 //   available          — primary GPU has a live utilisation read
@@ -70,6 +74,7 @@ Singleton {
 
         property bool present: false
         property bool hasUtil: false
+        property bool asleep: false
         property string vendor: ""
         property string name: ""
         property real usagePercent: 0.0
@@ -86,6 +91,10 @@ Singleton {
     property bool _pollDBusy: false
     property bool _pollDFreq: false
     property bool _nvPrimary: false
+    property bool _pollRc6: false
+    property real _rc6Last: -1
+    property real _rc6At: 0
+    property bool _pollDpm: false
     property bool _enumerated: false
 
     function _vendorName(id) {
@@ -110,13 +119,13 @@ Singleton {
     }
 
     // ── Enumerate every DRM GPU, once ───────────────────────────────────────
-    // Emits "card|vendorId|boot_vga|has_gpu_busy|freqPath" per real card. The
+    // Emits "card|vendorId|boot_vga|has_gpu_busy|freqPath|rc6Path" per real card. The
     // `*-*` case skips connector nodes (card0-eDP-1, …); the vendor read filters
     // out anything that is not a PCI GPU device. freqPath is resolved HERE
     // because it is a glob on AMD (hwmon/hwmon*/freq1_input) and FileView cannot
     // expand globs.
     readonly property Process enumProc: Process {
-        command: ["sh", "-c", "for c in /sys/class/drm/card[0-9]*; do " + "  case \"${c##*/}\" in *-*) continue ;; esac; " + "  d=\"$c/device\"; [ -d \"$d\" ] || continue; " + "  v=$(cat \"$d/vendor\" 2>/dev/null) || continue; " + "  [ -n \"$v\" ] || continue; " + "  bv=$(cat \"$d/boot_vga\" 2>/dev/null || echo 0); " + "  hb=0; [ -f \"$d/gpu_busy_percent\" ] && hb=1; " + "  fp=''; " + "  for f in \"$d\"/hwmon/hwmon*/freq1_input; do [ -f \"$f\" ] && fp=\"$f\" && break; done; " + "  [ -n \"$fp\" ] || { [ -f \"$c/gt_cur_freq_mhz\" ] && fp=\"$c/gt_cur_freq_mhz\"; }; " + "  printf '%s|%s|%s|%s|%s\\n' \"${c##*/}\" \"$v\" \"$bv\" \"$hb\" \"$fp\"; " + "done"]
+        command: ["sh", "-c", "for c in /sys/class/drm/card[0-9]*; do " + "  case \"${c##*/}\" in *-*) continue ;; esac; " + "  d=\"$c/device\"; [ -d \"$d\" ] || continue; " + "  v=$(cat \"$d/vendor\" 2>/dev/null) || continue; " + "  [ -n \"$v\" ] || continue; " + "  bv=$(cat \"$d/boot_vga\" 2>/dev/null || echo 0); " + "  hb=0; [ -f \"$d/gpu_busy_percent\" ] && hb=1; " + "  fp=''; " + "  for f in \"$d\"/hwmon/hwmon*/freq1_input; do [ -f \"$f\" ] && fp=\"$f\" && break; done; " + "  [ -n \"$fp\" ] || { [ -f \"$c/gt_cur_freq_mhz\" ] && fp=\"$c/gt_cur_freq_mhz\"; }; " + "  rc=''; " + "  for f in \"$c/gt/gt0/rc6_residency_ms\" \"$c/power/rc6_residency_ms\"; do [ -f \"$f\" ] && rc=\"$f\" && break; done; " + "  printf '%s|%s|%s|%s|%s|%s\\n' \"${c##*/}\" \"$v\" \"$bv\" \"$hb\" \"$fp\" \"$rc\"; " + "done"]
         running: false
         stdout: StdioCollector {
             onStreamFinished: root._onEnum(text)
@@ -138,7 +147,8 @@ Singleton {
                 "vendorId": p[1],
                 "bootVga": p[2] === "1",
                 "hasBusy": p[3] === "1",
-                "freqPath": p.length > 4 ? p[4] : ""
+                "freqPath": p.length > 4 ? p[4] : "",
+                "rc6Path": p.length > 5 ? p[5] : ""
             })
         }
 
@@ -149,8 +159,12 @@ Singleton {
         root._pollDBusy = false
         root._pollDFreq = false
         root._nvPrimary = false
+        root._pollRc6 = false
+        root._rc6Last = -1
+        root._pollDpm = false
         dgpuObj.present = false
         dgpuObj.hasUtil = false
+        dgpuObj.asleep = false
 
         if (cards.length === 0) {
             root.gpus = []
@@ -219,11 +233,15 @@ Singleton {
             }
             root.available = true
         } else if (prim.vendorId === "0x8086") {
-            // Intel iGPU — no gpu_busy_percent; show frequency, leave util greyed
+            // Intel iGPU — no gpu_busy_percent: frequency, and utilisation from RC6 residency
             if (prim.freqPath !== "") {
                 freqFile.path = prim.freqPath
                 root._primaryFreqIsHz = false
                 root._pollFreq = true
+            }
+            if (prim.rc6Path !== "") {
+                rc6File.path = prim.rc6Path
+                root._pollRc6 = true
             }
         }
 
@@ -235,6 +253,8 @@ Singleton {
             dgpuObj.name = dgpuObj.vendor + " GPU"
             if (sec.vendorId === "0x10de") {
                 root._pollNv = true
+                dpmFile.path = "/sys/class/drm/" + sec.card + "/device/power/runtime_status"
+                root._pollDpm = true
             } else if (sec.hasBusy) {
                 dbusyFile.path = "/sys/class/drm/" + sec.card + "/device/gpu_busy_percent"
                 root._pollDBusy = true
@@ -284,6 +304,43 @@ Singleton {
             const raw = parseFloat((text() || "").trim())
             if (!isNaN(raw) && raw > 0)
                 igpuObj.curMhz = (root._primaryFreqIsHz ? Math.round(raw / 1000000) : Math.round(raw)) + " MHz"
+        }
+    }
+
+    // RC6 residency is a running total of milliseconds asleep: busy = 1 - slept / elapsed.
+    readonly property FileView rc6FileV: FileView {
+        id: rc6File
+
+        onLoaded: {
+            const ms = parseFloat((text() || "").trim())
+            const now = Date.now()
+            if (isNaN(ms))
+                return
+            if (root._rc6Last >= 0 && now > root._rc6At) {
+                const busy = 100 * (1 - (ms - root._rc6Last) / (now - root._rc6At))
+                igpuObj.usagePercent = Math.max(0, Math.min(100, Math.round(busy)))
+                root.available = true
+            }
+            root._rc6Last = ms
+            root._rc6At = now
+        }
+    }
+
+    // A secondary NVIDIA card's runtime PM state; nvidia-smi runs only when it is awake.
+    readonly property FileView dpmFileV: FileView {
+        id: dpmFile
+
+        onLoaded: {
+            const asleep = (text() || "").trim() === "suspended"
+            dgpuObj.asleep = asleep
+            if (asleep) {
+                dgpuObj.hasUtil = false
+                dgpuObj.usagePercent = 0
+                dgpuObj.curMhz = "— MHz"
+            } else {
+                root.nvProc.running = false
+                root.nvProc.running = true
+            }
         }
     }
 
@@ -370,7 +427,11 @@ Singleton {
             dbusyFile.reload()
         if (root._pollDFreq)
             dfreqFile.reload()
-        if (root._pollNv) {
+        if (root._pollRc6)
+            rc6File.reload()
+        if (root._pollDpm && !root._nvPrimary) {
+            dpmFile.reload()
+        } else if (root._pollNv) {
             root.nvProc.running = false
             root.nvProc.running = true
         }

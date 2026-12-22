@@ -16,6 +16,7 @@ Item {
     property string centerText:  "0%"
     property string bottomText:  ""
     property bool   active:      true
+    property string offText:     "Off"     // shown over the greyed arc
     property color  accentColor: Theme.active
     property real   size:        1.0       // scale factor
 
@@ -126,7 +127,7 @@ Item {
         Text {
             anchors.centerIn:             parent
             anchors.verticalCenterOffset: Math.round(6 * root.size)
-            text:           "Off"
+            text:           root.offText
             font.pixelSize: Math.max(8, Math.round(13 * root.size))
             font.weight:    Font.Medium
             color:          Theme.textTertiary
