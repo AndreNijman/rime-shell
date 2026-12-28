@@ -68,7 +68,10 @@ Item {
         id: art
         anchors.fill: parent
         // The tint is a shader: without one the icon keeps its colours, on the tinted tile.
-        layer.enabled: root.tinted && !root.lettered && !Phone.painted
+        // It hangs on the source and not on the picture's status: a window that changes
+        // scale loads its pictures again while Qt goes through its items, and a layer
+        // that comes off there takes the shell with it.
+        layer.enabled: root.tinted && (root.drawn || root.source !== "") && !Phone.painted
         layer.effect: MultiEffect { saturation: -1; colorization: 0.75; colorizationColor: Theme.textOnAccentContainer }
         Image {
             id: image
