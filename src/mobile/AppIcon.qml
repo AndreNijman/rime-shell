@@ -3,7 +3,7 @@ import QtQuick.Effects
 import QtQuick.Shapes
 import "../"
 import "../services"
-import "../theme" as Look
+import "../theme" as Tones
 import "../theme/appicons.js" as Icons
 
 // An app's icon. The apps a phone starts with have Rime's own (appicons.js), the
@@ -127,7 +127,7 @@ Item {
     readonly property color ground: root.sign !== "" ? Icons.groundOf(root.sign) : root.tileOf(root.title)
     Loader {
         anchors.fill: parent
-        active: (root.sign !== "" || root.lettered) && !root.tinted && Look.Colors.contrastRatio(root.ground, root.behind) < 1.25
-        sourceComponent: Tile { line: Look.Colors.luminance(root.behind) > 0.4 ? Qt.alpha(Icons.CALENDAR.date, 0.15) : Qt.alpha(Icons.WHITE, 0.25); path: Icons.tile(root.width, Phone.theme.px(1) / 2) }
+        active: (root.sign !== "" || root.lettered) && !root.tinted && Tones.Colors.contrastRatio(root.ground, root.behind) < 1.25
+        sourceComponent: Tile { line: Tones.Colors.luminance(root.behind) > 0.4 ? Qt.alpha(Icons.CALENDAR.date, 0.15) : Qt.alpha(Icons.WHITE, 0.25); path: Icons.tile(root.width, Phone.theme.px(1) / 2) }
     }
 }
