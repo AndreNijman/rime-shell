@@ -157,7 +157,7 @@ fresh; press "Lock now"; asked "locks" "v['do'] == 'lock'"; page "and only the p
 press "Passcode"; typed "not this one"; press "Unlock"; sleep 0.4; shot wrong; want "a wrong one opens nothing" "s['vault'] == 'locked'"
 press "Passcode"; typed "correct horse"; press "Unlock"; page "the right one does" ListPage
 press "Pair a computer"; page "pairing" PairPage; sleep 0.3; shot pair
-press "Pairing code"; typed "apex-remote:x"; press "Pair"; asked "the line goes to the helper" "v['do'] == 'pair' and v['code'] == 'apex-remote:x'"
+press "Pairing code"; typed "apex-remote:x"; sleep 0.5; shot pair-code; press "Pair"; asked "the line goes to the helper" "v['do'] == 'pair' and v['code'] == 'apex-remote:x'"
 page "paired, it offers the second code" JoinPage; want "in the place of the first" "s['pages'] == ['ListPage', 'JoinPage']"
 fresh; press "Six digits"; typed "12345"; wtype -s 120 -k Return; never "five digits are not sent" "v['do'] == 'join'"
 typed "7"; sleep 0.2; shot join; press "Pair"; asked "six are" "v['do'] == 'join' and v['computer'] == 'k' and v['code'] == '123457'"

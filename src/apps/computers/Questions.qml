@@ -4,7 +4,8 @@ import "../../"
 import "../../mobile"
 
 // What agents wait to be allowed to do, one card under the other. The first is
-// the page's one coloured block. An answered one leaves sideways, the others
+// the page's one coloured block, and one nobody can answer now, because its
+// computer is out of reach, never is. An answered one leaves sideways, the others
 // close up behind it, and then the next one is the first.
 Item {
     id: root
@@ -29,7 +30,7 @@ Item {
     property string _first: ""
     function _who(w) { return w.computer + " " + w.ask.id }
     function _pick() {
-        for (let i = 0; i < cards.count; i++) if (!cards.get(i).gone) { root._first = cards.get(i).who; return }
+        for (let i = 0; i < cards.count; i++) if (!cards.get(i).gone && JSON.parse(cards.get(i).item).up) { root._first = cards.get(i).who; return }
         root._first = ""
     }
     function _find(who) { for (let i = 0; i < cards.count; i++) if (cards.get(i).who === who && !cards.get(i).leaving) return i; return -1 }

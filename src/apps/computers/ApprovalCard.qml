@@ -48,16 +48,24 @@ Card {
     Note { width: parent.width; on: root.inks; visible: root.whole && text !== ""; text: (root.ask.scopes || []).length ? "Needs: " + root.ask.scopes.join(", ") : "" }
     Note { width: parent.width; on: root.inks; visible: root.whole && text !== ""; text: (root.ask.reasons || []).join("\n") }
     Item { width: 1; height: Phone.theme.px(PhoneLook.tight) }
+    // It comes back softly, and goes at once.
+    component Answer: PillButton {
+        id: one
+        width: (parent.width - parent.spacing) / 2
+        Behavior on opacity { enabled: one.enabled; NumberAnimation { duration: Motion.softLeave } }
+        Behavior on fill { enabled: one.enabled; ColorAnimation { duration: Motion.softLeave } }
+        Behavior on ink { enabled: one.enabled; ColorAnimation { duration: Motion.softLeave } }
+    }
     Row {
         width: parent.width; spacing: Phone.theme.px(PhoneLook.gap)
         enabled: root.settled && !root.ask.deciding && root.item !== null && root.item.up
-        PillButton {
-            width: (parent.width - parent.spacing) / 2; on: root.inks
+        Answer {
+            on: root.inks
             label: root.ask.deciding === "deny" ? "Denying…" : "Don’t allow"
             onTapped: root.answer("deny")
         }
-        PillButton {
-            width: (parent.width - parent.spacing) / 2; strong: true; on: root.inks
+        Answer {
+            on: root.inks; strong: true
             label: root.cut ? "Read all of it" : root.ask.deciding === "allow" ? "Allowing…" : "Allow once"
             onTapped: root.cut ? root.opened() : root.answer("approve")
         }
