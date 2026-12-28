@@ -3418,9 +3418,9 @@ jobs:
             ./tests/run-mobile-shell-test.sh 2>&1 | tee mobile.log
           grep -Eq '^run-mobile-shell-test: passed=[0-9]+ failed=0$' mobile.log
           if grep -E '^ *SKIP' mobile.log; then exit 1; fi
-          # 105 passed when this was pinned. Raise it with the suite.
+          # 177 passed when this was pinned. Raise it with the suite.
           passed=$(sed -n 's/^run-mobile-shell-test: passed=\([0-9]*\) failed=0$/\1/p' mobile.log)
-          [ "${passed:-0}" -ge 105 ] || { echo "only ${passed:-0} touch checks passed; at least 105 must"; exit 1; }
+          [ "${passed:-0}" -ge 177 ] || { echo "only ${passed:-0} touch checks passed; at least 177 must"; exit 1; }
 
   # ─────────────────────────────────────────────
   #  Structure Sanity Check (both runners agree)

@@ -25,13 +25,19 @@ ShellRoot {
             mouseEnabled: false
             onPressed: p => root.say({ touch: [Math.round(p[0].x), Math.round(p[0].y)] })
         }
+        onFullscreenChanged: root.say({ film: win.fullscreen })
+        Rectangle {
+            x: 350; y: 360; width: 60; height: 60; color: "black"
+            MultiPointTouchArea { anchors.fill: parent; mouseEnabled: false; onPressed: win.fullscreen = !win.fullscreen }
+        }
         Text { x: 40; y: 40; text: root.name; color: "white"; font.pixelSize: 80 }
         Rectangle {
             x: 40; y: 200; width: parent.width - 80; height: 140; color: "white"
             TextInput {
                 anchors.fill: parent; anchors.margins: 30
                 font.pixelSize: 56
-                onTextChanged: root.say({ text: text })
+                // Left and entered again at once, as Chromium does when a field's kind changes.
+                onTextChanged: { root.say({ text: text }); if (text.endsWith("zz")) { focus = false; focus = true } }
                 onActiveFocusChanged: root.say({ field: activeFocus })
                 onAccepted: root.say({ enter: text })
                 Keys.onPressed: e => { if (e.modifiers & Qt.ControlModifier) root.say({ ctrl: e.key })

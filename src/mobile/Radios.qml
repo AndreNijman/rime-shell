@@ -32,6 +32,8 @@ Singleton {
                 if (d.connected) return d
         return null
     }
+    readonly property string connected: !root.bluetoothOn ? "" : root.bluetooth.devices.values.filter(d => d.connected)
+        .map(d => d.name + (d.batteryAvailable ? " " + Math.round(d.battery * 100) + "%" : "")).join(", ")
     function toggleBluetooth() { if (root.bluetooth) root.bluetooth.enabled = !root.bluetooth.enabled }
 
     // Airplane mode is every radio blocked, as the desktop's tile reads it; the
@@ -56,6 +58,31 @@ Singleton {
             onStreamFinished: {
                 const soft = text.trim().split("\n").filter(l => l !== "")
                 ShellState.airplane = soft.length > 0 && soft.every(l => l === "blocked")
+            }
+        }
+    }
+
+    // Mobile data, from NetworkManager's own tool: Quickshell knows only Wi-Fi.
+    // Read as the shade opens, never on a timer.
+    property bool modem: false
+    property bool dataOn: false
+    function readData() { if (!_data.running && !_switch.running) _data.running = true }
+    function toggleData() {
+        if (_switch.running) return
+        root.dataOn = !root.dataOn
+        _switch.command = ["nmcli", "radio", "wwan", root.dataOn ? "on" : "off"]
+        _switch.running = true
+    }
+    readonly property Process _switch: Process {
+        onExited: code => { if (code !== 0) console.warn("rime-mobile: nmcli radio wwan ended with " + code); root.readData() }
+    }
+    readonly property Process _data: Process {
+        command: ["sh", "-c", "command -v nmcli >/dev/null || exit 0; nmcli -t -f TYPE device; nmcli radio wwan"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = text.trim().split("\n")
+                root.modem = lines.indexOf("gsm") >= 0
+                root.dataOn = lines[lines.length - 1] === "enabled"
             }
         }
     }

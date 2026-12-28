@@ -28,6 +28,7 @@ PanelWindow {
         height: implicitHeight
         purpose: OskService.purpose
         control: OskService.control
+        onPushedDown: OskService.hide()
         onTyped: t => OskService.type(t)
         onKey: (name, mods) => OskService.key(name, mods)
     }

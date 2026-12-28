@@ -23,7 +23,8 @@ Scope {
             color: "transparent"
             mask: Region { item: strip.zone }
             WlrLayershell.namespace: "rime-mobile-back"
-            WlrLayershell.layer: WlrLayer.Top
+            // A full-screen app is drawn over the top layer.
+            WlrLayershell.layer: MobileState.film ? WlrLayer.Overlay : WlrLayer.Top
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
             BackStrip { id: strip; atLeft: root.modelData; height: parent.height }
