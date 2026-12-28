@@ -70,5 +70,13 @@ function onPhone(e) {
     return !e.noDisplay && !e.runInTerminal && !!e.name && e.id !== "gammastep" && e.id !== "gammastep-indicator";
 }
 
+// The four apps in the row over the list: the ones used most, made up to four from
+// the dock. `was` itself if they are the same four, so that nothing is laid out again.
+function likely(used, dock, was) {
+    var out = [];
+    used.concat(dock).forEach(function (e) { if (e && out.length < 4 && out.indexOf(e) < 0) out.push(e); });
+    return out.length === was.length && out.every(function (e, i) { return e === was[i]; }) ? was : out;
+}
+
 if (typeof module !== "undefined")
-    module.exports = { byApp: byApp, sumUp: sumUp, mainOf: mainOf, letterOf: letterOf, letters: letters, under: under, holds: holds, onPhone: onPhone };
+    module.exports = { byApp: byApp, sumUp: sumUp, mainOf: mainOf, letterOf: letterOf, letters: letters, under: under, holds: holds, likely: likely, onPhone: onPhone };
