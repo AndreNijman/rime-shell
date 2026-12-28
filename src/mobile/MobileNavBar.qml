@@ -15,5 +15,5 @@ PanelWindow {
     WlrLayershell.namespace: "rime-mobile-nav"
     WlrLayershell.layer: WlrLayer.Overlay
 
-    GestureStrip { anchors.fill: parent; faint: MobileState.film && !OskService.open }
+    GestureStrip { anchors.fill: parent; inApp: MobileState.view === "app"; faint: MobileState.film && !OskService.open }
 }

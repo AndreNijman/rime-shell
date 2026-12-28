@@ -13,6 +13,7 @@ Item {
     readonly property ThemeSet theme: Phone.theme
     height: Phone.navHeight
     property bool faint: false
+    property bool inApp: false
 
     Rectangle {
         anchors.centerIn: parent
@@ -93,7 +94,7 @@ Item {
     // Where nothing asked for a keyboard, it is one tap away; up, the same
     // place puts it away.
     TouchButton {
-        visible: OskService.ready && !root.faint
+        visible: OskService.ready && !root.faint && (root.inApp || OskService.open)
         anchors { right: parent.right; rightMargin: root.theme.px(14); verticalCenter: parent.verticalCenter }
         width: Phone.touch; height: parent.height
         glyph: OskService.open ? "󰅀" : "󰌌"

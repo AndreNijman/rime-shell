@@ -16,6 +16,8 @@ MobileStage 1.0 MobileStage.qml
 TouchSpeed 1.0 TouchSpeed.qml
 Glide 1.0 Glide.qml
 BackStrip 1.0 BackStrip.qml
+Backdrop 1.0 Backdrop.qml
+BigClock 1.0 BigClock.qml
 MobileBack 1.0 MobileBack.qml
 AppShot 1.0 AppShot.qml
 MobileStatusBar 1.0 MobileStatusBar.qml
