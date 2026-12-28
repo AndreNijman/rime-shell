@@ -77,7 +77,9 @@ AppPage {
     Line {
         id: about
         property bool all: false
-        width: parent.width; visible: text !== ""; text: root.info.description || ""; size: 15; lineHeight: 1.15
+        // Shortened, the paragraphs close up: an empty line would waste one of the six.
+        text: about.all ? root.info.description || "" : (root.info.description || "").replace(/\n\n/g, "\n")
+        width: parent.width; visible: text !== ""; size: 15; lineHeight: 1.15
         maximumLineCount: about.all ? 10000 : 6; elide: Text.ElideRight
     }
     TouchButton { visible: about.visible && (about.truncated || about.all); label: about.all ? "Less" : "Read more"; ink: Theme.accentText; leading: 0; onTapped: about.all = !about.all }
