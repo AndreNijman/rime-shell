@@ -108,12 +108,12 @@ Item {
                             Text {
                                 width: parent.width; fontSizeMode: Text.HorizontalFit; minimumPixelSize: root.theme.fs(15)
                                 text: Time.format("ddd d MMMM"); color: PhoneLook.ink
-                                font.family: PhoneLook.titleFont; font.pixelSize: root.theme.fs(22); font.weight: Font.DemiBold; font.letterSpacing: -0.02 * root.theme.fs(22)
+                                font.family: PhoneLook.titleFont; font.pixelSize: root.theme.fs(PhoneLook.text.head); font.weight: Font.DemiBold; font.letterSpacing: -0.02 * root.theme.fs(PhoneLook.text.head)
                             }
                             Text {
                                 visible: text !== ""
                                 text: root.hint !== "" ? root.hint : root.batteryLine; color: PhoneLook.second
-                                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14.5); font.weight: Font.Medium
+                                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.detail); font.weight: Font.Medium
                             }
                         }
                         component Round: TouchButton {
@@ -163,7 +163,7 @@ Item {
                                         anchors { left: parent.left; right: parent.right; margins: root.theme.px(16); verticalCenter: parent.verticalCenter }
                                         elide: Text.ElideRight; textFormat: Text.PlainText
                                         text: MobileNotes.nameFor(line.modelData) + ": " + line.modelData.summary; color: PhoneLook.second
-                                        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14.5)
+                                        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.detail)
                                     }
                                     MouseArea { anchors.fill: parent; onClicked: MobileNotes.open(line.modelData) }
                                 }
@@ -181,7 +181,7 @@ Item {
                         Row {
                             id: it
                             anchors.centerIn: parent; spacing: root.theme.px(4)
-                            Text { text: quiet.says; color: PhoneLook.second; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14.5); font.weight: Font.DemiBold }
+                            Text { text: quiet.says; color: PhoneLook.second; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.detail); font.weight: Font.DemiBold }
                             LineSign { visible: quiet.sign !== ""; anchors.verticalCenter: parent.verticalCenter; width: root.theme.px(18); height: width; name: quiet.sign; ink: PhoneLook.second }
                         }
                     }
@@ -198,7 +198,7 @@ Item {
                         visible: NotificationService.count === 0
                         anchors { horizontalCenter: parent.horizontalCenter; top: head.bottom; topMargin: root.theme.px(26) }
                         text: "Nothing waiting"; color: PhoneLook.second
-                        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(15); font.weight: Font.Medium
+                        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.plain); font.weight: Font.Medium
                     }
                 }
 

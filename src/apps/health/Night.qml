@@ -24,7 +24,7 @@ Item {
             required property string modelData
             required property int index
             y: index * root.lane; width: root.width; height: root.lane
-            Words { anchors.verticalCenter: parent.verticalCenter; text: Read.NAMES[row.modelData]; size: 13 }
+            Words { anchors.verticalCenter: parent.verticalCenter; text: Read.NAMES[row.modelData]; size: PhoneLook.text.label }
             Words {
                 readonly property string all: Read.length(root.night.time[row.modelData] || 0)
                 x: root.flat ? root.theme.px(52) : root.side - root.theme.px(12) - width; anchors.verticalCenter: parent.verticalCenter
@@ -44,6 +44,6 @@ Item {
             radius: root.flat ? 0 : Math.min(4, width / 2); color: Look.accent
         }
     }
-    Words { visible: !root.flat; x: root.side; anchors.bottom: parent.bottom; text: root.from; size: 12; quiet: true }
-    Words { visible: !root.flat; anchors { right: parent.right; bottom: parent.bottom } text: root.until; size: 12; quiet: true }
+    Words { visible: !root.flat; x: root.side; anchors.bottom: parent.bottom; text: root.from; size: PhoneLook.text.tag; quiet: true }
+    Words { visible: !root.flat; anchors { right: parent.right; bottom: parent.bottom } text: root.until; size: PhoneLook.text.tag; quiet: true }
 }

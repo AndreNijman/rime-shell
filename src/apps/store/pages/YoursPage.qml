@@ -36,8 +36,8 @@ AppPage {
 
     Column {
         width: parent.width; visible: root.here.length === 0; topPadding: root.theme.px(10); spacing: root.theme.px(6)
-        Line { width: parent.width; size: 17; weight: 700; text: "Nothing added yet" }
-        Line { width: parent.width; quiet: true; size: 16; text: "Apps you get from here show up on this page. The ones that came with Rime are updated with it." }
+        Line { width: parent.width; size: PhoneLook.text.strong; weight: 700; text: "Nothing added yet" }
+        Line { width: parent.width; quiet: true; size: PhoneLook.text.entry; text: "Apps you get from here show up on this page. The ones that came with Rime are updated with it." }
     }
     Section {
         width: parent.width; visible: root.updates.length > 0 || root.busy; above: 20
@@ -49,7 +49,7 @@ AppPage {
         width: parent.width; visible: root.everything !== null; spacing: root.theme.px(8); topPadding: root.theme.px(8); bottomPadding: root.theme.px(12)
         Line { width: parent.width; quiet: root.everything !== null && root.everything.step !== "failed"; color: quiet ? PhoneLook.pageSecond : PhoneLook.appAccent; text: Words.step(root.everything) }
         Progress { width: parent.width; visible: root.everything !== null && root.everything.step !== "failed"; value: root.everything ? root.everything.done : 0 }
-        Line { width: parent.width; visible: text !== ""; size: 15; text: root.everything ? root.everything.error : "" }
+        Line { width: parent.width; visible: text !== ""; size: PhoneLook.text.plain; text: root.everything ? root.everything.error : "" }
         PillButton { visible: root.everything !== null && root.everything.step === "failed"; plain: true; label: "OK"; onTapped: Store.act("cancel", root.everything) }
     }
     Group {

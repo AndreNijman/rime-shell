@@ -19,12 +19,12 @@ Item {
     Accessible.name: root.label + ", " + root.value + (root.note !== "" ? ", " + root.note : "")
     Accessible.onPressAction: if (root.leads) root.tapped()
     RowGround { pressed: area.pressed && area.containsMouse }
-    Line { y: words.y; width: words.x - Phone.theme.px(10); text: root.label; size: 16; quiet: true; weight: 500; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+    Line { y: words.y; width: words.x - Phone.theme.px(10); text: root.label; size: PhoneLook.text.entry; quiet: true; weight: 500; elide: Text.ElideRight; wrapMode: Text.NoWrap }
     Column {
         id: words
         x: Phone.theme.px(118); width: parent.width - x; anchors.verticalCenter: parent.verticalCenter; spacing: Phone.theme.px(2)
-        Line { width: parent.width; text: root.value; size: 16; color: root.wrong || root.leads ? PhoneLook.appAccent : PhoneLook.pageInk; maximumLineCount: 4; elide: Text.ElideRight }
-        Line { width: parent.width; visible: text !== ""; text: root.note; size: 14.5; quiet: true }
+        Line { width: parent.width; text: root.value; size: PhoneLook.text.entry; color: root.wrong || root.leads ? PhoneLook.appAccent : PhoneLook.pageInk; maximumLineCount: 4; elide: Text.ElideRight }
+        Line { width: parent.width; visible: text !== ""; text: root.note; size: PhoneLook.text.detail; quiet: true }
     }
     MouseArea { id: area; anchors.fill: parent; enabled: root.leads; onClicked: root.tapped() }
 }

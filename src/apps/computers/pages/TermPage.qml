@@ -104,7 +104,7 @@ AppPage {
             Rectangle {
                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: root.theme.px(10) }
                 visible: root.phase !== "live" || term.frame.back > 0
-                width: where.implicitWidth + root.theme.px(32); height: Phone.touch; radius: root.theme.px(14); color: PhoneLook.pageHigh
+                width: where.implicitWidth + root.theme.px(32); height: Phone.touch; radius: root.theme.px(PhoneLook.corner.control); color: PhoneLook.pageHigh
                 Line {
                     id: where; anchors.centerIn: parent; size: 14; wrapMode: Text.NoWrap
                     text: root.phase === "live" ? "Back to the newest line" : root.phase === "ended" ? (term.frame.message || "It has ended.") : root.phase === "lost" ? "Connection dropped. It opens again by itself" : "Opening…"

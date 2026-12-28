@@ -31,8 +31,8 @@ Card {
         Link.ask(verb, { computer: root.item.computer, approval: root.ask.id, fingerprint: root.ask.fingerprint }, (ok, m) => root.told(ok, m))
     }
 
-    Line { width: parent.width; visible: !root.whole && root.named; text: root.item ? root.item.machine : ""; size: 14.5; quiet: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
-    Line { width: parent.width; visible: !root.whole; text: Format.question(root.ask.tool); size: 21; weight: 700; wrapMode: Text.Wrap }
+    Line { width: parent.width; visible: !root.whole && root.named; text: root.item ? root.item.machine : ""; size: PhoneLook.text.detail; quiet: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+    Line { width: parent.width; visible: !root.whole; text: Format.question(root.ask.tool); size: PhoneLook.text.title; weight: 700; wrapMode: Text.Wrap }
     Line {
         id: args
         width: parent.width; visible: text !== ""

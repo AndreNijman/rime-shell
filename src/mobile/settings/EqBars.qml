@@ -39,7 +39,7 @@ Item {
                     root._held = all
                     if (done) root.picked(all)
                 }
-                Line { anchors.horizontalCenter: parent.horizontalCenter; text: Buds.gain(band.gain); size: 13 }
+                Line { anchors.horizontalCenter: parent.horizontalCenter; text: Buds.gain(band.gain); size: PhoneLook.text.label }
                 Rectangle {
                     id: bar
                     anchors { top: parent.top; bottom: parent.bottom; topMargin: root.theme.px(20); bottomMargin: root.theme.px(20); horizontalCenter: parent.horizontalCenter }
@@ -49,7 +49,7 @@ Item {
                         width: parent.width; height: width + (parent.height - width) * (band.gain + 6) / 12; radius: parent.radius; color: PhoneLook.appAccent
                     }
                 }
-                Line { anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter } text: band.modelData; size: 13; quiet: true }
+                Line { anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter } text: band.modelData; size: PhoneLook.text.label; quiet: true }
                 MouseArea {
                     anchors.fill: parent; preventStealing: true
                     property real y0: 0

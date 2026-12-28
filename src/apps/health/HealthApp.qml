@@ -94,7 +94,7 @@ FocusScope {
         anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
         spacing: app.theme.px(12)
         visible: app.nothing && !app.sharing
-        Words { width: parent.width; text: "No readings yet"; size: 22; strong: true }
+        Words { width: parent.width; text: "No readings yet"; size: PhoneLook.text.head; strong: true }
         Words {
             width: parent.width; quiet: true; wrapMode: Text.Wrap; lineHeight: 1.25; elide: Text.ElideNone
             text: (Phone.desk ? "Heart rate, steps and sleep come from a watch joined to your Rime phone: pair this computer with the phone, then there open Settings, " +
@@ -189,11 +189,11 @@ FocusScope {
     Rectangle {
         width: parent.width; height: app.theme.px(48); color: Look.page
         visible: !app.wide && scroll.visible && scroll.contentY > app.theme.px(46)
-        Words { anchors.centerIn: parent; text: title.text; size: 17; strong: true; Accessible.ignored: true }
+        Words { anchors.centerIn: parent; text: title.text; size: PhoneLook.text.strong; strong: true; Accessible.ignored: true }
         Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Look.divider }
     }
 
-    Words { id: caption; visible: strip.visible; x: title.x; anchors { bottom: strip.top; bottomMargin: app.theme.px(2) } text: "Steps"; size: 12; quiet: true }
+    Words { id: caption; visible: strip.visible; x: title.x; anchors { bottom: strip.top; bottomMargin: app.theme.px(2) } text: "Steps"; size: PhoneLook.text.tag; quiet: true }
     ListView {
         id: strip
         anchors { bottom: parent.bottom; bottomMargin: app.theme.px(12); left: parent.left; right: parent.right; leftMargin: app.theme.px(24); rightMargin: app.theme.px(24) }
@@ -212,14 +212,14 @@ FocusScope {
             Accessible.role: Accessible.Button
             Accessible.name: app.title(of.day) + ", " + (of.steps === undefined ? "no steps" : Read.grouped(of.steps) + " steps")
             Accessible.onPressAction: app.pick(of.day)
-            Rectangle { anchors { fill: parent; margins: 1 } radius: app.theme.px(16); color: one.on ? Look.chosen : press.pressed || press.containsMouse ? Look.group : "transparent" }
+            Rectangle { anchors { fill: parent; margins: 1 } radius: app.theme.px(PhoneLook.corner.row); color: one.on ? Look.chosen : press.pressed || press.containsMouse ? Look.group : "transparent" }
             Rectangle {
                 anchors { bottom: letter.top; bottomMargin: app.theme.px(6); horizontalCenter: parent.horizontalCenter }
                 width: app.theme.px(14); height: one.of.steps ? Math.max(3, app.theme.px(48) * one.of.steps / app.most) : 0
                 topLeftRadius: 4; topRightRadius: 4; color: one.on ? Look.accent : Look.faint
             }
-            Words { id: letter; anchors { bottom: number.top; horizontalCenter: parent.horizontalCenter } text: app.date(one.of.day).toLocaleDateString(Qt.locale(), "ddd"); size: 12; quiet: !one.on }
-            Words { id: number; anchors { bottom: parent.bottom; bottomMargin: app.theme.px(8); horizontalCenter: parent.horizontalCenter } text: app.date(one.of.day).getDate(); size: 14; strong: one.on; quiet: !one.on }
+            Words { id: letter; anchors { bottom: number.top; horizontalCenter: parent.horizontalCenter } text: app.date(one.of.day).toLocaleDateString(Qt.locale(), "ddd"); size: PhoneLook.text.tag; quiet: !one.on }
+            Words { id: number; anchors { bottom: parent.bottom; bottomMargin: app.theme.px(8); horizontalCenter: parent.horizontalCenter } text: app.date(one.of.day).getDate(); size: PhoneLook.text.small; strong: one.on; quiet: !one.on }
             MouseArea { id: press; anchors.fill: parent; hoverEnabled: Phone.desk; onClicked: app.pick(one.of.day) }
         }
     }

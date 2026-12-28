@@ -35,7 +35,7 @@ Column {
     Text {
         visible: root.devices.length === 0 && !buds.visible && !watch.visible
         text: Radios.bluetoothOn ? "Looking for devices" : "Bluetooth is off"
-        color: root.tones.second; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14)
+        color: root.tones.second; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.small)
     }
     ListView {
         width: parent.width

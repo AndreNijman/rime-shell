@@ -20,7 +20,7 @@ Rectangle {
 
     visible: root.shown
     height: body.implicitHeight + root.theme.px(26 + 10)
-    radius: root.theme.px(30)
+    radius: root.theme.px(PhoneLook.corner.ring)
     color: PhoneLook.surface
 
     // What it is, once: a timer of an hour or more says its length here, as
@@ -43,22 +43,22 @@ Rectangle {
             text: root.what + (root.long ? ", " + Words.length(root.first.length) : "")
                   + (root.items.length > 1 ? ", and " + (root.items.length - 1) + " more" : "")
             textFormat: Text.PlainText; color: PhoneLook.ink
-            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(19); font.weight: Font.DemiBold
+            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.button); font.weight: Font.DemiBold
         }
         Item { width: 1; height: root.theme.px(16) }
         TallDigits { visible: !root.long; text: root.long ? "" : root.when; height: root.theme.px(96) }
         Item { width: 1; height: root.theme.px(24); visible: !root.long }
         TouchButton {
-            width: parent.width; height: root.theme.px(70); radius: root.theme.px(20)
+            width: parent.width; height: root.theme.px(70); radius: root.theme.px(PhoneLook.corner.answer)
             fill: PhoneLook.lit; name: "Stop"
             onTapped: if (root.ready) ClockService.stop()
-            Text { anchors.centerIn: parent; text: "Stop"; color: PhoneLook.litInk; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(19); font.weight: Font.Bold }
+            Text { anchors.centerIn: parent; text: "Stop"; color: PhoneLook.litInk; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.button); font.weight: Font.Bold }
         }
         TouchButton {
-            width: parent.width; height: root.theme.px(66); radius: root.theme.px(20)
+            width: parent.width; height: root.theme.px(66); radius: root.theme.px(PhoneLook.corner.answer)
             name: root.alarm ? "Snooze 10 min" : "1 more min"
             onTapped: if (root.ready) ClockService.snooze()
-            Text { anchors.centerIn: parent; text: parent.name; color: PhoneLook.ink; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(17); font.weight: Font.DemiBold }
+            Text { anchors.centerIn: parent; text: parent.name; color: PhoneLook.ink; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.strong); font.weight: Font.DemiBold }
         }
     }
 }

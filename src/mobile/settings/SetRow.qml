@@ -45,11 +45,11 @@ Item {
         id: words
         anchors { left: parent.left; leftMargin: root._start; right: slot.left; rightMargin: slot.width > 0 ? root.theme.px(12) : 0; verticalCenter: parent.verticalCenter }
         Line { width: parent.width; maximumLineCount: 2; elide: Text.ElideRight; text: root.label; strong: root.strong; color: root.acts ? PhoneLook.appAccent : PhoneLook.pageInk }
-        Line { width: parent.width; visible: text !== ""; text: root.detail; size: 14.5; quiet: true; color: root.detailInk }
+        Line { width: parent.width; visible: text !== ""; text: root.detail; size: PhoneLook.text.detail; quiet: true; color: root.detailInk }
     }
     MouseArea {
         id: area
-        x: -root.theme.px(22); width: parent.width - 2 * x; height: parent.height
+        x: -root.theme.px(PhoneLook.margin); width: parent.width - 2 * x; height: parent.height
         enabled: root.tappable
         onClicked: root.tapped()
         pressAndHoldInterval: 450; onPressAndHold: root.held()
@@ -58,7 +58,7 @@ Item {
         id: slot
         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
         spacing: root.theme.px(10)
-        Line { visible: root._end !== ""; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, root.width * 0.5); text: root._end; size: 15; quiet: true; color: root.fault ? PhoneLook.appAccent : PhoneLook.pageSecond; wrapMode: Text.NoWrap; elide: Text.ElideRight }
+        Line { visible: root._end !== ""; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, root.width * 0.5); text: root._end; size: PhoneLook.text.plain; quiet: true; color: root.fault ? PhoneLook.appAccent : PhoneLook.pageSecond; wrapMode: Text.NoWrap; elide: Text.ElideRight }
         LineSign { visible: root.strong; anchors.verticalCenter: parent.verticalCenter; name: "check"; ink: PhoneLook.appAccent; width: root.theme.px(22); height: width }
         Chevron { visible: root.arrow; anchors.verticalCenter: parent.verticalCenter }
     }

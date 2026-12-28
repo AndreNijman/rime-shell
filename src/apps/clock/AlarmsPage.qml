@@ -28,7 +28,7 @@ Item {
             readonly property bool on: modelData.next !== 0
             readonly property bool drawn: !Phone.desk
             width: ListView.view.width; height: root.theme.px(root.wide ? 92 : 118)
-            radius: root.wide ? root.theme.px(26) : 0; color: root.wide ? Look.group : "transparent"
+            radius: root.wide ? root.theme.px(PhoneLook.corner.group) : 0; color: root.wide ? Look.group : "transparent"
             Accessible.role: Accessible.Button
             Accessible.name: "Change the alarm at " + hour.text + " " + half.text
             Accessible.onPressAction: root.app.change(modelData)

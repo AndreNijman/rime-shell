@@ -21,7 +21,7 @@ Rectangle {
     onHeightChanged: parent?.settle()
     onVisibleChanged: parent?.settle()
     height: stack.height + 2 * stack.y
-    radius: card.flat ? 0 : card.theme.px(26); color: card.flat ? "transparent" : Look.group
+    radius: card.flat ? 0 : card.theme.px(PhoneLook.corner.group); color: card.flat ? "transparent" : Look.group
     Accessible.role: Accessible.StaticText
     Accessible.name: [card.name, card.none ? "No readings" : card.value, card.more].filter(t => t !== "").join(", ")
 
@@ -32,7 +32,7 @@ Rectangle {
         Row {
             spacing: card.theme.px(8)
             Text { visible: card.glyph !== "" && !card.flat; anchors.verticalCenter: parent.verticalCenter; text: card.glyph; color: Look.second; font.family: Theme.fontIcon; font.pixelSize: card.theme.fs(18) }
-            Words { text: card.name; quiet: !card.flat; size: card.flat ? 17 : 15; font.weight: card.flat ? Font.Bold : Font.Normal }
+            Words { text: card.name; quiet: !card.flat; size: card.flat ? PhoneLook.text.strong : PhoneLook.text.plain; font.weight: card.flat ? Font.Bold : Font.Normal }
         }
         // A long one gets smaller before it is cut.
         Words {
@@ -40,7 +40,7 @@ Rectangle {
             font.family: card.flat ? Look.title : Look.font; font.letterSpacing: card.flat && !Phone.desk ? -0.02 * font.pixelSize : 0
             fontSizeMode: card.flat ? Text.HorizontalFit : Text.FixedSize; minimumPixelSize: card.theme.fs(22)
         }
-        Words { visible: card.none; text: "No readings"; quiet: true; size: 16 }
+        Words { visible: card.none; text: "No readings"; quiet: true; size: PhoneLook.text.entry }
         Words { width: parent.width; visible: text !== ""; text: card.more; quiet: true; wrapMode: Text.Wrap }
         Item { visible: card.flat && under.height > 0; width: 1; height: card.theme.px(6) }
         Item { id: under; width: parent.width; height: childrenRect.height }

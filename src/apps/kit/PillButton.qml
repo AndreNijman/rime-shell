@@ -32,7 +32,7 @@ Item {
 
     Rectangle {
         visible: !root.plain
-        anchors.fill: parent; radius: root.theme.px(14); color: root.fill
+        anchors.fill: parent; radius: root.theme.px(PhoneLook.corner.control); color: root.fill
         Rectangle { anchors.fill: parent; radius: parent.radius; color: root.ink; opacity: root.pressed ? 0.1 : 0 }
     }
     Row {
@@ -41,7 +41,7 @@ Item {
         spacing: root.theme.px(9)
         opacity: root.plain && root.pressed ? 0.6 : 1
         Symbol { visible: root.glyph !== ""; anchors.verticalCenter: parent.verticalCenter; glyph: root.glyph; color: root.ink }
-        Line { visible: root.label !== ""; anchors.verticalCenter: parent.verticalCenter; text: root.label; color: root.ink; size: root.plain ? 16 : 16.5; weight: 700; wrapMode: Text.NoWrap }
+        Line { visible: root.label !== ""; anchors.verticalCenter: parent.verticalCenter; text: root.label; color: root.ink; size: root.plain ? PhoneLook.text.entry : PhoneLook.text.row; weight: 700; wrapMode: Text.NoWrap }
     }
     MouseArea { id: area; x: root.plain ? -root.theme.px(12) : 0; width: parent.width - 2 * x; height: parent.height; onClicked: root.tapped() }
 }

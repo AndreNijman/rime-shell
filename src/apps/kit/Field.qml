@@ -13,7 +13,7 @@ Rectangle {
     property real spare: 0              // kept free at the right, for a button put there
     signal accepted()
 
-    height: Phone.theme.px(52); radius: Phone.theme.px(14)
+    height: Phone.theme.px(52); radius: Phone.theme.px(PhoneLook.corner.control)
     color: PhoneLook.pageRaised
     Symbol { id: sign; visible: root.glyph !== ""; x: Phone.theme.px(18); anchors.verticalCenter: parent.verticalCenter; glyph: root.glyph; color: PhoneLook.pageSecond }
     Line {
@@ -28,7 +28,7 @@ Rectangle {
         verticalAlignment: TextInput.AlignVCenter
         clip: true
         color: PhoneLook.pageInk; selectionColor: PhoneLook.pageHigh; selectedTextColor: PhoneLook.pageInk
-        font.family: PhoneLook.font; font.pixelSize: Phone.theme.fs(16.5); font.weight: 550
+        font.family: PhoneLook.font; font.pixelSize: Phone.theme.fs(PhoneLook.text.row); font.weight: 550
         // Still: a blinking one draws twice a second.
         cursorDelegate: Rectangle { width: Phone.theme.px(2); color: PhoneLook.appAccent; visible: input.activeFocus }
         echoMode: root.secret ? TextInput.Password : TextInput.Normal

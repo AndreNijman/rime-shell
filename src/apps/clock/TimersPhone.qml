@@ -63,8 +63,8 @@ Item {
                 property bool counts: false
                 property string words: ""
                 width: column.width; height: root.theme.px(58); radius: 0
-                Words { anchors { left: parent.left; leftMargin: root.theme.px(22); right: tail.left; rightMargin: root.theme.px(12); verticalCenter: parent.verticalCenter } text: line.words; size: 16 }
-                Words { id: tail; anchors { right: parent.right; rightMargin: root.theme.px(22); verticalCenter: parent.verticalCenter } text: line.end; size: 16; numbers: true; color: line.counts ? Look.accentText : Look.second }
+                Words { anchors { left: parent.left; leftMargin: root.theme.px(PhoneLook.margin); right: tail.left; rightMargin: root.theme.px(12); verticalCenter: parent.verticalCenter } text: line.words; size: PhoneLook.text.entry }
+                Words { id: tail; anchors { right: parent.right; rightMargin: root.theme.px(PhoneLook.margin); verticalCenter: parent.verticalCenter } text: line.end; size: PhoneLook.text.entry; numbers: true; color: line.counts ? Look.accentText : Look.second }
             }
             Repeater {
                 // By id, so that a finger on one is not lost when another changes.
@@ -76,7 +76,7 @@ Item {
                     counts: timer !== null && timer.next !== 0
                     name: "Show the timer " + words
                     onTapped: root.chosen = modelData
-                    Rectangle { x: root.theme.px(22); anchors.bottom: parent.bottom; width: parent.width - 2 * x; height: 1; color: Look.divider }
+                    Rectangle { x: root.theme.px(PhoneLook.margin); anchors.bottom: parent.bottom; width: parent.width - 2 * x; height: 1; color: Look.divider }
                 }
             }
             Line { words: "New timer"; name: "Add a timer"; enabled: ClockService.available; onTapped: root.app.add("timer") }

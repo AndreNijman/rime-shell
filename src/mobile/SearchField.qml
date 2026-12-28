@@ -13,7 +13,7 @@ Rectangle {
     signal accepted()
     function clear() { field.text = "" }
 
-    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: root.theme.px(22)
+    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: root.theme.px(PhoneLook.margin)
               rightMargin: root.theme.px(SettingsService.navButtons && !MobileState.drawerOpen ? 78 : 22)
               bottomMargin: Phone.navHeight + root.theme.px(4) + raise.value }
     height: Phone.touch; radius: height / 2
@@ -46,7 +46,7 @@ Rectangle {
         verticalAlignment: TextInput.AlignVCenter
         clip: true
         color: PhoneLook.ink; selectionColor: PhoneLook.accent; selectedTextColor: PhoneLook.backdrop
-        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(16); font.weight: Font.Medium
+        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.entry); font.weight: Font.Medium
         inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
         Accessible.role: Accessible.EditableText
         Accessible.name: "Search apps"

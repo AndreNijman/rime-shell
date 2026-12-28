@@ -41,8 +41,8 @@ AppPage {
         AppArt { id: art; app: root.info; width: root.theme.px(92); height: width }
         Column {
             width: parent.width - art.width - parent.spacing; anchors.verticalCenter: art.verticalCenter; spacing: root.theme.px(3)
-            Line { width: parent.width; text: root.title; title: true; size: 24; lineHeight: 1.05; maximumLineCount: 3; elide: Text.ElideRight; Accessible.role: Accessible.Heading; Accessible.name: text }
-            Line { width: parent.width; visible: text !== ""; text: root.info.summary; size: 15; quiet: true; maximumLineCount: 3; elide: Text.ElideRight }
+            Line { width: parent.width; text: root.title; title: true; size: PhoneLook.text.cover; lineHeight: 1.05; maximumLineCount: 3; elide: Text.ElideRight; Accessible.role: Accessible.Heading; Accessible.name: text }
+            Line { width: parent.width; visible: text !== ""; text: root.info.summary; size: PhoneLook.text.plain; quiet: true; maximumLineCount: 3; elide: Text.ElideRight }
         }
     }
     Line { width: parent.width; visible: root.missing !== ""; text: root.missing }
@@ -66,7 +66,7 @@ AppPage {
             visible: picture.status !== Image.Error
             width: visible ? Math.min(pictures.most, pictures.height * picture.shape) : 0; height: pictures.height
             RoundClip {
-                width: parent.width; height: Math.min(parent.height, width / picture.shape); radius: root.theme.px(10)
+                width: parent.width; height: Math.min(parent.height, width / picture.shape); radius: root.theme.px(PhoneLook.corner.inner)
                 Shot {
                     id: picture
                     anchors.fill: parent; shot: place.modelData; fine: Math.ceil(root.theme.px(300) * Screen.devicePixelRatio)
@@ -74,7 +74,7 @@ AppPage {
                     onShapeChanged: if (status === Image.Ready) pictures.shapes = Object.assign({}, pictures.shapes, { [place.index]: shape })
                 }
                 // A white one would have no end on a white page.
-                Rectangle { anchors.fill: parent; radius: root.theme.px(10); color: "transparent"; border { width: 1; color: PhoneLook.pageDivider } }
+                Rectangle { anchors.fill: parent; radius: root.theme.px(PhoneLook.corner.inner); color: "transparent"; border { width: 1; color: PhoneLook.pageDivider } }
             }
             Accessible.role: Accessible.Graphic; Accessible.name: "Picture " + (index + 1) + " of " + root.info.name
         }
@@ -129,8 +129,8 @@ AppPage {
     AskSheet {
         id: sure
         parent: root
-        Line { width: parent.width; size: 21; weight: 700; text: "Remove " + root.info.name + "?" }
-        Line { width: parent.width; quiet: true; size: 16; text: root.info.kind === "android" ? "Android deletes everything it kept on this phone." : "Its settings and files can stay, in case you want it back." }
+        Line { width: parent.width; size: PhoneLook.text.title; weight: 700; text: "Remove " + root.info.name + "?" }
+        Line { width: parent.width; quiet: true; size: PhoneLook.text.entry; text: root.info.kind === "android" ? "Android deletes everything it kept on this phone." : "Its settings and files can stay, in case you want it back." }
         Item { width: 1; height: root.theme.px(6) }
         PillButton { width: parent.width; visible: root.info.kind !== "android"; strong: true; label: "Remove, keep its data"; onTapped: { sure.open = false; Store.act("remove", root.info) } }
         PillButton { width: parent.width; danger: true; label: root.info.kind === "android" ? "Remove" : "Remove everything"; onTapped: { sure.open = false; Store.act("remove", root.info, { data: true }) } }
@@ -149,7 +149,7 @@ AppPage {
                 PillButton { id: stop; anchors { right: parent.right; verticalCenter: parent.verticalCenter } plain: true; label: root.now === "failed" ? "OK" : "Cancel"; onTapped: Store.act("cancel", root.info) }
             }
             Progress { x: going.edge; width: parent.width - 2 * x; visible: root.now === "job"; value: root.job ? root.job.done : 0 }
-            Line { x: going.edge; width: parent.width - 2 * x; visible: root.now === "failed"; text: root.job ? root.job.error : ""; size: 15; maximumLineCount: 6; elide: Text.ElideRight }
+            Line { x: going.edge; width: parent.width - 2 * x; visible: root.now === "failed"; text: root.job ? root.job.error : ""; size: PhoneLook.text.plain; maximumLineCount: 6; elide: Text.ElideRight }
             Item { width: 1; height: root.theme.px(14) }
             PillButton { width: parent.width; visible: root.now === "failed"; strong: true; label: "Try again"; onTapped: Store.act(root.job.act, root.info, root.job.data ? { data: true } : {}) }
         },

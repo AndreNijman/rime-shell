@@ -31,7 +31,7 @@ Item {
     TouchButton {
         visible: !Phone.desk && root.alarm !== null
         anchors { right: parent.right; rightMargin: root.theme.px(4) }
-        y: root.theme.px(41); label: "Delete"; ink: Look.accentText; radius: root.theme.px(14)
+        y: root.theme.px(41); label: "Delete"; ink: Look.accentText; radius: root.theme.px(PhoneLook.corner.control)
         onTapped: root.remove()
     }
 
@@ -48,7 +48,7 @@ Item {
             TouchButton {
                 visible: !root.h24
                 anchors.verticalCenter: parent.verticalCenter
-                width: root.theme.px(68); height: root.theme.px(60); radius: root.theme.px(20)
+                width: root.theme.px(68); height: root.theme.px(60); radius: root.theme.px(PhoneLook.corner.answer)
                 label: Fmt.meridiem(hour.value, false); fill: Phone.desk ? Look.raised : "transparent"; ink: Phone.desk ? Look.ink : Look.accentText
                 onTapped: hour.set((hour.value + 12) % 24)
             }
@@ -64,11 +64,11 @@ Item {
                     required property int index
                     readonly property bool on: root.days >> index & 1
                     width: (week.width - 6 * week.spacing) / 7; height: root.theme.px(Phone.desk ? 52 : 48)
-                    radius: root.theme.px(Phone.desk ? 18 : 14)
+                    radius: root.theme.px(Phone.desk ? 18 : PhoneLook.corner.control)
                     label: Phone.desk ? modelData.slice(0, 1) : ""; name: modelData + (on ? ", on" : ", off")
                     fill: !Phone.desk ? "transparent" : on ? Look.main : Look.raised; ink: on ? Look.mainInk : Look.ink
                     // Letters in a row on a phone.
-                    Words { visible: !Phone.desk; anchors.centerIn: parent; text: day.modelData.slice(0, 1); size: 19; strong: day.on; color: day.on ? Look.accentText : Look.second }
+                    Words { visible: !Phone.desk; anchors.centerIn: parent; text: day.modelData.slice(0, 1); size: PhoneLook.text.button; strong: day.on; color: day.on ? Look.accentText : Look.second }
                     onTapped: root.days ^= 1 << index
                 }
             }

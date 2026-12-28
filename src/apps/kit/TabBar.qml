@@ -54,9 +54,9 @@ Item {
                     anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter; verticalCenterOffset: root.theme.px(3) }
                     spacing: root.theme.px(1)
                     Symbol { id: sign; anchors.horizontalCenter: parent.horizontalCenter; glyph: tab.modelData.glyph; color: tab.ink }
-                    Line { anchors.horizontalCenter: parent.horizontalCenter; text: tab.modelData.label; size: 13; strong: true; color: tab.ink }
+                    Line { anchors.horizontalCenter: parent.horizontalCenter; text: tab.modelData.label; size: PhoneLook.text.label; strong: true; color: tab.ink }
                 }
-                Line { visible: tab.count > 0; x: words.x + words.width / 2 + sign.width / 2 + root.theme.px(5); y: words.y - root.theme.px(3); text: tab.count; size: 14; weight: 700; color: PhoneLook.appAccent }
+                Line { visible: tab.count > 0; x: words.x + words.width / 2 + sign.width / 2 + root.theme.px(5); y: words.y - root.theme.px(3); text: tab.count; size: PhoneLook.text.small; weight: 700; color: PhoneLook.appAccent }
                 MouseArea { anchors.fill: parent; onClicked: root.chosen(tab.index) }
             }
         }

@@ -30,7 +30,7 @@ Item {
         anchors { left: parent.left; leftMargin: root.theme.px(26); verticalCenter: parent.verticalCenter }
         text: Time.clock(false, false)
         color: root.ink
-        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(15); font.weight: Font.DemiBold
+        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.plain); font.weight: Font.DemiBold
         font.features: { "tnum": 1 }
     }
     Row {
@@ -66,7 +66,7 @@ Item {
                 anchors.centerIn: parent
                 text: root.percent
                 color: parent.full.hslLightness > 0.5 ? Theme.fixedDark : Theme.fixedLight
-                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(11.5); font.weight: Font.ExtraBold; font.features: { "tnum": 1 }
+                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.mark); font.weight: Font.ExtraBold; font.features: { "tnum": 1 }
             }
         }
     }
