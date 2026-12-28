@@ -444,7 +444,7 @@ Singleton {
             front: root.view === "app" && root.current ? root.current.appId : "",
             launching: root.launching !== null, icon: root.landing !== null, keyboard: OskService.open, keyboardReady: OskService.ready,
             notifications: NotificationService.count, cards: MobileNotes.keys.length, quiet: MobileNotes.quiet.length,
-            screen: IdleDimService.idleState, film: root.film, turned: PhoneTurn.turned, dnd: ShellState.dnd,
+            screen: IdleDimService.idleState, brightness: BrightnessService.available, film: root.film, turned: PhoneTurn.turned, dnd: ShellState.dnd,
             locked: LockState.locked, secure: LockState.lockSecure, notice: root.notice
         })
     }

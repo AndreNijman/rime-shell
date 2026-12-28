@@ -12,6 +12,7 @@ Item {
     property var apps: []               // a folder's, instead of an entry
     property string folderName: ""
     property bool named: true
+    property bool onPicture: false      // its name is over the wallpaper
     property bool movable: false
     readonly property ThemeSet theme: Phone.theme
     readonly property bool folder: root.apps.length > 0
@@ -70,9 +71,12 @@ Item {
         anchors { top: icon.bottom; topMargin: root.theme.px(6); left: parent.left; right: parent.right
                   leftMargin: root.theme.px(2); rightMargin: root.theme.px(2) }
         horizontalAlignment: Text.AlignHCenter
-        text: root.title; textFormat: Text.PlainText
+        // "Settings" is enough here: it is all Rime. A long name is set smaller before it is cut.
+        text: root.title.replace(/^Rime (?=\S)/, ""); textFormat: Text.PlainText
+        fontSizeMode: Text.HorizontalFit; minimumPixelSize: root.theme.fs(11)
         elide: Text.ElideRight; color: Theme.textPrimary
         font.family: Theme.fontUi; font.pixelSize: root.theme.fs(13); font.weight: Font.Medium
+        style: root.onPicture ? Text.Raised : Text.Normal; styleColor: Qt.alpha(Theme.background, 0.65)
     }
     Rectangle {
         visible: root.running

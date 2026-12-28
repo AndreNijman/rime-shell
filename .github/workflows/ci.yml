@@ -3419,9 +3419,9 @@ jobs:
             sh -c './tests/run-mobile-shell-test.sh 2>&1 | tee mobile.log; ./tests/run-mobile-settings-test.sh 2>&1 | tee mobile-settings.log; ./tests/run-computers-app-test.sh 2>&1 | tee computers.log'
           grep -Eq '^run-mobile-shell-test: passed=[0-9]+ failed=0$' mobile.log
           if grep -E '^ *SKIP' mobile.log; then exit 1; fi
-          # 223 passed when this was pinned. Raise it with the suite.
+          # 233 passed when this was pinned. Raise it with the suite.
           passed=$(sed -n 's/^run-mobile-shell-test: passed=\([0-9]*\) failed=0$/\1/p' mobile.log)
-          [ "${passed:-0}" -ge 223 ] || { echo "only ${passed:-0} touch checks passed; at least 223 must"; exit 1; }
+          [ "${passed:-0}" -ge 233 ] || { echo "only ${passed:-0} touch checks passed; at least 233 must"; exit 1; }
           grep -Eq '^run-computers-app-test: passed=[0-9]+ failed=0$' computers.log
           if grep -E '^ *SKIP' computers.log; then exit 1; fi
           # 93 passed when this was pinned. Raise it with the suite.

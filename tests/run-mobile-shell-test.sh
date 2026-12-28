@@ -113,14 +113,18 @@ printf '#!/bin/sh\necho "$*" >> "%s/inhibit.log"\nexec sleep 45\n' "$W" > "$W/bi
 printf '#!/bin/sh\n' > "$W/bin/wlopm"; chmod +x "$W/bin/wlopm"      # the panel's power: always works
 # logind is told when the screen goes off; never this machine's.
 printf '#!/bin/sh\necho "$*" >> "%s/busctl.log"\n' "$W" > "$W/bin/busctl"; chmod +x "$W/bin/busctl"; : > "$W/busctl.log"
+# A phone whose only light the kernel lists is the torch: brightnessctl answers with that.
+rm -f "$W/bin/brightnessctl"; printf '#!/bin/sh\n[ "$*" = -m ] && echo "white:torch,leds,0,0%%,255" || echo "$*" >> "%s/light.log"\n' "$W" > "$W/bin/brightnessctl"; chmod +x "$W/bin/brightnessctl"; : > "$W/light.log"
+mkdir -p "$W/leds/white:torch"; echo 0 > "$W/leds/white:torch/brightness"; echo 255 > "$W/leds/white:torch/max_brightness"
 printf '[Desktop Entry]\nType=Application\nName=Never\nExec=true\n' > "$apps/Never.desktop"
 # As many as a phone in use has. None is one the dock is made for, so its four are the first four.
 for a in Oak Pine Quince Rowan Spruce Teak Umbra Vine Willow Xylem Yew Zinnia; do
     for i in 1 2 3 4 5 6 7 8; do printf '[Desktop Entry]\nType=Application\nName=%s %s\nExec=true\n' "$a" "$i" > "$apps/$a$i.desktop"; done
 done
 
-headless_rime_palette dark
-printf '{"currentWall":"%s","mode":"dark"}' "$HEADLESS_WALLPAPER" > "$HOME/.config/rime-shell/src/user_data/wallpaper.json"
+# No wallpaper chosen: the launcher's own is what this is about.
+wall="$HOME/.config/rime-shell/src/user_data/wallpaper.json"
+rm -f "$wall"
 
 headless_start labwc 1080x2400 || exit 0
 rr="$(headless_real_wlr_randr)"
@@ -205,6 +209,9 @@ cx() { echo $(( 170 + 247 * $1 )); }
 cy() { echo $(( 2400 - $(u 176) - $(u 98) * $1 - $(u 64) )); }
 carry() { t press "$1" "$2" 600 "then" on "$1" "$2" "$3" "$4" 300 "then" wait 100 "then" up; sleep 0.3; }
 
+# Drawn as with a GPU, wherever this runs. QT_QUICK_BACKEND=software is a phone without.
+export QT_QUICK_BACKEND="${QT_QUICK_BACKEND-}"
+
 echo "── start ──"
 # As at boot, where nothing has asked for a password yet.
 export RIME_SHELL_START_LOCKED=1
@@ -213,6 +220,23 @@ qs=$!
 until_ 20 is "s['ready']"; is "s['locked'] and s['secure']" && ok "it starts locked, and has nothing else up before that" || bad "it started unlocked (state: $(state))"
 if until_ 20 is "s['ready'] and s['keyboardReady']"; then ok "the shell says it is ready, with its keyboard"; else bad "not ready after 20 s"; tail -20 "$W/qs.log"; exit 1; fi
 until_ 5 grep -q "touchscreen added" "$W/comp.log" || { bad "the compositor has no touchscreen"; exit 1; }
+grep -q "\"$tree/src/mobile/wallpaper.jpg\"" "$wall" && grep -q '#9ecaff' "$HOME/.cache/rime-shell/colors.json" && ok "with Rime's wallpaper and its colours" || bad "the wallpaper: $(cat "$wall")"
+grim -c -t ppm "$W/with.ppm"; grim -t ppm "$W/without.ppm"
+if [ -s "$W/with.ppm" ] && cmp -s "$W/with.ppm" "$W/without.ppm"; then ok "and no pointer"; else bad "a pointer on the screen"; fi
+wtype -k XF86PowerOff; want "the power key turns the screen off, locked as it is" "s['screen'] == 'off'"; sleep 0.8
+[ -z "$(grim -s 0.2 -t ppm - | tail -c +16 | tr -d '\000' | head -c 1)" ] && ok "and black, where the panel stays lit" || bad "a lit panel while it is off"
+t tap 540 1200; want "and a touch wakes it" "s['screen'] == 'awake' and s['locked']"
+(
+    export HOME="$W/other"; u="$HOME/.config/rime-shell/src/user_data/wallpaper.json"; mkdir -p "${u%/*}"
+    start() { RIME_SHELL_QUICKSHELL=true rime-shell-mobile; }
+    # What draws, by whether there is a GPU, and as it was told.
+    printf '#!/bin/sh\necho "[$QT_QUICK_BACKEND]" >> "%s/drawn"\n' "$W" > "$W/bin/drawn"; chmod +x "$W/bin/drawn"; mkdir -p "$W/dri"
+    on() { RIME_DRI_DIR="$W/dri" RIME_SHELL_QUICKSHELL=drawn rime-shell-mobile; }
+    ( unset QT_QUICK_BACKEND; on; touch "$W/dri/renderD128"; on ); rm "$W/dri/renderD128"; QT_QUICK_BACKEND='' on
+    [ "$(tr -d '\n' < "$W/drawn")" = "[software][][]" ] || { echo "which backend: $(cat "$W/drawn")"; exit 1; }
+    echo '{"currentWall":"/old/rime-shell-default-0.png"}' > "$u"; start; grep -q mobile/wallpaper.jpg "$u" || exit 1
+    echo '{"currentWall":"/mine.jpg"}' > "$u"; start; grep -q /mine.jpg "$u"
+) && ok "the old default gives way to it, a chosen one stays; no GPU is Qt's own painter" || bad "which wallpaper gives way, or what draws"
 sleep 0.7; ask_; pin "2580>"; want "the PIN lets it in" "not s['locked'] and not s['secure']"; : > "$tree/pam.d/received"
 sleep 0.7; shot home
 
@@ -489,7 +513,7 @@ json.dump({"columns": 4, "rows": 5, "dock": ["Alpha", "beta", "Nowhere", "Never"
           open(os.path.join(os.path.dirname(p), "mobile-home.json"), "w"))
 PY
 # A shell killed while it held the lock locks again when it starts.
-WAYLAND_DEBUG=client rime-shell-mobile > "$W/qs2.log" 2>&1 & qs=$!
+RIME_LEDS_DIR="$W/leds" WAYLAND_DEBUG=client rime-shell-mobile > "$W/qs2.log" 2>&1 & qs=$!
 until_ 20 is "s['ready'] and s['secure']" && ok "a shell killed on the lock comes back locked" || bad "restart while locked (state: $(state))"
 "$rr" --output HEADLESS-1 --scale 1; sleep 1; SCALE=1; read -r BAR NAV <<<"$(u 40 28)"; ask_
 pin "2580>"; want "unlocked, at scale 1" "not s['locked']"
@@ -521,6 +545,10 @@ still() { local a b
 still "home"
 tile 0; want "an app" "s['view'] == 'app'"; still "an app in front"
 t swipe 300 20 300 1200 200; want "the shade" "s['shade'] == 1"; still "the shade"
+is "not s['brightness']" && ok "the torch is not the screen's brightness" || bad "a brightness slider that drives the torch"
+[ ! -s "$W/light.log" ] && ok "and nothing has lit it" || bad "the torch was written: $(cat "$W/light.log")"
+t tap "$(u 47)" $((2400 - $(u 97))); until_ 3 grep -qxF -- "-q -c leds -d white:torch set 50%" "$W/light.log" && ok "its own tile does" || bad "the torch's tile: $(cat "$W/light.log")"
+sleep 0.3; t tap "$(u 47)" $((2400 - $(u 97))); until_ 3 grep -qxF -- "-q -c leds -d white:torch set 0" "$W/light.log" && ok "and puts it out" || bad "the torch stays on"
 back_; want "closed" "s['shade'] == 0"; home_; want "home" "s['view'] == 'home'"
 t tap 540 $((2400 - NAV - $(u 30))); want "Search" "s['drawer'] == 1 and s['keyboard']"; still "the drawer, with its cursor in Search"
 call mobile power; want "locked" "s['locked'] and s['secure']"; still "the lock's clock"

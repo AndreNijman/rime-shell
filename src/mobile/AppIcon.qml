@@ -48,7 +48,8 @@ Item {
         sourceSize: Qt.size(Math.max(1, width), Math.max(1, height))
         asynchronous: true
         fillMode: Image.PreserveAspectFit
-        layer.enabled: root.tinted && !root.lettered
+        // The tint is a shader: without one the icon keeps its colours, on the tinted tile.
+        layer.enabled: root.tinted && !root.lettered && !Phone.painted
         layer.effect: MultiEffect { saturation: -1; colorization: 0.75; colorizationColor: Theme.textOnAccentContainer }
     }
 }

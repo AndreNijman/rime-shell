@@ -11,8 +11,8 @@ Column {
         SetSlider {
             visible: BrightnessService.available
             label: "Brightness"; glyph: "󰃠"; says: Math.round(value * 100) + "%"
-            value: BrightnessService.value; floor: 0.02
-            onMoved: v => BrightnessService.set(v)
+            value: Math.sqrt(BrightnessService.value); floor: 0.05     // the panel is linear, the eye is not
+            onMoved: v => BrightnessService.set(v * v)
         }
         SetRow { visible: !BrightnessService.available; tappable: false; glyph: "󰃞"; label: "Brightness"; detail: "No backlight found" }
     }

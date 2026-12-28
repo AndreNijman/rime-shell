@@ -34,6 +34,10 @@ Singleton {
 
     readonly property ThemeSet theme: ThemeSet { scale: Math.min(root.width, root.height) / 411 }
 
+    // No GPU: the processor draws, with Qt's own painter (bin/rime-shell-mobile).
+    // There are no shaders then.
+    readonly property bool painted: Quickshell.env("QT_QUICK_BACKEND") === "software"
+
     // The smallest thing a finger is asked to hit.
     readonly property int touch: root.theme.px(48)
     // The status bar clears the front camera's hole.

@@ -76,6 +76,9 @@ is("seconds after 0 to 9 wrong ones", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(G.locko
    [0, 0, 0, 0, 0, 30, 30, 60, 60, 120]);
 is("never more than an hour", [30, 1000, 5000].map(G.lockoutSeconds), [3600, 3600, 3600]);
 
+console.log("── how fast the finger was ──");
+is("one wild reading of three does not count", [[1046, 6144, 990], [-526, -500, -2393], [7]].map(G.middle), [1046, -526, 7]);
+
 console.log("── the keys ──");
 const W = 1080, H = 720;
 for (const page of ["letters", "symbols", "more", "pad"]) for (const control of [false, true]) {
@@ -136,6 +139,8 @@ const some = n => ({ id: n }), home = { dock: [some("p"), null, null, null], cel
 const d = P.defaults(["Zed", "Firefox", "Camera", "Phone", "Chatty", "WhatsApp"].map(n => ({ id: n, name: n })));
 is("a new phone's dock", d.dock.map(x => x.id), ["Phone", "Chatty", "Firefox", "Camera"]);
 is("and its first places are down the thumb's side", d.cells, [{ c: 3, r: 0, item: some("WhatsApp") }, { c: 3, r: 1, item: some("Zed") }]);
+is("a tool and what runs in a terminal are not put there", P.defaults([{ id: "gammastep-indicator", name: "Gammastep Indicator" }, { id: "nvim", name: "Neovim", terminal: true }, { id: "org.rimeos.Settings", name: "Rime Settings" }]),
+   { dock: [some("org.rimeos.Settings"), null, null, null], cells: [] });
 is("moved to a free place", P.move(home, { c: 3, r: 0 }, { c: 0, r: 4 }).cells, [{ c: 2, r: 0, item: some("b") }, { c: 0, r: 4, item: some("a") }]);
 is("on another app: a folder", P.move(home, { c: 3, r: 0 }, { c: 2, r: 0 }).cells, [{ c: 2, r: 0, item: { name: "", apps: ["b", "a"] } }]);
 is("on one in the dock: they change places", P.move(home, { c: 3, r: 0 }, { dock: 0 }), { dock: [some("a"), null, null, null], cells: [{ c: 2, r: 0, item: some("b") }, { c: 3, r: 0, item: some("p") }] });

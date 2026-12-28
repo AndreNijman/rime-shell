@@ -235,6 +235,10 @@ Singleton {
                 const mx = parseInt(p[4])
                 if (isNaN(mx) || mx <= 0)
                     return
+                // With no backlight, brightnessctl answers with an LED: on a
+                // phone the torch, which the slider then turned on.
+                if (p[1].trim() !== "backlight")
+                    return
                 if (root._device === "")
                     root._device = p[0].trim()
                 root._max = mx

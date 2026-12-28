@@ -14,6 +14,8 @@ var COLUMNS = 4, ROWS = 5, DOCK = 4;
 
 // What a new phone starts with, each the first installed app that fits.
 var DOCK_FIRST = [/dialer|calls|\bphone/i, /chatty|messages|messag|sms/i, /firefox|browser|chrom|epiphany/i, /camera|snapshot|megapixels/i];
+// Never put there by itself: tools that come with others, and what runs in a terminal.
+var NOT_FIRST = /gammastep|redshift|n?vim|h?top\b|btop|qt[56]ct|kvantum|blueman|pavucontrol|foot-?(server|client)|xterm|uuctl|nixos/i;
 var CELLS_FIRST = [/whatsapp|whatsie|zapzap/i, /rime.*settings|settings|control/i, /computers/i, /console|terminal|foot/i, /photo|gallery|loupe|image/i,
                    /maps|comaps/i, /calendar/i, /clocks?\b/i, /music|gapless|spotify/i, /files|nautilus/i, /mail|geary/i, /weather/i];
 
@@ -27,9 +29,9 @@ function byReach() {
     return out;
 }
 
-// apps: [{ id, name }], in the order they are listed.
+// apps: [{ id, name, terminal }], in the order they are listed.
 function defaults(apps) {
-    var left = apps.slice();
+    var left = apps.filter(function (a) { return !a.terminal && !NOT_FIRST.test(a.id); });
     function take(re) {
         for (var i = 0; i < left.length; i++)
             if (re.test(left[i].id) || re.test(left[i].name)) return { id: left.splice(i, 1)[0].id };
@@ -38,6 +40,8 @@ function defaults(apps) {
     var dock = DOCK_FIRST.map(take), cells = CELLS_FIRST.map(take).filter(function (x) { return x; });
     for (var i = 0; i < DOCK; i++) if (!dock[i] && left.length) dock[i] = { id: left.shift().id };
     while (cells.length < 8 && left.length) cells.push({ id: left.shift().id });
+    // Hardly anything installed: what there is goes where the thumb is.
+    if (!dock.some(function (x) { return x; })) for (i = 0; i < DOCK && cells.length; i++) dock[i] = cells.shift();
     var at = byReach();
     return { dock: dock, cells: cells.slice(0, 8).map(function (it, k) { return { c: at[k].c, r: at[k].r, item: it }; }) };
 }

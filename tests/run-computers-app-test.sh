@@ -246,7 +246,7 @@ frames() { grep -cE 'wl_surface#[0-9]+\.commit' "$W/wayland.log"; }
 still() { local a b; sleep 1; a=$(frames); sleep 2; b=$(frames)
     if [ "$a" -gt 10 ] && [ $((b - a)) -le 1 ]; then ok "$1"; else bad "$1: $((b - a)) frames in two seconds, after $a"; fi; }
 until_ 20 phone "s['ready'] and s['keyboardReady']" || bad "the phone's shell did not start: $(tail -5 "$W/shell.log")"
-sleep 0.7; shot home; p tap 907 1766
+sleep 0.7; shot home; p tap 194 2077
 if until_ 15 phone "s['view'] == 'app' and s['apps'] == ['org.rimeos.Computers'] and not s['moving']"; then ok "its icon opens it, under its own name"; else bad "the icon (the shell: $("$root/bin/rime-shell-mobile" ipc call mobile status 2>/dev/null))"; fi
 want "asking for the passcode, with the keyboard up and room made for it" "s['width'] == 432 and 600 < s['height'] < 700"
 # Down by the status bar: the app's own units, on the panel.

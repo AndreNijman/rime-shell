@@ -148,7 +148,7 @@ WlSessionLock {
                 event.accepted = true
             }
 
-            Backdrop { anchors.fill: parent; dim: 0.35 + 0.25 * surface.asked }
+            Backdrop { anchors.fill: parent; deep: surface.asked }
 
             StatusRow { width: parent.width; showClock: false }
 
@@ -286,5 +286,8 @@ WlSessionLock {
                 }
             }
         }
+        // Off is black as well: where the output cannot be switched off (a screen
+        // the bootloader set up), an OLED panel is dark all the same.
+        Rectangle { anchors.fill: parent; color: "black"; visible: IdleDimService.screenIsOff }
     }
 }
