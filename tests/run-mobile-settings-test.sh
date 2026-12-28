@@ -143,8 +143,8 @@ logged "apps are given the size that is set" randr "--output HEADLESS-1 --scale 
 logged "hypridle has the times that are set" idle " timeout = 45 timeout = 60 "
 
 echo "── opening it ──"
-# The only app there is: the first tile of the home grid.
-t tap 170 1955; want "its icon opens it" "s['view'] == 'app' and s['apps'] == ['org.rimeos.Settings']"
+# The only app there is, on the right of the bottom row, under the thumb.
+t tap 907 1767; want "its icon opens it" "s['view'] == 'app' and s['apps'] == ['org.rimeos.Settings']"
 page "at the list" list; shot list
 press "Display"; page "a row opens its page" display; shot display
 press "All settings"; page "the button under the thumb goes back" list
@@ -154,6 +154,8 @@ press "Display"; page "display" display
 press "Larger"; logged "a size is asked of the compositor" randr "--output HEADLESS-1 --scale 3"; kept "and kept" appScale 3
 kept "what else was in the file still is" notchRadius 11
 press "Normal"; logged "and back" randr "--output HEADLESS-1 --scale 2.5"
+press "Tinted"; kept "tinted icons" iconStyle '"tinted"'
+press "Their own colours"; kept "and back" iconStyle '"colour"'
 press "2 min"; logged "a new time restarts hypridle with it" idle " timeout = 105 timeout = 120 "; kept "kept" screenTimeout 120
 eq "one hypridle runs" "$(pgrep -cf "sleep 600" -P "$qs")" "$(( 1 ))"
 

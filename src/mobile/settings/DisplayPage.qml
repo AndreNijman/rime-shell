@@ -37,6 +37,15 @@ Column {
         }
     }
     SetGroup {
+        title: "Icons"
+        SetChoice {
+            label: "App icons"
+            value: SettingsService.iconStyle
+            options: [{ value: "colour", label: "Their own colours" }, { value: "tinted", label: "Tinted" }]
+            onChosen: v => SettingsService.set("iconStyle", v)
+        }
+    }
+    SetGroup {
         title: "Size"
         SetChoice {
             label: "Size of everything in apps"
