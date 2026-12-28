@@ -1,0 +1,92 @@
+// rime-photo: makes the photo out of a burst the camera wrote down.
+//
+//     rime-photo develop <burst> --jpeg <file> [--dng <file>] [--scale <1 to 2>] [--quality <n>] [--look <id or .cube>] [--strength <0 to 1>] [--remove]
+//     rime-photo looks                    the built-in looks, as JSON
+//     rime-photo check <file.cube>        is this a look it can use?
+//
+// A process of its own: the camera is ready for the next picture at once, and
+// a photo is finished even when the app has been closed.
+#include "photo.h"
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <stdexcept>
+#include <sys/resource.h>
+
+using namespace rime;
+
+static std::string json(const std::string &s)
+{
+    std::string o = "\"";
+    for (char c : s) { if (c == '"' || c == '\\') { o += '\\'; o += c; } else if (static_cast<unsigned char>(c) < 32) o += ' '; else o += c; }
+    return o + "\"";
+}
+
+static int develop(int argc, char **argv)
+{
+    std::string dir, jpeg, dng, look; bool haveLook = false, remove = false;
+    float strength = -1, scale = 1; int quality = 94;
+    for (int i = 0; i < argc; i++) {
+        const std::string a = argv[i];
+        const auto value = [&] { if (++i >= argc) throw std::runtime_error(a + " needs a value"); return std::string(argv[i]); };
+        if (a == "--jpeg") jpeg = value();
+        else if (a == "--dng") dng = value();
+        else if (a == "--scale") scale = std::clamp(std::stof(value()), 0.5f, 2.f);
+        else if (a == "--quality") quality = std::clamp(std::stoi(value()), 50, 100);
+        else if (a == "--look") { look = value(); haveLook = true; }
+        else if (a == "--strength") strength = std::clamp(std::stof(value()), 0.f, 1.f);
+        else if (a == "--threads") setThreads(std::clamp(std::stoi(value()), 1, 64));
+        else if (a == "--remove") remove = true;
+        else if (a.rfind("--", 0) == 0 || !dir.empty()) throw std::runtime_error("unknown option " + a);
+        else dir = a;
+    }
+    if (dir.empty() || (jpeg.empty() && dng.empty())) throw std::runtime_error("a burst and a file to write are needed");
+    ::setpriority(PRIO_PROCESS, 0, 5);      // the live picture comes first
+    const auto start = std::chrono::steady_clock::now();
+    const auto since = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(); };
+    Burst b = readBurst(dir);
+    if (haveLook) b.look = look;
+    if (strength >= 0) b.strength = strength;
+    const Look l = findLook(b.look);
+    Merged m = merge(b, scale);
+    const double merged = since();
+    const Frame &ref = b.frames[size_t(m.reference)];
+    Exif e;
+    e.lens = b.lens; e.exposureUs = ref.exposureUs; e.iso = ref.gain * b.lens.baseIso; e.ev = b.ev;
+    e.zoom = 1 / std::max(b.crop[2], b.crop[3]);
+    e.takenMs = b.takenMs; e.zoneMinutes = b.zoneMinutes; e.night = ref.exposureUs > 60000;
+    if (!dng.empty()) writeDng(dng, b, m, e);
+    Tone tone;
+    if (!jpeg.empty()) {
+        const Finished f = finish(b, m, l);
+        e.w = f.picture.w; e.h = f.picture.h;
+        writeJpeg(jpeg, f.picture, e, quality);
+        tone = f.tone;
+    }
+    std::printf("{\"jpeg\":%s,\"width\":%d,\"height\":%d,\"frames\":%zu,\"used\":%.2f,\"reference\":%d,\"noise\":[%.3g,%.3g],\"gain\":%.2f,\"lift\":%.2f,\"merge_s\":%.2f,\"total_s\":%.2f}\n",
+                json(jpeg).c_str(), e.w, e.h, b.frames.size(), double(m.used), m.reference, double(m.noise.shot), double(m.noise.read), double(tone.gain), double(tone.lift), merged, since());
+    if (remove) std::filesystem::remove_all(dir);
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    try {
+        const std::string what = argc > 1 ? argv[1] : "";
+        if (what == "develop") return develop(argc - 2, argv + 2);
+        if (what == "looks") {
+            std::printf("[");
+            bool first = true;
+            for (const Look &l : builtinLooks()) { std::printf("%s{\"id\":%s,\"name\":%s}", first ? "" : ",", json(l.id).c_str(), json(l.name).c_str()); first = false; }
+            std::printf("]\n");
+            return 0;
+        }
+        if (what == "check" && argc == 3) { std::printf("{\"size\":%d}\n", readCube(argv[2]).n); return 0; }
+        std::fprintf(stderr, "rime-photo develop <burst> --jpeg <file> [--dng <file>] | looks | check <file.cube>\n");
+        return 2;
+    } catch (const std::exception &e) {
+        std::fprintf(stderr, "rime-photo: %s\n", e.what());
+        return 1;
+    }
+}
