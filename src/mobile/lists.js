@@ -17,6 +17,22 @@ function byApp(notes) {
     return { groups: groups, quiet: quiet };
 }
 
+// The titles of one app's notifications as one: the title they share, "6 runs
+// failed" for "Run 1 failed", "Run 2 failed" ..., and "6 updates" for the rest.
+function sumUp(titles) {
+    var n = titles.length;
+    if (titles.every(function (t) { return t === titles[0]; })) return titles[0] || "";
+    var kinds = titles.map(function (t) { var m = /^([A-Za-z]+) #?\d+ ([a-z]+ed|done)$/.exec(t.trim()); return m ? m[1].toLowerCase() + "s " + m[2] : ""; });
+    return kinds[0] !== "" && kinds.every(function (k) { return k === kinds[0]; }) ? n + " " + kinds[0] : n + " updates";
+}
+
+// Which of the buttons is the one meant: the only thing that says yes. -1 where none or several do.
+function mainOf(labels) {
+    var yes = [];
+    labels.forEach(function (l, i) { if (/^(allow|accept|approve|answer|yes|ok|confirm)\b/i.test(l.trim())) yes.push(i); });
+    return yes.length === 1 ? yes[0] : -1;
+}
+
 // The letter an app is found under: Élan under E, 2048 and the like under #.
 function letterOf(name) {
     var c = (name || "").trim().normalize("NFD").charAt(0).toUpperCase();
@@ -39,4 +55,4 @@ function under(down, count) {
 }
 
 if (typeof module !== "undefined")
-    module.exports = { byApp: byApp, letterOf: letterOf, letters: letters, under: under };
+    module.exports = { byApp: byApp, sumUp: sumUp, mainOf: mainOf, letterOf: letterOf, letters: letters, under: under };

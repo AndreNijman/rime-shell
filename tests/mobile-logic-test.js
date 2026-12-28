@@ -85,6 +85,12 @@ for (const page of ["letters", "symbols", "more", "pad"]) for (const control of 
        ["page", "enter", "backspace"].map(n => keys.filter(k => k.kind === n).length), [1, 1, 1]);
 }
 const letters = K.place("letters", "text", false, W, H);
+is("the top row holds the digits", letters.filter(k => k.digit).map(k => k.label + k.alts[0]).join(" "), "q1 w2 e3 r4 t5 y6 u7 i8 o9 p0");
+for (const k of letters.filter(k => k.alts)) {
+    const f = K.fan(k.alts, k.x + k.width / 2, 110, W, 16);
+    is("held, " + k.label + " offers its first choice under the finger", f.chars[f.at], k.alts[0]);
+    is("and all of " + k.label + "'s choices are on the screen", f.x >= 16 && f.x + 110 * f.chars.length <= W - 16 && f.chars.length === k.alts.length, true);
+}
 const hit = (x, y) => { const k = letters[K.keyAt(letters, x, y)]; return k.label || k.kind; };
 is("all 26 letters are there", letters.filter(k => /^[a-z]$/.test(k.label)).map(k => k.label).sort().join(""),
    "abcdefghijklmnopqrstuvwxyz");
@@ -111,6 +117,9 @@ console.log("── long lists ──");
 is("one group an app, the newest first, the quiet ones apart",
    L.byApp([{ app: "b", name: "B" }, { app: "a", name: "A" }, { app: "B", name: "B" }, { app: "c", name: "C", quiet: true }]),
    { groups: [{ key: "app:b", name: "B", at: [0, 2] }, { key: "app:a", name: "A", at: [1] }], quiet: [3] });
+is("many titles as one", [["Mum", "Mum"], ["Run 6 failed", "Run 5 failed", "Run #4 failed"], ["Run 2 failed", "Run 1 passed"], ["Hello", "Bye"], ["Track 1 is on", "Track 2 is on"]].map(L.sumUp),
+   ["Mum", "3 runs failed", "2 updates", "2 updates", "2 updates"]);
+is("the button that says yes", [["Not now", "Allow once"], ["Reply", "Mark as read"], ["Allow once", "Allow always"], ["Okra"], ["OK"]].map(L.mainOf), [1, -1, -1, -1, 0]);
 is("an app called like a property of every object is an app", L.byApp([{ app: "constructor", name: "x" }]).groups.length, 1);
 is("letters", ["Élan", "alpha", "2048", "", "Ωmega"].map(L.letterOf), ["E", "A", "#", "#", "Ω"]);
 is("each letter once, where it starts", L.letters(["2048", "Alpha", "Amp", "Beta"]),

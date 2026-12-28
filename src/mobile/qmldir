@@ -8,6 +8,7 @@ singleton MobileApps 1.0 MobileApps.qml
 singleton MobileNotes 1.0 MobileNotes.qml
 singleton HomeLayout 1.0 HomeLayout.qml
 singleton RingLight 1.0 RingLight.qml
+singleton PhoneTurn 1.0 PhoneTurn.qml
 singleton Radios 1.0 Radios.qml
 singleton PhoneScale 1.0 PhoneScale.qml
 singleton PhoneIdle 1.0 PhoneIdle.qml
@@ -15,6 +16,8 @@ MobileStage 1.0 MobileStage.qml
 TouchSpeed 1.0 TouchSpeed.qml
 Glide 1.0 Glide.qml
 BackStrip 1.0 BackStrip.qml
+Backdrop 1.0 Backdrop.qml
+BigClock 1.0 BigClock.qml
 MobileBack 1.0 MobileBack.qml
 AppShot 1.0 AppShot.qml
 MobileStatusBar 1.0 MobileStatusBar.qml

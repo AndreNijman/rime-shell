@@ -18,7 +18,8 @@
   <desktops number="1">
     <popupTime>0</popupTime>
   </desktops>
-  <touch mouseEmulation="no"/>
+  <!-- Tied to the panel, or a touch stays upright when the screen is turned. -->
+  <touch mapToOutput="DSI-1" mouseEmulation="no"/>
   <!-- Named, so labwc's own (a menu on the empty desktop, among others) are not. -->
   <mouse>
     <context name="Client">

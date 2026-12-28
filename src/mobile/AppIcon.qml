@@ -15,17 +15,23 @@ Item {
     readonly property bool tinted: SettingsService.iconStyle === "tinted"
     readonly property bool lettered: image.status !== Image.Ready
 
-    // A colour of its own, the same every time.
-    function hueOf(name) {
+    // A colour of its own, the same every time: hue, saturation, lightness.
+    readonly property var tiles: [
+        [0.011, 0.51, 0.48], [0.777, 0.36, 0.48], [0.572, 0.19, 0.38], [0.543, 0.50, 0.35], [0.594, 0.49, 0.46],
+        [0.564, 0.48, 0.48], [0.981, 0.49, 0.46], [0.732, 0.34, 0.45], [0.513, 0.48, 0.35], [0.653, 0.51, 0.53],
+        [0.926, 0.52, 0.46], [0.403, 0.63, 0.33], [0.041, 0.65, 0.47], [0.049, 0.47, 0.47]
+    ]
+    function tileOf(name) {
         let h = 7
         for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 997
-        return (h % 12) / 12
+        const t = root.tiles[h % root.tiles.length]
+        return Qt.hsla(t[0], t[1], t[2], 1)
     }
 
     Rectangle {
         anchors.fill: parent
         radius: width * 0.33
-        color: root.tinted ? Theme.accentContainer : root.lettered ? Qt.hsla(root.hueOf(root.title), 0.42, 0.38, 1) : Theme.surfaceHigh
+        color: root.tinted ? Theme.accentContainer : root.lettered ? root.tileOf(root.title) : Theme.surfaceHigh
         Text {
             anchors.centerIn: parent
             visible: root.lettered

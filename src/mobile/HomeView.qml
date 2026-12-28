@@ -35,23 +35,7 @@ Item {
         }
     }
 
-    Column {
-        id: clock
-        anchors { top: parent.top; topMargin: Phone.statusHeight + root.theme.px(32); left: parent.left; leftMargin: root.theme.px(28) }
-        spacing: root.theme.px(4)
-        Text {
-            text: Time.clock(false, false)
-            color: Theme.textPrimary
-            font.family: Theme.fontMono; font.pixelSize: root.theme.fs(78); font.weight: Font.Light
-            font.letterSpacing: -root.theme.px(4); font.features: { "tnum": 1 }
-        }
-        Text {
-            x: root.theme.px(4)
-            text: Time.format("dddd, d MMMM")
-            color: Theme.textPrimary
-            font.family: Theme.fontUi; font.pixelSize: root.theme.fs(17); font.weight: Font.Medium
-        }
-    }
+    BigClock {}
 
     // Four across, five up from the dock. What is carried hangs from the finger,
     // and the place it would land in is marked.
@@ -141,8 +125,8 @@ Item {
             anchors { left: parent.left; right: parent.right; leftMargin: root.theme.px(34); rightMargin: root.theme.px(34) }
             y: root.theme.px(82); height: Phone.touch
             fill: Theme.surfaceHigh
-            glyph: "󰍉"; label: "Search apps"
-            ink: Theme.textSecondary
+            glyph: "󰍉"; glyphSize: root.theme.fs(20); label: "Search apps"
+            ink: Theme.textSecondary; leading: root.theme.px(18)
             onTapped: { MobileState.setDrawer(true); MobileState.searchAsked() }
         }
     }
