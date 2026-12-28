@@ -1,5 +1,6 @@
 #include "camera.h"
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -30,6 +31,8 @@ struct RimeCamera::Take {
 
 static QString cacheDir() { return QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + QStringLiteral("/rime-camera"); }
 static QString looksDir() { return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/rime-camera/looks"); }
+// A microphone is known outside by this: its name in PipeWire has the address of a Bluetooth device in it, which is nobody else's business.
+static QString micId(const std::string &name) { return QString::fromLatin1(QCryptographicHash::hash(QByteArray::fromStdString(name), QCryptographicHash::Sha256).toHex().first(16)); }
 static bool about(double a, double b, double by) { return std::fabs(a / b - 1) < by; }
 
 RimeCamera::RimeCamera(QObject *parent) : QObject(parent), m_builtin(builtinLooks())
@@ -75,7 +78,7 @@ void RimeCamera::after()
             },
             [this](const std::string &why) { const QString w = QString::fromStdString(why); QMetaObject::invokeMethod(this, [this, w] { emit failed(w); }, Qt::QueuedConnection); } });
         // While a film is made its microphone stays: another could have fewer channels.
-        if (!m_film) m_sound->listen(m_want.mic.toStdString());
+        if (!m_film) m_sound->listen(micName());
         if (!m_levelTimer.isActive()) m_levelTimer.start();
     } else if (m_sound && !m_film) {
         m_sound->stop(); m_levelTimer.stop();
@@ -152,13 +155,21 @@ QVariantMap RimeCamera::now() const
              { QStringLiteral("settled"), m_said.settled }, { QStringLiteral("focused"), m_said.focused }, { QStringLiteral("focusing"), m_said.focusing }, { QStringLiteral("held"), m_said.held }, { QStringLiteral("dark"), m_said.iso >= 800 } };
 }
 
+std::string RimeCamera::micName() const
+{
+    if (m_sound && !m_want.mic.isEmpty()) for (const Mic &m : m_sound->mics()) if (micId(m.id) == m_want.mic) return m.id;
+    return {};
+}
+
 void RimeCamera::readMics()
 {
     QVariantList out;
     if (m_sound) for (const Mic &m : m_sound->mics())
-        out << QVariantMap{ { QStringLiteral("id"), QString::fromStdString(m.id) }, { QStringLiteral("title"), QString::fromStdString(m.title) }, { QStringLiteral("channels"), m.channels }, { QStringLiteral("rate"), m.rate }, { QStringLiteral("bluetooth"), m.bluetooth }, { QStringLiteral("normal"), m.normal } };
+        out << QVariantMap{ { QStringLiteral("id"), micId(m.id) }, { QStringLiteral("title"), QString::fromStdString(m.title) }, { QStringLiteral("channels"), m.channels }, { QStringLiteral("rate"), m.rate }, { QStringLiteral("bluetooth"), m.bluetooth }, { QStringLiteral("normal"), m.normal } };
     if (out == m_mics) return;
     m_mics = out;
+    // The one that was chosen may have come only now.
+    if (m_sound && !m_film && m_want.active && m_want.hearing && m_want.mic != QLatin1String("off")) m_sound->listen(micName());
     emit micsChanged();
 }
 

@@ -104,6 +104,7 @@ struct Sound::Inside {
         if (n->mic.title.empty()) n->mic.title = get(props, PW_KEY_NODE_NICK);
         if (n->mic.title.empty()) n->mic.title = n->mic.id;
         n->mic.bluetooth = n->mic.id.rfind("bluez_", 0) == 0;
+        if (n->mic.bluetooth && n->mic.title == n->mic.id) n->mic.title = "Bluetooth microphone";      // the name has the device's address in it
         n->serial = get(props, PW_KEY_OBJECT_SERIAL);
         n->proxy = static_cast<pw_proxy *>(pw_registry_bind(in->registry, id, type, PW_VERSION_NODE, 0));
         if (!n->proxy) return;

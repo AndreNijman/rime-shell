@@ -155,6 +155,7 @@ private:
     void leftovers();
     void readLooks();
     void readMics();
+    std::string micName() const;        // of the one that is wanted, for PipeWire
     QString freshName(const char *ending) const;
     std::shared_ptr<const rime::Look> cubeOf(const QString &id);
 

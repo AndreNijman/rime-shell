@@ -99,6 +99,8 @@ public:
             if (what == "scene") {
                 s.w = 526; s.h = 384; s.light = 1 / 9000.0;
                 Rgb p = drawn(s.w, s.h, int(i));
+                // Drawn as the back cameras lie; the front one lies the other way up.
+                if (s.info.rotate == 270) for (Image &plane : p) std::reverse(plane.v.begin(), plane.v.end());
                 // A warm evening, to be found by the white balance.
                 for (float &v : p[0].v) v /= 1.95f;
                 for (float &v : p[2].v) v /= 1.75f;
