@@ -105,6 +105,7 @@ ShellRoot {
             MobileKeyboard {}
             MobileNotch {}
             AlarmScreen {}
+            LookWipe {}
             // The one ordinary window here, so the app id above is its own.
             SettingsWindow {}
         }

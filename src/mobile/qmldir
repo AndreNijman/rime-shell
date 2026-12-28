@@ -53,6 +53,7 @@ singleton Suggest 1.0 Suggest.qml
 HomeStack 1.0 HomeStack.qml
 HomeView 1.0 HomeView.qml
 AppCard 1.0 AppCard.qml
+LookWipe 1.0 LookWipe.qml
 AppDrawer 1.0 AppDrawer.qml
 AppTile 1.0 AppTile.qml
 AppIcon 1.0 AppIcon.qml
