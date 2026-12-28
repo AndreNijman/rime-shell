@@ -25,6 +25,9 @@ DragHandler {
     onGrabChanged: (transition, p) => {
         if (p.state !== EventPoint.Released || !root._mine) return
         root._mine = false
+        // The one move of a flick between two slow frames makes this active, and
+        // there is no second one to say how far it went.
+        root.pulled(p.scenePosition.y - p.scenePressPosition.y)
         const lay = p.timestamp - p.lastTimestamp > 90
         // Too few moves to take a speed from: the whole way over the whole time.
         root.lifted(lay ? 0 : root._lately.length === 3 ? Gestures.middle(root._lately)
