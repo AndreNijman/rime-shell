@@ -35,6 +35,10 @@ ShellRoot {
         else
             _i18n = c.createObject(shellRoot)
 
+        const f = Qt.createComponent("./src/mobile/FramesBootstrap.qml")
+        if (f.status === Component.Error)
+            console.info("rime-mobile: no Rime.Frames here, so what is under a finger is a frame later")
+
         if (migratedMarker.text() !== "") {
             _ready = true
         } else {

@@ -15,7 +15,7 @@ Item {
 
     readonly property bool hasBattery: PhoneBattery.present
     readonly property int percent: PhoneBattery.percent
-    readonly property bool charging: PhoneBattery.charging
+    readonly property bool charging: PhoneBattery.plugged
 
     function wifiGlyph(s) { return s > 0.75 ? "󰤨" : s > 0.5 ? "󰤥" : s > 0.25 ? "󰤢" : "󰤟" }
     function batteryGlyph(p) {

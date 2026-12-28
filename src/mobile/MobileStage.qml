@@ -37,11 +37,14 @@ PanelWindow {
         target: MobileState
         function onTouchingChanged() { root.fingered = MobileState.touching && root.typing }
     }
-    WlrLayershell.keyboardFocus: root.typing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    // labwc overlooks a window that asked for the keyboard while the screen was
+    // locked, also once it no longer is: it is asked when the lock has gone.
+    WlrLayershell.keyboardFocus: root.typing && !LockState.locked && !LockState.lockSecure ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     // With an app in front and only the last of a move still running, a touch is
-    // already the app's.
-    readonly property bool passing: MobileState.view === "app" && !MobileState.gesturing && MobileState.shade === 0
+    // already the app's. Not from the touch of the pill on: what takes touches
+    // changes only with a frame, and a quick thumb is on an icon before that.
+    readonly property bool passing: MobileState.view === "app" && !MobileState.gesturing && !MobileState.touching && MobileState.shade === 0
                                     && MobileState.sheet === "" && MobileState.launching === null
     mask: root.passing ? stripOnly : null
     Region { id: stripOnly; item: strip }

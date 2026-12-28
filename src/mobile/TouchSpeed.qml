@@ -33,8 +33,11 @@ PointHandler {
         _seen += 1
         // Moves read a moment apart, after a slow frame, give a speed several
         // times too high: the middle one of the last three is not that one.
-        root._lately = [...root._lately.slice(-2), Qt.point(point.velocity.x, point.velocity.y)]
-        _speed = Qt.point(Gestures.middle(root._lately.map(v => v.x)), Gestures.middle(root._lately.map(v => v.y)))
+        // Two of the same millisecond are said to have none, and count as nothing.
+        const v = point.velocity
+        if (v.x !== 0 || v.y !== 0) root._lately = [...root._lately.slice(-2), Qt.point(v.x, v.y)]
+        if (root._lately.length > 0)
+            _speed = Qt.point(Gestures.middle(root._lately.map(v => v.x)), Gestures.middle(root._lately.map(v => v.y)))
         // A finger at rest still trembles.
         if (Math.abs(p.x - _at.x) + Math.abs(p.y - _at.y) < Phone.theme.px(2)) return
         _at = p
@@ -47,7 +50,7 @@ PointHandler {
         const lay = p.timestamp - p.lastTimestamp > root.patience
         // Moves that arrived together were made into a few: too few to
         // take a speed from, so it is the whole way over the whole time.
-        if (!lay && _seen < 5 && p.timeHeld > 0)
+        if (!lay && (_seen < 5 || root._lately.length < 3) && p.timeHeld > 0)
             _speed = Qt.point((p.scenePosition.x - p.scenePressPosition.x) / p.timeHeld,
                               (p.scenePosition.y - p.scenePressPosition.y) / p.timeHeld)
         root.lifted(lay ? 0 : _speed.x, lay ? 0 : _speed.y)

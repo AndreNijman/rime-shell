@@ -115,10 +115,11 @@ Column {
                 id: app
                 required property int index
                 readonly property var it: PermissionsService.apps[index] ?? null
+                readonly property var said: app.it ? Sys.access(app.it, MobileApps.byId(app.it.id)?.name ?? "") : { name: "", detail: "" }
                 property bool more: false
                 width: parent.width
                 SetRow {
-                    glyph: "󰀻"; label: app.it ? app.it.id : ""; detail: app.it ? app.it.summary : ""
+                    glyph: "󰀻"; label: app.said.name; detail: app.said.detail
                     onTapped: app.more = !app.more
                 }
                 Repeater {

@@ -52,7 +52,7 @@ real_labwc="$(command -v labwc)"
 headless_begin
 W="$HEADLESS_W"
 qs=""
-cleanup() { [ -n "$qs" ] && kill "$qs" 2>/dev/null; headless_cleanup; }
+cleanup() { [ -n "$qs" ] && kill "$qs" 2>/dev/null; pkill -f "^/bin/sh $W/bin/hypridle" 2>/dev/null; headless_cleanup; }
 trap cleanup EXIT INT TERM
 
 # ── a touchscreen ────────────────────────────────────────────────────────────
@@ -81,6 +81,7 @@ chmod +x "$W/bin/labwc"
 # ── the shell under test: this tree, with a private PAM directory ────────────
 tree="$W/tree"; mkdir -p "$tree/pam.d"
 cp -r "$root/src" "$root/shell-mobile.qml" "$root/bin" "$tree/"
+mkdir -p "$tree/dots-extra"; cp -r "$root/dots-extra/mobile" "$tree/dots-extra/"
 cat > "$tree/pam.d/check-pw" <<CHECK
 #!/bin/sh
 pw="\$(head -c 512 | tr -d '\\000\\n')"
@@ -111,6 +112,8 @@ for a in Alpha Beta Gamma; do
 done
 printf '#!/bin/sh\necho "$*" >> "%s/inhibit.log"\nexec sleep 45\n' "$W" > "$W/bin/systemd-inhibit"; chmod +x "$W/bin/systemd-inhibit"; : > "$W/inhibit.log"
 printf '#!/bin/sh\n' > "$W/bin/wlopm"; chmod +x "$W/bin/wlopm"      # the panel's power: always works
+# A script keeps its own name, which is what the shell goes by.
+printf '#!/bin/sh\nwhile sleep 0.5; do :; done\n' > "$W/bin/hypridle"; chmod +x "$W/bin/hypridle"
 # logind is told when the screen goes off; never this machine's.
 printf '#!/bin/sh\necho "$*" >> "%s/busctl.log"\n' "$W" > "$W/bin/busctl"; chmod +x "$W/bin/busctl"; : > "$W/busctl.log"
 # A phone whose only light the kernel lists is the torch: brightnessctl answers with that.
@@ -240,10 +243,19 @@ t tap 540 1200; want "and a touch wakes it" "s['screen'] == 'awake' and s['locke
     on() { RIME_DRI_DIR="$W/dri" RIME_SHELL_QUICKSHELL=drawn rime-shell-mobile; }
     ( unset QT_QUICK_BACKEND; on; touch "$W/dri/renderD128"; on ); rm "$W/dri/renderD128"; QT_QUICK_BACKEND='' on
     [ "$(tr -d '\n' < "$W/drawn")" = "[software][][]" ] || { echo "which backend: $(cat "$W/drawn")"; exit 1; }
+    # Which render loop, by whether Rime.Frames is there, and as it was told.
+    printf '#!/bin/sh\necho "[$QSG_RENDER_LOOP]" >> "%s/loop"\n' "$W" > "$W/bin/loop"; mkdir -p "$W/qml/Rime/Frames"; : > "$W/qml/Rime/Frames/qmldir"
+    chmod +x "$W/bin/loop"; loop() { RIME_SHELL_QUICKSHELL=loop rime-shell-mobile; }
+    ( unset QSG_RENDER_LOOP; export QML_IMPORT_PATH=/none QML2_IMPORT_PATH=; loop; QML_IMPORT_PATH="/none:$W/qml" loop; QSG_RENDER_LOOP=threaded loop )
+    [ "$(tr -d '\n' < "$W/loop")" = "[basic][][threaded]" ] || { echo "which loop: $(cat "$W/loop")"; exit 1; }
     echo '{"currentWall":"/old/rime-shell-default-0.png"}' > "$u"; start; grep -q mobile/wallpaper.jpg "$u" || exit 1
     echo '{"currentWall":"/mine.jpg"}' > "$u"; start; grep -q /mine.jpg "$u"
-) && ok "the old default gives way to it, a chosen one stays; no GPU is Qt's own painter" || bad "which wallpaper gives way, or what draws"
+) && ok "the old default gives way to it, a chosen one stays; no GPU is Qt's own painter; the loop that is not late" || bad "which wallpaper gives way, or what draws"
 sleep 0.7; ask_; pin "2580>"; want "the PIN lets it in" "not s['locked'] and not s['secure']"; : > "$tree/pam.d/received"
+# Before any app has had the keyboard.
+sleep 0.7; t swipe 540 1300 540 600 180; want "every app, first thing" "s['drawer'] == 1"
+t tap 540 $((2400 - NAV - $(u 30))); want "and Search has the keyboard at once" "s['keyboard']"
+back_; want "put away" "not s['keyboard']"; back_; want "home" "s['drawer'] == 0 and s['view'] == 'home'"
 sleep 0.7; shot home
 
 if part apps; then
@@ -530,6 +542,7 @@ PY
 # A shell killed while it held the lock locks again when it starts.
 RIME_LEDS_DIR="$W/leds" WAYLAND_DEBUG=client rime-shell-mobile > "$W/qs2.log" 2>&1 & qs=$!
 until_ 20 is "s['ready'] and s['secure']" && ok "a shell killed on the lock comes back locked" || bad "restart while locked (state: $(state))"
+until_ 5 eval '[ "$(pgrep -fc "^/bin/sh $W/bin/hypridle")" = 1 ]' && ok "with one idle timer, not the killed shell's as well" || bad "idle timers: $(pgrep -fa "$W/bin/hypridle" | tr '\n' ' ')"
 "$rr" --output HEADLESS-1 --scale 1; sleep 1; SCALE=1; read -r BAR NAV <<<"$(u 40 28)"; ask_
 pin "2580>"; want "unlocked, at scale 1" "not s['locked']"
 sleep 0.5; shot scale1

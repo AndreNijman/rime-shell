@@ -35,11 +35,11 @@ Singleton {
     readonly property real shade:  Math.max(0, Math.min(1, _shade.value))
     readonly property real drawer: Math.max(0, Math.min(1, _drawer.value))
     // At rest once what is left is under a pixel.
-    readonly property Glide _lift:   Glide { value: 1; target: 1; epsilon: 0.002; onSettled: root._settled() }
-    readonly property Glide _home:   Glide { value: 1; target: 1; epsilon: 0.002; onSettled: root._settled() }
-    readonly property Glide _slide:  Glide { epsilon: 0.5; onSettled: root._settled() }
-    readonly property Glide _shade:  Glide {}
-    readonly property Glide _drawer: Glide {}
+    readonly property Glide _lift:   Glide { role: "release"; value: 1; target: 1; epsilon: 0.002; onSettled: root._settled() }
+    readonly property Glide _home:   Glide { role: "release"; value: 1; target: 1; epsilon: 0.002; onSettled: root._settled() }
+    readonly property Glide _slide:  Glide { role: "release"; epsilon: 0.5; onSettled: root._settled() }
+    readonly property Glide _shade:  Glide { role: "release"; epsilon: 0.001 }
+    readonly property Glide _drawer: Glide { role: "release"; epsilon: 0.001 }
     property bool gesturing: false
     property bool touching: false   // a finger is on the pill's strip, moving or not
     property string sheet: ""       // "" | "wifi" | "bluetooth" | "power" | "app"
@@ -50,7 +50,8 @@ Singleton {
 
     readonly property bool moving: root._going || _reveal.running
     readonly property bool stageUp: root.view !== "app" || root.gesturing || root.touching || root.moving
-                                    || root.shade > 0 || root.sheet !== "" || root.launching !== null
+                                    || root.shade > 0 || root.sheet !== "" || root.launching !== null || root.pressing
+    property bool pressing: false   // one of the buttons at the bottom is, on the stage: it stays for that
 
     // ── Open apps, the one last used first ──────────────────────────────────
     property var recents: []
@@ -389,6 +390,9 @@ Singleton {
     // What it moves: "app", the "shade" it pushes back up, the "drawer" it pulls
     // out of home, or "" for nothing until it is let go.
     property string _navOf: ""
+    // Where it all was as the finger came: still on its way, it goes on from there.
+    property real _lift0: 0
+    property real _slide0: 0
     function navBegin() {
         if (root.launching !== null && root.view !== "app") {
             // The card of an app that is opening shrinks under the finger.
@@ -401,6 +405,8 @@ Singleton {
         if (_reveal.running) { _reveal.stop(); root.launching = null }      // it is there, only not quite clear
         root._navOf = root.sheet !== "" ? "" : root.shade > 0 && !root.shadeLeaving ? "shade" : root.view === "app" ? "app"
                     : root.view === "home" && root.drawer < 1 && !root.drawerOpen ? "drawer" : ""
+        root._lift0 = root.lift
+        root._slide0 = root.slide
         _lift.hold(root.lift)
         _home.hold(root.home)
         root.dragSlide(root.slide)
@@ -414,9 +420,9 @@ Singleton {
         else if (root._navOf === "drawer") root.dragDrawer(up / root.drawerReach)
         else if (root._navOf === "launch") _grow.hold(root._held * (1 - 0.6 * Math.max(0, Math.min(1.15, up / root.liftReach))))
         if (root._navOf !== "app") return
-        _lift.hold(Math.max(0, Math.min(1.15, up / root.liftReach)))
+        _lift.hold(Math.max(0, Math.min(1.15, root._lift0 + up / root.liftReach)))
         // With no app on that side it only gives a little.
-        root.dragSlide((root.recents[root.index + (side > 0 ? 1 : -1)] ? side : side * 0.2) * Phone.width)
+        root.dragSlide(root._slide0 + (root.recents[root.index + (side > 0 ? 1 : -1)] ? side : side * 0.2) * Phone.width)
     }
     // It stopped on its way up. From home that is the switcher, so the drawer it
     // was pulling goes back at once.

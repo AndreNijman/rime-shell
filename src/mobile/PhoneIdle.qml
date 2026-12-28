@@ -11,7 +11,9 @@ import "../services"
 // hypridle decides when the phone is idle, because it alone sees every kind of
 // inhibitor; it reads its times once, from a file. So dots-extra/mobile/
 // hypridle.conf is the template, and this writes a copy with the chosen times
-// and starts hypridle on it, again when they change. It goes with the shell.
+// and starts hypridle on it, again when they change. It goes with the shell;
+// one that a killed shell left behind goes as the next one starts, or both would
+// dim and lock.
 // ─────────────────────────────────────────────────────────────────────────────
 Singleton {
     id: root
@@ -32,8 +34,10 @@ Singleton {
     }
     function _start() {
         _proc.command = ["sh", "-c",
-            'd="$XDG_RUNTIME_DIR/rime-shell"; mkdir -p "$d" && ' +
+            'd="$XDG_RUNTIME_DIR/rime-shell"; mkdir -p "$d"; ' +
+            '{ read -r old < "$d/hypridle.pid" && [ "$(cat "/proc/$old/comm")" = hypridle ] && kill "$old"; } 2>/dev/null; ' +
             'sed -e "s/^\\( *timeout = \\)DIM\\$/\\1$2/" -e "s/^\\( *timeout = \\)OFF\\$/\\1$3/" "$1" > "$d/hypridle.conf" && ' +
+            'echo $$ > "$d/hypridle.pid" && ' +
             'exec hypridle -c "$d/hypridle.conf"',
             "sh", Quickshell.shellDir + "/dots-extra/mobile/hypridle.conf", String(root.dimAt(root.timeout)), String(root.timeout)]
         _proc.running = true

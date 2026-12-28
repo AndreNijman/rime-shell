@@ -54,5 +54,12 @@ function under(down, count) {
     return Math.max(0, Math.min(count - 1, Math.floor(down * count)));
 }
 
+// Whether a desktop entry is an app on a phone. Not what only makes sense at a
+// desk: a program for a terminal, and the night light's own tray program, which
+// the shell runs itself.
+function onPhone(e) {
+    return !e.noDisplay && !e.runInTerminal && !!e.name && e.id !== "gammastep" && e.id !== "gammastep-indicator";
+}
+
 if (typeof module !== "undefined")
-    module.exports = { byApp: byApp, sumUp: sumUp, mainOf: mainOf, letterOf: letterOf, letters: letters, under: under };
+    module.exports = { byApp: byApp, sumUp: sumUp, mainOf: mainOf, letterOf: letterOf, letters: letters, under: under, onPhone: onPhone };

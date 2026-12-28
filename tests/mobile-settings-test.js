@@ -75,4 +75,8 @@ eq(S.parts(said, {}).map(p => p.tone), ["found", "off", "unknown", "found"], "a 
 const judged = S.parts(said, { a: { works: true }, b: { works: true }, d: { works: false } });
 eq(judged.map(p => p.tone), ["good", "off", "unknown", "bad"], "no driver outranks an old answer");
 eq(S.summary(judged), "1 of 4 confirmed working, 1 not working, 1 with no driver, 1 not known");
+eq(S.access({ native: true, id: "any native application", controllable: 0 }, "").name, "Apps that came with the system");
+eq(["Files", ""].map(name => S.access({ native: false, id: "org.x.Y", controllable: 1 }, name)),
+   [{ name: "Files", detail: "1 permission you can turn off" }, { name: "org.x.Y", detail: "1 permission you can turn off" }]);
+eq(S.access({ native: false, id: "x", controllable: 0 }, "X").detail, "Nothing you can turn off");
 console.log("mobile-settings-test: " + n + " checks passed");
