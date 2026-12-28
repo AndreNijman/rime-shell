@@ -87,6 +87,13 @@
 #      as the lock surface's: with the default padding the blur fades out at
 #      the screen's edge and the gradient under it shows as a light frame.
 #
+#  16. MOBILE — the phone's lock (src/mobile/MobileLock.qml) is the second and
+#      last file that may release: PAM's success alone calls its release(), a
+#      newer lock cancels it, nothing is typed or tried while PAM checks or
+#      while the wait after wrong PINs runs, every refusal counts towards that
+#      wait, and the phone's own IPC and power menu go through
+#      LockState.lock(). tests/run-mobile-shell-test.sh drives it.
+#
 #  Each rule is mutated on a copy to prove it can fail (repo idiom: a mutant
 #  that did not apply is reported as such, never as caught).
 # ─────────────────────────────────────────────────────────────────────────────
@@ -113,7 +120,7 @@ for f in (root / "src").rglob("*.qml"):
     for m in re.finditer(r'LockState\s*\.\s*locked\s*=(?!=)\s*([^\n;]+)', c):
         writers.append((rel, m.group(1).strip()))
 bad_writers = [w for w in writers
-               if not (w[0] == "src/windows/Lockscreen.qml" and w[1] == "false")]
+               if not (w[0] in ("src/windows/Lockscreen.qml", "src/mobile/MobileLock.qml") and w[1] == "false")]
 verdict("WRITERS", not bad_writers, "; ".join("%s = %s" % w for w in bad_writers))
 
 ipc = code("src/state/IpcManager.qml")
@@ -223,8 +230,8 @@ for f in (root / "src").rglob("*.qml"):
         unlocking_true.append(str(f.relative_to(root)))
 verdict("ONLYPAM",
         bool(pam_ok) and re.search(r'sessionLock\.release\(\)', pam_ok.group(1)) is not None
-        and release_calls == [("src/windows/Lockscreen.qml", 1)]
-        and unlocking_true == ["src/windows/Lockscreen.qml"]
+        and sorted(release_calls) == [("src/mobile/MobileLock.qml", 1), ("src/windows/Lockscreen.qml", 1)]
+        and sorted(unlocking_true) == ["src/mobile/MobileLock.qml", "src/windows/Lockscreen.qml"]
         and re.search(r'^\s*LockState\.unlocking\s*=\s*true\s*;?\s*$', rel_body, re.M) is not None
         and not re.search(r'release\s*\(|\bunlocking\s*=(?!=)|\blocked\s*=(?!=)', up_body),
         "only PAM success may call release(), only release() may set unlocking, and enterUp() may do neither "
@@ -258,6 +265,36 @@ fwd = re.findall(r'Keys\.forwardTo\s*:\s*([^\n]+)', ls)
 verdict("CHECKING",
         fwd == ["surface.checking ? [] : [passwordInput]"],
         "the lock's Keys.forwardTo must be `surface.checking ? [] : [passwordInput]` (found: %s)" % fwd)
+
+# The phone's lock (src/mobile/MobileLock.qml), held to the same rules.
+ml = code("src/mobile/MobileLock.qml")
+mi = code("src/mobile/MobileIpc.qml")
+ps = code("src/mobile/PowerSheet.qml")
+ml_timer = body(ml, r'property\s+Timer\s+_release\s*:\s*Timer') or ""
+ml_rel = body(ml, r'function\s+release\s*\(\s*\)') or ""
+ml_ok = re.search(r'if\s*\(\s*result\s*===\s*PamResult\.Success\s*\)\s*\{([^}]*)\}', ml)
+ml_add = body(ml, r'function\s+add\s*\(\s*t\s*\)') or ""
+ml_try = body(ml, r'function\s+tryAuth\s*\(\s*\)') or ""
+ml_failed = re.search(r'\}\s*else\s*\{\s*sessionLock\.failed\(\)', ml)
+mlk = re.search(r'target:\s*"lockscreen"(.*?)\n    \}', mi, re.S)
+mlk = mlk.group(1) if mlk else ""
+m_un = re.search(r'function\s+unlock\s*\(\s*\)\s*:\s*void\s*\{([^}]*)\}', mlk)
+checks = {
+    "only PAM's success releases": bool(ml_ok) and "sessionLock.release()" in ml_ok.group(1),
+    "the release timer checks unlocking": re.search(r'interval\s*:\s*0\b', ml_timer) is not None
+        and re.search(r'onTriggered\s*:\s*\{\s*if\s*\(\s*!\s*LockState\.unlocking\s*\)\s*return', ml_timer) is not None,
+    "release() refuses while unlocked or unlocking":
+        re.match(r'\s*if\s*\(\s*!\s*LockState\.locked\s*\|\|\s*LockState\.unlocking\s*\)\s*return', ml_rel) is not None,
+    "nothing is typed or tried during a check or a wait":
+        re.search(r'readonly\s+property\s+bool\s+ready\s*:\s*!\s*surface\.checking\s*&&\s*sessionLock\.waiting\s*===\s*0', ml) is not None
+        and re.match(r'\s*if\s*\(\s*surface\.ready\s*\)', ml_add) is not None
+        and re.match(r'\s*if\s*\(\s*!\s*surface\.ready\b', ml_try) is not None,
+    "a refusal is counted": ml_failed is not None,
+    "LockKeeper starts first": re.search(r'Component\.onCompleted\s*:\s*\{\s*LockKeeper\.start\(\)', ml) is not None,
+    "every way in is LockState.lock()": "LockState.lock()" in mlk and mi.count("LockState.lock()") == 2 and "LockState.lock()" in ps,
+    "the IPC unlock() does nothing": bool(m_un) and m_un.group(1).strip() == "",
+}
+verdict("MOBILE", all(checks.values()), "not so: " + "; ".join(k for k, v in checks.items() if not v))
 PY
 }
 
@@ -277,6 +314,7 @@ label() {
         ONLYPAM)  echo "only PAM success starts a release; a key-up cannot (enterUp writes no lock state)" ;;
         KEYUP)    echo "the key-up handler is connected, and ends the wait only for the key that submitted" ;;
         EXIT)     echo "the curtain comes down when the last output's exit has finished, not the first" ;;
+        MOBILE)   echo "the phone's lock keeps the same rules (PAM alone releases, a new lock cancels, wrong tries are counted)" ;;
         EDGES)    echo "the exit's blurred backdrop has no padding (no light frame at the screen edge)" ;;
     esac
 }
@@ -287,7 +325,7 @@ while read -r rule verdict detail; do
     [ -n "$rule" ] || continue
     if [ "$verdict" = PASS ]; then ok "$(label "$rule")"; else bad "$(label "$rule") — $detail"; fi
 done <<<"$verdicts"
-[ "$(grep -c . <<<"$verdicts")" -eq 15 ] && ok "all fifteen rules were evaluated" || bad "expected fifteen verdicts, got: $verdicts"
+[ "$(grep -c . <<<"$verdicts")" -eq 16 ] && ok "all sixteen rules were evaluated" || bad "expected sixteen verdicts, got: $verdicts"
 
 echo "── self-test: can these checks fail? ──"
 MW="$(mktemp -d)"; trap 'rm -rf "$MW"' EXIT INT TERM
@@ -366,6 +404,17 @@ mutant "an unplugged output holds the curtain up" src/windows/UnlockCurtain.qml 
 mutant "the exit's blur padded again" src/windows/UnlockCurtain.qml "                    autoPaddingEnabled: false
 " "" EDGES
 mutant "an unlock over IPC" src/state/IpcManager.qml "            // Deliberately does nothing. See note above." "            LockState.unlocking = true" NOUNLOCK
+M=src/mobile/MobileLock.qml
+mutant "phone: a release from a wrong PIN" $M "                    sessionLock.failed()
+" "                    sessionLock.failed(); sessionLock.release()
+" ONLYPAM
+mutant "phone: a wrong PIN that is not counted" $M "                    sessionLock.failed()
+" "" MOBILE
+mutant "phone: an unguarded release" $M "if (!LockState.unlocking) return" "" MOBILE
+mutant "phone: a PIN tried during the wait" $M "!surface.checking && sessionLock.waiting === 0" "!surface.checking" MOBILE
+mutant "phone: keys taken during the check" $M "function add(t) { if (surface.ready) {" "function add(t) { if (true) {" MOBILE
+mutant "phone: an unlock over IPC" src/mobile/MobileIpc.qml "function unlock(): void { }" "function unlock(): void { LockState.unlocking = false }" MOBILE
+mutant "phone: a lock that writes the flag" src/mobile/PowerSheet.qml "LockState.lock()" "LockState.locked = true" WRITERS
 
 echo
 echo "check-lock-writes: passed=$pass failed=$fail"

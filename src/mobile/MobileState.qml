@@ -1,0 +1,405 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+import "../"
+import "../services"
+import "gestures.js" as Gestures
+
+// ─────────────────────────────────────────────────────────────────────────────
+// MobileState — what is in front, and every move between home, an app, the
+// switcher and the shade.
+//
+//   view   "home" | "app" | "switcher": where the phone is, or is going
+//   lift   0 the app fills the screen, 1 it is a card in the switcher
+//   home   0 .. 1, how much of the home screen is there
+//   shade, drawer   0 closed, 1 open
+//
+// Each of them is a spring (Glide): a finger holds it, letting go picks a target
+// (gestures.js) and it runs there at the finger's speed. Everything is drawn by one
+// full-screen layer (MobileStage), which is mapped only while `stageUp`: with
+// an app in front and nothing moving, the shell draws two thin bars and the
+// compositor is left alone with the app.
+//
+// Only wlr-foreign-toplevel-management is used to list, raise and close apps,
+// so this works on any compositor that has it.
+// ─────────────────────────────────────────────────────────────────────────────
+Singleton {
+    id: root
+
+    property string view: "home"
+    readonly property real lift: Math.max(0, _lift.value)
+    readonly property real home: Math.max(0, Math.min(1, _home.value))
+    readonly property real slide: _slide.value      // the cards' sideways offset under a finger, px
+    readonly property real shade:  Math.max(0, Math.min(1, _shade.value))
+    readonly property real drawer: Math.max(0, Math.min(1, _drawer.value))
+    // At rest once what is left is under a pixel.
+    readonly property Glide _lift:   Glide { value: 1; target: 1; epsilon: 0.002; onSettled: root._settled() }
+    readonly property Glide _home:   Glide { value: 1; target: 1; epsilon: 0.002; onSettled: root._settled() }
+    readonly property Glide _slide:  Glide { epsilon: 0.5; onSettled: root._settled() }
+    readonly property Glide _shade:  Glide {}
+    readonly property Glide _drawer: Glide {}
+    property bool gesturing: false
+    property bool touching: false   // a finger is on the pill's strip, moving or not
+    property string sheet: ""       // "" | "wifi" | "bluetooth" | "power" | "app"
+    property var sheetApp: null     // the desktop entry the "app" sheet is about
+
+    // A film: nothing of the shell's covers it but the pill, faintly.
+    readonly property bool film: root.view === "app" && root.current !== null && root.current.fullscreen
+
+    readonly property bool moving: root._going || _reveal.running
+    readonly property bool stageUp: root.view !== "app" || root.gesturing || root.touching || root.moving
+                                    || root.shade > 0 || root.sheet !== "" || root.launching !== null
+
+    // ── Open apps, the one last used first ──────────────────────────────────
+    property var recents: []
+    // Which card is centred. With an app in front that is the app, and 0 but
+    // for the seconds after a change of app along the pill (_order).
+    property int index: 0
+    readonly property var current: root.recents[root.index] ?? null
+
+    function entryFor(top) {
+        if (!top || !top.appId) return null
+        return DesktopEntries.byId(top.appId) ?? DesktopEntries.heuristicLookup(top.appId)
+    }
+    function nameFor(top) {
+        const e = root.entryFor(top)
+        return e ? e.name : (top ? top.title || top.appId || "" : "")
+    }
+    function runningFor(entry) {
+        for (const t of root.recents)
+            if (root.entryFor(t) === entry) return t
+        return null
+    }
+
+    function _raise(top) {
+        if (root.recents[0] === top) return
+        root.recents = [top].concat(root.recents.filter(t => t !== top))
+    }
+
+    // Each app as it last looked, for its card. The compositor hands out the
+    // picture of the screen, not of a window, so it is taken as the app is left
+    // (AppShot). In memory only, and gone with the app.
+    property var _shots: []         // { top, url, drop() }
+    property int shotsRevision: 0
+    function shotFor(top) {
+        root.shotsRevision
+        for (const s of root._shots) if (s.top === top) return s.url
+        return ""
+    }
+    function keepShot(shot) {
+        root._dropShot(shot.top)
+        if (root.recents.indexOf(shot.top) >= 0) root._shots.push(shot)
+        else shot.drop()
+        root.shotsRevision += 1
+    }
+    function _dropShot(top) {
+        for (const s of root._shots) if (s.top === top) s.drop()
+        root._shots = root._shots.filter(s => s.top !== top)
+    }
+
+    readonly property Instantiator _windows: Instantiator {
+        model: ToplevelManager.toplevels
+        delegate: QtObject {
+            required property var modelData
+        }
+        onObjectAdded: (i, o) => root._opened(o.modelData)
+        onObjectRemoved: (i, o) => root._closed(o.modelData)
+    }
+    function _opened(top) {
+        // A dialog belongs to its app's card.
+        if (top.parent) return
+        // An app that opens itself while the person is elsewhere waits in the
+        // switcher instead of taking the screen.
+        root._commit()
+        const taking = root.launching !== null || root.view === "app"
+        root.recents = taking || root.recents.length === 0
+            ? [top].concat(root.recents)
+            : [root.recents[0], top].concat(root.recents.slice(1))
+        if (root.launching !== null) root._launched(top)
+        else if (root.view === "app") top.activate()
+    }
+    function _closed(top) {
+        const at = root.recents.indexOf(top)
+        const front = root.view === "app" && at === root.index
+        root.recents = root.recents.filter(t => t !== top)
+        if (at >= 0 && at < root.index) root.index -= 1
+        root._dropShot(top)
+        if (root.index > 0 && root.index >= root.recents.length) {
+            root.centreOn(root.recents.length - 1)
+            if (root.view === "switcher") root.settleSlide()
+        }
+        if (front) { _order.stop(); root.index = 0 }
+        if (front && root.launching === null) root.goHome()
+        else if (root.view === "switcher" && root.recents.length === 0) root.goHome()
+    }
+    readonly property Connections _active: Connections {
+        target: ToplevelManager
+        function onActiveToplevelChanged() {
+            // An app raised another one (a link opened in the browser).
+            const t = ToplevelManager.activeToplevel
+            if (t && t !== root.current && root.view === "app" && Date.now() - root._landedAt < 500) { root._insist(); return }
+            if (t && root.view === "app" && !root.moving && !root.gesturing && t !== root.current
+                    && root.recents.indexOf(t) >= 0) {
+                _order.stop()
+                root._raise(t)
+                root.index = 0
+            }
+        }
+    }
+
+    // ── Moves ───────────────────────────────────────────────────────────────
+    // up, side: the finger's speed as it let go, in screens per second.
+    property bool _going: false
+    function _go(view, up, side) {
+        root._land()
+        root.view = view
+        root.gesturing = false
+        root._going = true
+        _lift.run(view === "app" ? 0 : 1, up === undefined ? undefined : up / root.liftReach)
+        _home.run(view === "home" ? 1 : 0)
+        _slide.run(0, side === undefined ? undefined : side * Phone.width)
+        root._settled()
+    }
+    function _settled() {
+        if (!root._going || root.gesturing || _lift.running || _home.running || _slide.running) return
+        root._going = false
+        root._land()
+        root._landedAt = Date.now()
+        root._insist()
+    }
+    // The compositor gives the focus back to the app it had before as the stage
+    // lets go of it. When that comes after the new app was raised, the new one
+    // is asked for again.
+    property real _landedAt: 0
+    function _insist() {
+        if (root.view === "app" && root.current && root.launching === null && ToplevelManager.activeToplevel !== root.current)
+            root.current.activate()
+    }
+    // The card that grew is the app in front now.
+    function _land() {
+        if (root.view !== "app" || _order.running) return
+        const top = root.recents[root.index]
+        if (top) root._raise(top)
+        root.index = 0
+    }
+    // Going from app to app along the pill, the order holds for three seconds:
+    // right and right again is two apps back, and left returns.
+    readonly property Timer _order: Timer { interval: 3000; onTriggered: if (!root.gesturing && !root._going) root._land(); else restart() }
+    function _commit() { _order.stop(); root._land() }
+
+    // One card's width of travel, and the strip centred on another card without
+    // a jump: the offset it had is given back to `slide`, which runs out to 0.
+    readonly property real pitch: Phone.width * (1 - 0.3 * Math.min(1, root.lift)) + Phone.theme.px(16)
+    function centreOn(i) {
+        const to = Math.max(0, Math.min(root.recents.length - 1, i))
+        _slide.shift(-(to - root.index) * root.pitch)
+        root.index = to
+    }
+    function dragSlide(v) { _slide.hold(v) }
+    function settleSlide(speed) { _slide.run(0, speed) }
+
+    // The cards are drawn while something about them is moving or being chosen,
+    // never over an app that is simply in front.
+    readonly property bool cards: root.launching === null && root.recents.length > 0
+                                  && (root.view !== "app" || root.gesturing || root._going)
+
+    function goHome(up) {
+        root._commit()
+        root.closeSheet()
+        root.setDrawer(false)
+        root.setShade(false)
+        OskService.hide()
+        root._go("home", up)
+    }
+    function openSwitcher(up) {
+        root._commit()
+        if (root.recents.length === 0) { root.goHome(); return }
+        root.setDrawer(false)
+        root.setShade(false)
+        OskService.hide()
+        root._go("switcher", up)
+    }
+    function openApp(top) { root._commit(); root._open(top) }
+    // The app `by` cards along: older ones are ahead, newer behind.
+    function _beside(by, up, side) {
+        const top = root.recents[root.index + by]
+        if (!top) { root.stay(up, side); return }
+        _order.restart()
+        root._open(top, up, side)
+    }
+    function _open(top, up, side) {
+        const i = root.recents.indexOf(top)
+        if (i < 0) return
+        root.setDrawer(false)
+        root.setShade(false)
+        root.closeSheet()
+        root.centreOn(i)
+        if (top.minimized) top.minimized = false
+        top.activate()
+        root._go("app", up, side)
+    }
+    // Back to the app the finger never quite left.
+    function stay(up, side) { root._go(root.view, up, side) }
+
+    // ── Starting an app ─────────────────────────────────────────────────────
+    // A card with its icon covers the wait, from the tile that was touched to
+    // the app's first window.
+    property var launching: null    // { entry, from: rect }
+    property real grow: 0           // the card, 0 at the tile, 1 full screen
+    property real cover: 1          // its opacity, once the app is behind it
+    property string notice: ""
+
+    function launch(entry, from) {
+        if (!entry || root.launching !== null) return
+        const top = root.runningFor(entry)
+        if (top) { root.openApp(top); return }
+        LauncherState.recordLaunch(entry.id)
+        OskService.hide()
+        root.notice = ""
+        root.cover = 1
+        root.grow = 0
+        root.launching = { entry: entry, from: from ?? Qt.rect(Phone.width / 2, Phone.height / 2, 0, 0) }
+        _grow.restart()
+        _launchCap.restart()
+        if (!DesktopExec.launch(entry)) root._launchFailed()
+    }
+    function say(text) { root.notice = text; _notice.restart() }
+    function _launchFailed() {
+        if (root.launching === null) return
+        root.say(root.launching.entry.name + " did not open")
+        _launchCap.stop()
+        root.launching = null
+        root.goHome()
+    }
+    function cancelLaunch() {
+        _launchCap.stop()
+        root.launching = null
+        root.goHome()
+    }
+    function _launched(top) {
+        _launchCap.stop()
+        top.activate()
+        root.index = 0
+        _reveal.restart()
+    }
+    readonly property NumberAnimation _grow: NumberAnimation {
+        target: root; property: "grow"; to: 1; duration: Motion.morphEnter
+        easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.emphasizedDecel
+    }
+    readonly property SequentialAnimation _reveal: SequentialAnimation {
+        // The card finishes growing, and the app gets time to draw.
+        PauseAnimation { duration: Math.max(Motion.morphEnter, Motion.settle) }
+        ScriptAction { script: {
+            root.view = "app"
+            _lift.hold(0)
+            _home.hold(0)
+            _drawer.hold(0)
+            root.drawerClosed()
+        } }
+        NumberAnimation { target: root; property: "cover"; to: 0; duration: Motion.fadeOut }
+        ScriptAction { script: root.launching = null }
+    }
+    // An app that shows nothing: some have no window at all.
+    readonly property Timer _launchCap: Timer { interval: 15000; onTriggered: root._launchFailed() }
+    readonly property Timer _notice: Timer { interval: 4000; onTriggered: root.notice = "" }
+
+    // ── Shade, drawer, sheets ───────────────────────────────────────────────
+    // speed: screens per second, towards open.
+    readonly property real shadeReach: 0.55
+    readonly property real drawerReach: 0.5
+    function setShade(open, speed) { _shade.run(open ? 1 : 0, speed === undefined ? undefined : speed / root.shadeReach)
+                               Popups.notificationsOpen = open
+                               if (open) OskService.hide() }
+    function setDrawer(open, speed) { _drawer.run(open ? 1 : 0, speed === undefined ? undefined : speed / root.drawerReach)
+                               if (!open) root.drawerClosed() }
+    function dragShade(v)  { _shade.hold(Math.max(0, Math.min(1, v))) }
+    function dragDrawer(v) { _drawer.hold(Math.max(0, Math.min(1, v))) }
+    readonly property bool shadeOpen:  _shade.target === 1
+    readonly property bool drawerOpen: _drawer.target === 1
+    // On its way out, a panel takes no more touches: the next tap is meant for
+    // what is under it.
+    readonly property bool shadeLeaving:  _shade.running && _shade.target === 0
+    readonly property bool drawerLeaving: _drawer.running && _drawer.target === 0
+    signal drawerClosed()
+    signal searchAsked()
+
+    function openSheet(name, app) { root.sheetApp = app ?? null; root.sheet = name }
+    function closeSheet() { root.sheet = "" }
+
+    // ── The navigation pill's finger ────────────────────────────────────────
+    function navBegin() {
+        if (root.launching !== null) return
+        _lift.hold(root.lift)
+        _home.hold(root.home)
+        root.dragSlide(root.slide)
+        root._going = false
+        root.gesturing = true
+    }
+    function navMove(up, side) {
+        if (!root.gesturing || root.view !== "app") return
+        _lift.hold(Math.max(0, Math.min(1.15, up / root.liftReach)))
+        // With no app on that side it only gives a little.
+        root.dragSlide((root.recents[root.index + (side > 0 ? 1 : -1)] ? side : side * 0.2) * Phone.width)
+    }
+    readonly property real liftReach: 0.3
+    function navEnd(verdict, up, side) {
+        if (!root.gesturing) return
+        if (root.sheet !== "")    { root.gesturing = false; if (verdict !== "stay") root.closeSheet(); return }
+        // The last of its way out is not it being open: the finger means what is under it.
+        if (root.shade > 0 && !root.shadeLeaving) { root.gesturing = false; if (verdict !== "stay") root.setShade(false); return }
+        switch (verdict) {
+        case "home":     root.goHome(up); break
+        case "switcher": root.openSwitcher(up); break
+        case "drawer":   root.gesturing = false
+                         root.setDrawer(!root.drawerOpen, root.drawerOpen ? undefined : up)
+                         break
+        case "older":    root._beside(1, up, side); break
+        case "newer":    root._beside(-1, up, side); break
+        default:         root.stay(up, side)
+        }
+    }
+
+    // ── Back ────────────────────────────────────────────────────────────────
+    // The top thing of the shell's own goes first; then it is the app's, as the
+    // key it knows for it (gestures.js). It never closes an app.
+    readonly property bool canGoBack: OskService.open || root.sheet !== "" || root.shade > 0 || root.drawer > 0
+                                      || root.launching !== null || root.view === "switcher"
+    function back() {
+        if (OskService.open) OskService.hide()
+        else if (root.sheet !== "") root.closeSheet()
+        else if (root.shade > 0 && !root.shadeLeaving) root.setShade(false)
+        else if (root.launching !== null) root.cancelLaunch()
+        else if (root.drawer > 0 && !root.drawerLeaving) root.setDrawer(false)
+        else if (root.view === "switcher") root.goHome()
+        else if (root.view === "app" && root.current) {
+            const k = Gestures.backKey(root.current.appId)
+            OskService.key(k[0], k.slice(1))
+        }
+    }
+
+    // The lock covers everything; what was half open is closed under it.
+    readonly property Connections _lock: Connections {
+        target: LockState
+        function onLockStarting() {
+            root.closeSheet()
+            root.setShade(false)
+            OskService.hide()
+        }
+    }
+
+    // What a boot test asks for (MobileIpc).
+    property bool ready: false
+    function status() {
+        return JSON.stringify({
+            ready: root.ready, view: root.view, moving: root.moving, stage: root.stageUp,
+            shade: Math.round(root.shade * 100) / 100, drawer: Math.round(root.drawer * 100) / 100,
+            sheet: root.sheet, apps: root.recents.map(t => t.appId), index: root.index,
+            front: root.view === "app" && root.current ? root.current.appId : "",
+            launching: root.launching !== null, keyboard: OskService.open, keyboardReady: OskService.ready,
+            notifications: NotificationService.count, cards: MobileNotes.keys.length, quiet: MobileNotes.quiet.length,
+            screen: IdleDimService.idleState, film: root.film, turned: PhoneTurn.turned, dnd: ShellState.dnd,
+            locked: LockState.locked, secure: LockState.lockSecure, notice: root.notice
+        })
+    }
+}

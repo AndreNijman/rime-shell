@@ -1,0 +1,105 @@
+import QtQuick
+import "../"
+import "../services"
+import "gestures.js" as Gestures
+
+// The navigation strip along the bottom edge: the pill (up: home, up and stop:
+// the switcher, right and left: the apps before and after, held: the shade) and
+// the keyboard's own button. The
+// finger keeps its strip for the whole drag, wherever it goes.
+Item {
+    id: root
+
+    readonly property ThemeSet theme: Phone.theme
+    height: Phone.navHeight
+    property bool faint: false
+    property bool inApp: false
+
+    Rectangle {
+        anchors.centerIn: parent
+        width: root.theme.px(124); height: root.theme.px(5); radius: height / 2
+        color: Theme.textPrimary
+        opacity: area.pressed ? 1 : root.faint ? 0.3 : 0.75
+    }
+
+    MouseArea {
+        id: area
+        anchors.fill: parent
+        preventStealing: true
+        Accessible.role: Accessible.Button
+        Accessible.name: "Home"
+        Accessible.onPressAction: MobileState.goHome()
+
+        property real x0: 0
+        property real y0: 0
+        // The finger stopped on its way up: letting go now is the switcher.
+        property bool paused: false
+        TouchSpeed {
+            id: finger
+            onStopped: area.paused = area.up > Gestures.LIFTED && MobileState.view !== "switcher"
+            onLifted: (vx, vy) => {
+                MobileState.touching = false
+                if (!MobileState.gesturing) return
+                const upSpeed = -vy / Phone.height, sideSpeed = vx / Phone.width
+                MobileState.navEnd(Gestures.navRelease(area.up, area.side, upSpeed, sideSpeed, MobileState.view,
+                                                       MobileState.recents.length - 1 - MobileState.index,
+                                                       MobileState.index, area.paused), upSpeed, sideSpeed)
+            }
+        }
+        // How far it has gone, in screens.
+        property real up: 0
+        property real side: 0
+        // Held where it is: the shade, for a thumb that cannot reach the top.
+        property bool held: false
+        Timer {
+            id: hold
+            interval: Math.max(250, SettingsService.pillHoldMs) - sure.interval
+            onTriggered: sure.start()
+            function drop() { stop(); sure.stop() }
+        }
+        // After a slow frame the time is up before the finger's moves have been
+        // read: they get their turn first, or a flick would be a hold.
+        Timer {
+            id: sure
+            interval: 40
+            onTriggered: {
+                if (MobileState.gesturing || MobileState.sheet !== "" || MobileState.launching !== null) return
+                area.held = true
+                MobileState.setShade(!MobileState.shadeOpen)
+            }
+        }
+        onPressed: m => {
+            finger.mine = true
+            x0 = m.x; y0 = m.y; up = 0; side = 0
+            paused = false; held = false
+            // The stage may be about to go, and this finger may be on it.
+            MobileState.touching = true
+            if (SettingsService.pillHoldMs > 0) { hold.drop(); hold.start() }
+        }
+        onPositionChanged: m => {
+            if (held) return
+            up = (y0 - m.y) / Phone.height
+            side = (m.x - x0) / Phone.width
+            // A tap on the strip is not the start of anything.
+            if (!MobileState.gesturing && Math.max(Math.abs(y0 - m.y), Math.abs(m.x - x0)) > root.theme.px(6)) {
+                hold.drop()
+                MobileState.navBegin()
+            }
+            MobileState.navMove(up, side)
+        }
+        onReleased: hold.drop()
+        onCanceled: { finger.mine = false; hold.drop(); MobileState.touching = false; if (MobileState.gesturing) MobileState.navEnd("stay") }
+    }
+
+    // Where nothing asked for a keyboard, it is one tap away; up, the same
+    // place puts it away.
+    TouchButton {
+        visible: OskService.ready && !root.faint && (root.inApp || OskService.open)
+        anchors { right: parent.right; rightMargin: root.theme.px(14); verticalCenter: parent.verticalCenter }
+        width: Phone.touch; height: parent.height
+        glyph: OskService.open ? "󰅀" : "󰌌"
+        glyphSize: root.theme.fs(18)
+        name: OskService.open ? "Hide keyboard" : "Show keyboard"
+        onTapped: OskService.toggle()
+    }
+}

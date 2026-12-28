@@ -1,0 +1,47 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+import "../"
+import "../services"
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Phone — the size tokens of the phone's own screen.
+//
+// The same table as every desktop surface (theme/ThemeSet.qml), at a factor
+// taken from WIDTH. The desktop's factor comes from an output's height, because
+// its pixels are roughly the size a desk monitor's are; a phone's are three
+// times smaller, and what a finger needs is a share of the screen it is on. 411
+// is the width of a Pixel 7a in density-independent pixels (1080 px at 420 dpi),
+// so theme.px(48) is a 48 dp target there. It is measured in logical pixels, so
+// a compositor scale of 1, 2 or 2.625 gives the same size on the glass.
+//
+//     readonly property ThemeSet theme: Phone.theme
+// ─────────────────────────────────────────────────────────────────────────────
+Singleton {
+    id: root
+
+    // The phone has one panel. With a monitor plugged in, the panel is the
+    // portrait one; the shell stays there.
+    readonly property var screen: {
+        const all = Quickshell.screens
+        for (const s of all)
+            if (s.height > s.width) return s
+        return all.length > 0 ? all[0] : null
+    }
+    readonly property bool portrait: root.screen !== null && root.screen.height > root.screen.width
+    readonly property real width:  root.screen ? root.screen.width : 1080
+    readonly property real height: root.screen ? root.screen.height : 2400
+
+    readonly property ThemeSet theme: ThemeSet { scale: Math.min(root.width, root.height) / 411 }
+
+    // The smallest thing a finger is asked to hit.
+    readonly property int touch: root.theme.px(48)
+    // The status bar clears the front camera's hole.
+    readonly property int statusHeight: root.theme.px(40)
+    readonly property int navHeight:    root.theme.px(28)
+    // The side edges a swipe back starts in, and how far in its arrow comes.
+    readonly property int backZone:  root.theme.px(SettingsService.backEdge)
+    readonly property int backReach: root.theme.px(56)
+    // Content clear of the panel's rounded corners.
+    readonly property int edge: root.theme.px(20)
+}

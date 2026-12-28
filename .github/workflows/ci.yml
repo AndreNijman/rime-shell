@@ -156,6 +156,11 @@ jobs:
         run: |
           node tests/answer-test.js
 
+      # The phone shell's gestures and on-screen keyboard keys. No process,
+      # nothing to skip. The shell itself, driven by touch, is in the NixOS job.
+      - name: The phone shell's gestures and keys
+        run: node tests/mobile-logic-test.js
+
       - name: Rime Search decision logic
         run: |
           # §15 turned the launcher into a command surface with system reach,
@@ -3374,6 +3379,38 @@ jobs:
           passed=$(sed -n 's/^run-notepad-test: passed=\([0-9]*\) failed=0$/\1/p' notepad.log)
           [ "${passed:-0}" -ge 93 ] || { echo "only ${passed:-0} headless checks passed; at least 93 must"; exit 1; }
 
+      # The phone shell (shell-mobile.qml) at 1080x2400, driven by touch alone.
+      # The touchscreen is a small library loaded into labwc, so it is built
+      # against the wlroots that this nixpkgs' labwc uses.
+      - name: The phone shell, driven by touch (labwc, nixpkgs quickshell)
+        timeout-minutes: 25
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          # shellcheck disable=SC2016  # $CC and pkg-config are the inner shell's
+          nix develop --inputs-from "$RIME_OS_FLAKE" nixpkgs#labwc -c sh -ec '
+            wl=$(pkg-config --list-all | sed -n "s/^\(wlroots-0[^ ]*\).*/\1/p" | head -n 1)
+            $CC -shared -fPIC -O1 -DWLR_USE_UNSTABLE -o "$RUNNER_TEMP/touch-shim.so" \
+              tests/mobile-touch-shim.c $(pkg-config --cflags --libs "$wl" wayland-server pixman-1) -ldl'
+          pkgs="quickshell labwc wlr-randr grim nodejs dbus glib gawk coreutils findutils python3 mesa"
+          args=(); for p in $pkgs; do args+=("nixpkgs#$p"); done
+          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
+          # A notification needs a session bus, and nixpkgs' dbus-daemon looks for
+          # its configuration in /etc, where this runner has none.
+          dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+            RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/mobile" RIME_CAPTURE_BUS=private \
+            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
+            ./tests/run-mobile-shell-test.sh 2>&1 | tee mobile.log
+          grep -Eq '^run-mobile-shell-test: passed=[0-9]+ failed=0$' mobile.log
+          if grep -E '^ *SKIP' mobile.log; then exit 1; fi
+          # 177 passed when this was pinned. Raise it with the suite.
+          passed=$(sed -n 's/^run-mobile-shell-test: passed=\([0-9]*\) failed=0$/\1/p' mobile.log)
+          [ "${passed:-0}" -ge 177 ] || { echo "only ${passed:-0} touch checks passed; at least 177 must"; exit 1; }
+
   # ─────────────────────────────────────────────
   #  Structure Sanity Check (both runners agree)
   # ─────────────────────────────────────────────
@@ -3389,6 +3426,8 @@ jobs:
         run: |
           REQUIRED=(
             "shell.qml"
+            "shell-mobile.qml"
+            "bin/rime-shell-mobile"
             "install.sh"
             "dots-extra/install-arch.sh"
             "dots-extra/validate-install.sh"

@@ -1,0 +1,6 @@
+# The phone session (labwc runs this with sh once it is up).
+
+# The shell is started again if it ever goes: a phone whose shell died has no way
+# to start anything, and one that died on the lock screen comes back locked
+# (LockKeeper.qml).
+( while kill -0 "$LABWC_PID" 2>/dev/null; do rime-shell-mobile; sleep 1; done ) &
