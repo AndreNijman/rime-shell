@@ -29,13 +29,13 @@ FocusScope {
 
     // Where the focus goes when nothing is being typed into. The app itself would
     // hand it straight back to the last field.
-    Item { id: nowhere; focus: true }
+    Item { id: nowhere; focus: true; Item { id: still } }
 
     // Later, once an old page is really gone: any sooner and the keyboard stays up.
     function rest() { Qt.callLater(app._rest) }
-    function _rest() {
-        nowhere.forceActiveFocus()
-    }
+    // Twice: Qt tells the compositor of a change by what had the focus before
+    // it, so after one the keyboard would stay up over nothing.
+    function _rest() { nowhere.forceActiveFocus(); still.forceActiveFocus() }
 
     ListModel { id: pages }
     // The page in front: the last one that is not on its way out.

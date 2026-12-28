@@ -30,36 +30,10 @@ root="$(cd "$here/.." && pwd)"
 . "$here/lib/headless.sh"
 headless_require quickshell labwc wlr-randr python3 wtype node
 
-pass=0; fail=0
-ok()  { echo "  PASS  $1"; pass=$((pass + 1)); }
-bad() { echo "  FAIL  $1"; fail=$((fail + 1)); }
-
-real_labwc="$(command -v labwc)"
-headless_begin
-W="$HEADLESS_W"
-qs=""
-cleanup() { [ -n "$qs" ] && kill "$qs" 2>/dev/null; headless_cleanup; }
-trap cleanup EXIT INT TERM
-
-shim="${RIME_TOUCH_SHIM:-}"
-if [ -z "$shim" ]; then
-    wl="$(pkg-config --list-all 2>/dev/null | awk '/^wlroots-0/ {print $1; exit}')"
-    [ -n "$wl" ] && command -v "${CC:-cc}" >/dev/null || { echo "SKIP: no compiler and wlroots headers to build the touchscreen with"; exit 0; }
-    shim="$W/touch-shim.so"
-    # shellcheck disable=SC2046  # pkg-config's answer is words
-    "${CC:-cc}" -shared -fPIC -O1 -DWLR_USE_UNSTABLE -o "$shim" "$here/mobile-touch-shim.c" \
-        $(pkg-config --cflags --libs "$wl" wayland-server pixman-1) -ldl || { echo "FAIL: the touch shim did not compile"; exit 1; }
-fi
-mkfifo "$W/touch" "$W/say"
-mkdir "$W/labwc"
-cp "$root/dots-extra/mobile/labwc/rc.xml" "$root/dots-extra/mobile/labwc/environment" "$W/labwc/"
-export RIME_TOUCH_FIFO="$W/touch"
-cat > "$W/bin/labwc" <<LAB
-#!/bin/sh
-export LD_PRELOAD="$shim"
-exec "$real_labwc" -C "$W/labwc" "\$@"
-LAB
-chmod +x "$W/bin/labwc"
+# shellcheck disable=SC2034  # the rig reads these
+app=rime-computers target=computers suite=run-computers-app-test
+. "$here/lib/phone-app.sh"
+phone_app_begin
 
 headless_rime_palette dark
 export LC_ALL=C.UTF-8 RIME_SHELL_DIR="$root"
@@ -68,54 +42,7 @@ FAKE_LINK_NOW="$(date +%s%3N)"; export FAKE_LINK_NOW
 export RIME_COMPUTERS_LINK="${RIME_COMPUTERS_LINK:-$here/computers-link-fake.py}"
 : > "$W/asked"
 
-headless_start labwc 1080x2230 || exit 0
-rr="$(headless_real_wlr_randr)"
-"$rr" --output HEADLESS-1 --scale 2.5; sleep 0.3
-
-# ── talking to it ────────────────────────────────────────────────────────────
-# Positions are in the app's own units: a 432x892 window.
-u() { local a=(); for v in "$@"; do case "$v" in [0-9]*) a+=("$(awk -v v="$v" 'BEGIN { printf "%.1f", v * 2.5 }')") ;; *) a+=("$v") ;; esac; done; echo "${a[@]}"; }
-t() { # shellcheck disable=SC2046  # words
-    python3 "$here/lib/vtouch.py" "$W/touch" 1080x2230 $(u "$@"); }
-# Times are not lengths: these take them apart.
-hold()  { python3 "$here/lib/vtouch.py" "$W/touch" 1080x2230 hold "$(u "$1")" "$(u "$2")" "$3"; }
-swipe() { # shellcheck disable=SC2046
-    python3 "$here/lib/vtouch.py" "$W/touch" 1080x2230 swipe $(u "$1" "$2" "$3" "$4") "$5" "${6:-0}"; }
-state() { "$root/bin/rime-computers" ipc call computers status 2>/dev/null; }
-is() { state | python3 -c 'import json,sys
-try: s = json.load(sys.stdin)
-except ValueError: sys.exit(1)
-sys.exit(0 if eval(sys.argv[1]) else 1)' "$1"; }
-until_() {
-    local end=$(( $(date +%s%N) + $1 * 1000000000 )); shift
-    until "$@"; do [ "$(date +%s%N)" -lt "$end" ] || return 1; sleep 0.05; done
-}
-want() { if until_ 5 is "not s['moving'] and ($2)"; then ok "$1"; else bad "$1 (state: $(state))"; fi; }
-page() { want "$1" "s['pages'][-1] == '$2'"; }
-mark=0
-fresh() { mark=$(wc -l < "$W/asked"); }
-# asked <python expression over v>: some command since `fresh` satisfies it
-got() { tail -n +$((mark + 1)) "$W/asked" | python3 -c 'import json,sys
-sys.exit(0 if any(eval(sys.argv[1], {"v": v}) for v in map(json.loads, sys.stdin)) else 1)' "$1"; }
-asked() { if until_ 4 got "$2"; then ok "$1"; else bad "$1 (asked: $(tail -n +$((mark + 1)) "$W/asked" | tail -5 | tr '\n' ' '))"; fi; }
-never() { sleep 0.4; if got "$2"; then bad "$1"; else ok "$1"; fi; }
-# press <name>: tap the thing a screen reader calls that
-place() { "$root/bin/rime-computers" ipc call computers where "$1" 2>/dev/null | python3 -c 'import json,sys
-try: w = json.load(sys.stdin)
-except ValueError: sys.exit(1)
-if not w or not w["on"]: sys.exit(1)
-print(round(w["x"]), round(w["y"]))'; }
-press() {
-    local at
-    until_ 4 place "$1" >/dev/null || { bad "there is nothing to press called \"$1\" (state: $(state))"; echo "run-computers-app-test: stopped, passed=$pass failed=$fail"; exit 1; }
-    at="$(place "$1")"
-    # shellcheck disable=SC2086  # two words
-    t tap $at; sleep 0.1; }
-say_() { printf '%s\n' "$1" > "$W/say"; }
-shot() { [ -n "${SHOTS:-}" ] && command -v grim >/dev/null && { mkdir -p "$SHOTS"; sleep 0.45; PATH="${PATH#"$W/bin:"}" grim "$SHOTS/$1.png"; }; return 0; }
-# The pause is for the app to take the new keyboard's keymap.
-typed() { wtype -s 120 "$1"; sleep 0.1; }
-
+phone_app_start
 
 if [ "${1:-}" != phone ]; then
 echo "── the passcode ──"
@@ -212,46 +139,11 @@ fi
 
 if [ "${1:-}" != alone ]; then
 echo "── in the phone's shell ──"
-# The whole phone: the shell, its keyboard, and the app started from its icon.
-# Positions here are the panel's own pixels.
-[ -n "$qs" ] && { kill "$qs" 2>/dev/null; wait "$qs" 2>/dev/null; }
-"$rr" --output HEADLESS-1 --custom-mode 1080x2400 --scale 2.5
-export XDG_DATA_DIRS="$W/none"
-mkdir -p "$XDG_DATA_HOME/applications"
-# The log says what the app draws: every frame ends in a wl_surface.commit.
-printf '#!/bin/sh\nWAYLAND_DEBUG=1 exec "%s" > "%s" 2>&1\n' "$root/bin/rime-computers" "$W/wayland.log" > "$W/bin/computers-traced"; chmod +x "$W/bin/computers-traced"
-sed "s|^Exec=.*|Exec=$W/bin/computers-traced|; /^Icon=/d" "$root/dots-extra/computers-app/org.rimeos.Computers.desktop" > "$XDG_DATA_HOME/applications/org.rimeos.Computers.desktop"
-"$root/bin/rime-shell-mobile" > "$W/shell.log" 2>&1 & qs=$!
-p() { python3 "$here/lib/vtouch.py" "$W/touch" 1080x2400 "$@"; }
-phone() { "$root/bin/rime-shell-mobile" ipc call mobile status 2>/dev/null | python3 -c 'import json,sys
-try: s = json.load(sys.stdin)
-except ValueError: sys.exit(1)
-sys.exit(0 if eval(sys.argv[1]) else 1)' "$1"; }
-# still <what>: no frame in two seconds in which nothing happens. One is let by
-# for a "3 min" that turns 4.
-frames() { grep -cE 'wl_surface#[0-9]+\.commit' "$W/wayland.log"; }
-still() { local a b; sleep 1; a=$(frames); sleep 2; b=$(frames)
-    if [ "$a" -gt 10 ] && [ $((b - a)) -le 1 ]; then ok "$1"; else bad "$1: $((b - a)) frames in two seconds, after $a"; fi; }
-until_ 20 phone "s['ready'] and s['keyboardReady']" || bad "the phone's shell did not start: $(tail -5 "$W/shell.log")"
-sleep 0.7; shot home; p tap 907 1766
+phone_shell_start "$root/dots-extra/computers-app/org.rimeos.Computers.desktop"
+shot home; p tap 907 1766
 if until_ 15 phone "s['view'] == 'app' and s['apps'] == ['org.rimeos.Computers'] and not s['moving']"; then ok "its icon opens it, under its own name"; else bad "the icon (the shell: $("$root/bin/rime-shell-mobile" ipc call mobile status 2>/dev/null))"; fi
 want "asking for the passcode, with the keyboard up and room made for it" "s['width'] == 432 and 600 < s['height'] < 700"
-# Down by the status bar: the app's own units, on the panel.
-press() {
-    local at x y
-    until_ 4 place "$1" >/dev/null || { bad "there is nothing to press called \"$1\" (state: $(state))"; echo "run-computers-app-test: stopped, passed=$pass failed=$fail"; exit 1; }
-    at="$(place "$1")"; read -r x y <<<"$at"
-    p tap $((x * 5 / 2)) $(((y + 40) * 5 / 2)); sleep 0.1; }
-# key <label or kind> [control]: that key of the shell's own keyboard
-key() { local at; at="$(node -e '
-const L = require(process.argv[1] + "/src/mobile/osklayout.js"), S = 2.5, px = v => Math.round(v * 1080 / S / 411) * S;
-const [want, purpose, control] = process.argv.slice(2), rows = control ? 5 : 4;
-const width = 1080 - 2 * px(3), height = rows * px(52), keys = L.place("letters", purpose, !!control, width, height);
-const key = keys.find(k => k.label === want) || keys.find(k => k.kind === want);
-const top = 2400 - px(28) - (rows * px(52) + px(8) + px(6)) + px(4);
-console.log(Math.round(px(3) + key.x + key.width / 2), Math.round(top + key.y + key.height / 2));' "$root" "$1" "${3:-text}" "${2:-}")"
-    # shellcheck disable=SC2086  # two words
-    p tap $at; sleep 0.05; }
+press() { phone_press "$1"; }
 press "Passcode, 8 or more characters"
 until_ 4 phone "s['keyboard']" && ok "a field brings the phone's keyboard" || bad "no keyboard"; sleep 0.4; shot phone-passcode
 for c in p a s s w o r d; do key "$c"; done; press "The same again"; sleep 0.2; for c in p a s s w o r d; do key "$c"; done
@@ -276,6 +168,4 @@ fresh; p swipe 540 2385 540 1300 120; until_ 5 phone "s['view'] == 'home'" && ok
 asked "and the helper is told nobody is looking" "v['do'] == 'visible' and not v['on']"
 fi
 
-echo
-echo "run-computers-app-test: passed=$pass failed=$fail"
-[ "$fail" -eq 0 ]
+phone_app_end

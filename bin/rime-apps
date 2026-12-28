@@ -1,0 +1,27 @@
+#!/bin/sh
+# ─────────────────────────────────────────────────────────────────────────────
+#  rime-apps: Rime Apps, the phone's app store (app-store.qml).
+#
+#      rime-apps                        open it
+#      rime-apps show flathub <id>      at one app's page (or: show android <package>)
+#      rime-apps search <words>         with something searched for
+#      rime-apps ipc call store status  anything else goes to the running one
+#
+#  QS_APP_ID makes the window's app id org.rimeos.Apps, which
+#  org.rimeos.Apps.desktop names, and -n refuses a second instance.
+# ─────────────────────────────────────────────────────────────────────────────
+shellDir="${RIME_SHELL_DIR:-/usr/share/rime-shell}"
+qs="${RIME_APPS_QUICKSHELL:-quickshell}"
+app="$shellDir/app-store.qml"
+case "${1:-}" in
+    "") ;;
+    show)
+        "$qs" -p "$app" ipc call store openApp "$2" "$3" 2>/dev/null && exit 0
+        export RIME_APPS_OPEN="$2 $3" ;;
+    search)
+        shift
+        "$qs" -p "$app" ipc call store search "$*" 2>/dev/null && exit 0
+        export RIME_APPS_OPEN="search $*" ;;
+    *) exec "$qs" -p "$app" "$@" ;;
+esac
+QS_APP_ID=org.rimeos.Apps exec "$qs" -n -p "$app"
