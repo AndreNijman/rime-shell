@@ -20,9 +20,9 @@ Item {
         const b = root.battery
         if (!b || !b.ready || !b.isLaptopBattery) return ""
         if (PhoneBattery.plugged && !PhoneBattery.charging) return PhoneBattery.percent + "%, plugged in but running down"
-        const s = b.timeToFull > 0 ? b.timeToFull : b.timeToEmpty, m = Math.round(s / 60)
-        const span = m <= 0 ? "" : ", about " + (m < 60 ? m + " min" : Math.round(m / 60) + " h") + (b.timeToFull > 0 ? " to full" : " left")
-        return Math.round(b.percentage * 100) + "%" + span
+        const s = PhoneBattery.plugged ? b.timeToFull : b.timeToEmpty, m = Math.round(s / 60)
+        const span = m <= 0 ? "" : ", about " + (m < 60 ? m + " min" : Math.round(m / 60) + " h") + (PhoneBattery.plugged ? " to full" : " left")
+        return PhoneBattery.percent + "%" + (span === "" && PhoneBattery.plugged && !PhoneBattery.full ? ", plugged in" : span)
     }
 
     // Measured only while it is looked at.
