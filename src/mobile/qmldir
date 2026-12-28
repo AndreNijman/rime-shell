@@ -8,6 +8,7 @@ singleton MobileApps 1.0 MobileApps.qml
 singleton MobileNotes 1.0 MobileNotes.qml
 singleton HomeLayout 1.0 HomeLayout.qml
 singleton RingLight 1.0 RingLight.qml
+singleton BackKeys 1.0 BackKeys.qml
 singleton PhoneTurn 1.0 PhoneTurn.qml
 singleton Radios 1.0 Radios.qml
 singleton Earbuds 1.0 Earbuds.qml

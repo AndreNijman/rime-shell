@@ -130,6 +130,13 @@ ln -sf "$rr" "$W/bin/wlr-randr"
 "$rr" --output HEADLESS-1 --scale 2.5 || { echo "FAIL: no scale 2.5"; exit 1; }
 SCALE=2.5
 
+# Two packages' lists of what "back" is to their apps, and a file that is no list.
+export XDG_CONFIG_DIRS="$W/xdg-first:$W/xdg"
+mkdir -p "$W/xdg/rime-shell/mobile-back.d" "$W/xdg-first/rime-shell/mobile-back.d"
+echo '{"Gamma": "Alt+Left", "Bet*": "Alt+Left"}' > "$W/xdg/rime-shell/mobile-back.d/10-a.json"
+echo '{"Gam*": "Alt+Left"' > "$W/xdg/rime-shell/mobile-back.d/20-broken.json"
+echo '{"Gamma": "Escape"}' > "$W/xdg-first/rime-shell/mobile-back.d/10-b.json"
+
 # ── talking to it ────────────────────────────────────────────────────────────
 t()    { python3 "$here/lib/vtouch.py" "$W/touch" 1080x2400 "$@"; }
 call() { rime-shell-mobile ipc call "$@" 2>/dev/null; }
@@ -195,10 +202,14 @@ cy() { echo $(( 2400 - $(u 176) - $(u 98) * $1 - $(u 64) )); }
 carry() { t press "$1" "$2" 600 "then" on "$1" "$2" "$3" "$4" 300 "then" wait 100 "then" up; sleep 0.3; }
 
 echo "── start ──"
+# As at boot, where nothing has asked for a password yet.
+export RIME_SHELL_START_LOCKED=1
 rime-shell-mobile > "$W/qs.log" 2>&1 &
 qs=$!
+until_ 20 is "s['ready']"; is "s['locked'] and s['secure']" && ok "it starts locked, and has nothing else up before that" || bad "it started unlocked (state: $(state))"
 if until_ 20 is "s['ready'] and s['keyboardReady']"; then ok "the shell says it is ready, with its keyboard"; else bad "not ready after 20 s"; tail -20 "$W/qs.log"; exit 1; fi
 until_ 5 grep -q "touchscreen added" "$W/comp.log" || { bad "the compositor has no touchscreen"; exit 1; }
+sleep 0.7; ask_; pin "2580>"; want "the PIN lets it in" "not s['locked'] and not s['secure']"; : > "$tree/pam.d/received"
 sleep 0.7; shot home
 
 if part apps; then
@@ -472,9 +483,12 @@ typed "ok"; heard "which types" Gamma '{"text":"ok"}'; shot scale1keyboard
 back_; want "back from the left puts the keyboard away" "not s['keyboard']"
 mark Gamma; back_ 1075 700; sleep 0.3
 if said Gamma '{"alt":'; then bad "back from the right, though it is switched off"; else ok "back from the right is switched off"; fi
-mark Gamma; back_; heard "and from the left is not" Gamma '{"alt":"left"}'
+mark Gamma; back_; heard "and from the left is not, with the key its package lists" Gamma '{"escape":true}'
 t hold 540 $EDGE 700; want "a held pill does nothing when it is switched off" "s['shade'] == 0 and s['view'] == 'app'"
 home_; want "and the pill goes home" "s['view'] == 'home'"
+n=$(grep -c "Configuration Loaded" "$W/qs2.log"); echo "// changed" >> "$tree/src/mobile/AppTile.qml"
+if until_ 10 eval '[ "$(grep -c "Configuration Loaded" "$W/qs2.log")" -gt "$n" ]' && until_ 10 is "s['ready']" && is "not s['locked']"; then ok "a reload of an unlocked shell does not lock it"; else bad "after a reload (state: $(state))"; fi
+until_ 10 is "s['keyboardReady']"; sleep 0.5
 
 echo "── nothing moves, nothing is drawn ──"
 # Every frame the shell puts up is a wl_surface.commit in its own protocol log.
