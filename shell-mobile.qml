@@ -63,8 +63,18 @@ ShellRoot {
         }
     }
 
+    // The lock is the first window. A shell that starts locked shows nothing else
+    // until the compositor has covered the screen: not one frame of home before it.
+    property bool _covered: false
+    readonly property bool _mayShow: shellRoot._ready && (!LockState.locked || LockState.lockSecure)
+    on_MayShowChanged: if (_mayShow) _covered = true
+
     LazyLoader {
         active: shellRoot._ready
+        MobileLock {}
+    }
+    LazyLoader {
+        active: shellRoot._covered
 
         Scope {
             // Singletons with work to do before anything asks them for it.
@@ -85,7 +95,6 @@ ShellRoot {
             MobileKeyboard {}
             MobileToast {}
             VolumeOsd {}
-            MobileLock {}
         }
     }
 }

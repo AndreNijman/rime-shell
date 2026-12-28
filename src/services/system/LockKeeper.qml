@@ -43,6 +43,11 @@ import "../../"
 //    client's lock is the compositor's call: labwc does ("replacing abandoned
 //    lock", measured); Hyprland needs misc:allow_session_lock_restore.
 //
+// 4. With RIME_SHELL_START_LOCKED=1 a Shell locks as it starts, whatever the
+//    record says: a phone's session starts by itself, with no password before it.
+//    Also after a crash, locked or not. Only a reload of a running Shell that is
+//    unlocked (its own record says so) leaves it unlocked.
+//
 // The record can only ever ADD locking: it makes a Shell lock at start, and
 // nothing reads it to unlock. It is honoured only for the compositor instance
 // that wrote it (`compositor`, from the variables each compositor exports to
@@ -275,7 +280,11 @@ Singleton {
         if (root._started) return
         root._started = true
         const rec = root._read()
-        if (rec === null || rec.held !== true || rec.compositor !== root.compositor) return
+        const ours = rec !== null && rec.compositor === root.compositor
+        if (!ours || rec.held !== true) {
+            if (Quickshell.env("RIME_SHELL_START_LOCKED") === "1" && !(ours && rec.pid === root.pid)) LockState.resume()
+            return
+        }
         if (rec.pid === root.pid) {
             // A reload of this very process while it held the lock.
             console.warn("LockKeeper: the configuration was reloaded while the session was locked; keeping it locked")
