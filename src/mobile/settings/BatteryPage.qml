@@ -5,12 +5,23 @@ import "../../"
 import "../../components"
 import "../../services"
 import "pages.js" as Pages
+import "system.js" as Sys
 
 Column {
     id: root
     width: parent ? parent.width : 0
     readonly property var battery: UPower.displayDevice
     ServiceRef { service: PowerProfileService; active: true }
+
+    // The phone can turn this off itself, when a sleep went wrong.
+    property var sleep: null
+    property string sleepWrong: ""
+    Ask { id: askSleep; onAnswered: (code, out) => root.sleep = Sys.sleep(out, code) }
+    Ask {
+        id: setSleep
+        onAnswered: (code, out) => { if (code === 0) root.sleep = Sys.sleep(out, code); else root.sleepWrong = "Sleeping did not change" }
+    }
+    Component.onCompleted: askSleep.ask(["rime-power", "sleep"])
 
     SetNote { visible: !PhoneBattery.present; text: "Rime found no battery in this phone." }
     SetFigure {
@@ -35,6 +46,13 @@ Column {
             label: "Screen off after"; end: Pages.seconds(SettingsService.screenTimeout); arrow: true
             onTapped: PhoneSettings.page = "display"
         }
+        SetSwitch {
+            visible: root.sleep !== null
+            label: "Sleep when the screen is off"; detail: root.sleep?.why ?? ""
+            on: root.sleep?.on ?? false
+            onToggled: if (setSleep.ask(["sudo", "-n", "rime-power", "sleep", on ? "off" : "on"])) root.sleepWrong = ""
+        }
+        SetNote { wrong: true; text: root.sleepWrong }
     }
     SetGroup {
         title: "Now"; visible: PhoneBattery.present

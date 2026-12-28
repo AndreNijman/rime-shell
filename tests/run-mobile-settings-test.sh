@@ -355,7 +355,22 @@ if until_ 4 grep -q '"touch":{"works":true' "$HOME/.config/rime-shell/src/user_d
 shot hardwaresaid
 
 echo "── battery and storage ──"
-call phonesettings open battery >/dev/null; page "battery" battery; shot battery
+# rime-power as rime-os has it (docs/mobile/power.md), after five sleeps that failed.
+echo "off until a restart: 5 sleeps in a row failed, last at usb" > "$W/sleep"
+stand_in rime-power <<X
+#!/bin/sh
+case "\$2" in on) echo on > "$W/sleep" ;; off) echo "off: turned off by hand" > "$W/sleep" ;; esac
+cat "$W/sleep"
+X
+stand_in sudo <<X
+#!/bin/sh
+echo "\$*" >> "$W/sudo.log"
+[ "\$1 \$2 \$3" = "-n rime-power sleep" ] || exit 1
+shift; exec "\$@"
+X
+call phonesettings open battery >/dev/null; page "battery" battery; sleep 0.3; shot battery
+press "Sleep when the screen is off"; logged "a phone that stopped sleeping by itself is told to again" sudo "-n rime-power sleep on"
+sleep 0.4; press "Sleep when the screen is off"; logged "and not to" sudo "-n rime-power sleep off"; sleep 0.3; shot batterynosleep
 press "Screen off after"; page "leads to where that is set" display
 call phonesettings open storage >/dev/null; page "storage" storage; sleep 0.6; shot storage
 

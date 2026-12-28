@@ -71,6 +71,11 @@ eq(S.space({ totalMib: 0, freeMib: 0 }).part, 0);
 eq(S.plugged([{ mount: "/", totalMib: 9 }, { mount: "/opt/tool", totalMib: 9 }, { mount: "/run/media/me/My Disk", totalMib: 9 }, { mount: "/mnt/card", totalMib: 9 }, { mount: "/mnt/empty", totalMib: 0 }]).map(p => p.name), ["My Disk", "card"]);
 
 // ── mmcli ────────────────────────────────────────────────────────────────────
+eq(S.sleep("on\n", 0), { on: true, why: "" });
+eq(S.sleep("off: turned off by hand\n", 0), { on: false, why: "" });
+eq(S.sleep("off: the phone went to sleep at 80% and had to be restarted", 0).why, "Turned itself off: the phone went to sleep at 80% and had to be restarted");
+eq(S.sleep("off until a restart: 5 sleeps in a row failed, last at usb", 0).why, "Turned itself off until a restart: 5 sleeps in a row failed");
+eq([S.sleep("", 127), S.sleep("usage: rime-power", 2), S.sleep("off: this version doesn't sleep by itself", 0), S.sleep("something new", 0)], [null, null, null, null]);
 const modem = (generic, g3) => S.modem(JSON.stringify({ modem: { generic, "3gpp": g3 } }), 0);
 eq(S.modem("", 127).found, false);
 eq(S.modem("error: couldn't find modem", 1).line, "No modem found");
