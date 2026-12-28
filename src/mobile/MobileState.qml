@@ -132,7 +132,10 @@ Singleton {
     readonly property Instantiator _windows: Instantiator {
         model: ToplevelManager.toplevels
         delegate: QtObject {
+            id: one
             required property var modelData
+            // The compositor may say a moment later whose dialog it is.
+            readonly property Connections _joined: Connections { target: one.modelData; function onParentChanged() { root._joined(one.modelData) } }
         }
         onObjectAdded: (i, o) => root._opened(o.modelData)
         onObjectRemoved: (i, o) => root._closed(o.modelData)
@@ -162,6 +165,12 @@ Singleton {
         else if (root.view === "app") top.activate()
         else if (asked && !LockState.locked) root.openApp(top)
     }
+    function _joined(top) {
+        if (!top.parent || root.recents.indexOf(top) < 0) return
+        if (root.view === "app" && top === root.current && root.recents.indexOf(top.parent) > 0) { root._raise(top.parent); root.index = 0 }
+        root.recents = root.recents.filter(t => t !== top)
+        root._dropShot(top)
+    }
     // An answer to a notification may open an app, or raise one that is open:
     // that is the person's doing, so it comes to the front from home as well. It
     // holds until it has, or the person has gone on to something else.
@@ -179,7 +188,9 @@ Singleton {
             if (root.view === "switcher") root.settleSlide()
         }
         if (front) { _order.stop(); root.index = 0 }
-        if (front && root.launching === null) root.goHome()
+        // What is left of the same app is what it was opened over.
+        if (front && root.launching === null && root.recents.length > 0 && root.recents[0].appId === top.appId) root.recents[0].activate()
+        else if (front && root.launching === null) root.goHome()
         else if (root.view === "switcher" && root.recents.length === 0) root.goHome()
     }
     readonly property Connections _active: Connections {

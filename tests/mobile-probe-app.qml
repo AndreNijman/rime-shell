@@ -32,6 +32,20 @@ ShellRoot {
             x: 350; y: 360; width: 60; height: 60; color: "black"
             MultiPointTouchArea { anchors.fill: parent; mouseEnabled: false; onPressed: win.fullscreen = !win.fullscreen }
         }
+        // A dialog that is a window of its own, and says a moment late whose it is.
+        Rectangle {
+            id: asks
+            x: 40; y: 480; width: 60; height: 60; color: "black"
+            MultiPointTouchArea { anchors.fill: parent; mouseEnabled: false; onPressed: dialog.visible = true }
+            Window {
+                id: dialog
+                property bool joined: false
+                transientParent: joined ? asks.Window.window : null; width: 300; height: 200; title: "Accounts"; color: "#803050"
+                onVisibleChanged: root.say({ dialog: dialog.visible })
+                Timer { running: dialog.visible; interval: 200; onTriggered: dialog.joined = true }
+                Timer { running: dialog.visible; interval: 1200; onTriggered: dialog.visible = false }
+            }
+        }
         Text { x: 40; y: 40; text: root.name; color: "white"; font.pixelSize: 80 }
         Rectangle {
             x: 40; y: 200; width: parent.width - 80; height: 140; color: "white"

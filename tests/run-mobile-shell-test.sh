@@ -283,6 +283,9 @@ heard "a touch reaches it, where it was" Alpha "{\"touch\":[$(app 500 $((1000 - 
 strips_() { [ "$(for y in 2 950; do grim -s 1 -g "6,$y 1x1" -t ppm - | tail -c 3 | od -An -tu1; done | tr -s ' \n' ' ')" = "$1" ]; }
 until_ 5 strips_ " 32 80 128 32 80 128 " && ok "the strips over and under it take its colour" || bad "the strips' colour"
 shot app
+t tap 175 1380; heard "it opens a dialog in a window of its own" Alpha '{"dialog":true}'; sleep 0.6; shot dialog
+want "which is no app of its own" "s['view'] == 'app' and s['apps'] == ['Alpha']"
+heard "and goes again" Alpha '{"dialog":false}'; want "back to the app" "s['view'] == 'app' and s['apps'] == ['Alpha']"
 
 echo "── the keyboard ──"
 mark Alpha; t tap 500 $FIELD
