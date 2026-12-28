@@ -396,6 +396,12 @@ home_; want "home" "s['view'] == 'home'"; t swipe 540 1300 540 600 180; want "ev
 t tap 150 $((2400 - NAV - LIKELY + $(u 40))); want "the ones used most are by the thumb" "s['view'] == 'app' and s['front'] in ('Alpha', 'Beta', 'Gamma')"
 home_; want "home" "s['view'] == 'home'"
 
+echo "── while an app opens ──"
+t tap 887 2077 "then" wait 60 "then" swipe 540 $EDGE 540 1500 60; want "a flick up as an app opens is home, at once" "not s['launching'] and s['view'] == 'home' and s['drawer'] == 0"
+tile 3; sleep 0.8; t drag 540 $EDGE 540 $((EDGE - 300)) 150; want "the pill takes hold of an app that is opening" "s['launching'] and s['drawer'] == 0"
+t on 540 $((EDGE - 300)) 540 $EDGE 200 "then" up; sleep 0.4; want "back down, it still opens" "s['launching'] and s['view'] == 'home'"
+back_; want "back gives it up" "not s['launching'] and s['view'] == 'home' and s['drawer'] == 0"
+
 fi
 
 if part system; then

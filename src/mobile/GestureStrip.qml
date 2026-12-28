@@ -14,6 +14,7 @@ Item {
     height: Phone.navHeight
     property bool faint: false
     property bool inApp: false
+    property color ink: Theme.textPrimary
     // Buttons instead (Settings). Over a film they would be in its way: there
     // the pill stays, and a tap on it brings them for a moment.
     readonly property bool buttons: SettingsService.navButtons && (!root.faint || peek.running)
@@ -36,7 +37,7 @@ Item {
         anchors.centerIn: lip
         visible: !root.buttons
         width: root.theme.px(124); height: root.theme.px(5); radius: height / 2
-        color: Theme.textPrimary
+        color: root.ink
         opacity: area.pressed ? 1 : root.faint ? 0.3 : 0.75
     }
 
@@ -60,9 +61,11 @@ Item {
                 MobileState.touching = false
                 if (!MobileState.gesturing) return
                 const upSpeed = -vy / Phone.height, sideSpeed = vx / Phone.width
-                MobileState.navEnd(Gestures.navRelease(area.up, area.side, upSpeed, sideSpeed, MobileState.view,
-                                                       MobileState.recents.length - 1 - MobileState.index,
-                                                       MobileState.index, area.paused), upSpeed, sideSpeed)
+                // An app on its way in is left as one that is there; it has no neighbours yet.
+                const opening = MobileState.launching !== null
+                MobileState.navEnd(Gestures.navRelease(area.up, area.side, upSpeed, sideSpeed, opening ? "app" : MobileState.view,
+                                                       opening ? 0 : MobileState.recents.length - 1 - MobileState.index,
+                                                       opening ? 0 : MobileState.index, area.paused), upSpeed, sideSpeed)
             }
         }
         // How far it has gone, in screens.
@@ -117,7 +120,7 @@ Item {
         anchors { right: parent.right; rightMargin: root.theme.px(14); verticalCenter: parent.verticalCenter }
         width: Phone.touch; height: parent.height
         glyph: OskService.open ? "󰅀" : "󰌌"
-        glyphSize: root.theme.fs(18)
+        glyphSize: root.theme.fs(18); ink: root.ink
         name: OskService.open ? "Hide keyboard" : "Show keyboard"
         onTapped: OskService.toggle()
     }
