@@ -74,6 +74,8 @@ private:
     std::mutex lock; std::condition_variable wake;
     std::deque<Item> waiting; std::deque<std::vector<float>> heard;
     SoundClock clock;
+    struct Early { std::vector<float> samples; int64_t ns; };
+    std::deque<Early> early;          // heard before the first picture had come: some of it belongs beside it
     int64_t zero = 0, lastSlot = -1; int seen = 0;
     bool ending = false, finished = false;
     std::atomic<int64_t> pictures{ 0 }; std::atomic<int> dropped{ 0 }; std::atomic<bool> broken{ false };

@@ -120,7 +120,13 @@ void Film::picture(int64_t ns, const QByteArray &y, const QByteArray &uv)
     if (y.size() < qsizetype(s.width) * s.height || uv.size() < qsizetype(s.width) * s.height / 2) { broken = true; return; }
     const std::lock_guard held(lock);
     if (ending) return;
-    if (!zero) { zero = ns; clock.begin(ns); }
+    if (!zero) {
+        zero = ns; clock.begin(ns);
+        std::vector<float> out;
+        for (const Early &e : early) clock.add(e.samples.data(), e.samples.size() / size_t(s.channels), e.ns, out);
+        early.clear();
+        if (!out.empty()) heard.push_back(std::move(out));
+    }
     int64_t slot;
     if (s.every > 1) { if (seen++ % s.every) return; slot = lastSlot + 1; }
     else slot = std::llround(double(ns - zero) * 1e-9 * s.fps);
@@ -140,7 +146,12 @@ void Film::sound(const float *samples, size_t frames, int64_t ns)
 {
     if (!s.channels || s.every > 1) return;
     const std::lock_guard held(lock);
-    if (ending || !clock.began()) return;
+    if (ending) return;
+    if (!clock.began()) {
+        early.push_back({ { samples, samples + frames * size_t(s.channels) }, ns });
+        while (early.size() > 1 && ns - early.front().ns > 1000000000) early.pop_front();
+        return;
+    }
     std::vector<float> out;
     clock.add(samples, frames, ns, out);
     if (!out.empty()) { heard.push_back(std::move(out)); wake.notify_all(); }

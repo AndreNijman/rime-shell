@@ -117,7 +117,7 @@ public:
     qreal filmedSeconds() const { return m_film ? m_film->seconds() : 0; }
     int late() const { return m_film ? m_film->late() : 0; }
     QVariantList looks() const { return m_looks; }
-    QVariantList mics() const;
+    QVariantList mics() const { return m_mics; }
     QVariantMap level() const { return m_level; }
     QString folder() const;
 
@@ -154,6 +154,7 @@ private:
     void develop();
     void leftovers();
     void readLooks();
+    void readMics();
     QString freshName(const char *ending) const;
     std::shared_ptr<const rime::Look> cubeOf(const QString &id);
 
@@ -166,7 +167,7 @@ private:
     Said m_saidThere, m_said;
     bool m_quit = false;
     QString m_error;
-    QVariantList m_lenses, m_looks;
+    QVariantList m_lenses, m_looks, m_mics;
     QHash<QString, QImage> m_tiles;
     QHash<QString, std::shared_ptr<const rime::Look>> m_cubes;
     std::vector<rime::Look> m_builtin;

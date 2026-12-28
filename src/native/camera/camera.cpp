@@ -67,7 +67,7 @@ void RimeCamera::after()
     const bool hear = m_want.active && m_want.hearing && m_want.mic != QLatin1String("off");
     if (hear) {
         if (!m_sound) m_sound = std::make_unique<Sound>(Sound::Told{
-            [this] { QMetaObject::invokeMethod(this, &RimeCamera::micsChanged, Qt::QueuedConnection); },
+            [this] { QMetaObject::invokeMethod(this, &RimeCamera::readMics, Qt::QueuedConnection); },
             [this](const float *s, size_t n, int64_t ns) {
                 std::shared_ptr<Film> f; int shift;
                 { const std::lock_guard held(m_lock); f = m_film; shift = m_want.micShift; }
@@ -152,12 +152,14 @@ QVariantMap RimeCamera::now() const
              { QStringLiteral("settled"), m_said.settled }, { QStringLiteral("focused"), m_said.focused }, { QStringLiteral("focusing"), m_said.focusing }, { QStringLiteral("held"), m_said.held }, { QStringLiteral("dark"), m_said.iso >= 800 } };
 }
 
-QVariantList RimeCamera::mics() const
+void RimeCamera::readMics()
 {
     QVariantList out;
     if (m_sound) for (const Mic &m : m_sound->mics())
         out << QVariantMap{ { QStringLiteral("id"), QString::fromStdString(m.id) }, { QStringLiteral("title"), QString::fromStdString(m.title) }, { QStringLiteral("channels"), m.channels }, { QStringLiteral("rate"), m.rate }, { QStringLiteral("bluetooth"), m.bluetooth }, { QStringLiteral("normal"), m.normal } };
-    return out;
+    if (out == m_mics) return;
+    m_mics = out;
+    emit micsChanged();
 }
 
 QString RimeCamera::folder() const { return QStandardPaths::writableLocation(QStandardPaths::PicturesLocation) + QStringLiteral("/Camera"); }

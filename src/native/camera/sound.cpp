@@ -177,7 +177,7 @@ struct Sound::Inside {
         close();
         streamFor = n->mic.id; streamChannels = ch;
         stream = pw_stream_new(core, "Camera", pw_properties_new(PW_KEY_MEDIA_TYPE, "Audio", PW_KEY_MEDIA_CATEGORY, "Capture", PW_KEY_MEDIA_ROLE, "Production",
-            PW_KEY_APP_NAME, "Camera", PW_KEY_APP_ID, "org.rimeos.Camera", PW_KEY_TARGET_OBJECT, n->serial.empty() ? n->mic.id.c_str() : n->serial.c_str(), PW_KEY_NODE_LATENCY, "480/48000", nullptr));
+            PW_KEY_APP_NAME, "Camera", PW_KEY_APP_ID, "org.rimeos.Camera", PW_KEY_TARGET_OBJECT, n->serial.empty() ? n->mic.id.c_str() : n->serial.c_str(), PW_KEY_NODE_LATENCY, "2048/48000", nullptr));
         if (!stream) return;
         static const pw_stream_events events = [] { pw_stream_events e{}; e.version = PW_VERSION_STREAM_EVENTS; e.process = heard; e.param_changed = format; e.state_changed = state; return e; }();
         pw_stream_add_listener(stream, &streamHook, &events, this);
