@@ -32,7 +32,7 @@ PanelWindow {
         id: card
         width: parent.width
         active: root.notification !== null
-        sourceComponent: NotificationCard { notification: root.notification; compact: true; width: card.width; onGone: root.notification = null }
+        sourceComponent: NotificationCard { notes: [root.notification]; name: MobileNotes.nameFor(root.notification); open: false; width: card.width; onGone: root.notification = null }
     }
     // Pushed up, it goes; it is still in the shade.
     DragHandler {

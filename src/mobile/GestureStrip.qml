@@ -12,12 +12,14 @@ Item {
 
     readonly property ThemeSet theme: Phone.theme
     height: Phone.navHeight
+    property bool faint: false
+    property bool inApp: false
 
     Rectangle {
         anchors.centerIn: parent
         width: root.theme.px(124); height: root.theme.px(5); radius: height / 2
         color: Theme.textPrimary
-        opacity: area.pressed ? 1 : 0.75
+        opacity: area.pressed ? 1 : root.faint ? 0.3 : 0.75
     }
 
     MouseArea {
@@ -51,7 +53,15 @@ Item {
         property bool held: false
         Timer {
             id: hold
-            interval: Math.max(250, SettingsService.pillHoldMs)
+            interval: Math.max(250, SettingsService.pillHoldMs) - sure.interval
+            onTriggered: sure.start()
+            function drop() { stop(); sure.stop() }
+        }
+        // After a slow frame the time is up before the finger's moves have been
+        // read: they get their turn first, or a flick would be a hold.
+        Timer {
+            id: sure
+            interval: 40
             onTriggered: {
                 if (MobileState.gesturing || MobileState.sheet !== "" || MobileState.launching !== null) return
                 area.held = true
@@ -64,7 +74,7 @@ Item {
             paused = false; held = false
             // The stage may be about to go, and this finger may be on it.
             MobileState.touching = true
-            if (SettingsService.pillHoldMs > 0) hold.restart()
+            if (SettingsService.pillHoldMs > 0) { hold.drop(); hold.start() }
         }
         onPositionChanged: m => {
             if (held) return
@@ -72,19 +82,19 @@ Item {
             side = (m.x - x0) / Phone.width
             // A tap on the strip is not the start of anything.
             if (!MobileState.gesturing && Math.max(Math.abs(y0 - m.y), Math.abs(m.x - x0)) > root.theme.px(6)) {
-                hold.stop()
+                hold.drop()
                 MobileState.navBegin()
             }
             MobileState.navMove(up, side)
         }
-        onReleased: hold.stop()
-        onCanceled: { finger.mine = false; hold.stop(); MobileState.touching = false; if (MobileState.gesturing) MobileState.navEnd("stay") }
+        onReleased: hold.drop()
+        onCanceled: { finger.mine = false; hold.drop(); MobileState.touching = false; if (MobileState.gesturing) MobileState.navEnd("stay") }
     }
 
     // Where nothing asked for a keyboard, it is one tap away; up, the same
     // place puts it away.
     TouchButton {
-        visible: OskService.ready
+        visible: OskService.ready && !root.faint && (root.inApp || OskService.open)
         anchors { right: parent.right; rightMargin: root.theme.px(14); verticalCenter: parent.verticalCenter }
         width: Phone.touch; height: parent.height
         glyph: OskService.open ? "󰅀" : "󰌌"

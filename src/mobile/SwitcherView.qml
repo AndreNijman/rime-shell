@@ -40,6 +40,7 @@ Item {
     }
 
     Repeater {
+        id: cards
         model: ScriptModel { values: MobileState.recents }
         Item {
             id: card
@@ -51,6 +52,7 @@ Item {
             property real seat: index
             Behavior on seat { enabled: root.choosing; NumberAnimation { duration: Motion.selection
                 easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.emphasizedDecel } }
+            function away() { throwAway.start() }
             property real thrown: 0         // pushed up and away, px
 
             width: root.cardW; height: root.cardH
@@ -71,7 +73,8 @@ Item {
                 Image {
                     anchors.fill: parent
                     source: card.shot
-                    fillMode: Image.PreserveAspectCrop
+                    // One without the keyboard under it is shorter, and starts at the top.
+                    fillMode: implicitWidth > implicitHeight ? Image.PreserveAspectCrop : Image.PreserveAspectFit
                     verticalAlignment: Image.AlignTop
                 }
                 AppIcon {
@@ -129,13 +132,22 @@ Item {
         }
     }
 
-    TouchButton {
+    Row {
         anchors { bottom: parent.bottom; bottomMargin: Phone.navHeight + root.theme.px(28); horizontalCenter: parent.horizontalCenter }
+        spacing: root.theme.px(12)
         opacity: root.choosing ? Math.max(0, MobileState.lift * 2 - 1) : 0
         enabled: root.choosing
         visible: opacity > 0
-        fill: Theme.surfaceRaised
-        glyph: "󰅖"; label: "Close all"
-        onTapped: { for (const t of MobileState.recents.slice()) t.close() }
+        TouchButton {
+            width: root.theme.px(132)
+            fill: Theme.surfaceHigh; label: "Close"
+            name: MobileState.recents[MobileState.index] ? "Close " + MobileState.nameFor(MobileState.recents[MobileState.index]) : "Close"
+            onTapped: { const c = cards.itemAt(MobileState.index); if (c) c.away() }
+        }
+        TouchButton {
+            width: root.theme.px(132)
+            fill: Theme.surfaceHigh; label: "Close all"
+            onTapped: { for (const t of MobileState.recents.slice()) t.close() }
+        }
     }
 }

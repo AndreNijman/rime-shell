@@ -11,10 +11,12 @@ Item {
     property string glyph: ""
     property string label: ""
     property string name: root.label          // what a screen reader says
+    property bool trailingGlyph: false      // after the label
     property int glyphSize: root.theme.fs(22)
     property color ink: Theme.textPrimary
     property color fill: "transparent"
     property real radius: root.height / 2
+    property real leading: -1           // set: what it shows starts this far in, not in the middle
     readonly property bool pressed: area.pressed && area.containsMouse
 
     signal tapped()
@@ -45,8 +47,10 @@ Item {
     }
     Row {
         id: row
-        anchors.centerIn: parent
+        x: root.leading >= 0 ? root.leading : (parent.width - width) / 2
+        anchors.verticalCenter: parent.verticalCenter
         spacing: root.theme.px(8)
+        layoutDirection: root.trailingGlyph ? Qt.RightToLeft : Qt.LeftToRight
         Text {
             visible: root.glyph !== ""
             anchors.verticalCenter: parent.verticalCenter

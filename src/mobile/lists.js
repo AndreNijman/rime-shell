@@ -1,0 +1,58 @@
+// ─── lists.js ────────────────────────────────────────────────────────────────
+// How long lists are made short enough for a phone: notifications by app, and
+// apps by letter. Plain functions, asked by node too (tests/mobile-logic-test.js).
+// ─────────────────────────────────────────────────────────────────────────────
+
+// notes: [{ app, name, quiet }], the newest first. One group an app, the app with
+// the newest first; those that asked for no attention are apart. `at` are places
+// in `notes`.
+function byApp(notes) {
+    var groups = [], quiet = [], seen = {};
+    for (var i = 0; i < notes.length; i++) {
+        var n = notes[i], key = "app:" + (n.app || "").toLowerCase();
+        if (n.quiet) { quiet.push(i); continue; }
+        if (seen[key] === undefined) { seen[key] = groups.length; groups.push({ key: key, name: n.name, at: [] }); }
+        groups[seen[key]].at.push(i);
+    }
+    return { groups: groups, quiet: quiet };
+}
+
+// The titles of one app's notifications as one: the title they share, "6 runs
+// failed" for "Run 1 failed", "Run 2 failed" ..., and "6 updates" for the rest.
+function sumUp(titles) {
+    var n = titles.length;
+    if (titles.every(function (t) { return t === titles[0]; })) return titles[0] || "";
+    var kinds = titles.map(function (t) { var m = /^([A-Za-z]+) #?\d+ ([a-z]+ed|done)$/.exec(t.trim()); return m ? m[1].toLowerCase() + "s " + m[2] : ""; });
+    return kinds[0] !== "" && kinds.every(function (k) { return k === kinds[0]; }) ? n + " " + kinds[0] : n + " updates";
+}
+
+// Which of the buttons is the one meant: the only thing that says yes. -1 where none or several do.
+function mainOf(labels) {
+    var yes = [];
+    labels.forEach(function (l, i) { if (/^(allow|accept|approve|answer|yes|ok|confirm)\b/i.test(l.trim())) yes.push(i); });
+    return yes.length === 1 ? yes[0] : -1;
+}
+
+// The letter an app is found under: Élan under E, 2048 and the like under #.
+function letterOf(name) {
+    var c = (name || "").trim().normalize("NFD").charAt(0).toUpperCase();
+    return c.toLowerCase() !== c ? c : "#";
+}
+
+// names, in the order they are shown: each letter once, with its first place.
+function letters(names) {
+    var out = [];
+    for (var i = 0; i < names.length; i++) {
+        var c = letterOf(names[i]);
+        if (out.every(function (l) { return l.letter !== c; })) out.push({ letter: c, at: i });
+    }
+    return out;
+}
+
+// Which of `count` is under a finger this far down (0 .. 1); past an end is the end.
+function under(down, count) {
+    return Math.max(0, Math.min(count - 1, Math.floor(down * count)));
+}
+
+if (typeof module !== "undefined")
+    module.exports = { byApp: byApp, sumUp: sumUp, mainOf: mainOf, letterOf: letterOf, letters: letters, under: under };

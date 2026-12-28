@@ -8,7 +8,7 @@ Column {
     id: root
     readonly property var entry: MobileState.sheetApp
     readonly property var running: root.entry ? MobileState.runningFor(root.entry) : null
-    readonly property bool pinned: root.entry !== null && LauncherState.pinned.indexOf(root.entry.id) >= 0
+    readonly property bool pinned: root.entry !== null && HomeLayout.has(root.entry.id)
     spacing: Phone.theme.px(4)
     SheetTitle { width: parent.width; text: root.entry ? root.entry.name : "" }
     Repeater {
@@ -23,7 +23,7 @@ Column {
         width: parent.width
         glyph: root.pinned ? "󰐄" : "󰐃"
         label: root.pinned ? "Remove from home screen" : "Add to home screen"
-        onTapped: { LauncherState.togglePin(root.entry.id); MobileState.closeSheet() }
+        onTapped: { if (root.pinned) HomeLayout.remove(root.entry.id); else HomeLayout.add(root.entry.id); MobileState.closeSheet() }
     }
     SheetRow {
         width: parent.width; visible: root.running !== null

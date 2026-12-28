@@ -12,6 +12,12 @@ Singleton {
     readonly property real value: root.ready ? root.sink.audio.volume : 0
     readonly property bool muted: root.ready && root.sink.audio.muted
     readonly property string glyph: root.muted || root.value === 0 ? "󰖁" : root.value > 0.5 ? "󰕾" : "󰖀"
+    // Where the sound comes out, and how it gets there: "WF-1000XM6, LDAC".
+    readonly property string output: {
+        if (!root.ready) return ""
+        const codec = (root.sink.properties["api.bluez5.codec"] ?? "").replace(/_/g, " ").toUpperCase()
+        return (root.sink.description || root.sink.nickname || "") + (codec ? ", " + codec : "")
+    }
     property bool showing: false
 
     function set(v) {

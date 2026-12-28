@@ -50,27 +50,10 @@ PanelWindow {
 
         // The wallpaper is behind all of it, except while the shade or a sheet
         // is over an app.
-        Item {
+        Backdrop {
             anchors.fill: parent
             visible: MobileState.view !== "app" || MobileState.cards || MobileState.launching !== null && MobileState.cover === 1
-            Rectangle { anchors.fill: parent; color: Theme.background }
-            Image {
-                anchors.fill: parent
-                source: WallpaperService.currentWall !== "" ? "file://" + WallpaperService.currentWall : ""
-                sourceSize: Qt.size(Phone.width, Phone.height)
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-            }
-            Rectangle { anchors.fill: parent; color: Theme.background; opacity: 0.35 + 0.35 * (1 - MobileState.home) }
-            // Darker (or lighter, by the palette) under the icons' names.
-            Rectangle {
-                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                height: parent.height * 0.6
-                gradient: Gradient {
-                    GradientStop { position: 0; color: Qt.alpha(Theme.background, 0) }
-                    GradientStop { position: 0.6; color: Qt.alpha(Theme.background, 0.75) }
-                }
-            }
+            dim: 0.35 + 0.35 * (1 - MobileState.home)
         }
 
         HomeView {
