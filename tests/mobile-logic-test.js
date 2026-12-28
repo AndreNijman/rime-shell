@@ -26,6 +26,14 @@ function is(name, got, want) {
     else { failed++; console.log("  FAIL  " + name + "  [got " + a + ", wanted " + b + "]"); }
 }
 
+console.log("── Shift with a key that is no character ──");
+is("Shift and Tab, as Claude Code's modes want", K.mods("Tab", [], "once", true), ["shift"]);
+is("an arrow selects", K.mods("Left", ["ctrl"], "lock", false), ["ctrl", "shift"]);
+is("Enter in a terminal", K.mods("Return", [], "once", true), ["shift"]);
+is("but sends a message elsewhere, capital up or not", K.mods("Return", [], "once", false), []);
+is("backspace is itself", K.mods("BackSpace", [], "once", true), []);
+is("and no Shift is none", K.mods("Tab", ["alt"], "", true), ["alt"]);
+
 console.log("── the pill ──");
 //                                                        up    side  upV  sideV view     older newer paused
 is("a short flick up is home",          G.navRelease(0.02, 0,    2,   0, "app",      1, 0, false), "home");

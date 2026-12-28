@@ -118,6 +118,14 @@ function purposeName(n, hint) {
 function isSecret(hint, purpose) { return purpose === 8 || purpose === 9 || (hint & 0xC0) !== 0; }
 function startPage(purpose) { return purpose === "digits" || purpose === "phone" ? "pad" : "letters"; }
 
+// What goes with a key that is no character: Ctrl and Alt as chosen, and Shift
+// for Tab and the arrows (back a field, a selection), for Enter in a terminal
+// only. Backspace and space have no use for one still up from the word before.
+function mods(name, sticky, shift, terminal) {
+    var takes = /^(Tab|Left|Right|Up|Down)$/.test(name) || name === "Return" && terminal;
+    return shift !== "" && takes ? sticky.concat(["shift"]) : sticky;
+}
+
 if (typeof module !== "undefined")
-    module.exports = { rows: rows, place: place, keyAt: keyAt, fan: fan, purposeName: purposeName,
+    module.exports = { mods: mods, rows: rows, place: place, keyAt: keyAt, fan: fan, purposeName: purposeName,
                        isSecret: isSecret, startPage: startPage };

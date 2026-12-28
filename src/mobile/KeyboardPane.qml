@@ -57,7 +57,12 @@ Item {
         }
     }
     property real _shiftAt: 0
-    function special(name) { root.key(name, root.sticky); root.sticky = [] }
+    function special(name) {
+        const mods = Layout.mods(name, root.sticky, root.shift, root.control)
+        root.key(name, mods)
+        root.sticky = []
+        if (mods.indexOf("shift") >= 0 && root.shift === "once") root.shift = ""
+    }
 
     // The keys under fingers, by index, for drawing.
     property var down: []
