@@ -2109,6 +2109,17 @@ jobs:
       - name: Send my clipboard to my phone
         run: ./tests/run-phone-clipboard-test.sh
 
+      # A watch joined to a phone running Rime (WatchService, WatchNotes),
+      # against a stand-in for rime-watch's socket: notifications go to it and
+      # its answers reach the app as ActionInvoked and NotificationReplied, Do
+      # Not Disturb both ways, a phone being looked for, pairing, rime-watch
+      # late or restarted. SKIPS without quickshell, gdbus or notify-send, so
+      # the count is asserted.
+      - name: A watch and the phone shell
+        run: |
+          ./tests/run-watch-test.sh | tee watch.log
+          grep -qx 'RESULT: watch: passed=26 failed=0' watch.log
+
       # Rime Settings, the app for GNOME, KDE Plasma and COSMIC: one window
       # with app id org.rimeos.Settings, a second launch reuses it, no
       # Shell-only page and no hyprctl call; inside a Rime session the
