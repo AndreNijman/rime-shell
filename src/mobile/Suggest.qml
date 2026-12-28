@@ -87,6 +87,7 @@ Singleton {
         root._spaced = false; root._ended = false
         OskService.key(name, mods)
     }
+    function wipe() { root._spaced = false; root._ended = false }
     function pick(w) {
         if (root.word === "") return
         OskService.swap(root.word, w + " ")

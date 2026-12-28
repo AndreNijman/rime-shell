@@ -24,6 +24,13 @@ Item {
     property var sticky: []             // ctrl and alt, for the next key
     signal typed(string text)
     signal key(string name, var mods)
+    property bool secret: true          // no letter is shown larger than its key
+    property real headroom: 0           // what the caller has above the keys, for that letter
+    property bool words: false          // whole words can be taken, and brought back
+    readonly property bool wiping: root._wiped >= 0
+    property int _wiped: -1             // by the finger on Backspace; -1: it is not sliding
+    signal wipe(int nibbled)            // the word before the cursor; Backspaces it has pressed until now
+    signal unwipe()
     signal pushedDown()                 // a finger down across the keys: enough of them
 
     readonly property int rowHeight: root.theme.px(52)
@@ -32,7 +39,7 @@ Item {
 
     function reset() {
         root.page = Layout.startPage(root.purpose)
-        root.shift = ""; root.sticky = []; root.alts = null; area.held = ({}); root.down = []
+        root.shift = ""; root.sticky = []; root.alts = null; area.held = ({}); root.down = []; root.popped = -1; root._wiped = -1
     }
     onPurposeChanged: root.reset()
 
@@ -73,6 +80,10 @@ Item {
 
     // The keys under fingers, by index, for drawing.
     property var down: []
+    // The letter under the finger is shown above it, and for a moment after a
+    // tap too short to see.
+    property int popped: -1
+    Timer { id: unpop; interval: 70; onTriggered: root.popped = -1 }
     // { x, y, w, chars, at }: the accents of a held key.
     property var alts: null
 
@@ -87,6 +98,8 @@ Item {
             const h = held[id]
             if (!h) return
             delete held[id]
+            if (h.k.kind === "backspace") root._wiped = -1
+            if (h.k.kind === "char" && !h.pushed && h.page === root.page) { root.popped = h.i; unpop.restart() }
             if (root.alts && root.alts.id === id) {
                 const c = root.alts.chars[root.alts.at]
                 root.alts = null
@@ -106,7 +119,7 @@ Item {
                 const k = root.keys[i]
                 Haptics.play("key")
                 held[p.pointId] = { i: i, k: k, x: p.x, x0: p.x, y0: p.y, used: false, cursor: false, pushed: false, page: root.page }
-                if (k.kind === "backspace") { root.special("BackSpace"); held[p.pointId].used = true; repeat.interval = 400; repeat.restart() }
+                if (k.kind === "backspace") { root.special("BackSpace"); held[p.pointId].used = true; held[p.pointId].bites = 1; repeat.interval = 400; repeat.restart() }
                 else hold.restart()
             }
             show()
@@ -128,6 +141,12 @@ Item {
                     if (!h.cursor) { h.cursor = true; h.used = true; h.x = p.x }
                     while (p.x - h.x >= step) { root.key("Right", []); h.x += step; Haptics.play("key") }
                     while (h.x - p.x >= step) { root.key("Left", []); h.x -= step; Haptics.play("key") }
+                } else if (h.k.kind === "backspace" && root.words) {
+                    // Slid to the left, a word for each step; back again, they return.
+                    const step = root.theme.px(26), n = Math.max(0, Math.floor((h.x0 - p.x) / step))
+                    if (root._wiped < 0) { if (n === 0) continue; repeat.stop(); root._wiped = 0 }
+                    while (root._wiped < n) { root._wiped += 1; root.wipe(h.bites); h.bites = 0; Haptics.play("tick") }
+                    while (root._wiped > n) { root._wiped -= 1; root.unwipe(); Haptics.play("tick") }
                 } else if (h.k.kind === "char") {
                     // It is the key the finger leaves that counts.
                     const i = Layout.keyAt(root.keys, p.x, p.y)
@@ -137,12 +156,14 @@ Item {
             show()
         }
         onReleased: points => { for (const p of points) finish(String(p.pointId)); show() }
-        onCanceled: points => { for (const p of points) delete held[p.pointId]; root.alts = null; show() }
+        onCanceled: points => { for (const p of points) delete held[p.pointId]; root.alts = null; root._wiped = -1; show() }
     }
     Timer {
         id: repeat
         onTriggered: {
-            if (!Object.values(area.held).some(h => h.k.kind === "backspace")) return
+            const h = Object.values(area.held).find(h => h.k.kind === "backspace")
+            if (!h) return
+            h.bites += 1
             root.key("BackSpace", [])
             interval = 55
             restart()
@@ -184,7 +205,7 @@ Item {
             Rectangle {
                 anchors { fill: parent; leftMargin: root.theme.px(2.5); rightMargin: root.theme.px(2.5)
                           topMargin: root.theme.px(4); bottomMargin: root.theme.px(4) }
-                radius: cap.kind === "enter" || cap.kind === "space" ? height / 2 : root.theme.px(10)
+                radius: root.theme.px(10)
                 color: cap.pressed || cap.on || cap.kind === "enter" ? root._lit
                      : cap.char || cap.kind === "space" ? root._key : root._other
                 Text {
@@ -196,6 +217,8 @@ Item {
                     font.family: glyph !== "" ? Theme.fontIcon : PhoneLook.font
                     font.pixelSize: cap.char || glyph !== "" ? root.theme.fs(22) : root.theme.fs(14)
                 }
+                // Rime's own mark, on the key that has nothing to say.
+                Drift { visible: cap.kind === "space"; anchors.centerIn: parent; width: root.theme.px(20); ink: cap.pressed ? root._litInk : root._ink; opacity: 0.8 }
                 Text {
                     visible: text !== ""
                     anchors { right: parent.right; top: parent.top; rightMargin: root.theme.px(4); topMargin: root.theme.px(1) }
@@ -203,6 +226,21 @@ Item {
                     font.family: PhoneLook.font; font.pixelSize: root.theme.fs(11)
                 }
             }
+        }
+    }
+    Repeater {
+        model: root.secret || root.alts !== null ? [] : root.popped >= 0 && root.down.indexOf(root.popped) < 0 ? root.down.concat([root.popped]) : root.down
+        Rectangle {
+            required property int modelData
+            readonly property var k: root.keys[modelData] ?? null
+            // Where there is no room over the first row, the key's own colour has to do.
+            visible: k !== null && k.kind === "char" && k.y - height + root.theme.px(6) >= -root.headroom
+            width: k ? Math.max(k.width, root.theme.px(46)) : 0; height: root.theme.px(50)
+            x: k ? Math.max(0, Math.min(root.width - width, k.x + (k.width - width) / 2)) : 0
+            y: k ? k.y - height + root.theme.px(6) : 0
+            radius: root.theme.px(14); color: PhoneLook.raised
+            Text { anchors.centerIn: parent; text: parent.k ? root.out(parent.k) : ""; color: root._ink
+                   font.family: PhoneLook.font; font.pixelSize: root.theme.fs(30) }
         }
     }
     Rectangle {
