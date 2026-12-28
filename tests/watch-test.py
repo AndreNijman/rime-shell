@@ -66,7 +66,7 @@ class Daemon:
 
 def status(**changed):
     return {"t": "status", "paired": True, "connected": True, "name": "Galaxy Watch Ultra", "battery": 81,
-            "charging": False, "notify": True, "finding": False, "ringing": False, **changed}
+            "charging": False, "notify": True, "calls": True, "media": True, "finding": False, "ringing": False, **changed}
 
 
 def person(*args):
@@ -86,9 +86,9 @@ def gdbus(method, *args):
                            "-m", f"org.freedesktop.Notifications.{method}", "--", *args], capture_output=True, text=True, check=True).stdout
 
 
-def notify(app, title, text, actions="[]", replaces=0, urgency=1):
+def notify(app, title, text, actions="[]", replaces=0, urgency=1, hints=""):
     return int(re.search(r"uint32 (\d+)", gdbus("Notify", app, str(replaces), "", title, text, actions,
-                                                "{'urgency': <byte %d>}" % urgency, "0"))[1])
+                                                "{'urgency': <byte %d>%s}" % (urgency, hints), "0"))[1])
 
 
 signals = open(f"{runtime}/signals", "w+")
@@ -154,6 +154,19 @@ try:
     d.say(t="dismiss", key=key)
     m = d.heard()
     check("swiped away on the watch, gone here", m == {"t": "gone", "key": key} and shell()["cards"] == [], m)
+
+    alarm = notify("Clock", "Work", "", urgency=2, hints=", 'x-rime-local': <true>")
+    check("an alarm, which the watch rings itself, does not go to it", not (more := d.quiet()) and shell()["cards"] == ["Work"], more)
+    gdbus("CloseNotification", str(alarm))
+    more = d.quiet()
+
+    person("calls", "false")
+    person("media", "false")
+    m = [d.heard(), d.heard()]
+    check("calls and media can be kept off the watch", m == [{"t": "calls", "on": False}, {"t": "media", "on": False}], m)
+    d.say(**status(calls=False))
+    s = until(shell, lambda s: s.get("calls") is False)
+    check("... and the switches show what rime-watch says", (s["notify"], s["calls"], s["media"]) == (True, False, True), s)
 
     person("dnd", "true")
     m = d.heard()

@@ -15,12 +15,15 @@ ShellRoot {
         target: "person"
         function dnd(on: bool): void { ShellState.dnd = on }
         function find(on: bool): void { WatchService.find(on) }
+        function calls(on: bool): void { WatchService.setCalls(on) }
+        function media(on: bool): void { WatchService.setMedia(on) }
         function pair(): void { WatchService.pair() }
         function confirm(ok: bool): void { WatchService.confirm(ok) }
         function status(): string {
             const w = WatchService
             return JSON.stringify({
                 available: w.available, paired: w.paired, connected: w.connected, name: w.name, battery: w.battery,
+                notify: w.notify, calls: w.calls, media: w.media,
                 pairing: w.pairing, code: w.pairingCode, dnd: ShellState.dnd,
                 cards: NotificationService.list.map(n => n.summary),
             })
