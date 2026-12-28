@@ -21,7 +21,8 @@ Item {
         if (!b || !b.ready || !b.isLaptopBattery) return ""
         if (PhoneBattery.plugged && !PhoneBattery.charging) return PhoneBattery.percent + "%, plugged in but running down"
         const s = PhoneBattery.plugged ? b.timeToFull : b.timeToEmpty, m = Math.round(s / 60)
-        const span = m <= 0 ? "" : ", about " + (m < 60 ? m + " min" : Math.round(m / 60) + " h") + (PhoneBattery.plugged ? " to full" : " left")
+        // Hardly drawing anything, it promises days: that is not a forecast.
+        const span = m <= 0 || m > 48 * 60 ? "" : ", about " + (m < 60 ? m + " min" : Math.round(m / 60) + " h") + (PhoneBattery.plugged ? " to full" : " left")
         return PhoneBattery.percent + "%" + (span === "" && PhoneBattery.plugged && !PhoneBattery.full ? ", plugged in" : span)
     }
 
