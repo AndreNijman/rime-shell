@@ -61,8 +61,9 @@ printf '#!/bin/sh\nexec sleep 45\n' > "$W/bin/systemd-inhibit"
 for c in wlopm busctl; do printf '#!/bin/sh\n' > "$W/bin/$c"; done
 chmod +x "$W/bin/"*
 
-headless_rime_palette dark
-printf '{"currentWall":"%s","mode":"dark"}' "$HEADLESS_WALLPAPER" > "$HOME/.config/rime-shell/src/user_data/wallpaper.json"
+# As a new phone is: Rime's own picture. MODE=light is by day.
+headless_rime_palette "${MODE:-dark}"
+printf '{"currentWall":"%s","mode":"%s"}' "$root/src/mobile/wallpaper.jpg" "${MODE:-dark}" > "$HOME/.config/rime-shell/src/user_data/wallpaper.json"
 export LC_ALL=C.UTF-8 RIME_SHELL_DIR="$root" XDG_DATA_DIRS="$W/none"
 # Home puts Clock in its dock by itself.
 mkdir -p "$XDG_DATA_HOME/applications" "$XDG_DATA_HOME/icons/hicolor/scalable/apps"
@@ -112,7 +113,7 @@ tap()   { until_ 5 there "$1" || { bad "\"$1\" is not on the screen"; return; }
           local x y; read -r x y < "$W/place"; t tap "$x" "$y"; sleep 0.25; }
 # turn <wheel> <by>: that many rows further, a row at a time
 turn()  { local x y i; until_ 5 there "$1" || { bad "no wheel \"$1\""; return; }; read -r x y < "$W/place"
-          for ((i = 0; i < $2; i++)); do t tap "$x" "$(python3 -c "print($y + 64 * 1080 / 411)")"; sleep 0.35; done; }
+          for ((i = 0; i < $2; i++)); do t tap "$x" "$(python3 -c "print($y + 88 * 1080 / 411)")"; sleep 0.35; done; }
 
 echo "── alarms ──"
 until_ 20 shell "s['ready']" || { bad "the shell is not ready"; tail -20 "$W/qs.log"; exit 1; }
@@ -146,7 +147,10 @@ want "it counts down" "s['ticking'] and len(s['timers']) == 1"; sleep 1.2; shot 
 tap Alarms; want "but not where nobody sees it" "not s['ticking']"
 tap Timers; fresh; tap Pause; asked "paused" "v == {'t': 'on', 'id': 'p2', 'on': False}"
 want "a paused timer counts nothing" "not s['ticking']"; shot timer-paused
-fresh; tap "Go on"; asked "and on again" "v['t'] == 'on' and v['on']"
+fresh; tap "Resume"; asked "and on again" "v['t'] == 'on' and v['on']"
+tap "Add a timer"; tap "Start 10 min"; want "two at once" "len(s['timers']) == 2"; there "Show the timer 10 min" && ok "the one that ends first is the large one" || bad "the wrong timer is large"; shot timers-two
+tap "Show the timer 10 min"; if until_ 4 there "Show the timer 5 min"; then ok "a tap makes the other one large"; else bad "the other timer did not come up"; fi
+fresh; tap "Remove this timer"; asked "and its button takes that one away" "v == {'t': 'remove', 'id': 'p3'}"
 
 echo "── the stopwatch ──"
 tap Stopwatch; tap Start; want "it counts" "s['ticking']"

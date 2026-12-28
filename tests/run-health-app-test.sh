@@ -54,8 +54,9 @@ printf '#!/bin/sh\nexec sleep 45\n' > "$W/bin/systemd-inhibit"
 for c in wlopm busctl; do printf '#!/bin/sh\n' > "$W/bin/$c"; done
 chmod +x "$W/bin/"*
 
-headless_rime_palette dark
-printf '{"currentWall":"%s","mode":"dark"}' "$HEADLESS_WALLPAPER" > "$HOME/.config/rime-shell/src/user_data/wallpaper.json"
+# As a new phone is: Rime's own picture. MODE=light is by day.
+headless_rime_palette "${MODE:-dark}"
+printf '{"currentWall":"%s","mode":"%s"}' "$root/src/mobile/wallpaper.jpg" "${MODE:-dark}" > "$HOME/.config/rime-shell/src/user_data/wallpaper.json"
 export LC_ALL=C.UTF-8 RIME_SHELL_DIR="$root" XDG_DATA_DIRS="$W/none"
 printf '{"items":[{"row":5,"col":4,"app":"org.rimeos.Health"}]}' > "$HOME/.config/rime-shell/src/user_data/mobile-home.json"
 mkdir -p "$XDG_DATA_HOME/applications" "$XDG_DATA_HOME/icons/hicolor/scalable/apps"
@@ -108,13 +109,17 @@ until_ 20 shell "s['ready']" || { bad "the shell is not ready"; tail -20 "$W/qs.
 sleep 1.5; start
 want "it opens on today, with a month to go back through" "s['day'] == '$today' and s['days'] == 30 and s['nights'] == 1"
 seen "Steps, 9,000, 6.0 km, 2,210 kcal" "the watch's steps, ahead of the Android phone's, and the repeated batch once"
-seen "Heart rate, 71 bpm on average, From 44 to 162" "one heart rate out of both"
+seen "Heart rate, 71 bpm, Average, from 44 to 162" "one heart rate out of both"
 shot today
 t swipe 540 1500 540 500 250; sleep 0.8; shot today-lower
 seen "Weight, 70.4 kg, 15.2% body fat" "the rest is a swipe away"
+for _ in 1 2; do t swipe 540 700 540 1900 250; sleep 0.6; done
 tap "Yesterday, 5,731 steps"; want "a tap shows another day" "s['day'] == '$(date -d "$today -1 day" +%F)'"; shot yesterday
-tap "$(name 3), no steps"; seen "Nothing recorded, No readings, Nothing has arrived for this day." "a day not worn says so"; shot nothing-that-day
+tap "$(name 3), no steps"; for n in Steps Sleep "Heart rate"; do there "$n, No readings" || bad "$n does not say it has no readings"; done; seen "Steps, No readings" "a day not worn says so"; shot nothing-that-day
 wtype -s 150 -M alt -k Left; want "back returns to today" "s['day'] == '$today'"
+tap Sharing; want "the other tab is who else gets them" "s['page'] == 'sharing'"
+seen "See readings on a computer, Pair one with this phone" "a computer can be added from there"; shot sharing
+tap Today; want "and back" "s['page'] == 'today' and s['day'] == '$today'"
 
 echo "── readings that arrive ──"
 quickshell kill -p "$root/app-health.qml" >/dev/null; until_ 5 shell "s['view'] == 'home' and not s['moving']"; sleep 0.5

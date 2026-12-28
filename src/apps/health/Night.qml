@@ -12,9 +12,10 @@ Item {
     property var night
     property string from
     property string until
-    readonly property real lane: root.theme.px(34)
-    readonly property real side: root.theme.px(124)
-    height: Read.LANES.length * lane + root.theme.px(26)
+    property bool flat: false           // the hours are said above it
+    readonly property real lane: root.theme.px(root.flat ? 28 : 34)
+    readonly property real side: root.theme.px(root.flat ? 108 : 124)
+    height: Read.LANES.length * lane + (root.flat ? 0 : root.theme.px(26))
 
     Repeater {
         model: Read.LANES
@@ -25,10 +26,11 @@ Item {
             y: index * root.lane; width: root.width; height: root.lane
             Words { anchors.verticalCenter: parent.verticalCenter; text: Read.NAMES[row.modelData]; size: 13 }
             Words {
-                anchors { right: parent.left; rightMargin: -root.side + root.theme.px(12); verticalCenter: parent.verticalCenter }
-                text: Read.length(root.night.time[row.modelData] || 0).replace(" min", " m"); size: 13; quiet: true
+                readonly property string all: Read.length(root.night.time[row.modelData] || 0)
+                x: root.flat ? root.theme.px(52) : root.side - root.theme.px(12) - width; anchors.verticalCenter: parent.verticalCenter
+                text: !root.flat ? all.replace(" min", " m") : all.includes(" h ") ? all.replace(" min", "") : all; size: 13; quiet: true
             }
-            Rectangle { x: root.side; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x; height: 1; color: Theme.hairline }
+            Rectangle { x: root.side; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x; height: 1; color: Look.divider }
         }
     }
     Repeater {
@@ -38,10 +40,10 @@ Item {
             readonly property real room: root.width - root.side
             x: root.side + modelData.from * room
             y: modelData.lane * root.lane + (root.lane - height) / 2
-            width: Math.max(2, (modelData.to - modelData.from) * room); height: root.theme.px(16)
-            radius: Math.min(4, width / 2); color: Theme.active
+            width: Math.max(2, (modelData.to - modelData.from) * room); height: root.theme.px(root.flat ? 18 : 16)
+            radius: root.flat ? 0 : Math.min(4, width / 2); color: Look.accent
         }
     }
-    Words { x: root.side; anchors.bottom: parent.bottom; text: root.from; size: 12; quiet: true }
-    Words { anchors { right: parent.right; bottom: parent.bottom } text: root.until; size: 12; quiet: true }
+    Words { visible: !root.flat; x: root.side; anchors.bottom: parent.bottom; text: root.from; size: 12; quiet: true }
+    Words { visible: !root.flat; anchors { right: parent.right; bottom: parent.bottom } text: root.until; size: 12; quiet: true }
 }

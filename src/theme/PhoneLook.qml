@@ -59,6 +59,7 @@ QtObject {
     readonly property color appAccent:    !root.own ? Theme.active : root.dark ? "#ffb48f" : "#1c4a87"
     readonly property color appAccentInk: !root.own ? Theme.onAccent : root.dark ? "#0c0f22" : "#ffffff"
     readonly property color iconGround:   !root.own ? Theme.surfaceHigh : root.dark ? "#212c42" : "#dfe9f5"
+    readonly property color pageBar:      !root.own ? Theme.textTertiary : root.dark ? "#3b4274" : "#c3c8d0"      // a chart's bar that is not the chosen one
 
     // Figtree, one file a weight: Qt picks between files, not along a variable one.
     readonly property var _faces: ["Regular", "Medium", "SemiBold", "Bold", "ExtraBold"].map(w => _face.createObject(root, { source: Qt.resolvedUrl("../mobile/fonts/Figtree-" + w + ".ttf") }))
