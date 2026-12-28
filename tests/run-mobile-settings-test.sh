@@ -95,6 +95,11 @@ case "\$*" in
 esac
 X
 echo "[]" > "$W/computers.json"
+# A desktop's wallpaper daemon that does not answer: the phone draws its own.
+stand_in awww <<X
+#!/bin/sh
+echo "\$*" >> "$W/awww.log"; sleep 0.5; exit 1
+X
 mkdir "$W/buds"; export RIME_BUDS_DIR="$W/buds"
 cp "$here/fixtures/rime-buds-state.json" "$W/buds/buds.json"
 ln -s "$here/fixtures/rime-buds" "$W/bin/rime-buds"
@@ -199,6 +204,9 @@ press "Display"; page "display" display
 press "Larger"; logged "a size is asked of the compositor" randr "--output HEADLESS-1 --scale 3"; kept "and kept" appScale 3
 kept "what else was in the file still is" notchRadius 11
 press "Normal"; logged "and back" randr "--output HEADLESS-1 --scale 2.5"
+mode() { until_ 4 grep -qE "\"mode\": *\"$1\"" "${settings%/*}/wallpaper.json"; }
+press "Dark theme"; if mode light; then ok "light at once"; else bad "light: $(cat "${settings%/*}/wallpaper.json")"; fi; sleep 0.8; shot light
+press "Dark theme"; if mode dark && [ ! -e "$W/awww.log" ]; then ok "and dark, waiting for no wallpaper daemon"; else bad "dark, daemon asked: $(cat "$W/awww.log" 2>/dev/null)"; fi; sleep 0.8
 press "Tinted"; kept "tinted icons" iconStyle '"tinted"'
 # A swipe shows a window that is told its scale then: the icons load again under their tint.
 t swipe 540 2385 540 1300 120; sleep 1.5; want "home stands with tinted icons" "s['view'] == 'home'"

@@ -328,6 +328,10 @@ QtObject {
         else                         root.saveConfig()
     }
 
+    // Whether the shell draws the picture itself, as the phone's does: no daemon
+    // is told of it then, and none is waited for.
+    property bool drawn: false
+
     // ── Apply pipeline ────────────────────────────────────────────────────────
     // Set when apply() is asked for while rethemeIfStale()'s render runs (both write the same outputs).
     property string _applyAfterRetheme: ""
@@ -350,12 +354,12 @@ QtObject {
             // previously the `&&` chain aborted yet the trailing `|| true` still
             // reported success, so the wallpaper AND the generated palette were
             // silently skipped. Now the symlink + matugen theming always run.
-            "SETTER=\"\"; for S in awww swww; do " +
+            "SETTER=\"\"; [ -n \"$5\" ] || for S in awww swww; do " +
             "if command -v \"$S\" >/dev/null 2>&1; then SETTER=\"$S\"; break; fi; done; " +
             // The daemon is started by the compositor beside this shell, so on a
             // first login the shell can get here first: wait for it to answer
             // (5 s at most) rather than lose the image to a refused connection.
-            "if [ -n \"$SETTER\" ]; then for _ in $(seq 50); do \"$SETTER\" query >/dev/null 2>&1 && break; sleep 0.1; done; fi; " +
+            "if [ -n \"$SETTER\" ]; then while [ \"$SECONDS\" -lt 5 ] && ! \"$SETTER\" query >/dev/null 2>&1; do sleep 0.1; done; fi; " +
             // The transition runs at the fastest output's refresh rate, not a
             // fixed 60 that held a faster display to 60. The daemon draws on
             // frame callbacks, so a slower output is not drawn faster than it
@@ -405,7 +409,7 @@ QtObject {
             "if [ -x /usr/libexec/rime-greet-wallpaper ]; then " +
             "sudo -n /usr/libexec/rime-greet-wallpaper >/dev/null 2>&1 || true; " +
             "fi; exit 0",
-            "--", path, Quickshell.shellDir, root.scheme, root.mode
+            "--", path, Quickshell.shellDir, root.scheme, root.mode, root.drawn ? "drawn" : ""
         ]
         applyProc.running = true
     }
