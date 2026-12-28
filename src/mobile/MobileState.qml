@@ -144,6 +144,7 @@ Singleton {
     // it came with: there was nothing to fill. So it is asked again once there is.
     property var _small: []
     function fillAll() {
+        if (IdleDimService.screenIsOff || !Phone.settled) return
         const all = root._small
         root._small = []
         for (const top of all)
