@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import "../services"
 import "../services/search.js" as Search
+import "lists.js" as Lists
 
 // The installed apps as the phone lists them: by name, and by what was typed.
 Singleton {
@@ -20,11 +21,19 @@ Singleton {
                        .sort((a, b) => b.s - a.s || LauncherState.score(b.e.id) - LauncherState.score(a.e.id))
                        .map(x => x.e)
     }
-    // The home screen: what was put there. Until anything is, the first of the
-    // list, in an order that stays put: an icon that moves after it is used is
-    // one a thumb misses the next time.
-    readonly property var home: {
-        const pinned = LauncherState.pinned.map(id => root.all.find(e => e.id === id)).filter(e => e)
-        return pinned.length > 0 ? pinned.slice(0, 20) : root.all.slice(0, 8)
-    }
+    readonly property var _byId: new Map(root.all.map(e => [e.id, e]))
+    readonly property var _byName: new Map(root.all.map(e => [e.name.toLowerCase(), e.id]))
+    function byId(id) { return root._byId.get(id) ?? null }
+    function idOf(text) { return root._byId.has(text) ? text : root._byName.get(text.toLowerCase()) ?? null }
+
+    // Where each letter starts, for the strip beside the list.
+    readonly property var letters: Lists.letters(root.all.map(e => e.name))
+
+    // The four most used, for the row by the thumb. Worked out as the drawer
+    // closes, never while it is looked at.
+    property var likely: []
+    function _guess() { root.likely = LauncherState.topRecent(12).map(id => root.byId(id)).filter(e => e).slice(0, 4) }
+    readonly property Connections _drawer: Connections { target: MobileState; function onDrawerClosed() { root._guess() } }
+    readonly property Connections _history: Connections { target: LauncherState; function onHistoryChanged() { if (MobileState.drawer === 0) root._guess() } }
+    onAllChanged: if (MobileState.drawer === 0) root._guess()
 }

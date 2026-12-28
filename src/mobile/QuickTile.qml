@@ -12,7 +12,7 @@ Item {
     property string detail: ""
     property bool on: false
     property string more: ""        // a sheet's name
-    height: root.theme.px(68)
+    height: root.theme.px(60)
     opacity: root.enabled ? 1 : 0.4
 
     signal toggled()
@@ -29,19 +29,18 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: root.on ? root.theme.px(20) : height / 2
+        radius: root.theme.px(20)
         color: root.on ? Theme.active : Theme.surfaceHigh
-        Behavior on radius { NumberAnimation { duration: Motion.selection } }
         Behavior on color { ColorAnimation { duration: Motion.state } }
     }
     Text {
         id: icon
-        anchors { left: parent.left; leftMargin: root.theme.px(18); verticalCenter: parent.verticalCenter }
+        anchors { left: parent.left; leftMargin: root.theme.px(14); verticalCenter: parent.verticalCenter }
         text: root.glyph; color: root.ink
         font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(22)
     }
     Column {
-        anchors { left: icon.right; leftMargin: root.theme.px(12); right: arrow.visible ? arrow.left : parent.right
+        anchors { left: icon.right; leftMargin: root.theme.px(10); right: arrow.visible ? arrow.left : parent.right
                   rightMargin: arrow.visible ? 0 : root.theme.px(12); verticalCenter: parent.verticalCenter }
         Text {
             width: parent.width; elide: Text.ElideRight
