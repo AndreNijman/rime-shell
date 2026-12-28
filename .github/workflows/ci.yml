@@ -164,6 +164,9 @@ jobs:
       - name: The phone's Settings, its search and what it reads from tools
         run: node tests/mobile-settings-test.js
 
+      - name: The phone's earbud controls, and what they ask rime-buds for
+        run: node tests/mobile-earbuds-test.js
+
       - name: Rime Search decision logic
         run: |
           # §15 turned the launcher into a command surface with system reach,
@@ -3413,11 +3416,11 @@ jobs:
           # 82 passed when this was pinned. Raise it with the suite.
           passed=$(sed -n 's/^run-mobile-shell-test: passed=\([0-9]*\) failed=0$/\1/p' mobile.log)
           [ "${passed:-0}" -ge 82 ] || { echo "only ${passed:-0} touch checks passed; at least 82 must"; exit 1; }
-          # The same for Rime Settings on the phone: 48 when pinned.
+          # The same for Rime Settings on the phone: 66 when pinned.
           grep -Eq '^run-mobile-settings-test: passed=[0-9]+ failed=0$' mobile-settings.log
           if grep -E '^ *SKIP' mobile-settings.log; then exit 1; fi
           passed=$(sed -n 's/^run-mobile-settings-test: passed=\([0-9]*\) failed=0$/\1/p' mobile-settings.log)
-          [ "${passed:-0}" -ge 48 ] || { echo "only ${passed:-0} settings checks passed; at least 48 must"; exit 1; }
+          [ "${passed:-0}" -ge 66 ] || { echo "only ${passed:-0} settings checks passed; at least 66 must"; exit 1; }
 
   # ─────────────────────────────────────────────
   #  Structure Sanity Check (both runners agree)

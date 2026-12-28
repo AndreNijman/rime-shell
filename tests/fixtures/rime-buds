@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""A stand-in for rime-buds (rime-os nix/mobile/earbuds): the state is a file, a
+change is logged and made in it. RIME_BUDS_DIR holds buds.json and buds.log. A
+`refuse` file there makes the next change fail with what is in it."""
+import json
+import os
+import sys
+import time
+
+here = os.environ["RIME_BUDS_DIR"]
+path = os.path.join(here, "buds.json")
+words = sys.argv[1:]
+
+if words == ["watch"]:
+    said = None
+    while True:
+        with open(path) as f:
+            now = f.read().strip()
+        if now != said:
+            print(now, flush=True)
+            said = now
+        time.sleep(0.05)
+
+with open(os.path.join(here, "buds.log"), "a") as log:
+    log.write(" ".join(words) + "\n")
+refuse = os.path.join(here, "refuse")
+if os.path.exists(refuse):
+    with open(refuse) as f:
+        text = f.read().strip()
+    os.remove(refuse)
+    time.sleep(0.3)
+    sys.exit("rime-buds: " + text)
+
+with open(path) as f:
+    state = json.load(f)
+if words == ["refresh"]:
+    state["link"] = "open"
+elif words[0] == "set" and words[2] == "--":
+    name, value = words[1], words[3:]
+    v = {"on": True, "off": False}.get(value[0], value[0]) if name not in ("noise", "equaliser") else value[0]
+    if name == "noise":
+        state["noise"]["mode"] = v
+    elif name == "ambient-level":
+        state["noise"]["ambient_level"] = int(v)
+    elif name in ("auto-ambient", "focus-on-voice"):
+        state["noise"][name.replace("-", "_")] = v
+    elif name == "equaliser":
+        state["equaliser"]["preset"] = v
+    elif name == "equaliser-bands":
+        state["equaliser"]["bands"] = [int(g) for g in value]
+    elif name.startswith("touch-"):
+        state["touch"][name[6:]] = v
+    elif name == "play-from":
+        for d in state["devices"]:
+            d["playing"] = d["address"] == v
+    else:
+        state[name.replace("-", "_")] = v
+else:
+    sys.exit("rime-buds: the stand-in does not know " + " ".join(words))
+time.sleep(0.2)
+with open(path + ".new", "w") as f:
+    json.dump(state, f)
+os.replace(path + ".new", path)
