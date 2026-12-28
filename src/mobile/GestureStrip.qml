@@ -69,9 +69,13 @@ Item {
                 const upSpeed = -vy / Phone.height, sideSpeed = vx / Phone.width
                 // An app on its way in is left as one that is there; it has no neighbours yet.
                 const opening = MobileState.launching !== null
-                MobileState.navEnd(Gestures.navRelease(area.up, area.side, upSpeed, sideSpeed, opening ? "app" : MobileState.view,
-                                                       opening ? 0 : MobileState.recents.length - 1 - MobileState.index,
-                                                       opening ? 0 : MobileState.index, area.paused), upSpeed, sideSpeed)
+                const verdict = Gestures.navRelease(area.up, area.side, upSpeed, sideSpeed, opening ? "app" : MobileState.view,
+                                                    opening ? 0 : MobileState.recents.length - 1 - MobileState.index,
+                                                    opening ? 0 : MobileState.index, area.paused)
+                // Lifted as it stopped, before that was noticed: it is felt all the same.
+                if (verdict === "switcher" && !area.told && MobileState.view !== "switcher" && MobileState.recents.length > 0
+                        && MobileState.sheet === "" && !MobileState.shadeOpen) Haptics.play("click")
+                MobileState.navEnd(verdict, upSpeed, sideSpeed)
             }
         }
         // How far it has gone, in screens.
