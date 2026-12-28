@@ -8,6 +8,7 @@ singleton MobileApps 1.0 MobileApps.qml
 singleton Radios 1.0 Radios.qml
 singleton PhoneScale 1.0 PhoneScale.qml
 singleton PhoneIdle 1.0 PhoneIdle.qml
+singleton WatchNotes 1.0 WatchNotes.qml
 MobileStage 1.0 MobileStage.qml
 TouchSpeed 1.0 TouchSpeed.qml
 Glide 1.0 Glide.qml

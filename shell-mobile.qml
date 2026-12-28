@@ -74,6 +74,7 @@ ShellRoot {
             property var _notes: NotificationService
             property var _scale: PhoneScale
             property var _sleep: PhoneIdle
+            property var _watch: WatchNotes
 
             // The strips first: what maps later lies on top, and the stage and
             // the keyboard belong over them.
