@@ -86,6 +86,7 @@ ShellRoot {
             MobileKeyboard {}
             MobileToast {}
             VolumeOsd {}
+            AlarmScreen {}
             MobileLock {}
         }
     }

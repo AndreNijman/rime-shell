@@ -23,7 +23,11 @@ PanelWindow {
 
     Connections {
         target: NotificationService
-        function onNotificationAdded(n) { root.notification = n; bye.restart() }
+        function onNotificationAdded(n) {
+            // An alarm has a card of its own (AlarmScreen.qml).
+            if (ClockService.available && n.urgency === NotificationUrgency.Critical && n.hints["x-rime-key"] === "rime-clock") return
+            root.notification = n; bye.restart()
+        }
         function onListChanged() { if (root.notification && NotificationService.list.indexOf(root.notification) < 0) root.notification = null }
     }
     Timer { id: bye; interval: root.notification && root.notification.urgency === NotificationUrgency.Critical ? 15000 : 5000
