@@ -161,6 +161,9 @@ jobs:
       - name: The phone shell's gestures and keys
         run: node tests/mobile-logic-test.js
 
+      - name: The phone's Settings, its search and what it reads from tools
+        run: node tests/mobile-settings-test.js
+
       - name: Rime Search decision logic
         run: |
           # §15 turned the launcher into a command surface with system reach,
@@ -3404,12 +3407,17 @@ jobs:
             LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
             RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/mobile" RIME_CAPTURE_BUS=private \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
-            ./tests/run-mobile-shell-test.sh 2>&1 | tee mobile.log
+            sh -c './tests/run-mobile-shell-test.sh 2>&1 | tee mobile.log; ./tests/run-mobile-settings-test.sh 2>&1 | tee mobile-settings.log'
           grep -Eq '^run-mobile-shell-test: passed=[0-9]+ failed=0$' mobile.log
           if grep -E '^ *SKIP' mobile.log; then exit 1; fi
           # 177 passed when this was pinned. Raise it with the suite.
           passed=$(sed -n 's/^run-mobile-shell-test: passed=\([0-9]*\) failed=0$/\1/p' mobile.log)
           [ "${passed:-0}" -ge 177 ] || { echo "only ${passed:-0} touch checks passed; at least 177 must"; exit 1; }
+          # The same for Rime Settings on the phone: 73 when pinned.
+          grep -Eq '^run-mobile-settings-test: passed=[0-9]+ failed=0$' mobile-settings.log
+          if grep -E '^ *SKIP' mobile-settings.log; then exit 1; fi
+          passed=$(sed -n 's/^run-mobile-settings-test: passed=\([0-9]*\) failed=0$/\1/p' mobile-settings.log)
+          [ "${passed:-0}" -ge 73 ] || { echo "only ${passed:-0} settings checks passed; at least 73 must"; exit 1; }
 
       # The phone's Clock app and the card shown while an alarm rings, on the
       # same rig, with a stand-in for rime-clock. A SKIP fails.
