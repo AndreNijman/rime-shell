@@ -47,6 +47,7 @@ WlSessionLock {
         onTriggered: {
             // A lock asked for since the password cancelled the release.
             if (!LockState.unlocking) return
+            MobileState.padLeft = !sessionLock.letters
             LockState.unlocking = false
             LockState.locked = false
             LockState.retraceEnded()        // no curtain here to end it
@@ -100,6 +101,10 @@ WlSessionLock {
         readonly property real asked: Math.max(0, Math.min(1, ask.value))
         readonly property real reach: surface.theme.px(300)
         Glide { id: ask; role: "release"; epsilon: 0.001 }
+        // Locked with the screen on, it comes up out of black.
+        readonly property real black: 1 - Math.max(0, Math.min(1, come.value))
+        Glide { id: come; role: "homeBack"; epsilon: 0.002; value: 1; target: 1 }
+        Component.onCompleted: if (!IdleDimService.screenIsOff) { come.hold(0); come.run(1) }
         Connections {
             target: IdleDimService
             function onScreenIsOffChanged() { if (IdleDimService.screenIsOff) { ask.hold(0); surface.password = ""; surface.errorText = "" } }
@@ -158,9 +163,9 @@ WlSessionLock {
                 event.accepted = true
             }
 
-            Backdrop { anchors.fill: parent; flat: surface.asked }
+            Backdrop { anchors.fill: parent }
 
-            StatusRow { width: parent.width; showClock: false; ink: PhoneLook.ink }
+            StatusRow { width: parent.width; showClock: false; ink: PhoneLook.overPicture }
 
             // Under the pad, over the picture: the whole lock takes the swipe.
             DragHandler {
@@ -175,7 +180,7 @@ WlSessionLock {
                 }
                 onActiveChanged: {
                     if (active) { from = surface.asked; speed = 0; return }
-                    ask.run(Gestures.panelRelease(surface.asked, speed, from > 0.5) ? 1 : 0, speed * Phone.height / surface.reach)
+                    ask.run(Gestures.panelRelease(surface.asked, speed * Phone.height / surface.reach) ? 1 : 0, speed * Phone.height / surface.reach)
                 }
             }
 
@@ -184,10 +189,12 @@ WlSessionLock {
                 y: surface.theme.px(74) - 90 * surface.theme.scale * surface.asked
                 opacity: front.opacity; visible: front.visible
                 text: Time.format("dddd d MMMM")
-                color: PhoneLook.ink; font.family: PhoneLook.font; font.pixelSize: surface.theme.fs(PhoneLook.text.button); font.weight: Font.DemiBold
+                color: PhoneLook.overPicture; style: Text.Outline; styleColor: PhoneLook.wordEdge
+                font.family: PhoneLook.font; font.pixelSize: surface.theme.fs(PhoneLook.text.heading); font.weight: Font.DemiBold; font.letterSpacing: -0.02 * surface.theme.fs(PhoneLook.text.heading)
             }
             BigClock { pin: surface.asked }
-            // The tower stands before the clock.
+            // The tower stands before the clock while that is wide. It is the picture's
+            // own, so it can go without anything seeming to.
             Image {
                 visible: PhoneLook.own && opacity > 0
                 opacity: Math.max(0, 1 - 3 * surface.asked)
@@ -202,7 +209,7 @@ WlSessionLock {
             Item {
                 id: front
                 width: parent.width; height: parent.height
-                y: -90 * surface.theme.scale * surface.asked
+                y: surface.theme.scale * (60 * surface.black - 90 * surface.asked)
                 opacity: Math.max(0, 1 - 2.2 * surface.asked)
                 visible: opacity > 0
                 enabled: surface.asked < 0.5
@@ -211,8 +218,8 @@ WlSessionLock {
                 // Settings asks for that: a phone lies on tables.
                 Column {
                     id: waiting
-                    anchors { bottom: parent.bottom; bottomMargin: surface.theme.px(192); left: parent.left; right: parent.right
-                              leftMargin: surface.theme.px(16); rightMargin: surface.theme.px(16) }
+                    anchors { bottom: parent.bottom; bottomMargin: surface.theme.px(226); left: parent.left; right: parent.right
+                              leftMargin: surface.theme.px(PhoneLook.edge); rightMargin: surface.theme.px(PhoneLook.edge) }
                     spacing: surface.theme.px(8)
                     readonly property bool open: SettingsService.lockNotifications === "all"
                     readonly property var apps: SettingsService.lockNotifications === "none" ? [] : MobileNotes.groups.slice(0, 5).reverse()    // the newest lowest
@@ -223,12 +230,12 @@ WlSessionLock {
                             required property var modelData
                             readonly property var note: modelData.notes[0]
                             readonly property int many: modelData.notes.length
-                            width: waiting.width; height: surface.theme.px(66); radius: surface.theme.px(PhoneLook.corner.card)
-                            color: PhoneLook.surface
+                            width: waiting.width; height: surface.theme.px(74); radius: surface.theme.px(PhoneLook.corner.note)
+                            color: PhoneLook.lockNote
                             AppIcon {
                                 id: icon
-                                x: surface.theme.px(13); anchors.verticalCenter: parent.verticalCenter
-                                width: surface.theme.px(40); height: width
+                                x: surface.theme.px(15); anchors.verticalCenter: parent.verticalCenter
+                                width: surface.theme.px(44); height: width; ground: PhoneLook.dusk.off
                                 entry: MobileNotes.entryFor(card.note); fallback: card.modelData.name
                             }
                             Column {
@@ -240,13 +247,13 @@ WlSessionLock {
                                         id: title
                                         anchors { left: parent.left; right: when.left; rightMargin: surface.theme.px(10) }
                                         text: waiting.open && card.note.summary || card.modelData.name; textFormat: Text.PlainText; elide: Text.ElideRight
-                                        color: PhoneLook.ink; font.family: PhoneLook.font; font.pixelSize: surface.theme.fs(PhoneLook.text.name); font.weight: Font.Bold
+                                        color: PhoneLook.dusk.ink; font.family: PhoneLook.font; font.pixelSize: surface.theme.fs(PhoneLook.text.row); font.weight: Font.DemiBold
                                     }
                                     Text {
                                         id: when
                                         anchors { right: parent.right; baseline: title.baseline }
                                         text: MobileNotes.timeOf(card.note)
-                                        color: PhoneLook.second; font.family: PhoneLook.font; font.pixelSize: surface.theme.fs(PhoneLook.text.label)
+                                        color: PhoneLook.dusk.second; font.family: PhoneLook.font; font.pixelSize: surface.theme.fs(PhoneLook.text.label)
                                     }
                                 }
                                 Item {
@@ -257,33 +264,40 @@ WlSessionLock {
                                         text: waiting.open ? MobileNotes.plain(card.note.body).replace(/\s+/g, " ") || card.modelData.name
                                                            : card.many === 1 ? "1 notification" : card.many + " notifications"
                                         textFormat: Text.PlainText; elide: Text.ElideRight
-                                        color: PhoneLook.second; font.family: PhoneLook.font; font.pixelSize: surface.theme.fs(PhoneLook.text.detail)
+                                        color: PhoneLook.dusk.second; font.family: PhoneLook.font; font.pixelSize: surface.theme.fs(PhoneLook.text.small)
                                     }
                                     Text {
                                         id: more
                                         anchors { right: parent.right; baseline: says.baseline }
                                         text: waiting.open && card.many > 1 ? (card.many - 1) + " more" : ""
-                                        color: PhoneLook.second; font.family: PhoneLook.font; font.pixelSize: surface.theme.fs(PhoneLook.text.label)
+                                        color: PhoneLook.dusk.second; font.family: PhoneLook.font; font.pixelSize: surface.theme.fs(PhoneLook.text.label)
                                     }
                                 }
                             }
                         }
                     }
                 }
-                TouchButton {
-                    visible: Torch.available
-                    anchors { left: parent.left; leftMargin: surface.theme.px(30); bottom: parent.bottom; bottomMargin: surface.theme.px(34) }
-                    width: surface.theme.px(56); height: width
-                    fill: Torch.on ? PhoneLook.lit : PhoneLook.surface
-                    name: Torch.on ? "Torch, on" : "Torch, off"
-                    onTapped: Torch.toggle()
-                    LineSign { anchors.centerIn: parent; width: surface.theme.px(24); height: width; name: "torch"; ink: Torch.on ? PhoneLook.litInk : PhoneLook.ink }
-                }
-                // The words are a button too: not everyone can swipe.
-                TouchButton {
-                    anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: surface.theme.px(38) }
-                    label: "Swipe up to unlock"; ink: PhoneLook.ink
-                    onTapped: ask.run(1)
+                // The torch, and the way in for someone who can't swipe.
+                Rectangle {
+                    x: surface.theme.px(PhoneLook.edge); width: parent.width - 2 * x; height: surface.theme.px(86); radius: height / 2
+                    anchors { bottom: parent.bottom; bottomMargin: surface.theme.px(129) }
+                    color: Torch.available ? PhoneLook.nav : "transparent"      // for one button there is no bar
+                    TouchButton {
+                        visible: Torch.available
+                        anchors { left: parent.left; leftMargin: surface.theme.px(22); verticalCenter: parent.verticalCenter }
+                        width: surface.theme.px(56); height: width
+                        fill: Torch.on ? PhoneLook.navLit : "transparent"
+                        name: Torch.on ? "Torch, on" : "Torch, off"
+                        onTapped: Torch.toggle()
+                        LineSign { anchors.centerIn: parent; width: surface.theme.px(26); height: width; name: "torch"; ink: Torch.on ? PhoneLook.navLitInk : PhoneLook.navInk }
+                    }
+                    TouchButton {
+                        anchors.centerIn: parent
+                        width: surface.theme.px(66); height: width
+                        fill: PhoneLook.navLit; name: "Unlock"
+                        onTapped: ask.run(1)
+                        LineSign { anchors.centerIn: parent; width: surface.theme.px(30); height: width; name: "up"; ink: PhoneLook.navLitInk }
+                    }
                 }
             }
 
@@ -291,13 +305,13 @@ WlSessionLock {
                 id: way
                 width: parent.width; height: parent.height
                 y: (1 - surface.asked) * surface.theme.px(150)
-                opacity: Math.max(0, Math.min(1, 1.7 * surface.asked - 0.5))
+                opacity: Math.max(0, Math.min(1, 2 * surface.asked - 0.84))
                 visible: opacity > 0
                 enabled: surface.asked > 0.5
                 Item {
                     id: entry
                     property real off: 0
-                    x: entry.off; y: surface.theme.px(268)
+                    x: entry.off; y: surface.theme.px(282)
                     width: parent.width
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -305,8 +319,8 @@ WlSessionLock {
                                   ? "Try again in " + (sessionLock.waiting >= 60 ? Math.ceil(sessionLock.waiting / 60) + " min" : sessionLock.waiting + " s")
                               : surface.errorText !== "" ? surface.errorText : surface.checking ? "Checking"
                               : sessionLock.letters ? "Enter your password" : "Enter your PIN"
-                        color: PhoneLook.ink
-                        font.family: PhoneLook.font; font.pixelSize: surface.theme.fs(PhoneLook.text.lead); font.weight: Font.DemiBold
+                        color: PhoneLook.overPicture; style: Text.Outline; styleColor: PhoneLook.wordEdge
+                        font.family: PhoneLook.font; font.pixelSize: surface.theme.fs(PhoneLook.text.heading); font.weight: Font.Medium; font.letterSpacing: -0.02 * surface.theme.fs(PhoneLook.text.heading)
                     }
                     // One shape for each that was typed, by its place alone. How many
                     // there should be is not known here, and not given away.
@@ -321,7 +335,7 @@ WlSessionLock {
                         PasswordShapes {
                             anchors.fill: parent
                             length: surface.password.length
-                            accent: PhoneLook.accent; text: PhoneLook.accent; background: PhoneLook.backdrop; danger: PhoneLook.ink
+                            accent: PhoneLook.overPicture; text: PhoneLook.overPicture; background: PhoneLook.nav; danger: PhoneLook.overPicture
                             error: surface.errorText !== ""; busy: surface.checking
                             speed: SettingsService.motionSpeed; motionScale: SettingsService.motionScale; reduced: SettingsService.reduceMotion
                             size: surface.theme.px(24); gap: surface.theme.px(10)
@@ -339,11 +353,17 @@ WlSessionLock {
                 PinPad {
                     id: pad
                     visible: !sessionLock.letters
-                    enabled: surface.ready
-                    anchors { top: parent.top; topMargin: surface.theme.px(376); horizontalCenter: parent.horizontalCenter }
+                    enabled: surface.ready; faint: sessionLock.waiting > 0
+                    anchors { top: parent.top; topMargin: surface.theme.px(372); horizontalCenter: parent.horizontalCenter }
                     onTyped: t => surface.add(t)
                     onBackspace: surface.back()
                     onSubmit: surface.tryAuth()
+                }
+                // The keys stand on a ground of their own, as over an app.
+                Rectangle {
+                    visible: keys.visible
+                    anchors { top: keys.top; topMargin: -surface.theme.px(12); left: parent.left; right: parent.right; bottom: parent.bottom }
+                    color: PhoneLook.keyGround
                 }
                 KeyboardPane {
                     id: keys
@@ -357,7 +377,7 @@ WlSessionLock {
                 TouchButton {
                     id: swap
                     anchors { bottom: parent.bottom; bottomMargin: surface.theme.px(38); horizontalCenter: parent.horizontalCenter }
-                    label: sessionLock.letters ? "Use PIN pad" : "Use letters"; ink: PhoneLook.second
+                    label: sessionLock.letters ? "Use PIN pad" : "Use letters"; ink: sessionLock.letters ? PhoneLook.ink : PhoneLook.overPicture
                     onTapped: sessionLock.useLetters(!sessionLock.letters)
                 }
             }
@@ -370,6 +390,6 @@ WlSessionLock {
         }
         // Off is black as well: where the output cannot be switched off (a screen
         // the bootloader set up), an OLED panel is dark all the same.
-        Rectangle { anchors.fill: parent; color: "black"; visible: IdleDimService.screenIsOff }
+        Rectangle { anchors.fill: parent; color: "black"; visible: IdleDimService.screenIsOff || surface.black > 0; opacity: IdleDimService.screenIsOff ? 1 : surface.black }
     }
 }

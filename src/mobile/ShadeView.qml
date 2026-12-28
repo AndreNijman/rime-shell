@@ -65,7 +65,7 @@ Item {
     // can be scrolled.
     component Push: Pull {
         onPulled: by => MobileState.pushShade(-by / Phone.height)
-        onLifted: vy => MobileState.letShade(Gestures.panelRelease(MobileState.shade, vy / Phone.height, true), vy / Phone.height)
+        onLifted: vy => MobileState.letShade(vy / Phone.height)
     }
 
     Item {
@@ -81,49 +81,52 @@ Item {
 
         Item {
             x: -window.x; y: -window.y; width: root.width; height: root.height
-            readonly property real shown: Math.max(0, Math.min(1, 2.2 * (root.open - 0.22)))
+            readonly property real shown: Math.max(0, Math.min(1, (root.open - 0.22) / 0.46))
+            // What stands on it starts a little nearer the camera, and catches up.
+            id: inside
+            readonly property real behind: root.theme.scale * (root.low ? 1 : -1) * (1 - root.open)
 
             StatusRow { width: parent.width; ink: PhoneLook.ink }
             Item {
                 id: page
                 anchors.fill: parent
                 opacity: parent.shown
-                transform: Translate { y: root.theme.px(root.low ? 14 : -14) * (1 - page.opacity) }
 
                 ShadePull { anchors.fill: parent }
 
                 // ── What has arrived ────────────────────────────────────────
                 Item {
                     id: reading
-                    x: root.theme.px(16); width: (root.across ? root.width / 2 : root.width) - 2 * x
-                    y: root.theme.px(root.across ? 44 : 58)
+                    transform: Translate { y: 40 * inside.behind }
+                    x: root.theme.px(PhoneLook.edge); width: (root.across ? root.width / 2 : root.width) - 2 * x
+                    y: root.theme.px(root.across ? 44 : 54)
                     height: (root.across ? root.height - root.theme.px(24) : controls.y - root.theme.px(12) - root.lifted) - y
                     Push { enabled: !stack.interactive || active }
 
                     Item {
                         id: head
-                        width: parent.width; height: root.theme.px(62)
+                        width: parent.width; height: root.theme.px(74)
                         Column {
-                            anchors { left: parent.left; leftMargin: root.theme.px(8); right: gear.left; rightMargin: root.theme.px(8); verticalCenter: parent.verticalCenter; verticalCenterOffset: -root.theme.px(5) }
+                            anchors { left: parent.left; leftMargin: root.theme.px(12); right: gear.left; rightMargin: root.theme.px(8); verticalCenter: gear.verticalCenter }
                             Text {
                                 width: parent.width; fontSizeMode: Text.HorizontalFit; minimumPixelSize: root.theme.fs(15)
                                 text: Time.format("ddd d MMMM"); color: PhoneLook.ink
-                                font.family: PhoneLook.titleFont; font.pixelSize: root.theme.fs(PhoneLook.text.head); font.weight: Font.DemiBold; font.letterSpacing: -0.02 * root.theme.fs(PhoneLook.text.head)
+                                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.card); font.weight: Font.DemiBold; font.letterSpacing: -0.02 * root.theme.fs(PhoneLook.text.card)
                             }
                             Text {
                                 visible: text !== ""
                                 text: root.hint !== "" ? root.hint : root.batteryLine; color: PhoneLook.second
-                                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.detail); font.weight: Font.Medium
+                                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.small); font.weight: Font.Medium
                             }
                         }
                         component Round: TouchButton {
                             id: round
                             property string sign
-                            fill: PhoneLook.surface
+                            width: root.theme.px(54); height: width; ring: PhoneLook.outline
                             LineSign { anchors.centerIn: parent; width: root.theme.px(23); height: width; name: round.sign; ink: PhoneLook.ink }
                         }
-                        Round { id: gear; anchors { right: power.left; rightMargin: root.theme.px(9) } sign: "gear"; name: "Settings"; onTapped: { MobileState.setShade(false); MobileState.settingsAsked("") } }
-                        Round { id: power; anchors.right: parent.right; sign: "power"; name: "Power"; onTapped: MobileState.openSheet("power") }
+                        Round { id: gear; anchors { right: power.left; rightMargin: root.theme.px(9); verticalCenter: power.verticalCenter } sign: "gear"; name: "Settings"; onTapped: { MobileState.setShade(false); MobileState.settingsAsked("") } }
+                        Round { id: power; anchors { right: parent.right; rightMargin: root.theme.px(4) } sign: "power"; name: "Power"; onTapped: MobileState.openSheet("power") }
                     }
 
                     ListView {
@@ -132,7 +135,7 @@ Item {
                         height: Math.min(contentHeight, parent.height - head.height)
                         interactive: contentHeight > parent.height - head.height
                         clip: interactive
-                        spacing: root.theme.px(8)
+                        spacing: root.theme.px(PhoneLook.gap)
                         model: ScriptModel { values: MobileNotes.keys }
                         delegate: NotificationCard {
                             required property string modelData
@@ -163,7 +166,7 @@ Item {
                                         anchors { left: parent.left; right: parent.right; margins: root.theme.px(16); verticalCenter: parent.verticalCenter }
                                         elide: Text.ElideRight; textFormat: Text.PlainText
                                         text: MobileNotes.nameFor(line.modelData) + ": " + line.modelData.summary; color: PhoneLook.second
-                                        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.detail)
+                                        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.small)
                                     }
                                     MouseArea { anchors.fill: parent; onClicked: MobileNotes.open(line.modelData) }
                                 }
@@ -181,7 +184,7 @@ Item {
                         Row {
                             id: it
                             anchors.centerIn: parent; spacing: root.theme.px(4)
-                            Text { text: quiet.says; color: PhoneLook.second; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.detail); font.weight: Font.DemiBold }
+                            Text { text: quiet.says; color: PhoneLook.second; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.small); font.weight: Font.DemiBold }
                             LineSign { visible: quiet.sign !== ""; anchors.verticalCenter: parent.verticalCenter; width: root.theme.px(18); height: width; name: quiet.sign; ink: PhoneLook.second }
                         }
                     }
@@ -198,17 +201,18 @@ Item {
                         visible: NotificationService.count === 0
                         anchors { horizontalCenter: parent.horizontalCenter; top: head.bottom; topMargin: root.theme.px(26) }
                         text: "Nothing waiting"; color: PhoneLook.second
-                        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.plain); font.weight: Font.Medium
+                        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.small); font.weight: Font.Medium
                     }
                 }
 
                 // ── The switches ────────────────────────────────────────────
                 Item {
                     id: controls
-                    readonly property real gap: root.theme.px(11)
+                    transform: Translate { y: 70 * inside.behind }
+                    readonly property real gap: root.theme.px(PhoneLook.gap)
                     readonly property real one: (width - 3 * gap) / 4
                     readonly property real two: 2 * one + gap
-                    readonly property real low: root.theme.px(66)
+                    readonly property real low: root.theme.px(70)
                     readonly property real high: root.theme.px(172)
                     readonly property int bars: (BrightnessService.available ? 1 : 0) + (MobileVolume.ready ? 1 : 0)
                     // Nothing playing: the two wide ones stand beside the bars instead.
@@ -216,7 +220,7 @@ Item {
                     readonly property real above: player.visible || bars > 0 ? high + gap : 0
                     readonly property real wideY: stacked ? 0 : above
                     readonly property real lastY: stacked ? high + gap : above + low + gap
-                    width: root.theme.px(379); height: lastY + low
+                    width: root.theme.px(387); height: lastY + low
                     x: root.across ? root.width - width - root.theme.px(24) : (root.width - width) / 2
                     y: root.height - height - root.theme.px(34)
                     opacity: root.replying && OskService.open && !root.across ? 0 : 1
@@ -262,7 +266,7 @@ Item {
                         readonly property var keys: ["torch", "dnd", "saver", "dark", "flight", "data", "night", "awake"].filter(k => controls.has(k))
                         readonly property int count: Math.ceil(keys.length / 4)
                         property int at: 0
-                        x: -root.theme.px(16); y: controls.lastY; width: controls.width + 2 * root.theme.px(16); height: controls.low
+                        x: -root.theme.px(12); y: controls.lastY; width: controls.width + 2 * root.theme.px(12); height: controls.low
                         clip: root.across
                         function go(to, speed) { row.at = Math.max(0, Math.min(count - 1, to)); side.run(row.at, speed) }
                         Glide { id: side; role: "release"; epsilon: 0.002 }
@@ -292,7 +296,7 @@ Item {
                             MiniTile {
                                 required property string modelData
                                 required property int index
-                                x: root.theme.px(16) + (index % 4) * (controls.one + controls.gap) + (Math.floor(index / 4) - side.value) * row.width
+                                x: root.theme.px(12) + (index % 4) * (controls.one + controls.gap) + (Math.floor(index / 4) - side.value) * row.width
                                 width: controls.one
                                 visible: x > -width && x < row.width
                                 sign: controls.signs[modelData][0]; name: controls.signs[modelData][1]; on: controls.isOn(modelData)

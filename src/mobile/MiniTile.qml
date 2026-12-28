@@ -6,9 +6,9 @@ TouchButton {
     id: root
     property string sign: ""
     property bool on: false
-    height: root.theme.px(66)
+    height: root.theme.px(70)
     fill: root.on ? PhoneLook.lit : PhoneLook.surface
     Accessible.role: Accessible.CheckBox
     Accessible.checked: root.on
-    LineSign { anchors.centerIn: parent; width: root.theme.px(26); height: width; name: root.sign; ink: root.on ? PhoneLook.backdrop : PhoneLook.ink }
+    LineSign { anchors.centerIn: parent; width: root.theme.px(26); height: width; name: root.sign; ink: root.on ? PhoneLook.litInk : PhoneLook.ink }
 }

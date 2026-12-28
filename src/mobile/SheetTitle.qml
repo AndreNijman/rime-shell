@@ -13,7 +13,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width - (root.switchable ? knob.width : 0); elide: Text.ElideRight
         text: root.text; color: root.tones.ink
-        font.family: PhoneLook.font; font.pixelSize: Phone.theme.fs(PhoneLook.text.title); font.weight: Font.DemiBold
+        font.family: PhoneLook.font; font.pixelSize: Phone.theme.fs(PhoneLook.text.heading); font.weight: Font.DemiBold
     }
     TouchButton {
         id: knob

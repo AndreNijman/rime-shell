@@ -14,9 +14,9 @@ Item {
     property string name: ""
     property real floor: 0
     property string says: ""            // the value, at the right end
-    property color track: Theme.surfaceHigh
-    property color fill: Theme.active
-    property color ink: Theme.onAccent
+    property color track: PhoneLook.raised
+    property color fill: PhoneLook.lit
+    property color ink: PhoneLook.litInk
     height: root.theme.px(52)
 
     signal moved(real value)
@@ -53,7 +53,7 @@ Item {
         Text {
             anchors { right: parent.right; rightMargin: root.theme.px(18); verticalCenter: parent.verticalCenter }
             text: root.says; color: root.ink
-            font.family: Theme.fontMono; font.pixelSize: root.theme.fs(PhoneLook.text.plain)
+            font.family: Theme.fontMono; font.pixelSize: root.theme.fs(PhoneLook.text.small)
         }
     }
     MouseArea {
