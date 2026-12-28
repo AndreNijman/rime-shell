@@ -42,6 +42,7 @@ class RimeCamera : public QObject
     Q_PROPERTY(bool trails READ trails WRITE setTrails NOTIFY changed)                  // long: light trails, not smooth water
     Q_PROPERTY(int seconds READ seconds WRITE setSeconds NOTIFY changed)                // long: how long
     Q_PROPERTY(bool steady READ steady WRITE setSteady NOTIFY changed)                  // film: the shake taken out
+    Q_PROPERTY(int rate READ rate WRITE setRate NOTIFY changed)                         // film: pictures a second, 30 or 60
     Q_PROPERTY(int lapse READ lapse WRITE setLapse NOTIFY changed)                      // film: 1, or that many times faster
     Q_PROPERTY(int turn READ turn WRITE setTurn NOTIFY changed)                         // how the phone is held: 0, 90, 180, 270
     Q_PROPERTY(bool tiles READ tiles WRITE setTiles NOTIFY changed)                     // small pictures of every look
@@ -71,7 +72,7 @@ public:
     struct Want {
         bool active = false, front = false, locked = false, raw = false, trails = false, steady = true, tiles = false, counting = false, hearing = false;
         qreal zoom = 1, strength = 1, ev = 0, shutter = 0, iso = 0, kelvin = 0, distance = -1;
-        int seconds = 4, lapse = 1, turn = 0, micShift = 0;
+        int seconds = 4, lapse = 1, rate = 30, turn = 0, micShift = 0;
         QString mode = QStringLiteral("photo"), aspect = QStringLiteral("4:3"), look, mic;
         std::shared_ptr<const rime::Look> cube;
         std::shared_ptr<const std::vector<std::pair<QString, std::shared_ptr<const rime::Look>>>> all;      // for the tiles
@@ -93,6 +94,7 @@ public:
     RIME_WANT(qreal, distance, setDistance)
     RIME_WANT(int, seconds, setSeconds)
     RIME_WANT(int, lapse, setLapse)
+    RIME_WANT(int, rate, setRate)
     RIME_WANT(int, turn, setTurn)
     RIME_WANT(int, micShift, setMicShift)
     RIME_WANT(QString, mode, setMode)

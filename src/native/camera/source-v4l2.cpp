@@ -100,7 +100,7 @@ class V4l2 final : public Source {
     int width = 0, height = 0, stride = 0;
     std::array<int, 4> cfa{ 0, 1, 1, 2 };
     double lineUs = 9, readoutUs = 16000;
-    int blank = 0, longestBlank = 0, topGain = 0, blankNow = -1;
+    int shortest = 0, blank = 0, longestBlank = 0, topGain = 0, blankNow = -1;
     double (*gainOf)(int) = sony512;
     std::vector<double> gains;
     // Settings by the frame they hold from.
@@ -183,15 +183,17 @@ public:
         p->video = Fd(::open(c.video.c_str(), O_RDWR | O_CLOEXEC));
         motor = c.motor.empty() ? Fd() : Fd(::open(c.motor.c_str(), O_RDWR | O_CLOEXEC));
         if (sensor.fd < 0 || p->video.fd < 0) bad(errno == EBUSY ? "Another app is using the camera." : errno == EACCES ? "This app may not use the camera." : "The camera didn't open.");
-        // The largest picture this sensor can stream.
         v4l2_subdev_format f{}; f.which = V4L2_SUBDEV_FORMAT_ACTIVE;
         if (call(sensor.fd, VIDIOC_SUBDEV_G_FMT, &f) < 0) bad("The camera says nothing about its picture.");
+        // Whatever size it was left in, or starts in, is not asked about.
+        std::vector<std::pair<int, int>> sizes;
         for (uint32_t i = 0; i < 32; i++) {
             v4l2_subdev_frame_size_enum s{}; s.index = i; s.code = f.format.code; s.which = V4L2_SUBDEV_FORMAT_ACTIVE;
             if (call(sensor.fd, VIDIOC_SUBDEV_ENUM_FRAME_SIZE, &s) < 0) break;
-            if (s.max_width * s.max_height > f.format.width * f.format.height && s.max_width <= 2400) { f.format.width = s.max_width; f.format.height = s.max_height; }
+            sizes.push_back({ int(s.max_width), int(s.max_height) });
         }
-        call(sensor.fd, VIDIOC_SUBDEV_S_FMT, &f);
+        if (!sizes.empty()) { const auto &s = sizes[suited(sizes)]; f.format.width = uint32_t(s.first); f.format.height = uint32_t(s.second); }
+        if (call(sensor.fd, VIDIOC_SUBDEV_S_FMT, &f) < 0) bad(errno == EBUSY ? "Another app is using the camera." : "The camera refused its own picture's size.");
         uint32_t pixels;
         switch (f.format.code) {
         case MEDIA_BUS_FMT_SRGGB10_1X10: pixels = V4L2_PIX_FMT_SRGGB10P; cfa = { 0, 1, 1, 2 }; break;
@@ -218,12 +220,13 @@ public:
         lineUs = rate > 0 && hblank ? double(width + hblank->default_value) * 1e6 / double(rate) : 9.0;
         if (lineUs < 1 || lineUs > 100) lineUs = 9;
         readoutUs = lineUs * height;
-        blank = vblank ? vblank->default_value : 0; longestBlank = vblank ? vblank->maximum : 0; blankNow = -1;
+        blank = shortest = vblank ? vblank->minimum : 0; longestBlank = vblank ? vblank->maximum : 0; blankNow = -1;
         gainOf = kKnown[c.known].gainOf;
         topGain = gain ? gain->maximum : 0;
         LensInfo &info = infos[which];
-        info.range = { lineUs * 4, lineUs * (height + blank - 16), gainOf(topGain) };
-        info.longestUs = std::min(lineUs * (height + longestBlank - 16), 500000.0);
+        info.longestUs = std::min(lineUs * (height + std::max(longestBlank, blank) - 16), 500000.0);
+        // Thirty a second at the least by itself, however many there can be in good light.
+        info.range = { lineUs * 4, std::min(33000.0, info.longestUs), gainOf(topGain) };
 
         v4l2_requestbuffers r{}; r.count = kBuffers; r.type = V4L2_BUF_TYPE_VIDEO_CAPTURE; r.memory = V4L2_MEMORY_MMAP;
         // Memory the processor may keep in its caches, where the driver offers it: these frames are read, and not only shown.
@@ -302,6 +305,15 @@ public:
         write(sensor.fd, V4L2_CID_EXPOSURE, lines);
         write(sensor.fd, V4L2_CID_ANALOGUE_GAIN, code);
         sets.push_back({ seen + kDelay + 1, e });
+    }
+    void pace(double most) override
+    {
+        if (sensor.fd < 0) return;
+        blank = shortest;
+        if (most > 0) blank = std::clamp(int(std::ceil(1e6 / most / lineUs)) - height, shortest, std::max(longestBlank, shortest));
+        // A longer exposure than that has its own.
+        const int lines = sets.empty() ? 0 : int(std::lround(sets.back().e.us / lineUs)), room = std::max(blank, lines + 16 - height);
+        if (room != blankNow) { write(sensor.fd, V4L2_CID_VBLANK, room); blankNow = room; }
     }
     void focus(int position) override
     {

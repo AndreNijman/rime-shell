@@ -1,4 +1,5 @@
 #include "control.h"
+#include "source.h"
 
 namespace rime {
 
@@ -264,6 +265,17 @@ static float slip(const std::array<float, Measured::kLine> &a, const std::array<
         up += g * (da[size_t(i)] - db[size_t(i + whole)]); down += g * g;
     }
     return (float(whole) + std::clamp(up / down, -1.f, 1.f)) / float(n);
+}
+
+size_t suited(const std::vector<std::pair<int, int>> &sizes)
+{
+    const auto area = [&](size_t i) { return int64_t(sizes[i].first) * sizes[i].second; };
+    size_t best = 0;
+    for (size_t i = 1; i < sizes.size(); i++) {
+        const bool fits = sizes[i].first <= 2400, had = sizes[best].first <= 2400;
+        if (fits != had ? fits : fits ? area(i) > area(best) : area(i) < area(best)) best = i;
+    }
+    return best;
 }
 
 float noise(const RawView &a, const RawView &b)
