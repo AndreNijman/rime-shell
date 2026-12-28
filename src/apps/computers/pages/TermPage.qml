@@ -9,7 +9,6 @@ import "../format.js" as Format
 // fingers apart or together set the size of the text.
 AppPage {
     id: root
-    gap: root.theme.px(13)
     property var app: null
     property string computer: ""
     property var session: 0
@@ -41,7 +40,7 @@ AppPage {
         Rectangle {
             id: ground
             anchors { fill: parent; bottomMargin: root.theme.px(8) }
-            color: Theme.surfaceBase
+            color: term.ground
             TermView {
                 id: term
                 anchors { fill: parent; margins: root.theme.px(6) }
@@ -105,7 +104,7 @@ AppPage {
             Rectangle {
                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: root.theme.px(10) }
                 visible: root.phase !== "live" || term.frame.back > 0
-                width: where.implicitWidth + root.theme.px(32); height: Phone.touch; radius: height / 2; color: Theme.surfaceSelected
+                width: where.implicitWidth + root.theme.px(32); height: Phone.touch; radius: root.theme.px(14); color: PhoneLook.pageHigh
                 Line {
                     id: where; anchors.centerIn: parent; size: 14; wrapMode: Text.NoWrap
                     text: root.phase === "live" ? "Back to the newest line" : root.phase === "ended" ? (term.frame.message || "It has ended.") : root.phase === "lost" ? "Connection dropped. It opens again by itself" : "Opening…"
@@ -115,12 +114,13 @@ AppPage {
             }
         }
     ]
+    component Tool: PillButton { width: (parent.width - 4 * parent.spacing) / 5; fill: PhoneLook.pageRaised }
     bar: [
-        TouchButton { width: root.theme.px(52); height: width; glyph: "󰌌"; name: "Keyboard"; fill: PhoneLook.pageRaised; onTapped: { typing.forceActiveFocus(); Qt.inputMethod.show() } },
-        TouchButton { width: root.theme.px(52); height: width; glyph: "󰆒"; name: "Paste"; fill: PhoneLook.pageRaised; enabled: root.phase === "live"
-                      onTapped: { clip.text = ""; clip.paste(); const t = clip.text; clip.text = ""; if (t !== "") Link.ask("term_paste", { text: t }) } },
-        TouchButton { width: root.theme.px(52); height: width; glyph: "󰆏"; name: "Copy the screen"; fill: PhoneLook.pageRaised; onTapped: Link.ask("term_copy") },
-        TouchButton { width: root.theme.px(52); height: width; label: "A−"; name: "Smaller text"; fill: PhoneLook.pageRaised; onTapped: Prefs.termSize = Math.max(7, Prefs.termSize - 1) },
-        TouchButton { width: root.theme.px(52); height: width; label: "A+"; name: "Larger text"; fill: PhoneLook.pageRaised; onTapped: Prefs.termSize = Math.min(24, Prefs.termSize + 1) }
+        Tool { glyph: "keyboard"; name: "Keyboard"; onTapped: { typing.forceActiveFocus(); Qt.inputMethod.show() } },
+        Tool { glyph: "paste"; name: "Paste"; enabled: root.phase === "live"
+               onTapped: { clip.text = ""; clip.paste(); const t = clip.text; clip.text = ""; if (t !== "") Link.ask("term_paste", { text: t }) } },
+        Tool { glyph: "copy"; name: "Copy the screen"; onTapped: Link.ask("term_copy") },
+        Tool { label: "A−"; name: "Smaller text"; onTapped: Prefs.termSize = Math.max(7, Prefs.termSize - 1) },
+        Tool { label: "A+"; name: "Larger text"; onTapped: Prefs.termSize = Math.min(24, Prefs.termSize + 1) }
     ]
 }

@@ -39,7 +39,7 @@ FocusScope {
     // For the test and for a person asking: where the app is.
     function status() {
         const f = app.Window.activeFocusItem
-        return { typing: f !== null && f.inputMethodHints !== undefined, focus: String(f), vault: Link.vault, pages: stack.names(), moving: stack.moving(), front: app.inFront, width: app.width, height: app.height,
+        return { typing: f !== null && f.inputMethodHints !== undefined, focus: String(f), vault: Link.vault, pages: stack.names(), sent: Object.values(Link.sent).reduce((n, l) => n + l.length, 0), moving: stack.moving(), front: app.inFront, width: app.width, height: app.height,
                  computers: Link.computers.map(c => ({ name: c.name, phase: c.phase, live: c.live, needs: c.needs })),
                  waiting: Format.waiting(Link.computers, Link.asks).length }
     }

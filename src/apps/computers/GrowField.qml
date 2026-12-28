@@ -13,7 +13,7 @@ Rectangle {
     readonly property int pad: Phone.theme.px(15)
 
     height: Math.min(Math.max(edit.contentHeight, 0) + 2 * root.pad, Phone.theme.px(150))
-    radius: Phone.theme.px(27)
+    radius: Phone.theme.px(14)
     color: PhoneLook.pageRaised
     Flickable {
         id: view
@@ -31,7 +31,7 @@ Rectangle {
             width: view.width; height: Math.max(contentHeight, view.height)
             textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap
             color: PhoneLook.pageInk; selectionColor: PhoneLook.pageHigh; selectedTextColor: PhoneLook.pageInk
-            font.family: PhoneLook.font; font.pixelSize: Phone.theme.fs(16.5); font.weight: Font.Medium
+            font.family: PhoneLook.font; font.pixelSize: Phone.theme.fs(16.5); font.weight: 550
             // Still: a blinking one draws twice a second.
             cursorDelegate: Rectangle { width: Phone.theme.px(2); color: PhoneLook.appAccent; visible: edit.activeFocus }
             Accessible.name: root.hint

@@ -24,6 +24,9 @@ Singleton {
     property var tail: null
     property var pad: null
     readonly property var waiting: _waiting
+    // What was sent to each session from here since the app opened, and whether
+    // it has written anything after that. Forgotten with the keys.
+    property var sent: ({})
 
     signal term(var frame)
     signal copied(string text)
@@ -49,6 +52,17 @@ Singleton {
         else if (then) { delete root._calls[line.tag]; then(false, "The connection helper is not running.", null) }
     }
 
+    function key(id, n, started) { return id + " " + n + " " + started }
+    function wrote(k, text) { root.sent = root._with(root.sent, k, (root.sent[k] || []).slice(-19).concat({ text: text, answered: false })) }
+    function _tail(e) {
+        const was = root.tail
+        root.tail = e
+        if (!was || was.computer !== e.computer || was.id !== e.id || was.lines.join("\n") === e.lines.join("\n")) return
+        const m = {}
+        for (const k in root.sent) m[k] = k.startsWith(e.computer + " " + e.id + " ") ? root.sent[k].map(s => ({ text: s.text, answered: true })) : root.sent[k]
+        root.sent = m
+    }
+
     function restart() { root.vault = "starting"; link.running = true }
 
     function _with(map, id, v) { const m = Object.assign({}, map); m[id] = v; return m }
@@ -63,12 +77,12 @@ Singleton {
         case "sessions": root.sessions = root._with(root.sessions, e.computer, e.list); break
         case "asks": root.asks = root._with(root.asks, e.computer, e); break
         case "start": root.start = root._with(root.start, e.computer, e); break
-        case "tail": root.tail = e; break
+        case "tail": root._tail(e); break
         case "pad": root.pad = e; break
         case "term": root.term(e); break
         case "copy": root.copied(e.text); break
         case "locked":
-            root.sessions = ({}); root.asks = ({}); root.start = ({}); root.tail = null; root.pad = null; root.computers = []
+            root.sessions = ({}); root.asks = ({}); root.start = ({}); root.tail = null; root.pad = null; root.computers = []; root.sent = ({})
             root.locked()
             break
         case "done": {

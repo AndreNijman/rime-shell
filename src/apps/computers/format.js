@@ -12,6 +12,20 @@ function ago(then, now) {
     return Math.floor(s / 86400) + " d"
 }
 
+function upper(s) { return s ? s[0].toUpperCase() + s.slice(1) : "" }
+
+// What a tool would do, asked in words. From a list, so an agent cannot word
+// it; a tool that is not on it is asked about by its name.
+const ASKS = {
+    run_command: "Run a command?", bash: "Run a command?", shell: "Run a command?", exec: "Run a command?",
+    write_file: "Write a file?", write: "Write a file?", edit_file: "Change a file?", edit: "Change a file?", apply_patch: "Change files?",
+    read_file: "Read a file?", read: "Read a file?", delete_file: "Delete a file?", web_fetch: "Open a web page?", webfetch: "Open a web page?"
+}
+function question(tool) {
+    const t = String(tool || "")
+    return Object.prototype.hasOwnProperty.call(ASKS, t.toLowerCase()) ? ASKS[t.toLowerCase()] : "Use " + (t || "a tool") + "?"
+}
+
 function count(n, one, many) { return n + " " + (n === 1 ? one : many) }
 
 // The line under a computer's name.
@@ -23,11 +37,16 @@ function computerLine(c) {
     case "off": return "Not connected"
     }
     if (!c.known) return "Connected"
-    const parts = [c.live > 0 ? count(c.live, "agent", "agents") : "No agents running"]
-    const s = c.status || {}
+    const parts = [c.live > 0 ? count(c.live, "agent", "agents") : "No agents"]
+    return parts.concat(condition(c)).join(", ")
+}
+
+// Its battery and its lock, when it says.
+function condition(c) {
+    const s = c.status || {}, parts = []
     if (typeof s.battery === "number") parts.push(s.battery + "%" + (s.charging ? ", charging" : " battery"))
     if (s.locked === true) parts.push("locked")
-    return parts.join(" · ")
+    return parts
 }
 
 // Live sessions first, the ones waiting for a person before the rest, then
@@ -39,11 +58,16 @@ function sorted(list) {
 
 function sessionLine(s, now) {
     if (s.paused) return "Paused"
-    const parts = [s.live ? s.label : (s.label === "unknown" ? "ended" : s.label)]
-    if (s.sub) parts.push(s.sub)
-    const t = ago(s.last, now)
-    if (t) parts.push(t)
-    return parts.join(" · ")
+    const t = ago(s.last, now), long = t !== "" && t !== "now"
+    if (!s.live) return upper(s.label === "unknown" ? "ended" : s.label) + (long ? " " + t + " ago" : "")
+    if (s.needs) return upper(s.label)
+    // It last wrote something then; how long it has worked is not known.
+    return (s.label === "unknown" ? "Running" : upper(s.label)) + (long ? ", quiet for " + t : "")
+}
+
+// The running session something happened in last, or null.
+function latest(list) {
+    return (list || []).filter(s => s.live).reduce((a, b) => a === null || b.last > a.last ? b : a, null)
 }
 
 // Everything waiting for an answer, on every computer.
@@ -82,4 +106,4 @@ function keyLetter(key, shift) {
 }
 
 if (typeof module !== "undefined")
-    module.exports = { ago, count, computerLine, sorted, sessionLine, waiting, keyName, modBits, keyLetter }
+    module.exports = { ago, question, condition, latest, count, computerLine, sorted, sessionLine, waiting, keyName, modBits, keyLetter }
