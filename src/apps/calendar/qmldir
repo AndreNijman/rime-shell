@@ -1,0 +1,9 @@
+CalendarApp 1.0 CalendarApp.qml
+WeekRow 1.0 WeekRow.qml
+WeekHeads 1.0 WeekHeads.qml
+MonthGrid 1.0 MonthGrid.qml
+Pager 1.0 Pager.qml
+EventCard 1.0 EventCard.qml
+DayCards 1.0 DayCards.qml
+Round 1.0 Round.qml
+Entry 1.0 Entry.qml
