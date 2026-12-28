@@ -346,7 +346,8 @@ Singleton {
     function navEnd(verdict, up, side) {
         if (!root.gesturing) return
         if (root.sheet !== "")    { root.gesturing = false; if (verdict !== "stay") root.closeSheet(); return }
-        if (root.shade > 0)       { root.gesturing = false; if (verdict !== "stay") root.setShade(false); return }
+        // The last of its way out is not it being open: the finger means what is under it.
+        if (root.shade > 0 && !root.shadeLeaving) { root.gesturing = false; if (verdict !== "stay") root.setShade(false); return }
         switch (verdict) {
         case "home":     root.goHome(up); break
         case "switcher": root.openSwitcher(up); break
@@ -367,9 +368,9 @@ Singleton {
     function back() {
         if (OskService.open) OskService.hide()
         else if (root.sheet !== "") root.closeSheet()
-        else if (root.shade > 0) root.setShade(false)
+        else if (root.shade > 0 && !root.shadeLeaving) root.setShade(false)
         else if (root.launching !== null) root.cancelLaunch()
-        else if (root.drawer > 0) root.setDrawer(false)
+        else if (root.drawer > 0 && !root.drawerLeaving) root.setDrawer(false)
         else if (root.view === "switcher") root.goHome()
         else if (root.view === "app" && root.current) {
             const k = Gestures.backKey(root.current.appId)
