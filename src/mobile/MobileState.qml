@@ -119,7 +119,8 @@ Singleton {
         if (root._due !== null && root.entryFor(top) === root._due.entry) root._due = null
         const asked = root._askedFor()
         if (asked) {
-            if (root.view === "home") root._late = { entry: root.entryFor(top), from: root._middle, until: root._asked.until }
+            // With no entry it has no icon to come up as.
+            if (root.view === "home" && root.entryFor(top)) root._late = { entry: root.entryFor(top), from: root._middle, until: root._asked.until }
             root._asked = null
             root.setShade(false)
         }
