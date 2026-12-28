@@ -22,9 +22,13 @@ WlSessionLock {
     id: sessionLock
 
     locked: LockState.locked
+    property bool _said: false
     onSecureStateChanged: {
         LockedHintService.setLocked(sessionLock.secure || LockFileService.sticky)
         LockState.lockSecure = sessionLock.secure
+        // Where a start of the phone ends, for the log: the compositor has shown
+        // the lock on every screen, and it has the touch.
+        if (sessionLock.secure && !sessionLock._said) { sessionLock._said = true; console.info("rime-mobile: the lock is on screen") }
     }
     Component.onCompleted: {
         LockKeeper.start()
