@@ -21,20 +21,30 @@ Item {
         enabled: root.carrying === null && (active || !MobileState.drawerOpen && !MobileState.shadeOpen)
         xAxis.enabled: false
         grabPermissions: PointerHandler.CanTakeOverFromAnything
-        property real speed: 0
         onActiveTranslationChanged: {
             if (!active) return
-            speed = centroid.velocity.y / Phone.height
             const dy = activeTranslation.y
             if (dy < 0) { MobileState.dragDrawer(-dy / (Phone.height * MobileState.drawerReach)); MobileState.dragShade(0) }
             else { MobileState.dragShade(dy / (Phone.height * MobileState.shadeReach)); MobileState.dragDrawer(0) }
         }
-        onActiveChanged: {
-            if (active) return
+        function lifted(speed) {
             if (MobileState.shade > 0) MobileState.setShade(Gestures.panelRelease(MobileState.shade, speed, false), speed)
             else if (MobileState.drawer > 0) MobileState.setDrawer(Gestures.panelRelease(MobileState.drawer, -speed, false), -speed)
         }
+        // Lifted, the finger's own speed decides; taken away, where it was.
+        onActiveChanged: if (active) pace.mine = true; else Qt.callLater(() => { if (pace.mine) { pace.mine = false; drag.lifted(0) } })
     }
+    TouchSpeed { id: pace; onLifted: (vx, vy) => drag.lifted(vy / Phone.height) }
+
+    // Where an app is, on its own or in a folder.
+    function iconOf(entry) {
+        const all = HomeLayout.dock.concat(HomeLayout.cells)
+        const seen = entry ? all.find(m => m && m.entry === entry) ?? all.find(m => m && (m.apps ?? []).indexOf(entry) >= 0) : null
+        if (!seen) return null
+        const at = root.spot(seen.place), wide = seen.place.dock !== undefined ? row.width / 4 : root.cellW, size = root.theme.px(58)
+        return Qt.rect(at.x + (wide - size) / 2, at.y + root.theme.px(4), size, size)
+    }
+    Component.onCompleted: MobileState.iconOf = root.iconOf
 
     BigClock {}
 

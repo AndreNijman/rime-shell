@@ -55,7 +55,7 @@ Item {
         property bool paused: false
         TouchSpeed {
             id: finger
-            onStopped: area.paused = area.up > Gestures.LIFTED && MobileState.view !== "switcher"
+            onStopped: { area.paused = area.up > Gestures.LIFTED && MobileState.view !== "switcher"; if (area.paused) MobileState.navPaused() }
             onLifted: (vx, vy) => {
                 MobileState.touching = false
                 if (!MobileState.gesturing) return

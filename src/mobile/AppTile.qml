@@ -45,7 +45,9 @@ Item {
         id: icon
         anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: root.theme.px(4) }
         width: root.theme.px(58); height: width
-        AppIcon { anchors.fill: parent; visible: !root.folder; entry: root.entry }
+        // Its app is on the way here, as this icon.
+        AppIcon { anchors.fill: parent; entry: root.entry
+                  visible: !root.folder && !(root.movable && MobileState.cards && MobileState.home < 1 && MobileState.landing !== null && MobileState.landing.entry === root.entry) }
         Rectangle {
             anchors.fill: parent; radius: width * 0.33
             visible: root.folder; color: Theme.surfaceHigh
