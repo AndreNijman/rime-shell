@@ -30,8 +30,9 @@ Item {
     Accessible.name: root.name
     Accessible.onPressAction: root.tapped()
 
-    scale: root.pressed ? Motion.pressScale : 1
-    Behavior on scale { NumberAnimation { duration: root.pressed ? Motion.pressIn : Motion.pressOut } }
+    // Deeper and sooner than under a pointer: the finger covers most of it.
+    scale: root.pressed && Motion.pressScale < 1 ? 0.94 : 1
+    Behavior on scale { NumberAnimation { duration: root.pressed ? Math.min(60, Motion.pressIn) : Motion.pressOut } }
 
     Rectangle {
         anchors.fill: parent
