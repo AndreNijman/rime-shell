@@ -43,7 +43,7 @@ Item {
             TouchButton {
                 visible: !root.h24
                 anchors.verticalCenter: parent.verticalCenter
-                width: root.theme.px(68); height: root.theme.px(60); radius: root.theme.px(20)
+                width: root.theme.px(68); height: root.theme.px(60); radius: Phone.desk ? root.theme.px(20) : height / 2
                 label: Fmt.meridiem(hour.value, false); fill: Phone.desk ? Look.raised : Look.group; ink: Look.ink
                 onTapped: hour.set((hour.value + 12) % 24)
             }

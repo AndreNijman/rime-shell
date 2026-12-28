@@ -27,6 +27,7 @@ ListView {
             anchors { bottom: letter.top; bottomMargin: root.theme.px(8); horizontalCenter: parent.horizontalCenter }
             width: root.theme.px(34); radius: Math.min(root.theme.px(8), height / 2); height: Math.max(root.theme.px(3), (root.height - root.theme.px(34)) * (one.of.steps ?? 0) / root.app.most)
             color: one.on ? Look.blockInk : press.pressed ? Look.blockSecond : Look.blockBar
+            Behavior on color { enabled: !Motion.reduced; ColorAnimation { duration: 200 } }
         }
         Words {
             id: letter

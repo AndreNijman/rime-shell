@@ -33,4 +33,6 @@ QtObject {
     readonly property color navOnInk:  desk ? Theme.onAccent        : PhoneLook.navOnInk
     readonly property string font:      desk ? Theme.fontUi          : PhoneLook.font
     readonly property string numbers:   desk ? Theme.fontMono        : PhoneLook.font
+    // What moves on a page after a tap: off at once, then a long soft landing.
+    readonly property var soft: [0.22, 0.9, 0.26, 1, 1, 1]
 }

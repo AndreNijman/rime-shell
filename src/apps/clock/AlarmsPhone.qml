@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import "../../"
 import "../../mobile"
 import "../../services"
@@ -15,6 +16,11 @@ Item {
                               ?? ClockService.alarms.filter(a => a.next > 0).sort((a, b) => a.next - b.next)[0] ?? null
     readonly property var others: ClockService.alarms.filter(a => a.id !== root.front?.id)
 
+    // What is there when the page opens is simply there; what changes after that moves.
+    property bool live: false
+    readonly property bool moves: root.live && !Motion.reduced
+    Timer { running: ClockService.available; interval: 100; onTriggered: root.live = true }
+
     function clock(a) { return Fmt.time(a.hour, a.minute, Time.use24h) }
     function half(a) { return Fmt.meridiem(a.hour, Time.use24h) }
     function rings(a) { return "Rings " + Fmt.until(a.next - Time.date.getTime()) }
@@ -30,89 +36,131 @@ Item {
             width: parent.width
             spacing: root.theme.px(10)
 
-            Rectangle {
-                id: block
-                visible: root.front !== null
-                readonly property var of: root.front ?? ({ hour: 0, minute: 0, days: 0, label: "", next: 0 })
-                readonly property string named: of.label || Fmt.days(of.days) || "Once"
-                width: parent.width; height: root.theme.px(206)
-                radius: root.theme.px(34); color: Look.block
-                activeFocusOnTab: Phone.desk; Keys.onReturnPressed: root.app.change(block.of); Keys.onSpacePressed: root.app.change(block.of)
-                border.width: Phone.desk && activeFocus ? root.theme.px(2) : 0; border.color: Look.accent
-                Accessible.role: Accessible.Button
-                Accessible.name: "Change the alarm at " + root.clock(of) + " " + root.half(of)
-                Accessible.onPressAction: root.app.change(block.of)
-                Rectangle { anchors.fill: parent; radius: parent.radius; color: Look.blockInk; opacity: blockArea.pressed ? 0.08 : 0 }
-                MouseArea { id: blockArea; anchors.fill: parent; onClicked: root.app.change(block.of) }
-                Column {
-                    anchors { left: parent.left; leftMargin: root.theme.px(22); right: digits.left; rightMargin: root.theme.px(10); top: parent.top; topMargin: root.theme.px(20) }
-                    spacing: root.theme.px(5)
-                    Words { width: parent.width; text: block.named; size: 24; strong: true; font.letterSpacing: -0.02 * Phone.theme.fs(size); color: Look.blockInk; wrapMode: Text.Wrap; maximumLineCount: 2; lineHeight: 0.95 }
-                    Words {
-                        width: parent.width; color: Look.blockSecond; wrapMode: Text.Wrap; maximumLineCount: 3
-                        text: [block.of.snoozed ? "Snoozed" : block.of.label ? Fmt.days(block.of.days) : "", block.of.next === 0 ? "Off" : root.rings(block.of)].filter(t => t).join("\n")
+            // Comes from above, and the others make room for it.
+            Item {
+                visible: height > 0
+                width: parent.width; height: root.front ? block.height : 0
+                clip: height < block.height
+                Behavior on height { enabled: root.moves; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.soft } }
+                Rectangle {
+                    id: block
+                    anchors.bottom: parent.bottom
+                    property var of: ({ hour: 0, minute: 0, days: 0, label: "", next: 0 })
+                    readonly property var now: root.front
+                    onNowChanged: if (now) of = now
+                    Component.onCompleted: if (now) of = now
+                    readonly property string named: of.label || Fmt.days(of.days) || "Once"
+                    width: parent.width; height: root.theme.px(206)
+                    radius: root.theme.px(34); color: Look.block
+                    activeFocusOnTab: Phone.desk; Keys.onReturnPressed: root.app.change(block.of); Keys.onSpacePressed: root.app.change(block.of)
+                    border.width: Phone.desk && activeFocus ? root.theme.px(2) : 0; border.color: Look.accent
+                    Accessible.role: Accessible.Button
+                    Accessible.name: "Change the alarm at " + root.clock(of) + " " + root.half(of)
+                    Accessible.onPressAction: root.app.change(block.of)
+                    Rectangle { anchors.fill: parent; radius: parent.radius; color: Look.blockInk; opacity: blockArea.pressed ? 0.08 : 0 }
+                    MouseArea { id: blockArea; anchors.fill: parent; onClicked: root.app.change(block.of) }
+                    Column {
+                        anchors { left: parent.left; leftMargin: root.theme.px(22); right: digits.left; rightMargin: root.theme.px(10); top: parent.top; topMargin: root.theme.px(20) }
+                        spacing: root.theme.px(5)
+                        Words { width: parent.width; text: block.named; size: 24; strong: true; font.letterSpacing: -0.02 * Phone.theme.fs(size); color: Look.blockInk; wrapMode: Text.Wrap; maximumLineCount: 2; lineHeight: 0.95 }
+                        Words {
+                            width: parent.width; color: Look.blockSecond; wrapMode: Text.Wrap; maximumLineCount: 3
+                            text: [block.of.snoozed ? "Snoozed" : block.of.label ? Fmt.days(block.of.days) : "", block.of.next === 0 ? "Off" : root.rings(block.of)].filter(t => t).join("\n")
+                        }
                     }
-                }
-                Toggle {
-                    // The room around it reaches past the edge that its track stands on.
-                    anchors { left: parent.left; leftMargin: root.theme.px(17); bottom: parent.bottom; bottomMargin: root.theme.px(12) }
-                    onBlock: true; on: block.of.next !== 0; name: root.clock(block.of) + " " + root.half(block.of) + " " + block.of.label
-                    onToggled: root.flip(block.of)
-                }
-                Digits {
-                    id: digits
-                    readonly property bool long: text.length > 4
-                    anchors { right: meridiem.left; rightMargin: meridiem.text ? root.theme.px(6) : 0; verticalCenter: parent.verticalCenter }
-                    height: root.theme.px((long ? 128 : 162) - (meridiem.text ? 14 : 0))
-                    wide: height * (long ? 0.35 : 0.37); stroke: height * 0.088; gap: height * 0.062
-                    text: root.clock(block.of); ink: Look.blockInk
-                }
-                Words {
-                    id: meridiem
-                    anchors { right: parent.right; rightMargin: root.theme.px(22) }
-                    y: digits.y + digits.height - baselineOffset
-                    text: root.half(block.of); color: Look.blockSecond
+                    Toggle {
+                        // The room around it reaches past the edge that its track stands on.
+                        anchors { left: parent.left; leftMargin: root.theme.px(17); bottom: parent.bottom; bottomMargin: root.theme.px(12) }
+                        onBlock: true; on: block.of.next !== 0; name: root.clock(block.of) + " " + root.half(block.of) + " " + block.of.label
+                        onToggled: root.flip(block.of)
+                    }
+                    Digits {
+                        id: digits
+                        readonly property bool long: text.length > 4
+                        anchors { right: meridiem.left; rightMargin: meridiem.text ? root.theme.px(6) : 0; verticalCenter: parent.verticalCenter }
+                        height: root.theme.px((long ? 128 : 162) - (meridiem.text ? 14 : 0))
+                        wide: height * (long ? 0.35 : 0.37); stroke: height * 0.088; gap: height * 0.062
+                        text: root.clock(block.of); ink: Look.blockInk
+                    }
+                    Words {
+                        id: meridiem
+                        anchors { right: parent.right; rightMargin: root.theme.px(22) }
+                        y: digits.y + digits.height - baselineOffset
+                        text: root.half(block.of); color: Look.blockSecond
+                    }
                 }
             }
 
             Rectangle {
-                visible: root.others.length > 0
-                width: parent.width; height: rows.height + 2 * rows.y
+                visible: height > 0
+                width: parent.width; height: root.others.length > 0 ? root.others.length * rows.each + 2 * rows.y : 0
+                Behavior on height {
+                    enabled: root.moves
+                    SequentialAnimation {
+                        // After what leaves has gone.
+                        PauseAnimation { duration: root.others.length < rows.count ? 200 : 0 }
+                        NumberAnimation { duration: 340; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.soft }
+                    }
+                }
                 radius: root.theme.px(30); color: Look.group
-                Column {
+                ListView {
                     id: rows
-                    y: root.theme.px(3); width: parent.width
-                    Repeater {
-                        model: root.others
-                        Rectangle {
-                            id: row
-                            required property var modelData
-                            required property int index
-                            readonly property bool on: modelData.next !== 0
-                            width: rows.width; height: root.theme.px(120)
-                            radius: root.theme.px(27); color: "transparent"
-                            activeFocusOnTab: Phone.desk; Keys.onReturnPressed: root.app.change(modelData); Keys.onSpacePressed: root.app.change(modelData)
-                            border.width: Phone.desk && activeFocus ? root.theme.px(2) : 0; border.color: Look.accent
-                            Accessible.role: Accessible.Button
-                            Accessible.name: "Change the alarm at " + tall.text + " " + half.text
-                            Accessible.onPressAction: root.app.change(modelData)
-                            Rectangle { visible: row.index > 0; x: root.theme.px(20); width: parent.width - 2 * x; height: 1; color: Look.divider }
-                            Rectangle { anchors { fill: parent; margins: root.theme.px(3) } radius: root.theme.px(27); color: Look.ink; opacity: area.pressed ? 0.08 : 0 }
-                            MouseArea { id: area; anchors.fill: parent; onClicked: root.app.change(row.modelData) }
-                            Digits { id: tall; x: root.theme.px(20); y: root.theme.px(17); height: root.theme.px(62); text: root.clock(row.modelData) }
-                            Words { id: half; x: tall.x + tall.width + root.theme.px(8); y: tall.y + tall.height - baselineOffset; text: root.half(row.modelData); quiet: true }
-                            Words {
-                                anchors { left: parent.left; leftMargin: tall.x; right: knob.left; bottom: parent.bottom; bottomMargin: root.theme.px(14) }
-                                quiet: true
-                                text: [row.modelData.label, row.modelData.snoozed ? "Snoozed" : Fmt.days(row.modelData.days) || (row.modelData.label ? "" : "Once"),
-                                       row.on ? "rings " + Fmt.until(row.modelData.next - Time.date.getTime()) : ""].filter(t => t).join(", ")
-                            }
-                            Toggle {
-                                id: knob
-                                anchors { right: parent.right; rightMargin: root.theme.px(15); verticalCenter: parent.verticalCenter }
-                                on: row.on; name: tall.text + " " + half.text + " " + row.modelData.label
-                                onToggled: root.flip(row.modelData)
-                            }
+                    readonly property real each: root.theme.px(120)
+                    y: root.theme.px(3); width: parent.width; height: parent.height - 2 * y
+                    interactive: false; clip: true
+                    cacheBuffer: 100000
+                    component Soft: NumberAnimation { easing.type: Easing.BezierSpline; easing.bezierCurve: Look.soft }
+                    add: Transition {
+                        enabled: root.moves
+                        Soft { property: "opacity"; from: 0; to: 1; duration: 300 }
+                        Soft { property: "y"; from: ViewTransition.destination.y - root.theme.px(14); duration: 300 }
+                    }
+                    // One that was still coming ends whole.
+                    addDisplaced: Transition { enabled: root.moves; Soft { property: "y"; duration: 300 } Soft { property: "opacity"; to: 1; duration: 300 } }
+                    remove: Transition {
+                        enabled: root.moves
+                        Soft { property: "x"; to: root.theme.px(90); duration: 200 }
+                        Soft { property: "opacity"; to: 0; duration: 200 }
+                    }
+                    removeDisplaced: Transition {
+                        enabled: root.moves
+                        SequentialAnimation { PauseAnimation { duration: 200 } Soft { property: "y"; duration: 340 } }
+                        Soft { property: "opacity"; to: 1; duration: 200 }
+                    }
+                    model: ScriptModel { values: root.others.map(a => a.id) }       // by id, so that a change moves nothing
+                    delegate: Rectangle {
+                        id: row
+                        required property string modelData
+                        // One on its way out keeps what it said.
+                        property var alarm: ({ hour: 0, minute: 0, days: 0, label: "", next: 0 })
+                        readonly property var now: ClockService.alarms.find(a => a.id === modelData) ?? null
+                        onNowChanged: if (now) alarm = now
+                        Component.onCompleted: if (now) alarm = now
+                        required property int index
+                        readonly property bool on: alarm.next !== 0
+                        width: rows.width; height: rows.each
+                        radius: root.theme.px(27); color: "transparent"
+                        activeFocusOnTab: Phone.desk; Keys.onReturnPressed: root.app.change(row.alarm); Keys.onSpacePressed: root.app.change(row.alarm)
+                        border.width: Phone.desk && activeFocus ? root.theme.px(2) : 0; border.color: Look.accent
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Change the alarm at " + tall.text + " " + half.text
+                        Accessible.onPressAction: root.app.change(row.alarm)
+                        Rectangle { visible: row.index > 0; x: root.theme.px(20); width: parent.width - 2 * x; height: 1; color: Look.divider }
+                        Rectangle { anchors { fill: parent; margins: root.theme.px(3) } radius: root.theme.px(27); color: Look.ink; opacity: area.pressed ? 0.08 : 0 }
+                        MouseArea { id: area; anchors.fill: parent; onClicked: root.app.change(row.alarm) }
+                        Digits { id: tall; x: root.theme.px(20); y: root.theme.px(17); height: root.theme.px(62); text: root.clock(row.alarm) }
+                        Words { id: half; x: tall.x + tall.width + root.theme.px(8); y: tall.y + tall.height - baselineOffset; text: root.half(row.alarm); quiet: true }
+                        Words {
+                            anchors { left: parent.left; leftMargin: tall.x; right: knob.left; bottom: parent.bottom; bottomMargin: root.theme.px(14) }
+                            quiet: true
+                            text: [row.alarm.label, row.alarm.snoozed ? "Snoozed" : Fmt.days(row.alarm.days) || (row.alarm.label ? "" : "Once"),
+                                   row.on ? "rings " + Fmt.until(row.alarm.next - Time.date.getTime()) : ""].filter(t => t).join(", ")
+                        }
+                        Toggle {
+                            id: knob
+                            anchors { right: parent.right; rightMargin: root.theme.px(15); verticalCenter: parent.verticalCenter }
+                            on: row.on; name: tall.text + " " + half.text + " " + row.alarm.label
+                            onToggled: root.flip(row.alarm)
                         }
                     }
                 }
