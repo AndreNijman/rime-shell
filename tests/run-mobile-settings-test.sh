@@ -88,6 +88,9 @@ case "\$*" in
     "permissions revoke"*) echo "\$*" >> "$W/rime.log" ;;
 esac
 X
+mkdir "$W/buds"; export RIME_BUDS_DIR="$W/buds"
+cp "$here/fixtures/rime-buds-state.json" "$W/buds/buds.json"
+ln -s "$here/fixtures/rime-buds" "$W/bin/rime-buds"
 # A phone's /sys: a panel, a touchscreen and a battery with drivers, nothing else.
 hw="$W/hw"
 mkdir -p "$hw/sys/class/drm/card0-DSI-1" "$hw/sys/class/input/event0/device/capabilities" "$hw/sys/class/power_supply/battery"
@@ -197,6 +200,10 @@ press "Narrow"; kept "and back" backEdge 12
 press "Off"; kept "holding the bar, off" pillHoldMs 0
 t swipe 540 2385 540 2384 900; sleep 0.4; want "and a hold opens nothing" "s['shade'] == 0"
 press "Normal"; kept "and as it was" pillHoldMs 350
+press "Suggest words"; kept "no words above the keys" suggestWords false
+press "Suggest words"; kept "and again" suggestWords true
+echo '{"zorbla":3}' > "${settings%/*}/mobile-words.json"; press "Forget my words"
+if until_ 3 grep -qx '{}' "${settings%/*}/mobile-words.json"; then ok "what the keyboard learned is forgotten"; else bad "still there: $(cat "${settings%/*}/mobile-words.json")"; fi
 press "Reduce motion"; kept "reduce motion" reduceMotion true
 press "Reduce motion"; kept "and off" reduceMotion false
 press "Snappy"; kept "animation speed" motionSpeed '"snappy"'
@@ -221,6 +228,46 @@ press "Forget this watch"; press "Forget"; logged "forgotten" watch '{"t":"forge
 call phonesettings open sound >/dev/null; page "sound" sound; shot sound
 press "Do not disturb"; want "is the shell's own switch" "s['dnd']"
 press "Do not disturb"; want "both ways" "not s['dnd']"
+
+echo "── earbuds ──"
+buds() { python3 - "$W/buds/buds.json" "$1" <<'X'
+import json, os, sys
+path, change = sys.argv[1:]
+s = json.load(open(path)); exec(change)
+json.dump(s, open(path + ".test", "w")); os.replace(path + ".test", path)
+X
+sleep 0.4; }
+asked() { logged "$1" buds/buds "$2"; sleep 0.35; }
+call phonesettings open devices >/dev/null; page "devices again" devices; shot buds
+if [ -n "$(call phonesettings where "Ambient level")" ]; then bad "the ambient level shows while noise is cancelled"; else ok "no ambient level while noise is cancelled"; fi
+press "Ambient"; asked "ambient sound" "set noise -- ambient"
+: > "$W/buds/buds.log"
+read -r bx by <<<"$(call phonesettings where "Ambient level")"
+if [ -n "${by:-}" ]; then t swipe $((bx * 5 / 2)) $((by * 5 / 2 + 105)) $((bx * 5 / 2 + 420)) $((by * 5 / 2 + 105)) 600 400; else bad "no ambient level to drag"; fi
+sleep 0.6; shot budsambient
+level="$(sed -n 's/^set ambient-level -- //p' "$W/buds/buds.log" | tail -1)"
+if [ "${level:-0}" -gt 12 ]; then ok "a drag raises the ambient level"; else bad "the ambient level went to '${level:-nothing}'"; fi
+if [ "$(wc -l < "$W/buds/buds.log")" -le 4 ]; then ok "without a change for every pixel"; else bad "$(wc -l < "$W/buds/buds.log") changes for one drag"; fi
+press "Focus on voices"; asked "focus on voices" "set focus-on-voice -- on"
+echo "the earbuds are not connected" > "$W/buds/refuse"
+press "Speak-to-Chat"; asked "Speak-to-Chat" "set speak-to-chat -- on"
+sleep 0.3; shot budsrefused; : > "$W/buds/buds.log"
+press "Speak-to-Chat"; asked "refused, it is off again and can be asked for once more" "set speak-to-chat -- on"
+press "More earbud settings"; sleep 0.4; shot budsmore
+press "Custom 1"; asked "an equaliser preset" "set equaliser -- user-1"; shot budseq
+read -r bx by <<<"$(call phonesettings where "1k Hz")"; read -r bx by <<<"$(call phonesettings where "1k Hz")"
+if [ -n "${by:-}" ]; then t swipe $((bx * 5 / 2)) $((by * 5 / 2 + 105)) $((bx * 5 / 2)) $((by * 5 / 2 - 400)) 300; asked "a band of it" "set equaliser-bands -- 0 0 0 0 0 6 0 0 0 0"; else bad "no equaliser bars"; fi
+press "Two devices at once"; asked "one device only" "set multipoint -- off"
+press "Test laptop"; asked "play from another device" "set play-from -- AA:BB:CC:00:00:02"
+press "30 minutes"; asked "auto power off" "set auto-power-off -- 30-min"; shot budspower
+call phonesettings open sound >/dev/null; page "away" sound; call phonesettings open devices >/dev/null; page "and back, at the top" devices
+buds 's["wearing"] = {"left": False, "right": False}'
+: > "$W/buds/buds.log"; press "Cancel noise"; sleep 0.5
+eq "with neither worn, noise control is not tried" "$(cat "$W/buds/buds.log")" ""; shot budsoff
+buds 's["wearing"] = {"left": True, "right": True}; s["link"] = "busy"'; shot budsbusy
+press "Try again"; asked "another try, when they were in use elsewhere" "refresh"
+buds 's["device"]["connected"] = False'
+eq "gone with the earbuds" "$(call phonesettings where "Ambient")" ""
 
 echo "── the PIN ──"
 call phonesettings open lock >/dev/null; page "lock" lock; shot lock

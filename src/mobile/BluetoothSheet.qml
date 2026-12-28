@@ -2,16 +2,19 @@ import QtQuick
 import Quickshell
 import Quickshell.Bluetooth
 import "../"
+import "../services"
 
 // Bluetooth devices. It looks for new ones only while it is open.
 Column {
     id: root
     readonly property ThemeSet theme: Phone.theme
     spacing: root.theme.px(6)
+    property bool card: true            // the earbuds in use, above the list
 
     readonly property var devices: {
         if (!Radios.bluetoothOn) return []
-        return Radios.bluetooth.devices.values.filter(d => d.name && d.name !== d.address)
+        return Radios.bluetooth.devices.values.filter(d => d.name && d.name !== d.address && !(buds.visible && d === Earbuds.device)
+                                                         && !(watch.visible && d.name === WatchService.name))
             .sort((a, b) => (b.connected - a.connected) || (b.paired - a.paired) || a.name.localeCompare(b.name))
     }
     function pick(d) {
@@ -25,14 +28,16 @@ Column {
     Connections { target: Radios; function onBluetoothOnChanged() { root.look() } }
 
     SheetTitle { width: parent.width; text: "Bluetooth"; switchable: true; on: Radios.bluetoothOn; onToggled: Radios.toggleBluetooth() }
+    EarbudsCard { id: buds; width: parent.width; bottomPadding: root.theme.px(8); visible: root.card && Earbuds.connected }
+    WatchCard { id: watch; width: parent.width; visible: root.card && WatchService.available && WatchService.paired }
     Text {
-        visible: root.devices.length === 0
+        visible: root.devices.length === 0 && !buds.visible && !watch.visible
         text: Radios.bluetoothOn ? "Looking for devices" : "Bluetooth is off"
         color: Theme.textSecondary; font.family: Theme.fontUi; font.pixelSize: root.theme.fs(14)
     }
     ListView {
         width: parent.width
-        height: Math.min(contentHeight, Phone.height * 0.5)
+        height: Math.min(contentHeight, Phone.height * 0.5 - (buds.visible ? Math.min(buds.height, Phone.height * 0.3) : 0) - (watch.visible ? watch.height : 0))
         clip: true
         model: ScriptModel { values: root.devices }
         delegate: SheetRow {

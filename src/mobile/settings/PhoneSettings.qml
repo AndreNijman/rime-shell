@@ -45,6 +45,11 @@ Singleton {
             MobileState.openApp(root.top)
     }
     onTopChanged: Qt.callLater(root._raise)
+    // From one of the shell's own panels, which gives way to it.
+    readonly property Connections _asked: Connections {
+        target: MobileState
+        function onSettingsAsked(page) { MobileState.closeSheet(); MobileState.setShade(false); root.show(page) }
+    }
 
     // One step back; from the list there is none.
     function back() {

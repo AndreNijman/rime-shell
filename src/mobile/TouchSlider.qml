@@ -11,6 +11,9 @@ Item {
     property string glyph: ""
     property string name: ""
     property real floor: 0
+    property string says: ""            // the value, at the right end
+    property color fill: Theme.active
+    property color ink: Theme.onAccent
     height: root.theme.px(52)
 
     signal moved(real value)
@@ -29,13 +32,18 @@ Item {
         radius: height / 2; color: Theme.surfaceHigh
         Rectangle {
             width: parent.height + (parent.width - parent.height) * root.shown; height: parent.height
-            radius: height / 2; color: Theme.active
+            radius: height / 2; color: root.fill
             Behavior on width { enabled: root._held < 0; NumberAnimation { duration: Motion.valueFollow } }
         }
         Text {
             anchors { left: parent.left; leftMargin: root.theme.px(16); verticalCenter: parent.verticalCenter }
-            text: root.glyph; color: Theme.onAccent
+            text: root.glyph; color: root.ink
             font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(20)
+        }
+        Text {
+            anchors { right: parent.right; rightMargin: root.theme.px(18); verticalCenter: parent.verticalCenter }
+            text: root.says; color: root.ink
+            font.family: Theme.fontMono; font.pixelSize: root.theme.fs(15)
         }
     }
     MouseArea {

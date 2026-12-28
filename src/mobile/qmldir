@@ -8,8 +8,11 @@ singleton MobileApps 1.0 MobileApps.qml
 singleton MobileNotes 1.0 MobileNotes.qml
 singleton HomeLayout 1.0 HomeLayout.qml
 singleton RingLight 1.0 RingLight.qml
+singleton BackKeys 1.0 BackKeys.qml
 singleton PhoneTurn 1.0 PhoneTurn.qml
 singleton Radios 1.0 Radios.qml
+singleton Earbuds 1.0 Earbuds.qml
+EarbudsCard 1.0 EarbudsCard.qml
 singleton PhoneScale 1.0 PhoneScale.qml
 singleton PhoneIdle 1.0 PhoneIdle.qml
 singleton WatchNotes 1.0 WatchNotes.qml
@@ -30,6 +33,10 @@ VolumeOsd 1.0 VolumeOsd.qml
 ShadePull 1.0 ShadePull.qml
 StatusRow 1.0 StatusRow.qml
 GestureStrip 1.0 GestureStrip.qml
+NavButtons 1.0 NavButtons.qml
+WatchCard 1.0 WatchCard.qml
+SuggestionBar 1.0 SuggestionBar.qml
+singleton Suggest 1.0 Suggest.qml
 HomeView 1.0 HomeView.qml
 AppDrawer 1.0 AppDrawer.qml
 AppTile 1.0 AppTile.qml
