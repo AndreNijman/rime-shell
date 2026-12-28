@@ -6,10 +6,12 @@ import "../../"
 Column {
     id: root
     readonly property ThemeSet theme: Phone.theme
+    readonly property bool grows: Earbuds.connected
 
+    EarbudsSettings { }
     SetGroup {
         Item { width: 1; height: root.theme.px(4) }
-        BluetoothSheet { x: root.theme.px(18); width: parent.width - 2 * x; visible: Radios.bluetooth !== null }
+        BluetoothSheet { card: false; x: root.theme.px(18); width: parent.width - 2 * x; visible: Radios.bluetooth !== null }
         SetRow { visible: Radios.bluetooth === null; tappable: false; glyph: "󰂲"; label: "Bluetooth"; detail: "No Bluetooth device found" }
     }
     SetGroup {
