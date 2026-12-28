@@ -25,7 +25,7 @@ Item {
         visible: root.yours || !find.searching && !find.typing
         x: root.theme.px(16); width: parent.width - 2 * x
         anchors { bottom: parent.bottom; bottomMargin: root.theme.px(6) }
-        tabs: [{ label: "Find", glyph: "󰍉" }, { label: "Yours", glyph: "󰀻" }]
+        tabs: [{ label: "Find", glyph: "compass" }, { label: "Yours", glyph: "grid" }]
         counts: [0, Store.updates.length]
         current: root.yours ? 1 : 0
         onChosen: index => root.app.tab = index

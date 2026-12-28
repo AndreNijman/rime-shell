@@ -39,8 +39,8 @@ Item {
         x: root.plain ? root.theme.px(10) : Math.round((parent.width - width) / 2)
         anchors.verticalCenter: parent.verticalCenter
         spacing: root.theme.px(9)
-        Text { visible: root.glyph !== ""; anchors.verticalCenter: parent.verticalCenter; text: root.glyph; color: root.ink; font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(21) }
-        Line { visible: root.label !== ""; anchors.verticalCenter: parent.verticalCenter; text: root.label; color: root.ink; size: root.small ? 15 : 16.5; strong: true; wrapMode: Text.NoWrap }
+        Symbol { visible: root.glyph !== ""; anchors.verticalCenter: parent.verticalCenter; glyph: root.glyph; color: root.ink }
+        Line { visible: root.label !== ""; anchors.verticalCenter: parent.verticalCenter; text: root.label; color: root.ink; size: root.small ? 15 : 16.5; weight: 650; wrapMode: Text.NoWrap }
     }
     MouseArea { id: area; anchors { fill: parent; margins: root.small ? -root.theme.px(6) : 0 } onClicked: root.tapped() }
 }

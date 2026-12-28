@@ -15,11 +15,11 @@ Rectangle {
 
     height: Phone.theme.px(52); radius: height / 2
     color: PhoneLook.pageRaised
-    Text { id: sign; visible: root.glyph !== ""; x: Phone.theme.px(18); anchors.verticalCenter: parent.verticalCenter; text: root.glyph; color: PhoneLook.pageSecond; font.family: Theme.fontIcon; font.pixelSize: Phone.theme.fs(21) }
+    Symbol { id: sign; visible: root.glyph !== ""; x: Phone.theme.px(18); anchors.verticalCenter: parent.verticalCenter; glyph: root.glyph; color: PhoneLook.pageSecond }
     Line {
         anchors { left: input.left; right: input.right; verticalCenter: parent.verticalCenter }
         visible: input.text === "" && input.preeditText === ""
-        text: root.hint; quiet: true; font.weight: Font.Medium; elide: Text.ElideRight; wrapMode: Text.NoWrap
+        text: root.hint; quiet: true; weight: 550; elide: Text.ElideRight; wrapMode: Text.NoWrap
     }
     TextInput {
         id: input
@@ -27,7 +27,7 @@ Rectangle {
         verticalAlignment: TextInput.AlignVCenter
         clip: true
         color: PhoneLook.pageInk; selectionColor: PhoneLook.iconGround; selectedTextColor: PhoneLook.pageInk
-        font.family: PhoneLook.font; font.pixelSize: Phone.theme.fs(16.5); font.weight: Font.Medium
+        font.family: PhoneLook.font; font.pixelSize: Phone.theme.fs(16.5); font.weight: 550
         // Still: a blinking one draws twice a second.
         cursorDelegate: Rectangle { width: Phone.theme.px(2); color: PhoneLook.appAccent; visible: input.activeFocus }
         echoMode: root.secret ? TextInput.Password : TextInput.Normal

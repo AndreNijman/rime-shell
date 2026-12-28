@@ -6,6 +6,7 @@ import "../../mobile"
 // another computer. `title` is the face of the names of pages.
 Text {
     property real size: 16.5
+    property int weight: strong || title ? 600 : quiet || mono ? 450 : 550
     property bool strong: false
     property bool mono: false
     property bool quiet: false
@@ -15,6 +16,6 @@ Text {
     color: quiet ? PhoneLook.pageSecond : PhoneLook.pageInk
     font.family: mono ? Theme.fontMono : title ? PhoneLook.titleFont : PhoneLook.font
     font.pixelSize: Phone.theme.fs(size)
-    font.weight: strong || title ? Font.DemiBold : quiet || mono ? Font.Normal : Font.Medium
+    font.weight: weight
     font.letterSpacing: title ? -0.02 * Phone.theme.fs(size) : 0
 }

@@ -15,7 +15,7 @@ const path = require("path");
 const SRC = process.env.RIME_SHELL_SRC || path.join(__dirname, "..", "src");
 // `.pragma library` is QML's, not JavaScript's.
 const text = fs.readFileSync(path.join(SRC, "apps", "store", "words.js"), "utf8").replace(/^\.pragma library$/m, "");
-const W = new Function(text + "; return { size, fit, step, standing, mark, updates, date, warnings, licence, removable, small, pick, without, waits, hue }")();
+const W = new Function(text + "; return { size, fit, step, standing, mark, updates, date, warnings, licence, removable, small, pick, without, waits, hue, kindGlyph, reachGlyph }")();
 
 let passed = 0, failed = 0;
 function is(name, got, want) {
@@ -46,6 +46,9 @@ is("nor one of nothing", [W.pick([], none, 0), W.pick(undefined, none, 0)], [nul
 is("a shelf left empty goes", W.without(shelves, B), [{ title: "One", apps: [c, A] }]);
 is("small enough to get from a list", [[1e8, 5e8], [1.1e8, 5e8], [1e6, 5e9]].map(v => W.small({ download: v[0], space: v[1] }, { free: 1e9 })), [true, false, false]);
 is("waiting for an update, or getting one", [W.waits(c, has), W.waits(c, none), W.waits(c, { ...none, jobs: [job("downloading", 0, "update")] }), W.waits(c, { ...none, jobs: [job("downloading", 0, "install")] })], [true, false, true, false]);
+const drawn = new Function(fs.readFileSync(path.join(SRC, "apps", "kit", "symbols.js"), "utf8").replace(/^\.pragma library$/m, "") + "; return has")();
+is("every kind and every permission has a drawing", ["Phone", "Chat", "Games", "Media", "Photos", "News", "Learn", "Internet", "Work", "Code", "Tools", "Later"].map(W.kindGlyph)
+    .concat(["Run anything on the phone, outside its sandbox", "Talk to every other program", "All your files", "Your music, photos", "The internet", "Sound and the microphone", "Cameras and other devices", "Later"].map(W.reachGlyph)).filter(n => !drawn(n)), []);
 is("a colour is a hue", W.hue("a.b.C") >= 0 && W.hue("a.b.C") < 1 && W.hue("a") !== W.hue("b"), true);
 is("an Android app of the same name is another app", W.standing(droid, has), "");
 is("one that came with Rime", W.standing(Object.assign({}, c, { "with": "c" }), none), "own");

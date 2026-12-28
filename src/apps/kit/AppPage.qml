@@ -80,7 +80,7 @@ Item {
             id: backButton
             visible: root.backable
             x: root.side; y: root.theme.px(6); width: root.theme.px(44); height: width; small: true
-            glyph: "󰅁"; name: "Back"; fill: PhoneLook.group
+            glyph: "back"; name: "Back"; fill: PhoneLook.group
             onTapped: root.back()
         }
     }

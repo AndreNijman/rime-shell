@@ -35,18 +35,18 @@ AppPage {
         width: parent.width; visible: root.ready && root.a.fdroid === "ready"
         Repeater {
             model: root.a.categories || []
-            Row2 { required property var modelData; width: kinds.width; glyph: "󰀲"; label: modelData.title; end: modelData.count
+            Row2 { required property var modelData; width: kinds.width; glyph: "android"; label: modelData.title; end: modelData.count
                    onTapped: root.app.go("ListPage", { title: modelData.title, category: modelData.id, source: "android", count: modelData.count }) }
         }
     }
     Group {
         width: parent.width; visible: root.ready
         Row2 {
-            width: parent.width; glyph: "󰊭"; label: "Google Play"
+            width: parent.width; glyph: "shop"; label: "Google Play"
             detail: root.a.play ? "Opens in Android" : "Not in the Android on this phone"; dim: !root.a.play
             onTapped: { const e = Store.entry({ kind: "android", id: "com.android.vending" }); if (e) e.execute(); else root.say("Android was set up without Google Play.", true) }
         }
-        Row2 { width: parent.width; visible: root.a.fdroid === "ready"; glyph: "󰅖"; label: "Stop using F-Droid"; detail: "Its apps stay on the phone"; onTapped: Store.ask("fdroid", { on: false }) }
+        Row2 { width: parent.width; visible: root.a.fdroid === "ready"; glyph: "x"; label: "Stop using F-Droid"; detail: "Its apps stay on the phone"; onTapped: Store.ask("fdroid", { on: false }) }
     }
     Note { width: parent.width; visible: root.ready; text: "An APK file from somewhere else installs when you open it in Files." }
 

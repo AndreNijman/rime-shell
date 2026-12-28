@@ -33,7 +33,7 @@ Rectangle {
                 Accessible.onPressAction: root.chosen(tab.index)
                 Column {
                     anchors.centerIn: parent
-                    Text { id: sign; anchors.horizontalCenter: parent.horizontalCenter; text: tab.modelData.glyph; color: tab.ink; font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(22) }
+                    Symbol { anchors.horizontalCenter: parent.horizontalCenter; glyph: tab.modelData.glyph; color: tab.ink; size: 22 }
                     Line { anchors.horizontalCenter: parent.horizontalCenter; text: tab.modelData.label; size: 12.5; strong: true; color: tab.ink }
                 }
                 Rectangle {

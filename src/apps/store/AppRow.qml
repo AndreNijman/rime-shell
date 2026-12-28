@@ -43,7 +43,7 @@ Item {
         anchors { left: art.right; leftMargin: root.theme.px(14); right: end.left; rightMargin: root.theme.px(10); verticalCenter: parent.verticalCenter }
         Line { width: parent.width; text: root.app ? root.app.name : ""; elide: Text.ElideRight; wrapMode: Text.NoWrap }
         Line { width: parent.width; visible: text !== "" && !root.wide; text: root.detail; size: 14; quiet: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
-        Line { width: parent.width; visible: root.wide; text: Words.fit("wide"); size: 14; quiet: true; color: Theme.attention; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+        Line { width: parent.width; visible: root.wide; text: Words.fit("wide"); size: 14; quiet: true; color: PhoneLook.pageWaiting; elide: Text.ElideRight; wrapMode: Text.NoWrap }
     }
     MouseArea { id: area; anchors.fill: parent; onClicked: root.tapped() }
     Row {

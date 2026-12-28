@@ -87,7 +87,7 @@ AppPage {
         id: android
         width: parent.width; visible: Store.android.there !== "absent"
         Row2 {
-            width: parent.width; glyph: "󰀲"; label: "Android apps"
+            width: parent.width; glyph: "android"; label: "Android apps"
             detail: Store.android.there === "setup" ? "Not set up yet" : Store.android.fdroid === "ready" ? Store.android.count + " from F-Droid" : "F-Droid, Google Play and APK files"
             onTapped: root.app.go("AndroidPage")
         }
@@ -112,10 +112,10 @@ AppPage {
     bar: Field {
         id: field
         visible: root.catalog === "ready"
-        width: parent.width; hint: "Search apps"; glyph: "󰍉"; spare: root.theme.px(52)
+        width: parent.width; hint: "Search apps"; glyph: "search"; spare: root.theme.px(52)
         input.inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
         onTextChanged: root.look()
         onAccepted: if (root.found.length > 0) root.show(root.found[0])
-        PillButton { anchors { right: parent.right; verticalCenter: parent.verticalCenter } width: height; visible: field.text !== ""; plain: true; ink: PhoneLook.pageSecond; glyph: "󰅖"; name: "Clear"; onTapped: field.text = "" }
+        PillButton { anchors { right: parent.right; verticalCenter: parent.verticalCenter } width: height; visible: field.text !== ""; plain: true; ink: PhoneLook.pageSecond; glyph: "x"; name: "Clear"; onTapped: field.text = "" }
     }
 }

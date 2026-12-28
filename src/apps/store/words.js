@@ -34,12 +34,12 @@ function hue(id) {
     return h / 997
 }
 
-const KINDS = { Phone: "󰄜", Chat: "󰍡", Games: "󰊴", Media: "󰝚", Photos: "󰏘", News: "󰎕", Learn: "󰑴", Internet: "󰖟", Work: "󰃖", Code: "󰅩", Tools: "󰖷" }
-function kindGlyph(id) { return KINDS[id] || "󰀻" }
+const KINDS = { Phone: "phone", Chat: "chat", Games: "game", Media: "music", Photos: "picture", News: "news", Learn: "learn", Internet: "globe", Work: "work", Code: "code", Tools: "tools" }
+function kindGlyph(id) { return KINDS[id] || "grid" }
 // What an app may use, by the helper's words for it.
 function reachGlyph(what) {
-    const known = [[/^Run anything/, "󰒃"], [/^Talk to/, "󰒃"], [/files$/, "󰉋"], [/^Your /, "󰉋"], [/internet/, "󰖩"], [/microphone/, "󰍬"], [/^Cameras/, "󰄀"]].find(k => k[0].test(what))
-    return known ? known[1] : "󰋽"
+    const known = [[/^Run anything/, "unlocked"], [/^Talk to/, "talk"], [/files$/, "folder"], [/^Your /, "folder"], [/internet/, "wifi"], [/microphone/, "mic"], [/^Cameras/, "camera"]].find(k => k[0].test(what))
+    return known ? known[1] : "info"
 }
 
 const STEPS = { waiting: "Waiting", starting: "Getting ready", downloading: "Downloading", installing: "Installing", removing: "Removing" }

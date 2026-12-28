@@ -43,8 +43,8 @@ AppPage {
             Line { width: parent.width; visible: text !== ""; text: root.info.developer || ""; size: 15; quiet: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
             Row {
                 visible: root.info.verified === true; spacing: root.theme.px(5)
-                Text { anchors.verticalCenter: parent.verticalCenter; text: "󰄬"; color: PhoneLook.pageGood; font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(17) }
-                Line { text: "Verified on Flathub"; size: 15; quiet: true; font.weight: Font.Medium; wrapMode: Text.NoWrap }
+                Symbol { anchors.verticalCenter: parent.verticalCenter; glyph: "check"; color: PhoneLook.pageGood; size: 17; weight: 3 }
+                Line { text: "Verified on Flathub"; size: 15; quiet: true; weight: 550; wrapMode: Text.NoWrap }
             }
         }
     }
@@ -58,7 +58,7 @@ AppPage {
                 required property string modelData
                 readonly property bool bad: modelData === Words.fit("wide")
                 width: tag.implicitWidth + root.theme.px(26); height: root.theme.px(32); radius: height / 2; color: PhoneLook.group
-                Line { id: tag; anchors.centerIn: parent; text: parent.modelData; size: 14; quiet: true; color: parent.bad ? Theme.attention : PhoneLook.pageSecond; wrapMode: Text.NoWrap }
+                Line { id: tag; anchors.centerIn: parent; text: parent.modelData; size: 14; quiet: true; color: parent.bad ? PhoneLook.pageWaiting : PhoneLook.pageSecond; wrapMode: Text.NoWrap }
             }
         }
     }
@@ -89,15 +89,15 @@ AppPage {
         Repeater {
             model: reach.all || []
             Row2 { required property var modelData; width: reach.width; leads: false; glyph: Words.reachGlyph(modelData.what); label: modelData.what
-                   ink: modelData.strong ? Theme.attention : PhoneLook.appAccent }
+                   ink: modelData.strong ? PhoneLook.pageWaiting : PhoneLook.appAccent }
         }
-        Row2 { width: parent.width; visible: reach.all !== null && reach.all.length === 0; leads: false; glyph: "󰉋"; label: "Its own files only"; detail: "It can’t use the internet" }
+        Row2 { width: parent.width; visible: reach.all !== null && reach.all.length === 0; leads: false; glyph: "folder"; label: "Its own files only"; detail: "It can’t use the internet" }
     }
     Section { width: parent.width; visible: warned.visible; text: "F-Droid’s warnings" }
     Group {
         id: warned
         width: parent.width; visible: (root.info.warnings || []).length > 0
-        Repeater { model: Words.warnings(root.info.warnings); Row2 { required property string modelData; width: warned.width; leads: false; glyph: "󰀦"; ink: Theme.attention; label: modelData } }
+        Repeater { model: Words.warnings(root.info.warnings); Row2 { required property string modelData; width: warned.width; leads: false; glyph: "warn"; ink: PhoneLook.pageWaiting; label: modelData } }
     }
 
     Section { width: parent.width; visible: (root.info.description || "") !== ""; text: "About" }

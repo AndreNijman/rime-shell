@@ -16,6 +16,7 @@ Item {
     property color ink: PhoneLook.appAccent
     property color labelInk: PhoneLook.pageInk
     property color detailInk: PhoneLook.pageSecond
+    property real column: 34            // the icon sits in the middle of this: 52 beside apps' own icons
     property int badge: 0
     property bool dim: false
     property bool leads: true           // false: nothing happens on a tap
@@ -26,17 +27,17 @@ Item {
     Accessible.name: root.label + (root.detail !== "" ? ", " + root.detail : "") + (root.badge > 0 ? ", " + root.badge + " waiting for you" : "")
     Accessible.onPressAction: if (root.leads) root.tapped()
 
-    RowGround { pressed: area.pressed && area.containsMouse }
+    RowGround { pressed: area.pressed && area.containsMouse; inset: root.theme.px(28 + root.column) }
     Rectangle {
         id: icon
-        anchors { left: parent.left; leftMargin: root.theme.px(14); verticalCenter: parent.verticalCenter }
+        anchors { left: parent.left; leftMargin: root.theme.px(14 + (root.column - 34) / 2); verticalCenter: parent.verticalCenter }
         width: root.theme.px(34); height: width; radius: root.theme.px(11); color: root.tile
         opacity: root.dim ? 0.6 : 1
-        Text { anchors.centerIn: parent; text: root.glyph; color: root.ink; font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(20) }
+        Symbol { anchors.centerIn: parent; glyph: root.glyph; color: root.ink; weight: 2.2 }
     }
     Column {
         id: words
-        anchors { left: icon.right; leftMargin: root.theme.px(14); right: tail.left; rightMargin: root.theme.px(8); verticalCenter: parent.verticalCenter }
+        anchors { left: parent.left; leftMargin: root.theme.px(28 + root.column); right: tail.left; rightMargin: root.theme.px(8); verticalCenter: parent.verticalCenter }
         Line { width: parent.width; text: root.label; color: root.labelInk; elide: Text.ElideRight; wrapMode: root.leads ? Text.NoWrap : Text.Wrap; opacity: root.dim ? 0.7 : 1 }
         Line { width: parent.width; visible: text !== ""; text: root.detail; size: 14; quiet: true; color: root.detailInk; elide: Text.ElideRight; wrapMode: Text.NoWrap }
     }

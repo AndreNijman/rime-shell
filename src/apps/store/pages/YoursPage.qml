@@ -46,7 +46,7 @@ AppPage {
             model: root.old
             AppRow { required property var modelData; width: olds.width; app: modelData; detail: root.about(modelData); onTapped: root.show(modelData) }
         }
-        Row2 { width: parent.width; visible: root.parts !== null; leads: false; glyph: "󰏖"; label: root.parts ? root.parts.name : ""; detail: "Used by several apps, updated with the rest" }
+        Row2 { width: parent.width; visible: root.parts !== null; leads: false; glyph: "box"; column: 52; label: root.parts ? root.parts.name : ""; detail: "Used by several apps, updated with the rest" }
     }
     Section { width: parent.width; visible: root.fresh.length > 0 && root.updates.length > 0; text: "Up to date" }
     Group {
