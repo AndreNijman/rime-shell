@@ -26,8 +26,8 @@ eq()  { if [ "$2" = "$3" ]; then ok "$1"; else bad "$1 (got '$2', wanted '$3')";
 real_labwc="$(command -v labwc)"
 headless_begin
 W="$HEADLESS_W"
-qs=""
-cleanup() { [ -n "$qs" ] && kill "$qs" 2>/dev/null; headless_cleanup; }
+qs=""; watch=""
+cleanup() { [ -n "$qs" ] && kill "$qs" "$watch" 2>/dev/null; headless_cleanup; }
 trap cleanup EXIT INT TERM
 
 shim="${RIME_TOUCH_SHIM:-}"
@@ -134,6 +134,29 @@ console.log(Math.round(px(3) + k.x + k.width / 2), Math.round(2400 - px(28) - (h
     # shellcheck disable=SC2086
     t tap $p; sleep 0.04; done; }
 
+# rime-watch's socket: a phone with no watch yet. It logs what it is asked and
+# answers as the daemon does (rime-os docs/nixos/watch.md).
+cat > "$W/watch.py" <<'X'
+import json, socket, sys
+s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen()
+st = {"t": "status", "paired": False, "connected": False, "name": "", "battery": None, "charging": False, "notify": True, "finding": False, "ringing": False}
+c, _ = s.accept()
+def say(m): c.sendall((json.dumps(m) + "\n").encode())
+say(st)
+for line in c.makefile():
+    m = json.loads(line)
+    if m["t"] not in ("pair", "confirm", "find", "notify", "forget"): continue
+    print(json.dumps(m, separators=(",", ":")), file=open(sys.argv[2], "a"), flush=True)
+    if m["t"] == "pair": say({"t": "pairing", "state": "confirm", "code": "482 913", "why": ""})
+    elif m["t"] == "confirm":
+        if m["ok"]: st.update(paired=True, connected=True, name="Galaxy Watch Ultra", battery=81)
+        say({"t": "pairing", "state": "done" if m["ok"] else "failed", "code": "", "why": "" if m["ok"] else "The numbers did not match"})
+    elif m["t"] == "find": st["finding"] = m["on"]
+    elif m["t"] == "notify": st["notify"] = m["on"]
+    elif m["t"] == "forget": st.update(paired=False, connected=False, name="", battery=None)
+    say(st)
+X
+python3 "$W/watch.py" "$XDG_RUNTIME_DIR/rime-watch.sock" "$W/watch.log" & watch=$!
 rime-shell-mobile > "$W/qs.log" 2>&1 & qs=$!
 until_ 20 is "s['ready'] and s['keyboardReady']" || { bad "the shell did not start"; tail -20 "$W/qs.log"; exit 1; }
 sleep 0.5
@@ -185,6 +208,14 @@ press "Home NAS"; logged "a VPN" nmcli "connection up u1"
 
 echo "── sound and devices ──"
 call phonesettings open devices >/dev/null; page "devices" devices; shot devices
+press "Pair a watch"; logged "a watch is looked for" watch '{"t":"pair"}'; sleep 0.3; shot watchcode
+press "Yes, pair"; logged "the numbers match" watch '{"t":"confirm","ok":true}'; sleep 0.3
+press "Ring the watch"; logged "it rings" watch '{"t":"find","on":true}'; sleep 0.2; shot watch
+press "Stop ringing the watch"; logged "and stops" watch '{"t":"find","on":false}'
+press "Notifications on the watch"; logged "no notifications on it" watch '{"t":"notify","on":false}'
+press "Forget this watch"; press "Keep it"
+eq "forgetting asks first" "$(grep -c forget "$W/watch.log")" 0
+press "Forget this watch"; press "Forget"; logged "forgotten" watch '{"t":"forget"}'
 call phonesettings open sound >/dev/null; page "sound" sound; shot sound
 press "Do not disturb"; want "is the shell's own switch" "s['dnd']"
 press "Do not disturb"; want "both ways" "not s['dnd']"

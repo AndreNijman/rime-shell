@@ -21,6 +21,7 @@ Column {
             onToggled: Radios.bluetooth.discoverable = !Radios.bluetooth.discoverable
         }
     }
+    WatchSettings {}
     SetGroup {
         title: "Computers"
         readonly property var app: DesktopEntries.byId("org.rimeos.Computers")
