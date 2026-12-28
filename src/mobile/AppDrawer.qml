@@ -13,7 +13,10 @@ Item {
     Connections {
         target: MobileState
         function onSearchAsked() { field.forceActiveFocus() }
-        function onDrawerClosed() { field.text = ""; field.focus = false; grid.positionViewAtBeginning() }
+        function onDrawerClosed() { field.focus = false }
+        // Once it is out of sight: laying all the apps out again as the finger
+        // lets go would hold up the first frame of its way out.
+        function onDrawerChanged() { if (MobileState.drawer === 0) { field.text = ""; grid.positionViewAtBeginning() } }
     }
 
     Rectangle {
