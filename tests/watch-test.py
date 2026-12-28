@@ -155,7 +155,7 @@ try:
     m = d.heard()
     check("swiped away on the watch, gone here", m == {"t": "gone", "key": key} and shell()["cards"] == [], m)
 
-    alarm = notify("Clock", "Work", "", urgency=2, hints=", 'x-rime-local': <true>")
+    alarm = notify("Clock", "Work", "", urgency=2, hints=", 'x-rime-key': <'rime-clock'>")
     check("an alarm, which the watch rings itself, does not go to it", not (more := d.quiet()) and shell()["cards"] == ["Work"], more)
     gdbus("CloseNotification", str(alarm))
     more = d.quiet()
