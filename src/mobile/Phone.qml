@@ -28,11 +28,14 @@ Singleton {
             if (s.height > s.width) return s
         return all.length > 0 ? all[0] : null
     }
+    // An app of the phone's on a desktop (its launcher says so): an ordinary window, at the desktop's own sizes, with a
+    // mouse and a keyboard.
+    readonly property bool desk: Quickshell.env("RIME_DESK") === "1"
     readonly property bool portrait: root.screen !== null && root.screen.height > root.screen.width
     readonly property real width:  root.screen ? root.screen.width : 1080
     readonly property real height: root.screen ? root.screen.height : 2400
 
-    readonly property ThemeSet theme: ThemeSet { scale: Math.min(root.width, root.height) / 411 }
+    readonly property ThemeSet theme: ThemeSet { scale: root.desk ? Theme.factorForScreen(root.screen) : Math.min(root.width, root.height) / 411 }
 
     // No GPU: the processor draws, with Qt's own painter (bin/rime-shell-mobile).
     // There are no shaders then.

@@ -286,6 +286,12 @@ WlSessionLock {
                     onTapped: sessionLock.useLetters(!sessionLock.letters)
                 }
             }
+
+            // An alarm is stopped without unlocking, and over whatever else is here.
+            AlarmCard {
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom
+                          leftMargin: surface.theme.px(12); rightMargin: surface.theme.px(12); bottomMargin: Phone.navHeight + surface.theme.px(12) }
+            }
         }
         // Off is black as well: where the output cannot be switched off (a screen
         // the bootloader set up), an OLED panel is dark all the same.

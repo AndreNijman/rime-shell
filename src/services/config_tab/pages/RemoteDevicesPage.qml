@@ -485,6 +485,20 @@ CfgScroll {
                         onToggled: function(v) { ComputersService.setSwitch(comp.computerId, "handoff", v) }
                     }
                 }
+                CfgRow {
+                    objectName: "computerSwitch_health"
+                    // Only a machine with a watch of its own has readings to give.
+                    visible: comp.live && comp.c.health !== null && (WatchService.paired || comp.c.health)
+                    plainText: true
+                    label: "Give it this watch's readings"
+                    disabledReason: comp.c.trusted ? "" : "Allow this computer first."
+                    description: "Steps, heart rate and sleep from the watch joined to this computer, for the Health app there."
+                    CfgSwitch {
+                        checked: comp.c.health === true
+                        enabled: ComputersService.busyFor === ""
+                        onToggled: function(v) { ComputersService.setSwitch(comp.computerId, "health", v) }
+                    }
+                }
 
                 // ── Agent sessions across computers (M4) ─────────────────────
                 // `agents`: what that computer may do with the agent sessions

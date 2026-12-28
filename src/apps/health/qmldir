@@ -1,0 +1,6 @@
+# The Health app (app-health.qml).
+HealthApp 1.0 HealthApp.qml
+Card 1.0 Card.qml
+Night 1.0 Night.qml
+Cards 1.0 Cards.qml
+DayChart 1.0 DayChart.qml

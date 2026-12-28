@@ -134,6 +134,10 @@ check("receive only: receive",
 check("send only from both off: send",
       C.switchCommand(Object.assign({}, list[1], { clipboardReceive: false }), "clipboard_send", true).slice(-1), ["send"]);
 check("files off", C.switchCommand(desk, "files", false), ["rime", "remote", "computers", "files", "--", "-DeskAQIDBAUGBwg", "off"]);
+check("health is what the daemon says, only for a trusted computer, and null from an older one",
+      [C.parseComputers('[{"id":"AAAA","name":"a","health":true}]')[0].health, C.parseComputers('[{"id":"AAAA","name":"a","health":true,"revoked_ms":3}]')[0].health, list[0].health],
+      [true, false, null]);
+check("health on", C.switchCommand(desk, "health", true), ["rime", "remote", "computers", "health", "--", "-DeskAQIDBAUGBwg", "on"]);
 check("handoff on", C.switchCommand(desk, "handoff", true), ["rime", "remote", "computers", "handoff", "--", "-DeskAQIDBAUGBwg", "on"]);
 check("an unknown switch runs nothing", C.switchCommand(desk, "terminal", true), null);
 check("allow", C.allowCommand("IntrAQIDBAUGBwgJ"), ["rime", "remote", "computers", "allow", "--", "IntrAQIDBAUGBwgJ"]);

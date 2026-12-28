@@ -33,6 +33,8 @@ MobileNavBar 1.0 MobileNavBar.qml
 MobileKeyboard 1.0 MobileKeyboard.qml
 MobileLock 1.0 MobileLock.qml
 MobileToast 1.0 MobileToast.qml
+AlarmCard 1.0 AlarmCard.qml
+AlarmScreen 1.0 AlarmScreen.qml
 VolumeOsd 1.0 VolumeOsd.qml
 ShadePull 1.0 ShadePull.qml
 StatusRow 1.0 StatusRow.qml
