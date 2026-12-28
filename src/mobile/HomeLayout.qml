@@ -13,7 +13,11 @@ Singleton {
     id: root
     readonly property string _path: Quickshell.env("HOME") + "/.config/rime-shell/src/user_data/mobile-home.json"
     property var _kept: null
-    readonly property var layout: root._kept ? Layout.resolve(root._kept, x => MobileApps.idOf(x)) : Layout.defaults(MobileApps.all.map(e => ({ id: e.id, name: e.name, terminal: e.runInTerminal })))
+    readonly property var _mine: {
+        const l = root._kept ? Layout.resolve(root._kept, x => MobileApps.idOf(x)) : null
+        return l && Layout.bare(l, id => MobileApps.byId(id) !== null, MobileApps.all.length) ? null : l
+    }
+    readonly property var layout: root._mine ?? Layout.defaults(MobileApps.all.map(e => ({ id: e.id, name: e.name, terminal: e.runInTerminal })))
     readonly property int columns: Layout.COLUMNS
     readonly property int rows: Layout.ROWS
 
@@ -35,7 +39,7 @@ Singleton {
     function remove(id)       { root._keep(Layout.remove(root.layout, id)) }
     function move(from, to)   { root._keep(Layout.move(root.layout, from, to)) }
     function rename(at, name) { root._keep(Layout.rename(root.layout, at, name)) }
-    function settle()         { if (!root._kept) root._keep(root.layout) }
+    function settle()         { if (!root._mine) root._keep(root.layout) }
 
     property bool _loaded: false
     function _keep(l) {

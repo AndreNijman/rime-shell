@@ -185,6 +185,10 @@ const some = n => ({ id: n }), home = { dock: [some("p"), null, null, null], cel
 const d = P.defaults(["Zed", "Firefox", "Camera", "Phone", "Chatty", "WhatsApp"].map(n => ({ id: n, name: n })));
 is("a new phone's dock", d.dock.map(x => x.id), ["Phone", "Chatty", "Firefox", "Camera"]);
 is("and the lowest row fills first, from the thumb's side", d.cells, [{ c: 3, r: 0, item: some("WhatsApp") }, { c: 2, r: 0, item: some("Zed") }]);
+const old = P.fromFile({ dock: ["gone.a", null, "gone.b"], items: [{ row: 5, col: 4, app: "Settings" }] }), known = id => id === "Settings";
+is("a layout kept from when hardly anything was installed gives way", P.bare(old, known, 40), true);
+is("but not on a phone that still has hardly anything", P.bare(old, known, 3), false);
+is("nor one with an app in the dock", P.bare(old, id => known(id) || id === "gone.a", 40), false);
 is("a tool and what runs in a terminal are not put there", P.defaults([{ id: "gammastep-indicator", name: "Gammastep Indicator" }, { id: "nvim", name: "Neovim", terminal: true }, { id: "org.rimeos.Settings", name: "Rime Settings" }]),
    { dock: [some("org.rimeos.Settings"), null, null, null], cells: [] });
 is("moved to a free place", P.move(home, { c: 3, r: 0 }, { c: 0, r: 4 }).cells, [{ c: 2, r: 0, item: some("b") }, { c: 0, r: 4, item: some("a") }]);
