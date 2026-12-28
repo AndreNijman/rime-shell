@@ -57,8 +57,7 @@ public:
         f->asked = false;
         if (!f->waiting) {
             f->waiting = true;
-            // Should its end never be heard of, a window must not stand still.
-            QTimer::singleShot(100, w, [w, f, n = f->number] { go(w, f, n); });
+            watch(w, f);
         }
         return true;
     }
@@ -85,11 +84,23 @@ private:
         return f;
     }
 
-    static void go(QQuickWindow *w, const std::shared_ptr<Frame> &f, int only = -1)
+    // Should the end of a frame never be heard of, its window must not stand still.
+    static void watch(QQuickWindow *w, const std::shared_ptr<Frame> &f)
+    {
+        QTimer::singleShot(100, w, [w, f, n = f->number] {
+            QMutexLocker held(&f->lock);
+            const bool same = n == f->number, waiting = f->waiting;
+            held.unlock();
+            if (same)
+                go(w, f);
+            else if (waiting)
+                watch(w, f);        // a later one is being drawn by now
+        });
+    }
+
+    static void go(QQuickWindow *w, const std::shared_ptr<Frame> &f)
     {
         QMutexLocker held(&f->lock);
-        if (only >= 0 && only != f->number)
-            return;
         f->drawing = false;
         if (!f->waiting)
             return;
