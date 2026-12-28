@@ -1,0 +1,14 @@
+# Rime Settings on the phone: a window of the phone shell (shell-mobile.qml).
+singleton PhoneSettings 1.0 PhoneSettings.qml
+singleton HardwareState 1.0 HardwareState.qml
+SettingsWindow 1.0 SettingsWindow.qml
+SettingsView 1.0 SettingsView.qml
+SetGroup 1.0 SetGroup.qml
+SetRow 1.0 SetRow.qml
+SetSwitch 1.0 SetSwitch.qml
+SetChoice 1.0 SetChoice.qml
+SetSlider 1.0 SetSlider.qml
+SetNote 1.0 SetNote.qml
+SetField 1.0 SetField.qml
+Ask 1.0 Ask.qml
+HardwareTest 1.0 HardwareTest.qml

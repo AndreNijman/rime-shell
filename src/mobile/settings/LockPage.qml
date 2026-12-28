@@ -1,0 +1,147 @@
+import QtQuick
+import Quickshell.Io
+import Quickshell.Services.Pipewire
+import "../"
+import "../../"
+import "../../components"
+import "../../services"
+import "pages.js" as Pages
+import "system.js" as Sys
+
+Column {
+    id: root
+    readonly property ThemeSet theme: Phone.theme
+    readonly property bool grows: true
+    readonly property var mic: Pipewire.defaultAudioSource
+    readonly property bool micReady: root.mic !== null && root.mic.ready && root.mic.audio !== null
+    PwObjectTracker { objects: root.mic ? [root.mic] : [] }
+    ServiceRef { service: PermissionsService; active: true }
+
+    SetGroup {
+        title: "Screen lock"
+        SetRow {
+            glyph: "󰌾"; label: "Change PIN or password"; arrow: !root.changing
+            detail: root.done ? "Changed" : "One secret for the lock screen and for admin changes"
+            onTapped: { if (root.changing) root.stop(); else root.changing = true; root.done = false }
+        }
+        Column {
+            visible: root.changing
+            x: root.theme.px(18); width: parent.width - 2 * x; spacing: root.theme.px(8)
+            SetField { id: current; width: parent.width; secret: true; placeholder: "Current PIN or password"; onAccepted: wanted.take() }
+            SetField { id: wanted; width: parent.width; secret: true; placeholder: "New one, 6 or more"; onAccepted: again.take() }
+            SetField { id: again; width: parent.width; secret: true; placeholder: "New one again"; onAccepted: root.change() }
+            Text {
+                visible: root.problem !== ""; width: parent.width; wrapMode: Text.Wrap; text: root.problem
+                color: Theme.danger; font.family: Theme.fontUi; font.pixelSize: root.theme.fs(14)
+            }
+            Row {
+                anchors.right: parent.right; spacing: root.theme.px(8); bottomPadding: root.theme.px(8)
+                TouchButton { label: "Cancel"; onTapped: root.stop() }
+                TouchButton { label: passwd.running ? "Changing" : "Change"; enabled: !passwd.running; fill: Theme.active; ink: Theme.onAccent; onTapped: root.change() }
+            }
+        }
+        SetRow {
+            glyph: "󰔛"; label: "Lock after"; detail: Pages.seconds(SettingsService.screenTimeout) + " without a touch"; arrow: true
+            onTapped: PhoneSettings.page = "display"
+        }
+        SetRow { glyph: "󰍁"; label: "Lock now"; onTapped: LockState.lock() }
+    }
+
+    // passwd is told on its own input, never on a command line, which any
+    // program could read.
+    property bool changing: false
+    property bool done: false
+    property string problem: ""
+    function stop() { current.text = ""; wanted.text = ""; again.text = ""; root.changing = false; root.problem = ""; PhoneSettings.view?.settle() }
+    function change() {
+        if (passwd.running) return
+        root.problem = Pages.pinProblem(current.text, wanted.text, again.text)
+        if (root.problem !== "") return
+        passwd.said = ""
+        passwd.running = true
+    }
+    Process {
+        id: passwd
+        property string said: ""
+        property int code: 0
+        property int left: 0
+        command: ["sh", "-c", "command -v passwd >/dev/null 2>&1 || exit 127; exec passwd 2>&1"]
+        environment: ({ LC_ALL: "C" })
+        stdinEnabled: true
+        stdout: StdioCollector { onStreamFinished: { passwd.said = this.text; passwd.part() } }
+        onStarted: { left = 2; write(current.text + "\n" + wanted.text + "\n" + again.text + "\n") }
+        onExited: c => { code = c; part() }
+        function part() {
+            left -= 1
+            if (left > 0) return
+            const p = Sys.passwdProblem(code, said)
+            if (p !== "") { root.problem = p; return }
+            root.stop()
+            root.done = true
+        }
+    }
+
+    SetGroup {
+        title: "Privacy"
+        SetSwitch {
+            visible: root.micReady
+            glyph: on ? "󰍬" : "󰍭"; label: "Microphone"; detail: on ? "Apps can listen when you use them" : "Muted for every app"
+            on: root.micReady && !root.mic.audio.muted
+            onToggled: root.mic.audio.muted = on
+        }
+        SetRow { visible: !root.micReady; tappable: false; glyph: "󰍭"; label: "Microphone"; detail: "None found" }
+    }
+
+    SetGroup {
+        title: "App access"
+        SetNote {
+            text: !PermissionsService.checked ? "Reading what each app may use"
+                : !PermissionsService.available ? PermissionsService.unavailableReason + ". This is not the same as no access."
+                : PermissionsService.apps.length === 0 ? "No app has asked for anything." : ""
+        }
+        SetNote { wrong: true; text: PermissionsService.lastError }
+        Repeater {
+            // A count: a new list every sweep must not rebuild the rows.
+            model: PermissionsService.available ? PermissionsService.apps.length : 0
+            Column {
+                id: app
+                required property int index
+                readonly property var it: PermissionsService.apps[index] ?? null
+                property bool more: false
+                width: parent.width
+                SetRow {
+                    glyph: "󰀻"; label: app.it ? app.it.id : ""; detail: app.it ? app.it.summary : ""
+                    onTapped: app.more = !app.more
+                }
+                Repeater {
+                    model: app.more && app.it ? app.it.rows.length : 0
+                    Column {
+                        id: one
+                        required property int index
+                        readonly property var row: app.it ? app.it.rows[index] ?? null : null
+                        readonly property var controls: one.row ? PermissionsService.controlsFor(one.row) : []
+                        width: parent.width
+                        SetRow {
+                            tappable: false
+                            label: one.row ? one.row.label : ""
+                            detail: !one.row ? "" : one.row.headline + ", enforced by " + one.row.enforcerLabel
+                                    + (one.controls.length > 0 ? ". " + one.row.timingLabel : one.row.enforcerWhy !== "" ? ". " + one.row.enforcerWhy : "")
+                        }
+                        Flow {
+                            visible: one.controls.length > 0
+                            x: root.theme.px(18); width: parent.width - 2 * x; spacing: root.theme.px(8); bottomPadding: root.theme.px(8)
+                            Repeater {
+                                model: one.controls
+                                TouchButton {
+                                    required property var modelData
+                                    label: modelData.label; fill: Theme.surfaceHigh; enabled: !PermissionsService.busy
+                                    onTapped: PermissionsService.revoke(one.row, modelData.verb)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
