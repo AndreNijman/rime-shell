@@ -28,6 +28,7 @@ Backdrop 1.0 Backdrop.qml
 BigClock 1.0 BigClock.qml
 LineSign 1.0 LineSign.qml
 TallDigits 1.0 TallDigits.qml
+SearchField 1.0 SearchField.qml
 MobileBack 1.0 MobileBack.qml
 AppShot 1.0 AppShot.qml
 MobileStatusBar 1.0 MobileStatusBar.qml

@@ -116,7 +116,7 @@ turn()  { local x y i; until_ 5 there "$1" || { bad "no wheel \"$1\""; return; }
 
 echo "── alarms ──"
 until_ 20 shell "s['ready']" || { bad "the shell is not ready"; tail -20 "$W/qs.log"; exit 1; }
-start() { t tap 195 2076; until_ 10 app "s['available']" && until_ 5 shell "s['front'] == 'org.rimeos.Clock' and not s['moving']" || { bad "the app did not open: $(phone mobile status)"; exit 1; }; sleep 0.5; }
+start() { t tap 139 2057; until_ 10 app "s['available']" && until_ 5 shell "s['front'] == 'org.rimeos.Clock' and not s['moving']" || { bad "the app did not open: $(phone mobile status)"; exit 1; }; sleep 0.5; }
 sleep 1.5; shot home; start
 want "it opens on the alarms, in the space the shell gives it" "s['page'] == 'alarms' and s['size'] == [432, 960 - 42 - 29]"
 shot empty

@@ -91,7 +91,7 @@ Item {
             RoundClip {
                 anchors.fill: parent
                 radius: card.mix(root.theme.px(32) * Math.min(1, MobileState.lift * 3), width * 0.33)
-                color: Theme.surfaceRaised
+                color: PhoneLook.surface
                 Image {
                     width: parent.width; height: root.cardH
                     source: card.shot
@@ -115,7 +115,7 @@ Item {
                 AppIcon { width: root.theme.px(36); height: width; entry: card.entry; fallback: MobileState.nameFor(card.modelData) }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: MobileState.nameFor(card.modelData); color: Theme.textPrimary
+                    text: MobileState.nameFor(card.modelData); color: PhoneLook.ink
                     font.family: PhoneLook.font; font.pixelSize: root.theme.fs(21); font.weight: Font.DemiBold
                 }
             }
@@ -172,23 +172,23 @@ Item {
         visible: opacity > 0
         TouchButton {
             visible: SettingsService.navButtons; enabled: MobileState.index < MobileState.recents.length - 1
-            fill: Theme.surfaceHigh; glyph: "󰅁"; name: "Older app"
+            fill: PhoneLook.surface; ink: PhoneLook.ink; glyph: "󰅁"; name: "Older app"
             onTapped: root.step(1)
         }
         TouchButton {
             width: root.theme.px(SettingsService.navButtons ? 112 : 132)
-            fill: Theme.surfaceHigh; label: "Close"
+            fill: PhoneLook.surface; ink: PhoneLook.ink; label: "Close"
             name: MobileState.recents[MobileState.index] ? "Close " + MobileState.nameFor(MobileState.recents[MobileState.index]) : "Close"
             onTapped: { const c = cards.itemAt(MobileState.index); if (c) c.away() }
         }
         TouchButton {
             width: root.theme.px(SettingsService.navButtons ? 112 : 132)
-            fill: Theme.surfaceHigh; label: "Close all"
+            fill: PhoneLook.surface; ink: PhoneLook.ink; label: "Close all"
             onTapped: { for (const t of MobileState.recents.slice()) t.close() }
         }
         TouchButton {
             visible: SettingsService.navButtons; enabled: MobileState.index > 0
-            fill: Theme.surfaceHigh; glyph: "󰅂"; name: "Newer app"
+            fill: PhoneLook.surface; ink: PhoneLook.ink; glyph: "󰅂"; name: "Newer app"
             onTapped: root.step(-1)
         }
     }

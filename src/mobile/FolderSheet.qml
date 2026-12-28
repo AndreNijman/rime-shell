@@ -33,7 +33,7 @@ Column {
         width: parent.width; columns: 4; rowSpacing: root.theme.px(8)
         Repeater {
             model: root.whole ? root.folder.apps : []
-            AppTile { required property var modelData; entry: modelData; width: grid.width / 4; onOpened: MobileState.closeSheet() }
+            AppTile { required property var modelData; entry: modelData; ink: Theme.textPrimary; width: grid.width / 4; onOpened: MobileState.closeSheet() }
         }
     }
 }

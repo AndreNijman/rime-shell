@@ -11,15 +11,15 @@ Item {
     property var entry: null
     property var apps: []               // a folder's, instead of an entry
     property string folderName: ""
+    property color ink: PhoneLook.ink
     property bool named: true
     property bool onPicture: false      // its name is over the wallpaper
     property bool movable: false
     readonly property ThemeSet theme: Phone.theme
     readonly property bool folder: root.apps.length > 0
-    readonly property bool running: root.entry !== null && MobileState.runningFor(root.entry) !== null
     readonly property bool waiting: root.folder ? root.apps.some(e => MobileNotes.waitingFor(e)) : MobileNotes.waitingFor(root.entry)
     readonly property string title: root.folder ? root.folderName || "Folder" : root.entry ? root.entry.name : ""
-    height: root.theme.px(root.named ? 92 : 68)
+    height: root.theme.px(root.named ? 92 : 70)
 
     signal opened()
     signal lifted(real x, real y)       // held; from here on it is carried
@@ -45,17 +45,17 @@ Item {
     Item {
         id: icon
         anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: root.theme.px(4) }
-        width: root.theme.px(58); height: width
+        width: root.theme.px(62); height: width
         // Its app is on the way here, as this icon.
         AppIcon { anchors.fill: parent; entry: root.entry
                   visible: !root.folder && !(root.movable && MobileState.cards && MobileState.home < 1 && MobileState.landing !== null && MobileState.landing.entry === root.entry) }
         Rectangle {
             anchors.fill: parent; radius: width * 0.33
-            visible: root.folder; color: Theme.surfaceHigh
+            visible: root.folder; color: PhoneLook.surface
             Grid {
                 anchors.centerIn: parent
                 columns: 2; spacing: root.theme.px(4)
-                Repeater { model: root.apps.slice(0, 4); AppIcon { required property var modelData; entry: modelData; width: root.theme.px(19); height: width } }
+                Repeater { model: root.apps.slice(0, 4); AppIcon { required property var modelData; entry: modelData; width: root.theme.px(21); height: width } }
             }
         }
         // Something in there is waiting to be read.
@@ -63,7 +63,7 @@ Item {
             visible: root.waiting
             anchors { right: parent.right; top: parent.top; margins: -root.theme.px(3) }
             width: root.theme.px(15); height: width; radius: width / 2
-            color: Theme.textPrimary; border.width: root.theme.px(2); border.color: Theme.background
+            color: PhoneLook.unread; border.width: root.theme.px(2); border.color: PhoneLook.backdrop
         }
     }
     Text {
@@ -74,15 +74,9 @@ Item {
         // "Settings" is enough here: it is all Rime. A long name is set smaller before it is cut.
         text: root.title.replace(/^Rime (?=\S)/, ""); textFormat: Text.PlainText
         fontSizeMode: Text.HorizontalFit; minimumPixelSize: root.theme.fs(11)
-        elide: Text.ElideRight; color: root.onPicture ? PhoneLook.ink : Theme.textPrimary
+        elide: Text.ElideRight; color: root.ink
         font.family: PhoneLook.font; font.pixelSize: root.theme.fs(13); font.weight: Font.Medium
         style: root.onPicture ? Text.Raised : Text.Normal; styleColor: Qt.alpha(PhoneLook.own ? PhoneLook.backdrop : Theme.background, 0.65)
-    }
-    Rectangle {
-        visible: root.running
-        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
-        width: root.theme.px(12); height: root.theme.px(3); radius: height / 2
-        color: Theme.active
     }
     MouseArea {
         id: area

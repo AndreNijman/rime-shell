@@ -64,12 +64,16 @@ PanelWindow {
             anchors.fill: parent
             visible: MobileState.view !== "app" || MobileState.cards || MobileState.launching !== null && MobileState.cover === 1
             soft: true
-            flat: Math.max(1 - MobileState.home, MobileState.arriving)
+            flat: Math.max(1 - MobileState.home, MobileState.arriving, MobileState.drawer)
         }
 
+        // Gone by a third of the way up, before the apps come in: two sets of
+        // icons are never seen through each other.
         HomeView {
+            id: homeView
             anchors.fill: parent
-            opacity: MobileState.home * (1 - MobileState.drawer)
+            transform: Translate { y: -90 * root.theme.scale * MobileState.drawer }
+            opacity: MobileState.home * Math.max(0, 1 - 3 * MobileState.drawer)
             arriving: MobileState.arriving
             // There from the moment it is chosen: the first frame has it at 0, and
             // a quick thumb is on an icon by then.
@@ -85,16 +89,32 @@ PanelWindow {
             width: parent.width
             visible: MobileState.view !== "app" || MobileState.cards
             showClock: MobileState.home < 1 || MobileState.drawer > 0
-            ink: MobileState.drawer > 0.5 || MobileState.shade > 0.5 ? Theme.textPrimary : PhoneLook.ink
+            ink: MobileState.shade > 0.5 ? Theme.textPrimary : PhoneLook.ink
         }
         ShadePull { width: parent.width; height: Phone.statusHeight; enabled: MobileState.view !== "app" }
 
-        AppDrawer {
-            width: parent.width
-            height: parent.height - Phone.statusHeight
-            y: Phone.statusHeight + (1 - MobileState.drawer) * height
-            visible: MobileState.drawer > 0
-            enabled: !MobileState.drawerLeaving
+        // Taps between the icons are not for the home screen underneath.
+        MouseArea { anchors { fill: parent; topMargin: Phone.statusHeight } enabled: MobileState.drawer > 0 && !MobileState.drawerLeaving }
+        // On its way it ends behind the search field, and never shows below it.
+        Item {
+            width: parent.width; height: parent.height - searchField.anchors.bottomMargin - searchField.height / 2
+            clip: true
+            AppDrawer {
+                width: parent.width; height: stage.height
+                search: searchField
+                transform: Translate { y: 260 * root.theme.scale * (1 - MobileState.drawer) }
+                opacity: Math.max(0, Math.min(1, 1.8 * (MobileState.drawer - 0.3)))
+                visible: MobileState.drawer > 0
+                enabled: !MobileState.drawerLeaving
+            }
+        }
+        // Home's and the apps': it stays where it is as one becomes the other.
+        Item {
+            anchors.fill: parent
+            scale: MobileState.homeSize
+            opacity: MobileState.home * (MobileState.drawer > 0 ? 1 : homeView.restOpacity)
+            visible: opacity > 0
+            SearchField { id: searchField; pressed: homeView.searchPressed }
         }
 
         // The app opening: its icon's card grows to the screen and waits there.
@@ -160,7 +180,7 @@ PanelWindow {
             }
         }
 
-        GestureStrip { id: strip; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } }
+        GestureStrip { id: strip; ink: MobileState.shade > 0.5 || MobileState.sheet !== "" ? Theme.textPrimary : PhoneLook.ink; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } }
     }
 
     // Back, for a keyboard: Escape closes what is on top.

@@ -102,7 +102,7 @@ kept="$XDG_DATA_HOME/rime/health"
 today="$(date +%F)"
 name() { date -d "$today -$1 day" '+%A %-d %B'; }
 seen() { if until_ 5 there "$1"; then ok "$2"; else bad "$2 (\"$1\" is not on the screen)"; fi; }
-start() { t tap 908 1766; until_ 10 app "s['size'][0] > 0" && until_ 5 shell "s['front'] == 'org.rimeos.Health' and not s['moving']" || { bad "the app did not open: $(phone mobile status)"; exit 1; }; sleep 0.5; }
+start() { t tap 940 1777; until_ 10 app "s['size'][0] > 0" && until_ 5 shell "s['front'] == 'org.rimeos.Health' and not s['moving']" || { bad "the app did not open: $(phone mobile status)"; exit 1; }; sleep 0.5; }
 
 until_ 20 shell "s['ready']" || { bad "the shell is not ready"; tail -20 "$W/qs.log"; exit 1; }
 sleep 1.5; start
