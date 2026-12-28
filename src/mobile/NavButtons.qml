@@ -21,6 +21,7 @@ Item {
         width: row.width / 5; height: row.height
         radius: root.theme.px(18)
         name: nav.word
+        onPressedChanged: MobileState.pressing = nav.pressed && MobileState.stageUp
         Column {
             anchors.centerIn: parent
             spacing: root.theme.px(1)

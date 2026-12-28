@@ -50,7 +50,8 @@ Singleton {
 
     readonly property bool moving: root._going || _reveal.running
     readonly property bool stageUp: root.view !== "app" || root.gesturing || root.touching || root.moving
-                                    || root.shade > 0 || root.sheet !== "" || root.launching !== null
+                                    || root.shade > 0 || root.sheet !== "" || root.launching !== null || root.pressing
+    property bool pressing: false   // one of the buttons at the bottom is, on the stage: it stays for that
 
     // ── Open apps, the one last used first ──────────────────────────────────
     property var recents: []
