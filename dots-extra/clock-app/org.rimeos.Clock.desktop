@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Clock
+GenericName=Alarms and timers
+Comment=Alarms, timers and a stopwatch
+Exec=rime-clock-app
+Icon=org.rimeos.Clock
+Terminal=false
+Categories=Utility;Clock;
+Keywords=alarm;timer;stopwatch;wake;
+StartupNotify=true
+StartupWMClass=org.rimeos.Clock
