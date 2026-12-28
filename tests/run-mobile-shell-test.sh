@@ -225,8 +225,8 @@ heard "shift is for one letter" Alpha '{"text":"heytoQu"}'
 key shift; key shift; key a; key b; key shift; key c
 heard "twice, it stays until it is tapped again" Alpha '{"text":"heytoQuABc"}'
 # shellcheck disable=SC2046
-t hold $(k e) 650
-heard "a held key gives its accent" Alpha '{"text":"heytoQuABcè"}'
+t press $(k e) 650 "then" on $(k e) $(k r) 150 "then" up
+heard "a held key gives its accents, beside its digit" Alpha '{"text":"heytoQuABcè"}'
 key page; shot symbols; key 7 symbols; key "@" symbols; key page symbols
 heard "the symbols page types" Alpha '{"text":"heytoQuABcè7@"}'
 # shellcheck disable=SC2046
@@ -242,6 +242,14 @@ mark Alpha; t tap 965 $((2400 - NAV / 2))
 want "its button puts it away" "not s['keyboard']"
 heard "and the app has the room back" Alpha "{\"size\":[$(room)]}"
 t tap 965 $((2400 - NAV / 2)); want "and brings it back" "s['keyboard']"
+mark Alpha
+# shellcheck disable=SC2046
+t hold $(k t) 650
+if until_ 3 eval 'tail -c +$(( ${at[Alpha]} + 1 )) "$W/Alpha.log" | grep -q "zzok5\""'; then ok "a held key of the top row gives its digit"; else bad "the digit"; fi
+read -r x y <<<"$(k t)"
+mark Alpha; t swipe "$x" "$y" "$x" $((y + $(u 110))) 150; want "a finger down across the keys puts them away" "not s['keyboard']"
+sleep 0.2; if said Alpha '{"text":'; then bad "and typed on its way"; else ok "and types nothing"; fi
+t tap 965 $((2400 - NAV / 2)); want "back once more" "s['keyboard']"
 
 echo "── back ──"
 mark Alpha; back_; want "from the side, with the keyboard up: the keyboard goes" "not s['keyboard'] and s['view'] == 'app'"
@@ -284,7 +292,8 @@ t swipe 300 1100 800 1100 250; want "sideways moves through them" "s['index'] ==
 t swipe 540 1100 540 300 150
 if until_ 5 is "s['apps'] == ['Gamma', 'Beta']" && ! pgrep -f "PROBE_NAME=Alpha|$W/bin/Alpha" >/dev/null; then ok "a card thrown up closes its app"; else bad "the card thrown up (state: $(state))"; fi
 want "and the switcher stays" "s['view'] == 'switcher'"
-t tap 540 $((2400 - NAV - $(u 28) - $(u 24))); want "Close all closes them, and that is home" "s['view'] == 'home' and s['apps'] == []"
+t tap 351 $((2400 - NAV - $(u 28) - $(u 24))); want "Close closes the one in the middle" "s['view'] == 'switcher' and len(s['apps']) == 1"
+t tap 729 $((2400 - NAV - $(u 28) - $(u 24))); want "Close all closes the rest, and that is home" "s['view'] == 'home' and s['apps'] == []"
 
 echo "── the drawer ──"
 t hold 540 $EDGE 500; want "the pill held: quick settings, from below" "s['shade'] == 1"
@@ -315,6 +324,10 @@ call mobile turn landscape >/dev/null; heard "turned" Beta '{"size":[960,432]}'
 # The button is at 350,360 of the app: with the screen on its side that is off a panel's left edge by its foot.
 mark Beta; t tap $(( (432 - 390) * 5 / 2 )) $(( 380 * 5 / 2 )); heard "it leaves full screen" Beta '{"film":false}'
 want "and the screen stands up without being asked" "not s['turned'] and not s['film']"; sleep 0.5
+t tap 950 $((1080 + BAR / 2)); want "full screen once more" "s['film']"
+t tap 500 675; want "its field brings the keyboard" "s['keyboard']"; back_; want "back puts it away" "not s['keyboard'] and s['film']"
+mark Beta; back_; heard "and from the side reaches a full-screen app" Beta '{"alt":"left"}'
+t tap 950 975; want "not full screen" "not s['film']"
 home_; want "home" "s['view'] == 'home'"
 
 echo "── a hundred apps ──"
