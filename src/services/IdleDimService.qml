@@ -290,8 +290,13 @@ Singleton {
         }
     }
 
+    // How long the monitor has to say it is idle, ms. On a busy machine it can
+    // be late, and then the display came back on with nobody there. A phone
+    // waits longer (shell-mobile.qml): it is woken by its power key at once, and
+    // a touch in the first second after that key is more likely a pocket.
+    property int patience: 1500
     readonly property Timer _deadline: Timer {
-        interval: 1500
+        interval: root.patience
         repeat: false
         onTriggered: {
             if (root._armed && !root._sawIdle)

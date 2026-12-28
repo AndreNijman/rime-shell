@@ -28,6 +28,8 @@ ShellRoot {
     // a home directory from before the rename has been moved.
     Component.onCompleted: {
         LockKeeper.start()
+        // Out of the pocket it is the power key that wakes it.
+        IdleDimService.patience = 4000
 
         const c = Qt.createComponent("./src/i18n/I18nBootstrap.qml")
         if (c.status === Component.Error)

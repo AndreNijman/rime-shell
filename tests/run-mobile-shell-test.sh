@@ -237,7 +237,7 @@ grep -q "\"$tree/src/mobile/wallpaper.jpg\"" "$wall" && grep -q '#9ecaff' "$HOME
 # Asked again while the picture is still coming in.
 same_() { grim -c -t ppm "$W/with.ppm"; grim -t ppm "$W/without.ppm"; [ -s "$W/with.ppm" ] && cmp -s "$W/with.ppm" "$W/without.ppm"; }
 if until_ 5 same_; then ok "and no pointer"; else bad "a pointer on the screen"; fi
-wtype -k XF86PowerOff; want "the power key turns the screen off, locked as it is" "s['screen'] == 'off'"; sleep 0.8
+wtype -k XF86PowerOff; want "the power key turns the screen off, locked as it is" "s['screen'] == 'off'"; sleep 2.5
 [ -z "$(grim -s 0.2 -t ppm - | tail -c +16 | tr -d '\000' | head -c 1)" ] && ok "and black, where the panel stays lit" || bad "a lit panel while it is off"
 t tap 540 1200; want "and a touch wakes it" "s['screen'] == 'awake' and s['locked']"
 (
