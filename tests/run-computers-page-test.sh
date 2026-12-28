@@ -30,7 +30,7 @@
 #              the list): no "Open link there", files still offered.
 #    old       an older rime with no `computers` verb: no Computers tab, the
 #              phone's page as before, no error shown.
-#    settings  each of the four switches runs its exact command (the
+#    settings  each of the five switches runs its exact command (the
 #              clipboard's two switches as one word); a switch changed while
 #              an older list read is running is shown as changed once that
 #              read ends (read again, never left stale); a refused switch shows
@@ -175,10 +175,11 @@ if verb == "list":
         if not trusted or row.get("revoked_ms"):
             # effective switches: an untrusted computer gets nothing
             row["clipboard_send"] = row["clipboard_receive"] = row["files"] = False
-            row["handoff"] = False
+            row["handoff"] = row["earbuds"] = False
         if os.environ.get("RIME_CP_SCENE") == "alone":
             # a rime-remoted from before handoff cards lists no `handoff`
             row.pop("handoff", None)
+            row.pop("earbuds", None)
         out.append(row)
     print(json.dumps(out, indent=2))
 elif verb == "clipboard":
@@ -188,7 +189,7 @@ elif verb == "clipboard":
     c["clipboard_receive"] = word in ("on", "receive")
     save()
     print("rime: %s: clipboard %s." % (c["name"], word), file=sys.stderr)
-elif verb in ("files", "handoff", "health"):
+elif verb in ("files", "handoff", "earbuds", "health"):
     refused("switch")
     c = find(rest[0])
     c[verb] = rest[1] == "on"
@@ -279,14 +280,14 @@ state = [
      "requires_user_verification": False, "last_path": "lan", "addresses": ["192.168.1.20:47321"],
      "presence": {"name": "Desk", "battery": {"percent": 80, "charging": True}, "on_ac": True,
                   "power_mode": "balanced", "locked": False, "network": "wifi", "uptime_s": 7200},
-     "clipboard_send": False, "clipboard_receive": False, "files": True, "handoff": False},
+     "clipboard_send": False, "clipboard_receive": False, "files": True, "handoff": False, "earbuds": True},
     {"id": "LaptAQIDBAUGBwgJ", "name": "Laptop", "public_key": "x", "paired_ms": 1789000000000,
      "_seen_ago": 3600000, "revoked_ms": None, "requires_user_verification": False,
-     "last_path": "relay", "clipboard_send": True, "clipboard_receive": True, "files": False, "handoff": True, "health": True},
+     "last_path": "relay", "clipboard_send": True, "clipboard_receive": True, "files": False, "handoff": True, "earbuds": True, "health": True},
     {"id": "IntrAQIDBAUGBwgJ", "name": hostile, "public_key": "y", "paired_ms": 1789000000000,
      "last_seen_ms": None, "revoked_ms": None, "requires_user_verification": False,
      "introduced_by": {"id": "-PhoneAQIDBAUGBwg", "name": "Pixel 8"},
-     "clipboard_send": True, "clipboard_receive": True, "files": True, "handoff": True},
+     "clipboard_send": True, "clipboard_receive": True, "files": True, "handoff": True, "earbuds": True},
     {"id": "GoneAQIDBAUGBwgJ", "name": "Old desk", "public_key": "z", "paired_ms": 1, "last_seen_ms": 2,
      "revoked_ms": 3, "requires_user_verification": False, "handoff": True},
 ]
@@ -371,7 +372,7 @@ phase() {
 phase dash     39
 phase alone     6
 phase old       6
-phase settings 38
+phase settings 40
 
 echo
 echo "passed=$pass failed=$fail"

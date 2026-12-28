@@ -15,12 +15,13 @@ Column {
 
     readonly property var devices: {
         if (!Radios.bluetoothOn) return []
-        return Radios.bluetooth.devices.values.filter(d => d.name && d.name !== d.address && !(buds.visible && d === Earbuds.device)
+        return Radios.bluetooth.devices.values.filter(d => d.name && d.name !== d.address && !(buds.visible && d.address === Earbuds.address)
                                                          && !(watch.visible && d.name === WatchService.name))
             .sort((a, b) => (b.connected - a.connected) || (b.paired - a.paired) || a.name.localeCompare(b.name))
     }
     function pick(d) {
         if (d.connected) d.disconnect()
+        else if (d.address === Earbuds.address) Earbuds.useHere()
         else if (d.paired) d.connect()
         else Radios.pair(d)
     }
@@ -30,7 +31,7 @@ Column {
     Connections { target: Radios; function onBluetoothOnChanged() { root.look() } }
 
     SheetTitle { visible: root.headed; tones: root.tones; width: parent.width; text: "Bluetooth"; switchable: true; on: Radios.bluetoothOn; onToggled: Radios.toggleBluetooth() }
-    EarbudsCard { tones: root.tones; id: buds; width: parent.width; bottomPadding: root.theme.px(8); visible: root.card && Earbuds.connected }
+    EarbudsCard { tones: root.tones; id: buds; width: parent.width; bottomPadding: root.theme.px(8); visible: root.card && Earbuds.shown }
     WatchCard { tones: root.tones; id: watch; width: parent.width; visible: root.card && WatchService.available && WatchService.paired }
     Text {
         visible: root.devices.length === 0 && !buds.visible && !watch.visible
