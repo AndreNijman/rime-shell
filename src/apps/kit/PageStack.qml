@@ -15,6 +15,8 @@ FocusScope {
     property var owner: null
     // Whether a person is looking at the app.
     property bool inFront: true
+    // Back was asked for on the first page.
+    signal bottomed()
     // The names of the pages, the one in front last.
     function names() { const out = []; for (let i = 0; i < pages.count; i++) if (!pages.get(i).leaving) out.push(pages.get(i).name); return out }
     function moving() { for (let i = 0; i < stack.count; i++) { const o = stack.itemAt(i); if (o && o.off > 0) return true } return false }
@@ -58,6 +60,7 @@ FocusScope {
     function back() {
         for (let i = pages.count - 1; i > 0; i--)
             if (!pages.get(i).leaving) { app._rest(); pages.setProperty(i, "leaving", true); app._settle(); return true }
+        app.bottomed()
         return false
     }
     function home() { for (let i = pages.count - 1; i > 0; i--) pages.setProperty(i, "leaving", true); app._settle() }
@@ -70,7 +73,7 @@ FocusScope {
 
     Shortcut { sequences: ["Alt+Left", "Back"]; context: Qt.ApplicationShortcut; onActivated: app.back() }
 
-    Rectangle { anchors.fill: parent; color: Theme.background }
+    Rectangle { anchors.fill: parent; color: PhoneLook.page }
 
     Repeater {
         id: stack
@@ -100,7 +103,7 @@ FocusScope {
                     onRunningChanged: if (!running && holder.leaving) Qt.callLater(app._gone)
                 }
             }
-            Rectangle { anchors.fill: parent; color: Theme.background }
+            Rectangle { anchors.fill: parent; color: PhoneLook.page }
             MouseArea { anchors.fill: parent }          // nothing falls through to the page beneath
             Loader {
                 id: loader

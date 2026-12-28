@@ -4,35 +4,58 @@ import "../../"
 import "../../mobile"
 import "words.js" as Words
 
-// One app in a list. All of it opens the app's page, where getting it shows
-// what that costs.
+// One app in a list: a tap opens its page, and the word at the end does what
+// comes next. Getting something big is asked for on the page, which says how
+// big.
 Item {
     id: root
     readonly property ThemeSet theme: Phone.theme
     property var app: null
     property string detail: root.app ? root.app.summary : ""
     property string mark: root.app ? Words.mark(root.app, Store.state) : ""
+    property bool cover: false          // under its own picture: the name as a page's is
+    property bool held: false           // being seen to with others: nothing to press
+    property alias first: ground.first
     readonly property bool wide: root.app !== null && root.app.fit === "wide"
+    readonly property string now: Words.standing(root.app, Store.state)
+    property bool asking: false
     signal tapped()
 
-    height: root.theme.px(76)
+    function next() {
+        if (root.now === "update") return Store.act("update", root.app)
+        if (root.now === "") {
+            root.asking = true
+            return Store.get(root.app, () => { root.asking = false }, () => root.tapped())
+        }
+        const e = Store.entry(root.app)
+        if (e) e.execute(); else root.tapped()
+    }
+
+    height: Math.max(root.theme.px(80), words.height + root.theme.px(24))
     Accessible.role: Accessible.Button
     Accessible.name: (root.app ? root.app.name : "") + (root.app && root.app.kind === "android" ? ", Android app" : "") + (root.mark !== "" ? ", " + root.mark : "")
     Accessible.description: root.detail
     Accessible.onPressAction: root.tapped()
 
-    scale: area.pressed && area.containsMouse ? Motion.pressScale : 1
-    Behavior on scale { NumberAnimation { duration: Motion.pressIn } }
-    Rectangle { anchors.fill: parent; radius: root.theme.px(22); color: Theme.textPrimary; opacity: area.pressed && area.containsMouse ? 0.08 : 0 }
-    AppArt { id: art; app: root.app; width: root.theme.px(54); height: width; anchors { left: parent.left; leftMargin: root.theme.px(4); verticalCenter: parent.verticalCenter } }
+    RowGround { id: ground; pressed: area.pressed && area.containsMouse; inset: root.theme.px(72) }
+    AppArt { id: art; app: root.app; width: root.theme.px(56); height: width; anchors.verticalCenter: parent.verticalCenter }
     Column {
-        anchors { left: art.right; leftMargin: root.theme.px(14); right: end.left; rightMargin: root.theme.px(8); verticalCenter: parent.verticalCenter }
-        spacing: root.theme.px(2)
-        Line { width: parent.width; text: root.app ? root.app.name : ""; size: 17; strong: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
-        Line { width: parent.width; visible: text !== ""; text: root.detail; size: 14; quiet: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
-        Line { width: parent.width; visible: root.wide; text: Words.fit("wide"); size: 13; color: Theme.attention; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+        id: words
+        anchors { left: art.right; leftMargin: root.theme.px(16); right: end.left; rightMargin: root.theme.px(12); verticalCenter: parent.verticalCenter }
+        spacing: root.theme.px(1)
+        Line { width: parent.width; text: root.app ? root.app.name : ""; title: root.cover; size: root.cover ? 24 : 16.5; lineHeight: root.cover ? 1.05 : 1; elide: Text.ElideRight; maximumLineCount: 2 }
+        Cut { width: parent.width; visible: full !== ""; full: root.wide ? Words.fit("wide") : root.detail; size: root.cover ? 15 : 14.5; quiet: true }
     }
-    Line { id: end; anchors { right: parent.right; rightMargin: root.theme.px(8); verticalCenter: parent.verticalCenter }
-           text: root.mark; size: 13; quiet: root.mark !== "Update"; color: root.mark === "Update" ? Theme.accentText : Theme.textSecondary; wrapMode: Text.NoWrap }
-    MouseArea { id: area; anchors.fill: parent; onClicked: root.tapped() }
+    MouseArea { id: area; x: -root.theme.px(22); width: parent.width - 2 * x; height: parent.height; onClicked: root.tapped() }
+    Row {
+        id: end
+        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+        Line { visible: root.now === "job" || root.now === "failed"; text: root.mark; size: 14.5; quiet: true; color: root.now === "failed" ? PhoneLook.appAccent : PhoneLook.pageSecond; wrapMode: Text.NoWrap }
+        PillButton {
+            visible: root.now !== "job" && root.now !== "failed" && !root.held; plain: true; enabled: !root.asking
+            label: ({ update: "Update", here: "Open", own: "Open" })[root.now] || "Get"
+            name: label + " " + (root.app ? root.app.name : "")
+            onTapped: root.next()
+        }
+    }
 }

@@ -3438,11 +3438,11 @@ jobs:
           # 93 passed when this was pinned. Raise it with the suite.
           passed=$(sed -n 's/^run-computers-app-test: passed=\([0-9]*\) failed=0$/\1/p' computers.log)
           [ "${passed:-0}" -ge 93 ] || { echo "only ${passed:-0} Rime Computers checks passed; at least 93 must"; exit 1; }
-          # The same for Rime Apps, the phone's app store: 67 when pinned.
+          # The same for Rime Apps, the phone's app store: 81 when pinned.
           grep -Eq '^run-store-app-test: passed=[0-9]+ failed=0$' store.log
           if grep -E '^ *SKIP' store.log; then exit 1; fi
           passed=$(sed -n 's/^run-store-app-test: passed=\([0-9]*\) failed=0$/\1/p' store.log)
-          [ "${passed:-0}" -ge 67 ] || { echo "only ${passed:-0} Rime Apps checks passed; at least 67 must"; exit 1; }
+          [ "${passed:-0}" -ge 81 ] || { echo "only ${passed:-0} Rime Apps checks passed; at least 81 must"; exit 1; }
           # The same for Rime Settings on the phone: 105 when pinned.
           grep -Eq '^run-mobile-settings-test: passed=[0-9]+ failed=0$' mobile-settings.log
           if grep -E '^ *SKIP' mobile-settings.log; then exit 1; fi

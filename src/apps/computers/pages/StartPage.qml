@@ -7,6 +7,7 @@ import "../../../mobile"
 // Start an agent: which one, where, and what to do.
 AppPage {
     id: root
+    gap: root.theme.px(13)
     property var app: null
     property string computer: ""
     readonly property var offers: Link.start[root.computer] || ({ projects: [], agents: [] })
