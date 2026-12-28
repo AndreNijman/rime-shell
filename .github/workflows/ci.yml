@@ -167,8 +167,8 @@ jobs:
       - name: The phone's Settings, its search and what it reads from tools
         run: node tests/mobile-settings-test.js
 
-      - name: The phone's earbud controls, and what they ask rime-buds for
-        run: node tests/mobile-earbuds-test.js
+      - name: The earbud controls, what they ask rime-buds for, and where the earbuds are
+        run: node tests/earbuds-test.js
 
       - name: The words the phone's keyboard offers, and what it remembers
         run: node tests/mobile-words-test.js
@@ -1941,6 +1941,12 @@ jobs:
       # asked of NetworkManager or BlueZ. Skips cleanly without labwc/wtype.
       - name: The VPN, Bluetooth and hotspot panes answer the keyboard
         run: ./tests/run-netpanes-keys-test.sh
+
+      # Sony earbuds in the same panel, against stand-ins for rime-buds and
+      # `rime remote earbuds`: where they are, "Use here", noise control, and
+      # nothing asked while it is closed. Skips cleanly without labwc/wtype.
+      - name: The earbuds in the Bluetooth panel
+        run: ./tests/run-earbuds-desktop-test.sh
 
       # The notification centre and the clipboard history on the keyboard, on
       # a private bus (the shell owns org.freedesktop.Notifications there): a

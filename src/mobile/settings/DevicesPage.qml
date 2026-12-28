@@ -6,7 +6,7 @@ import "../../"
 Column {
     id: root
     readonly property ThemeSet theme: Phone.theme
-    readonly property bool grows: Earbuds.connected
+    readonly property bool grows: Earbuds.shown
 
     EarbudsSettings { }
     SetGroup {

@@ -1,9 +1,10 @@
 import QtQuick
 import "../"
 import "../../"
-import "../earbuds.js" as Buds
+import "../../services/earbuds/earbuds.js" as Buds
 
-// Everything the connected earbuds let Linux set, on the devices page. A
+// Everything the connected earbuds let Linux set, on the devices page, or where
+// they are. A
 // setting they do not have is not shown.
 Column {
     id: root
@@ -12,7 +13,7 @@ Column {
     readonly property bool usable: Earbuds.trouble === ""
     property bool more: false
     width: parent ? parent.width : 0
-    visible: Earbuds.connected
+    visible: Earbuds.shown
 
     component Switch: SetSwitch {
         property string setting: ""
@@ -32,9 +33,10 @@ Column {
     SetGroup {
         title: Earbuds.name
         Item { width: 1; height: root.theme.px(8) }
-        EarbudsCard { x: root.theme.px(18); width: parent.width - 2 * x; named: false }
-        Switch { setting: "speak-to-chat"; label: "Speak-to-Chat"; detail: "Music pauses while you talk" }
+        EarbudsCard { x: root.theme.px(18); width: parent.width - 2 * x; named: false; bottomPadding: Earbuds.connected ? 0 : root.theme.px(18) }
+        Switch { visible: Earbuds.connected && Earbuds.has(setting); setting: "speak-to-chat"; label: "Speak-to-Chat"; detail: "Music pauses while you talk" }
         SetRow {
+            visible: Earbuds.connected
             label: root.more ? "Fewer earbud settings" : "More earbud settings"
             detail: root.more ? "" : "Equaliser, devices, touch, power"
             onTapped: root.more = !root.more
@@ -44,7 +46,7 @@ Column {
 
     Column {
         width: parent.width
-        visible: root.more
+        visible: root.more && Earbuds.connected
         SetGroup {
             title: "Sound"
             visible: Earbuds.has("equaliser") || Earbuds.has("dsee") || Earbuds.has("connection-mode")

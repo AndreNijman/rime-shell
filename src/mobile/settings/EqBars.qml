@@ -1,7 +1,7 @@
 import QtQuick
 import "../"
 import "../../"
-import "../earbuds.js" as Buds
+import "../../services/earbuds/earbuds.js" as Buds
 
 // Ten gains as upright bars, -6 to 6 dB. `picked` comes when the finger lifts.
 Item {
