@@ -28,6 +28,15 @@ Singleton {
         else if (then) { delete root._calls[line.tag]; then(false, "The app helper is not running.", null) }
     }
     function act(verb, app, more) { root.ask(verb, Object.assign({ kind: app.kind, id: app.id, name: app.name }, more || {})) }
+    // Get it from a list: at once when it is small, `elsewhere` (its page, which
+    // says how big it is and what it warns of) when it is not. `heard` either way.
+    function get(app, heard, elsewhere) {
+        if (app.kind !== "flathub") { heard(); return elsewhere() }
+        root.ask("cost", { id: app.id }, (ok, m, e) => {
+            heard()
+            if (ok && Words.small(e, root.state)) root.act("install", app); else elsewhere()
+        })
+    }
     function restart() { root.gone = false; link.running = true }
 
     // The launcher of an app that is on the phone, or null.

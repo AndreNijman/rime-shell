@@ -14,6 +14,7 @@ import os
 import sys
 import threading
 import time
+import urllib.parse
 
 log = open(os.environ["FAKE_STORE_LOG"], "a", buffering=1)
 lock = threading.RLock()
@@ -33,7 +34,7 @@ APPS = {a["id"]: a for a in [
     app("org.gnome.Fractal", "Fractal", "Chat on Matrix"),
     app("org.localsend.localsend_app", "LocalSend", "Share files to nearby devices"),
     app("org.gnome.Podcasts", "Podcasts", "Listen to your favourite shows"),
-    app("com.github.johnfactotum.Foliate", "Foliate", "Read e-books in style"),
+    app("com.github.johnfactotum.Foliate", "Foliate", "Read e-books"),
     app("de.haeckerfelix.Shortwave", "Shortwave", "Listen to internet radio"),
     app("org.example.Wide", "Drafting Table", "Draw plans to scale", "wide"),
     app("org.example.Broken", "Broken", "Never installs", "unknown"),
@@ -48,6 +49,22 @@ ABOUT = {
                    "so leaving is as easy as arriving.",
     "developer": "The GNOME Project", "verified": True, "licence": "GPL-3.0-or-later", "free": True, "version": "26.1", "date": 1788220800,
     "shots": [], "homepage": "https://example.org", "installs": 9000}
+
+
+def picture(width, height, ground, ink):
+    """A screenshot of nothing in particular: a bar, a few lines and a block, in the app's colours."""
+    lines = "".join(f'<rect x="{width * 0.08:.0f}" y="{height * (0.2 + 0.09 * i):.0f}" width="{width * (0.8 - 0.13 * (i % 3)):.0f}" height="{height * 0.03:.0f}"/>' for i in range(5))
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"><rect width="{width}" height="{height}" fill="{ground}"/><g fill="{ink}">'
+           f'<rect width="{width}" height="{height * 0.1:.0f}"/>{lines}<rect x="{width * 0.08:.0f}" y="{height * 0.7:.0f}" width="{width * 0.84:.0f}" height="{height * 0.22:.0f}"/></g></svg>')
+    return {"url": "data:image/svg+xml," + urllib.parse.quote(svg), "width": width, "height": height}
+
+
+# Tall ones, wide ones, one that is not there, and most have none.
+SHOTS = {
+    "com.github.johnfactotum.Foliate": [picture(1600, 1000, "#f4ecd8", "#7a6a4a")],
+    "org.gnome.Podcasts": [picture(720, 1440, "#fdf6ee", "#c0623a"), picture(720, 1440, "#c0623a", "#f6dcc4"), picture(720, 1440, "#fdf6ee", "#c0623a")],
+    "org.example.Wide": [picture(1600, 1000, "#e8eef4", "#3b6a94"), picture(1600, 1000, "#e8eef4", "#944a3b")],
+    "org.localsend.localsend_app": [{"url": "file:///nowhere.png", "width": 720, "height": 1440}]}
 CATEGORIES = [("Phone", "Made for phones", 412), ("Chat", "Chat and social", 180), ("Games", "Games", 520), ("Media", "Music and video", 410),
               ("Photos", "Photos and drawing", 300), ("News", "News and reading", 120), ("Learn", "Learning", 210), ("Tools", "Tools", 640)]
 state = {
@@ -137,11 +154,11 @@ for line in sys.stdin:
         more = {"apps": list(DROID.values()) if q.get("source") == "android" else [a for a in APPS.values() if not a["with"]]}
     elif do == "app":
         if q["id"] in everything:
-            more = {"app": {**everything[q["id"]], **ABOUT, **({"download": 4_200_000, "warnings": ["NonFreeNet"], "developer": "", "verified": False} if q["kind"] == "android" else {})}}
+            more = {"app": {**everything[q["id"]], **ABOUT, "shots": SHOTS.get(q["id"], []), **({"download": 4_200_000, "warnings": ["NonFreeNet"], "developer": "", "verified": False} if q["kind"] == "android" else {})}}
         else:
             ok, message = False, "That app isn’t on Flathub for this phone."
     elif do == "cost":
-        more = {"download": 182_000_000, "space": 640_000_000 if q["id"] != "org.example.Wide" else 90_000_000_000,
+        more = {"download": 182_000_000 if q["id"] != "de.haeckerfelix.Shortwave" else 24_000_000, "space": 640_000_000 if q["id"] != "org.example.Wide" else 90_000_000_000,
                 "reach": [{"what": "The internet", "strong": False}, {"what": "All your files", "strong": True}]}
     elif do == "refresh":
         if state["catalog"] != "ready":

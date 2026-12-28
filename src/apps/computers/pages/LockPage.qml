@@ -8,6 +8,7 @@ import "../../../mobile"
 // phone's keys, which are sealed with it and useless without it.
 AppPage {
     id: root
+    gap: root.theme.px(13)
     property var app: null
     readonly property bool first: Link.vault === "none"
     readonly property bool gone: Link.vault === "gone"

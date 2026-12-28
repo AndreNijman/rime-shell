@@ -8,6 +8,7 @@ import "../format.js" as Format
 // One agent: the end of what it has said, and a reply.
 AppPage {
     id: root
+    gap: root.theme.px(13)
     property var app: null
     property string computer: ""
     property var session: 0
@@ -35,7 +36,7 @@ AppPage {
     middle: [
         Rectangle {
             anchors { fill: parent; leftMargin: root.theme.px(12); rightMargin: root.theme.px(12); bottomMargin: root.theme.px(10) }
-            radius: root.theme.px(24); color: Theme.surfaceRaised; clip: true
+            radius: root.theme.px(24); color: PhoneLook.group; clip: true
             Flickable {
                 id: out
                 property bool following: true
@@ -88,10 +89,10 @@ AppPage {
         }
     ]
     bar: [
-        TouchButton { id: t; anchors.bottom: parent.bottom; width: root.theme.px(52); height: width; glyph: "󰇙"; name: "What can be done to it"; fill: root.menu ? Theme.surfaceSelected : Theme.surfaceHigh; enabled: root.live
+        TouchButton { id: t; anchors.bottom: parent.bottom; width: root.theme.px(52); height: width; glyph: "󰇙"; name: "What can be done to it"; fill: root.menu ? Theme.surfaceSelected : PhoneLook.pageRaised; enabled: root.live
                       onTapped: root.menu = !root.menu },
         GrowField { id: reply; anchors.bottom: parent.bottom; width: parent.width - 2 * (t.width + parent.spacing); hint: "Reply"; enabled: root.live },
         TouchButton { anchors.bottom: parent.bottom; width: root.theme.px(52); height: width; glyph: reply.text === "" ? "󰌑" : "󰁝"; name: reply.text === "" ? "Press Enter" : "Send"
-                      fill: Theme.active; ink: Theme.onAccent; enabled: root.live; onTapped: root.send() }
+                      fill: PhoneLook.pageButton; ink: PhoneLook.pageButtonInk; enabled: root.live; onTapped: root.send() }
     ]
 }

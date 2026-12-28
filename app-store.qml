@@ -20,7 +20,7 @@ ShellRoot {
         id: win
         title: "Apps"
         implicitWidth: Phone.width; implicitHeight: Phone.height
-        color: Theme.background
+        color: PhoneLook.page
 
         StoreApp {
             id: app
