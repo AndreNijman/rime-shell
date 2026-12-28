@@ -19,51 +19,46 @@ Rectangle {
     Component.onCompleted: if (root.shown) soon.restart()
 
     visible: root.shown
-    height: body.implicitHeight + 2 * root.theme.px(18)
-    radius: root.theme.px(28)
+    height: body.implicitHeight + root.theme.px(26 + 10)
+    radius: root.theme.px(30)
     color: PhoneLook.surface
 
+    // What it is, once: a timer of an hour or more says its length here, as
+    // 1:30 in numerals would be read as minutes.
+    readonly property bool long: root.first !== null && root.first.kind === "timer" && root.first.length >= 3600000
+    readonly property string what: !root.first ? "" : root.first.label || (root.first.kind === "alarm" ? "Alarm" : "Timer")
+    readonly property string when: !root.first ? "" : root.first.kind === "alarm" ? Words.time(root.first.hour, root.first.minute, Time.use24h)
+        : Math.floor(root.first.length / 60000) + ":" + String(Math.round(root.first.length / 1000) % 60).padStart(2, "0")
+
     Accessible.role: Accessible.AlertMessage
-    Accessible.name: title.text + ", " + about.text
+    Accessible.name: title.text + ", " + (root.long ? "" : root.when)
 
     MouseArea { anchors.fill: parent }          // nothing falls through
     Column {
         id: body
-        x: root.theme.px(18); y: x
-        width: parent.width - 2 * x
-        spacing: root.theme.px(10)
+        anchors { left: parent.left; right: parent.right; top: parent.top; margins: root.theme.px(26) }
         Text {
             id: title
-            width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
-            text: !root.first ? "" : root.first.label || (root.first.kind === "alarm" ? "Alarm" : "Timer")
+            width: parent.width; elide: Text.ElideRight
+            text: root.what + (root.long ? ", " + Words.length(root.first.length) : "")
+                  + (root.items.length > 1 ? ", and " + (root.items.length - 1) + " more" : "")
             textFormat: Text.PlainText; color: PhoneLook.ink
-            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(26); font.weight: Font.DemiBold
+            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(19); font.weight: Font.DemiBold
         }
-        Text {
-            id: about
-            width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
-            text: {
-                const i = root.first
-                if (!i) return ""
-                const what = i.kind === "timer" ? Words.length(i.length) + " timer"
-                    : Words.time(i.hour, i.minute, Time.use24h) + " " + Words.meridiem(i.hour, Time.use24h)
-                return what.trim() + (root.items.length > 1 ? ", and " + (root.items.length - 1) + " more" : "")
-            }
-            color: PhoneLook.second
-            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(15)
-        }
-        Item { width: 1; height: root.theme.px(2) }
+        Item { width: 1; height: root.theme.px(16) }
+        TallDigits { visible: !root.long; text: root.long ? "" : root.when; height: root.theme.px(96) }
+        Item { width: 1; height: root.theme.px(24); visible: !root.long }
         TouchButton {
-            width: parent.width; height: root.theme.px(76); radius: root.theme.px(24)
-            fill: PhoneLook.lit; ink: PhoneLook.litInk
-            label: root.alarm ? "Snooze 10 minutes" : "One more minute"
-            onTapped: if (root.ready) ClockService.snooze()
-        }
-        TouchButton {
-            width: parent.width; height: root.theme.px(76); radius: root.theme.px(24)
-            fill: PhoneLook.raised; ink: PhoneLook.ink
-            label: "Stop"
+            width: parent.width; height: root.theme.px(70); radius: root.theme.px(20)
+            fill: PhoneLook.lit; name: "Stop"
             onTapped: if (root.ready) ClockService.stop()
+            Text { anchors.centerIn: parent; text: "Stop"; color: PhoneLook.litInk; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(19); font.weight: Font.Bold }
+        }
+        TouchButton {
+            width: parent.width; height: root.theme.px(66); radius: root.theme.px(20)
+            name: root.alarm ? "Snooze 10 min" : "1 more min"
+            onTapped: if (root.ready) ClockService.snooze()
+            Text { anchors.centerIn: parent; text: parent.name; color: PhoneLook.ink; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(17); font.weight: Font.DemiBold }
         }
     }
 }

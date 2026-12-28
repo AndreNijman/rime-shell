@@ -45,6 +45,12 @@ Singleton {
     property string sheet: ""       // "" | "wifi" | "bluetooth" | "power" | "app"
     property var sheetApp: null     // the desktop entry the "app" sheet is about
 
+    // The app id of what the person is using, from the moment it starts to open;
+    // "" at home, in the switcher, while locked and while the screen is off.
+    readonly property string using: LockState.locked || IdleDimService.idleState === "off" ? ""
+                                    : root.launching !== null ? root.launching.entry.id
+                                    : root.view === "app" && root.current !== null ? root.current.appId : ""
+
     // A film: nothing of the shell's covers it but the pill, faintly.
     readonly property bool film: root.view === "app" && root.current !== null && root.current.fullscreen
 
@@ -111,17 +117,34 @@ Singleton {
     function _opened(top) {
         // A dialog belongs to its app's card.
         if (top.parent) return
+        // labwc takes a window of a fixed size for a dialog, and leaves it small.
+        if (!top.maximized && !top.fullscreen) top.maximized = true
         // An app that opens itself while the person is elsewhere waits in the
         // switcher instead of taking the screen.
         root._commit()
         if (root._due !== null && root.entryFor(top) === root._due.entry) root._due = null
+        const asked = root._askedFor()
+        if (asked) {
+            // With no entry it has no icon to come up as.
+            if (root.view === "home" && root.entryFor(top)) root._late = { entry: root.entryFor(top), from: root._middle, until: root._asked.until }
+            root._asked = null
+            root.setShade(false)
+        }
+        if (root._late !== null && root.entryFor(top) === root._late.entry) root._arrivedLate()
         const taking = root.launching !== null || root.view === "app"
         root.recents = taking || root.recents.length === 0
             ? [top].concat(root.recents)
             : [root.recents[0], top].concat(root.recents.slice(1))
         if (root.launching !== null) root._launched(top)
         else if (root.view === "app") top.activate()
+        else if (asked && !LockState.locked) root.openApp(top)
     }
+    // An answer to a notification may open an app, or raise one that is open:
+    // that is the person's doing, so it comes to the front from home as well. It
+    // holds until it has, or the person has gone on to something else.
+    property var _asked: null       // { until }
+    function expect() { root._asked = { until: Date.now() + 8000 } }
+    function _askedFor() { return root._asked !== null && Date.now() < root._asked.until }
     function _closed(top) {
         const at = root.recents.indexOf(top)
         const front = root.view === "app" && at === root.index
@@ -138,16 +161,21 @@ Singleton {
     }
     readonly property Connections _active: Connections {
         target: ToplevelManager
-        function onActiveToplevelChanged() {
-            // An app raised another one (a link opened in the browser).
-            const t = ToplevelManager.activeToplevel
-            if (t && t !== root.current && root.view === "app" && Date.now() - root._landedAt < 500) { root._insist(); return }
-            if (t && root.view === "app" && !root.moving && !root.gesturing && t !== root.current
-                    && root.recents.indexOf(t) >= 0) {
-                _order.stop()
-                root._raise(t)
-                root.index = 0
-            }
+        // An app that closes gives the focus to the one under it before it is
+        // gone. Asked after both: that is home then, not the app under it.
+        function onActiveToplevelChanged() { Qt.callLater(root._activated) }
+    }
+    function _activated() {
+        const t = ToplevelManager.activeToplevel
+        if (!t || root.recents.indexOf(t) < 0) return
+        if (root._askedFor() && root.launching === null && (root.view !== "app" || t !== root.current)) { root._asked = null; root.openApp(t); return }
+        if (root.view !== "app" || t === root.current) return
+        if (Date.now() - root._landedAt < 500) { root._insist(); return }
+        // An app raised another one (a link opened in the browser).
+        if (!root.moving && !root.gesturing) {
+            _order.stop()
+            root._raise(t)
+            root.index = 0
         }
     }
 
@@ -282,6 +310,9 @@ Singleton {
     property real _held: 1          // how far it was as the pill took it
     // Started and not seen yet: tapped again, the same one is waited for.
     property var _due: null         // { entry, until }
+    // Given up on by the shell, not by the person: if its window comes after all
+    // and nothing else was done since, it opens as it would have.
+    property var _late: null        // { entry, from, until }
 
     // Rime Apps, where the phone has it, and a way in: "show", kind, id, or
     // "search", words.
@@ -292,6 +323,7 @@ Singleton {
         root.closeSheet()
         if (top) { Quickshell.execDetached(command); root.openApp(top) } else root.launch(root.store, undefined, command)
     }
+    readonly property rect _middle: Qt.rect(Phone.width / 2, Phone.height / 2, 0, 0)
     // `command` in the place of the entry's own.
     function launch(entry, from, command) {
         if (!entry || root.launching !== null) return
@@ -301,26 +333,61 @@ Singleton {
         const back = root.closing !== null && root.closing.entry === entry && !root.closing.fades ? root.closing : null
         OskService.hide()
         root.notice = ""
+        root._late = null
         _reveal.stop()
         root.cover = 1
         root._drawn = false
         if (!back) _grow.hold(0)
         root.closing = null
-        root.launching = back ?? { entry: entry, from: from ?? Qt.rect(Phone.width / 2, Phone.height / 2, 0, 0), fades: false }
+        root.launching = back ?? { entry: entry, from: from ?? root._middle, fades: false }
         _grow.run(1, back ? undefined : 4)
         _launchCap.restart()
         if (due) return
         LauncherState.recordLaunch(entry.id)
         root._due = { entry: entry, until: Date.now() + _launchCap.interval }
         if (command) Quickshell.execDetached(command)
+        // In this very process: its program would only find that out, in three starts.
+        else if (entry.id === "org.rimeos.Settings") root.settingsAsked("")
         else if (!DesktopExec.launch(entry)) root._launchFailed()
+    }
+    function openById(id) {
+        const e = DesktopEntries.byId(id)
+        if (!e || LockState.locked) return false
+        root.closeSheet()
+        root.setShade(false)
+        root.launch(e)
+        return true
     }
     function say(text) { root.notice = text; _notice.restart() }
     function _launchFailed() {
         if (root.launching === null) return
-        root.say(root.launching.entry.name + " did not open")
+        const l = root.launching
         root.cancelLaunch()
+        root.say(l.entry.name + " did not open")
     }
+    function _launchSlow() {
+        if (root.launching === null) return
+        const l = root.launching
+        root.cancelLaunch()
+        root.say(l.entry.name + " has not opened yet")
+        root._late = { entry: l.entry, from: l.from, until: Date.now() + 60000 }
+    }
+    function _arrivedLate() {
+        const l = root._late
+        root._late = null
+        root.notice = ""
+        if (Date.now() > l.until || root.view !== "home" || root.launching !== null || LockState.locked) return
+        _reveal.stop()
+        root.cover = 1
+        root._drawn = false
+        root.closing = null
+        _grow.hold(0)
+        root.launching = { entry: l.entry, from: l.from, fades: false }
+        _grow.run(1, 4)
+    }
+    // The person has gone on to something else.
+    readonly property bool _elsewhere: root.touching || root.gesturing || root.drawer > 0 || root.shade > 0 || root.sheet !== "" || root.view !== "home"
+    on_ElsewhereChanged: if (root._elsewhere) { root._late = null; root._asked = null }
     // Given up: tapped again, it is started again.
     function cancelLaunch() { root._due = null; root._putBack(); root.goHome() }
     function _putBack(up) {
@@ -357,21 +424,36 @@ Singleton {
         ScriptAction { script: root.launching = null }
     }
     // An app that shows nothing: some have no window at all.
-    readonly property Timer _launchCap: Timer { interval: 15000; onTriggered: root._launchFailed() }
+    readonly property Timer _launchCap: Timer { interval: 15000; onTriggered: root._launchSlow() }
     readonly property Timer _notice: Timer { interval: 4000; onTriggered: root.notice = "" }
 
     // ── Shade, drawer, sheets ───────────────────────────────────────────────
     // speed: screens per second, towards open.
-    readonly property real shadeReach: 0.55
+    readonly property real shadeReach: Phone.theme.px(Gestures.SHADE_PULL) / Phone.height
     readonly property real drawerReach: 0.5
-    function setShade(open, speed) { _shade.run(open ? 1 : 0, speed === undefined ? undefined : speed / root.shadeReach)
+    readonly property real _tall: Phone.height / Phone.theme.scale
+    property bool shadeLow: false           // it grew out of the bottom edge, where it was held
+    function setShade(open, speed) { if (open && root.shade === 0) root.shadeLow = false
+                               _shade.run(open ? 1 : 0, speed === undefined ? undefined : speed / root.shadeReach)
                                Popups.notificationsOpen = open
                                if (open) OskService.hide() }
     // A sheet lies over the shade: it goes first.
-    function toggleShade() { const open = root.sheet !== "" || !root.shadeOpen; root.closeSheet(); root.setShade(open) }
+    function toggleShade() {
+        const open = root.sheet !== "" || !root.shadeOpen
+        const low = root.shade === 0 || root.shadeLow
+        root.closeSheet(); root.setShade(open)
+        root.shadeLow = low
+    }
+    // Pushed back up by this many screens: its edge stays with the finger.
+    function pushShade(up) {
+        root.shadeLow = false
+        // Never quite shut under a finger: the window would let go of it.
+        root.dragShade(Math.max(0.01, Gestures.shadeAt(root._tall * (1 - Math.max(0, up)), root._tall)))
+    }
+    function letShade(open, speed) { root.setShade(open, speed * root._tall / Gestures.shadeSlope(root.shade, root._tall) * root.shadeReach) }
     function setDrawer(open, speed) { _drawer.run(open ? 1 : 0, speed === undefined ? undefined : speed / root.drawerReach)
                                if (!open) root.drawerClosed() }
-    function dragShade(v)  { _shade.hold(Math.max(0, Math.min(1, v))) }
+    function dragShade(v)  { if (root.shade === 0) root.shadeLow = false; _shade.hold(Math.max(0, Math.min(1, v))) }
     function dragDrawer(v) { _drawer.hold(Math.max(0, Math.min(1, v))) }
     readonly property bool shadeOpen:  _shade.target === 1
     readonly property bool drawerOpen: _drawer.target === 1
@@ -415,8 +497,7 @@ Singleton {
     }
     function navMove(up, side) {
         if (!root.gesturing) return
-        // Never quite shut under a finger: the window would let go of it.
-        if (root._navOf === "shade") root.dragShade(Math.max(0.01, 1 - up / root.shadeReach))
+        if (root._navOf === "shade") root.pushShade(up)
         else if (root._navOf === "drawer") root.dragDrawer(up / root.drawerReach)
         else if (root._navOf === "launch") _grow.hold(root._held * (1 - 0.6 * Math.max(0, Math.min(1.15, up / root.liftReach))))
         if (root._navOf !== "app") return
@@ -447,7 +528,7 @@ Singleton {
         }
         if (root.sheet !== "")    { root.gesturing = false; if (verdict !== "stay") root.closeSheet(); return }
         // The last of its way out is not it being open: the finger means what is under it.
-        if (root.shade > 0 && !root.shadeLeaving) { root.gesturing = false; root.setShade(verdict === "stay", -up); return }
+        if (root.shade > 0 && !root.shadeLeaving) { root.gesturing = false; if (up === undefined) root.setShade(verdict === "stay"); else root.letShade(verdict === "stay", -up); return }
         switch (verdict) {
         case "home":     root.goHome(up); break
         case "switcher": root.openSwitcher(up); break

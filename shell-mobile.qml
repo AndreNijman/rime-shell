@@ -103,8 +103,7 @@ ShellRoot {
             MobileBack {}
             MobileStage {}
             MobileKeyboard {}
-            MobileToast {}
-            VolumeOsd {}
+            MobileNotch {}
             AlarmScreen {}
             // The one ordinary window here, so the app id above is its own.
             SettingsWindow {}

@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Shapes
 import "../"
 import "../services"
 import "gestures.js" as Gestures
@@ -13,61 +12,58 @@ Item {
     // Out of the lock: 1 as the PIN pad left it, and from there the clock goes to
     // its corner while the rest comes up.
     property real arriving: 0
+    readonly property bool searchPressed: search.pressed
+    readonly property real restOpacity: rest.opacity
 
-    DragHandler {
+    Pull {
         id: drag
-        target: null
         // Under an open panel's last few pixels this is still here, and it would
         // take the panel's own drag from it.
         enabled: root.carrying === null && (active || !MobileState.drawerOpen && !MobileState.shadeOpen)
-        xAxis.enabled: false
-        grabPermissions: PointerHandler.CanTakeOverFromAnything
-        onActiveTranslationChanged: {
-            if (!active) return
-            const at = from + activeTranslation.y / Phone.height
-            if (at < 0) { MobileState.dragDrawer(-at / MobileState.drawerReach); MobileState.dragShade(0) }
-            else { MobileState.dragShade(at / MobileState.shadeReach); MobileState.dragDrawer(0) }
-        }
-        function lifted(speed) {
-            if (MobileState.shade > 0) MobileState.setShade(Gestures.panelRelease(MobileState.shade, speed, false), speed)
-            else if (MobileState.drawer > 0) MobileState.setDrawer(Gestures.panelRelease(MobileState.drawer, -speed, false), -speed)
-        }
-        // Lifted, the finger's own speed decides; taken away, where it was.
         // One of them may still be on its way out: it is taken from there. In
         // screens, the shade down and the drawer up.
         property real from: 0
-        onActiveChanged: if (active) { pace.mine = true; from = MobileState.shade > 0 ? MobileState.shade * MobileState.shadeReach : -MobileState.drawer * MobileState.drawerReach }
-            else Qt.callLater(() => { if (pace.mine) { pace.mine = false; drag.lifted(0) } })
+        onActiveChanged: if (active) from = MobileState.shade > 0 ? MobileState.shade * MobileState.shadeReach : -MobileState.drawer * MobileState.drawerReach
+        onPulled: by => {
+            const at = from + by / Phone.height
+            if (at < 0) { MobileState.dragDrawer(-at / MobileState.drawerReach); MobileState.dragShade(0) }
+            else { MobileState.dragShade(at / MobileState.shadeReach); MobileState.dragDrawer(0) }
+        }
+        onLifted: vy => {
+            const speed = vy / Phone.height
+            if (MobileState.shade > 0) MobileState.setShade(Gestures.panelRelease(MobileState.shade, speed, false), speed)
+            else if (MobileState.drawer > 0) MobileState.setDrawer(Gestures.panelRelease(MobileState.drawer, -speed, false), -speed)
+        }
     }
-    TouchSpeed { id: pace; onLifted: (vx, vy) => drag.lifted(vy / Phone.height) }
 
     // Where an app is, on its own or in a folder.
     function iconOf(entry) {
         const all = HomeLayout.dock.concat(HomeLayout.cells)
         const seen = entry ? all.find(m => m && m.entry === entry) ?? all.find(m => m && (m.apps ?? []).indexOf(entry) >= 0) : null
         if (!seen) return null
-        const at = root.spot(seen.place), wide = seen.place.dock !== undefined ? row.width / 4 : root.cellW, size = root.theme.px(58)
-        return Qt.rect(at.x + (wide - size) / 2, at.y + root.theme.px(4), size, size)
+        const at = root.spot(seen.place), size = root.theme.px(62)
+        return Qt.rect(at.x + (root.cellW - size) / 2, at.y + root.theme.px(4), size, size)
     }
     Component.onCompleted: MobileState.iconOf = root.iconOf
 
     // Four across, five up from the dock. What is carried hangs from the finger,
     // and the place it would land in is marked.
-    readonly property real cellW: (width - 2 * root.theme.px(18)) / HomeLayout.columns
+    readonly property real cellW: (width - root.theme.px(2 * 22 + 62)) / (HomeLayout.columns - 1)
+    readonly property real side: root.theme.px(22 + 31) - root.cellW / 2      // the icons stand in line with the search field
     readonly property real cellH: root.theme.px(98)
-    readonly property real floorY: dock.y - root.theme.px(12)
+    readonly property real floorY: dock.y - root.theme.px(9)
     property var carrying: null         // the tile
     property point finger
     readonly property var over: {
         if (!root.carrying) return null
         const x = root.finger.x, y = root.finger.y
-        if (y > dock.y) return { dock: Math.max(0, Math.min(3, Math.floor((x - row.x) / (row.width / 4)))) }
-        return { c: Math.max(0, Math.min(HomeLayout.columns - 1, Math.floor((x - root.theme.px(18)) / root.cellW))),
+        if (y > dock.y) return { dock: Math.max(0, Math.min(3, Math.floor((x - row.x) / root.cellW))) }
+        return { c: Math.max(0, Math.min(HomeLayout.columns - 1, Math.floor((x - root.side) / root.cellW))),
                  r: Math.max(0, Math.min(HomeLayout.rows - 1, Math.floor((root.floorY - y) / root.cellH))) }
     }
     function spot(place) {
-        return place.dock !== undefined ? Qt.point(row.x + place.dock * row.width / 4, dock.y + row.y)
-                                        : Qt.point(root.theme.px(18) + place.c * root.cellW, root.floorY - (place.r + 1) * root.cellH)
+        return place.dock !== undefined ? Qt.point(row.x + place.dock * root.cellW, dock.y + row.y)
+                                        : Qt.point(root.side + place.c * root.cellW, root.floorY - (place.r + 1) * root.cellH)
     }
     function drop(from) {
         const to = root.over
@@ -106,10 +102,9 @@ Item {
         Rectangle {
             visible: root.over !== null
             readonly property point at: root.over ? root.spot(root.over) : Qt.point(0, 0)
-            readonly property real wide: root.over && root.over.dock !== undefined ? row.width / 4 : root.cellW
-            x: at.x + (wide - width) / 2; y: at.y - root.theme.px(2)
-            width: root.theme.px(70); height: width; radius: root.theme.px(23); z: 1
-            color: Qt.alpha(Theme.textPrimary, 0.16); border.width: root.theme.px(2); border.color: Theme.textPrimary
+            x: at.x + (root.cellW - width) / 2; y: at.y - root.theme.px(2)
+            width: root.theme.px(74); height: width; radius: root.theme.px(24); z: 1
+            color: Qt.alpha(PhoneLook.ink, 0.16); border.width: root.theme.px(2); border.color: PhoneLook.ink
         }
         Repeater {
             model: HomeLayout.cells
@@ -119,65 +114,46 @@ Item {
             }
         }
 
-        // The dock grows out of the bottom edge: its shoulders are hollow.
+        // The dock is the row under the others, a little apart from them.
         Item {
             id: dock
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-            height: Phone.navHeight + root.theme.px(136)
-            readonly property real foot: height - (Phone.navHeight - Phone.lip)
-            Shape {
-                anchors.fill: parent
-                preferredRendererType: Shape.CurveRenderer
-                ShapePath {
-                    readonly property real u: root.theme.scale
-                    strokeWidth: -1; fillColor: Theme.surfaceBase
-                    startX: 0; startY: dock.height
-                    PathLine { x: 0; y: dock.foot }
-                    PathArc { x: 18 * root.theme.scale; y: dock.foot - 20 * root.theme.scale; radiusX: 20 * root.theme.scale; radiusY: radiusX; direction: PathArc.Counterclockwise }
-                    PathLine { x: 18 * root.theme.scale; y: 32 * root.theme.scale }
-                    PathArc { x: 50 * root.theme.scale; y: 0; radiusX: 32 * root.theme.scale; radiusY: radiusX }
-                    PathLine { x: dock.width - 50 * root.theme.scale; y: 0 }
-                    PathArc { x: dock.width - 18 * root.theme.scale; y: 32 * root.theme.scale; radiusX: 32 * root.theme.scale; radiusY: radiusX }
-                    PathLine { x: dock.width - 18 * root.theme.scale; y: dock.foot - 20 * root.theme.scale }
-                    PathArc { x: dock.width; y: dock.foot; radiusX: 20 * root.theme.scale; radiusY: radiusX; direction: PathArc.Counterclockwise }
-                    PathLine { x: dock.width; y: dock.height }
-                }
-            }
+            width: parent.width; height: root.theme.px(74)
+            y: parent.height - (Phone.navHeight - Phone.lip) - root.theme.px(165)
             Item {
                 id: row
-                anchors { left: parent.left; right: parent.right; leftMargin: root.theme.px(30); rightMargin: root.theme.px(30) }
-                y: root.theme.px(8); height: root.theme.px(68)
+                x: root.side; width: 4 * root.cellW; height: parent.height
                 Repeater {
                     model: HomeLayout.dock
-                    Placed { named: false; width: row.width / 4; x: modelData.place.dock * width }
+                    Placed { named: false; width: root.cellW; x: modelData.place.dock * width }
                 }
             }
-            TouchButton {
-                anchors { left: parent.left; right: parent.right; leftMargin: root.theme.px(34); rightMargin: root.theme.px(SettingsService.navButtons ? 92 : 34) }
-                y: root.theme.px(82); height: Phone.touch
-                fill: Theme.surfaceHigh
-                glyph: "󰍉"; glyphSize: root.theme.fs(20); label: "Search apps"
-                ink: Theme.textSecondary; leading: root.theme.px(18)
-                onTapped: { MobileState.setDrawer(true); MobileState.searchAsked() }
-            }
-            // All of them, without the swipe up and without the keyboard.
-            TouchButton {
-                visible: SettingsService.navButtons
-                anchors { right: parent.right; rightMargin: root.theme.px(34) }
-                y: root.theme.px(82); width: Phone.touch; height: width
-                fill: Theme.surfaceHigh; glyph: "󰀻"; name: "All apps"
-                onTapped: MobileState.setDrawer(true)
-            }
+        }
+        // Under the search field, which is drawn over home and the apps alike
+        // (SearchField.qml): a swipe that starts on it is home's.
+        TouchButton {
+            id: search
+            anchors { left: parent.left; leftMargin: root.theme.px(22); right: parent.right; rightMargin: root.theme.px(SettingsService.navButtons ? 78 : 22)
+                      bottom: parent.bottom; bottomMargin: Phone.navHeight + root.theme.px(4) }
+            height: Phone.touch; name: "Search apps"
+            onTapped: { MobileState.setDrawer(true); MobileState.searchAsked() }
+        }
+        // All of them, without the swipe up and without the keyboard.
+        TouchButton {
+            visible: SettingsService.navButtons
+            anchors { right: parent.right; rightMargin: root.theme.px(22); verticalCenter: search.verticalCenter }
+            width: Phone.touch; height: width
+            fill: PhoneLook.surface; ink: PhoneLook.ink; glyph: "󰀻"; name: "All apps"
+            onTapped: MobileState.setDrawer(true)
         }
 
         // What is in the hand, above the finger so that it can be seen.
         Item {
             visible: root.carrying !== null; z: 2
-            width: root.theme.px(58); height: width; scale: 1.1
+            width: root.theme.px(62); height: width; scale: 1.1
             x: root.finger.x - width / 2; y: root.finger.y - height
             AppIcon { anchors.fill: parent; visible: root.carrying !== null && !root.carrying.folder; entry: root.carrying ? root.carrying.entry : null }
-            Rectangle { anchors.fill: parent; radius: width * 0.33; visible: root.carrying !== null && root.carrying.folder; color: Theme.surfaceHigh
-                Text { anchors.centerIn: parent; text: "󰉋"; color: Theme.textPrimary; font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(28) } }
+            Rectangle { anchors.fill: parent; radius: width * 0.33; visible: root.carrying !== null && root.carrying.folder; color: PhoneLook.surface
+                Text { anchors.centerIn: parent; text: "󰉋"; color: PhoneLook.ink; font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(28) } }
         }
     }
 }

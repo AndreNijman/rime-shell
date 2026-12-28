@@ -1,10 +1,11 @@
 import QtQuick
 import "../"
 import "../../"
+import "../../apps/kit"
 import "../earbuds.js" as Buds
 
-// Everything the connected earbuds let Linux set, on the devices page. A
-// setting they do not have is not shown.
+// Everything the connected earbuds let Linux set. A setting they do not have is
+// not shown.
 Column {
     id: root
     readonly property ThemeSet theme: Phone.theme
@@ -12,7 +13,9 @@ Column {
     readonly property bool usable: Earbuds.trouble === ""
     property bool more: false
     width: parent ? parent.width : 0
-    visible: Earbuds.connected
+    readonly property string title: Earbuds.connected ? Earbuds.name : "Earbuds"
+    readonly property bool worn: !Buds.notWorn(Earbuds.state)
+    readonly property var range: Earbuds.state?.caps?.ambient_level ?? null
 
     component Switch: SetSwitch {
         property string setting: ""
@@ -29,22 +32,59 @@ Column {
         onChosen: v => Earbuds.set(setting, v)
     }
 
+    SetNote { visible: !Earbuds.connected; text: "None connected. Take them out of the case near the phone, or pair them under Bluetooth." }
+    SetLevels { visible: Earbuds.connected && levels.length > 0; levels: Buds.batteries(root.state).map(b => ({ value: b.level, word: b.part + (b.charging ? ", charging" : ""), low: b.low })) }
+    SetNote { wrong: true; text: Earbuds.connected ? Earbuds.trouble || Earbuds.problem : "" }
+    PillButton {
+        visible: Earbuds.connected && Earbuds.trouble !== ""
+        label: root.state?.disabled ? "Turn on" : "Try again"
+        onTapped: Earbuds.retry()
+    }
+
     SetGroup {
-        title: Earbuds.name
-        Item { width: 1; height: root.theme.px(8) }
-        EarbudsCard { x: root.theme.px(18); width: parent.width - 2 * x; named: false }
+        title: "Listening"
+        visible: Earbuds.connected && Earbuds.has("noise")
+        SetChoice {
+            name: "Noise control"; enabled: root.usable && root.worn
+            detail: root.usable && !root.worn ? "Put one in to change it" : ""
+            value: Earbuds.value("noise") ?? ""
+            options: [{ value: "nc", label: "Cancel noise" }, { value: "ambient", label: "Ambient" }, { value: "off", label: "Off" }]
+            onChosen: v => { if (enabled) Earbuds.set("noise", v) }
+        }
+        Column {
+            width: parent.width
+            visible: Earbuds.value("noise") === "ambient"
+            SetSlider {
+                id: level
+                visible: root.range !== null && Earbuds.value("auto-ambient") !== true
+                enabled: root.usable && root.worn
+                label: "Ambient level"; sign: "vol"
+                says: visible ? Buds.barToLevel(shown, root.range) : ""
+                value: visible ? Buds.levelToBar(Earbuds.value("ambient-level") ?? root.range[0], root.range) : 0
+                // Not one change for every pixel: where the finger rests.
+                property int put: -1
+                onMoved: v => { put = Buds.barToLevel(v, root.range); rest.restart() }
+                Timer { id: rest; interval: 150; onTriggered: if (level.put !== Earbuds.value("ambient-level")) Earbuds.set("ambient-level", level.put) }
+            }
+            Switch { setting: "auto-ambient"; label: "Adjust by itself"; detail: "Louder where it is loud" }
+            Switch { setting: "focus-on-voice"; label: "Focus on voices" }
+        }
         Switch { setting: "speak-to-chat"; label: "Speak-to-Chat"; detail: "Music pauses while you talk" }
         SetRow {
             label: root.more ? "Fewer earbud settings" : "More earbud settings"
             detail: root.more ? "" : "Equaliser, devices, touch, power"
             onTapped: root.more = !root.more
-            Text { text: root.more ? "󰅃" : "󰅀"; color: Theme.textSecondary; font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(20) }
+            LineSign { name: root.more ? "up" : "down"; ink: PhoneLook.pageSecond; width: root.theme.px(20); height: width }
         }
+    }
+    SetGroup {
+        visible: Earbuds.device !== null
+        SetRow { label: "Disconnect"; acts: true; onTapped: Earbuds.device.disconnect() }
     }
 
     Column {
         width: parent.width
-        visible: root.more
+        visible: root.more && Earbuds.connected
         SetGroup {
             title: "Sound"
             visible: Earbuds.has("equaliser") || Earbuds.has("dsee") || Earbuds.has("connection-mode")
@@ -74,7 +114,6 @@ Column {
                     enabled: root.usable && !Earbuds.waiting(setting)
                     tappable: !modelData.playing
                     strong: modelData.playing
-                    glyph: modelData.kind === "phone" ? "󰄜" : modelData.kind === "computer" ? "󰌢" : "󰂯"
                     label: modelData.name; detail: Buds.deviceDetail(modelData)
                     onTapped: Earbuds.set(setting, modelData.address)
                 }

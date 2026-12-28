@@ -79,6 +79,9 @@ var SPRINGS = {
     // What a finger let go of, on the phone: it left at the finger's speed, and
     // the next touch is not far behind.
     release:      { response: 0.40, damping: 1.0 },
+    // A few words growing out of the camera, and folding back into it.
+    notch:        { response: 0.52, damping: 1.0 },
+    notchClose:   { response: 0.38, damping: 1.0 },
     // A selection travelling (a tab pill, a nav highlight), a page retarget.
     selection:    { response: BASE.selection / 1000,  damping: 0.86 },
     page:         { response: BASE.page / 1000,       damping: 1.0 },

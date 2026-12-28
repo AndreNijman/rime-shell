@@ -36,7 +36,11 @@ NotificationServer {
     // an agent can arrive from AgentService, from a hook, or from a program
     // nobody has written yet, and only a key that travels with the
     // notification can make those the same piece of news.
-    extraHints: ["x-rime-key"]
+    //
+    // x-rime-asks (a boolean): something stands still until its buttons are used,
+    // such as an agent that may not go on. The phone keeps it when the rest is
+    // cleared, and first in the list.
+    extraHints: ["x-rime-key", "x-rime-asks"]
 
     signal notificationAdded(var notification)
 

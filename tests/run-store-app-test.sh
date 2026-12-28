@@ -147,7 +147,7 @@ mkdir -p "$XDG_DATA_HOME/applications"
 printf '[Desktop Entry]\nType=Application\nName=Fractal\nExec=/usr/bin/flatpak run --branch=stable --file-forwarding org.gnome.Fractal @@u %%U @@\n' > "$XDG_DATA_HOME/applications/org.gnome.Fractal.desktop"
 phone_shell_start "$root/dots-extra/store-app/org.rimeos.Apps.desktop"
 press() { phone_press "$1"; }
-shot phone-home; p tap 172 2078
+shot phone-home; p tap 139 2057
 if until_ 15 phone "s['view'] == 'app' and s['apps'] == ['org.rimeos.Apps'] and not s['moving']"; then ok "its icon opens it, under its own name"; else bad "the icon (the shell: $("$root/bin/rime-shell-mobile" ipc call mobile status 2>/dev/null))"; fi
 page "on its first page" HomePage; until_ 4 place "Podcasts" >/dev/null; sleep 0.5; shot phone-app
 still "which draws nothing while nothing changes"
@@ -168,7 +168,7 @@ drawer; p hold 350 350 700; until_ 3 phone "s['sheet'] == 'app'"; sleep 0.4; sho
 p tap 540 2150; page "an app that came from here is updated or removed here" AppInfoPage
 want "on its own page" "s['pages'] == ['HomePage', 'AppInfoPage']"; sleep 0.5; shot phone-sheet-app
 drawer; p tap 540 2210; until_ 4 phone "s['keyboard']"; sleep 0.4; for c in z e b r a; do key "$c"; done; sleep 0.4; shot phone-drawer-none
-fresh; p tap 540 1420; asked "what the drawer has not got is looked for here" "v['do'] == 'search' and v['text'].lower() == 'zebra'"
+fresh; p tap 540 1480; asked "what the drawer has not got is looked for here" "v['do'] == 'search' and v['text'].lower() == 'zebra'"
 page "in the search" HomePage; sleep 0.4; shot phone-drawer-search
 fi
 phone_app_end

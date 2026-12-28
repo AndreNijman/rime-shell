@@ -33,11 +33,11 @@ Grid {
             Rectangle {
                 anchors.centerIn: parent
                 visible: key.modelData === "enter"
-                width: root.theme.px(62); height: width; radius: width / 2; color: PhoneLook.lit
+                width: root.size; height: width; radius: width / 2; color: PhoneLook.lit
             }
             LineSign {
                 visible: !key.digit
-                anchors.centerIn: parent; width: root.theme.px(26); height: width
+                anchors.centerIn: parent; width: root.theme.px(30); height: width
                 name: key.modelData === "back" ? "erase" : "go"
                 ink: key.modelData === "back" ? PhoneLook.ink : PhoneLook.litInk
             }

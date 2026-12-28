@@ -110,9 +110,14 @@ export RIME_HW_ROOT="$hw"
 printf '#!/bin/sh\necho ready\nexec cat >> "%s/felt.log"\n' "$W" > "$W/bin/motor"; chmod +x "$W/bin/motor"; : > "$W/felt.log"
 export RIME_HAPTICS="$W/bin/motor"
 
+# Drawn as with a GPU, wherever this runs. QT_QUICK_BACKEND=software is a phone without.
+export QT_QUICK_BACKEND="${QT_QUICK_BACKEND-}"
 export RIME_SHELL_DIR="$root" XDG_DATA_DIRS="$W/none" LC_ALL=C.UTF-8
 ln -s "$root/bin/rime-shell-mobile" "$root/bin/rime-settings" "$W/bin/"
 mkdir -p "$XDG_DATA_HOME/applications"; cp "$root/dots-extra/settings-app/org.rimeos.Settings.desktop" "$XDG_DATA_HOME/applications/"
+# One that brings its own drawing, which is drawn anew for every scale.
+echo '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="30" fill="#c43"/></svg>' > "$W/zebra.svg"
+printf '[Desktop Entry]\nType=Application\nName=Zebra\nExec=true\nIcon=%s\n' "$W/zebra.svg" > "$XDG_DATA_HOME/applications/Zebra.desktop"
 settings="$HOME/.config/rime-shell/src/user_data/settings.json"
 echo '{"notchRadius":11}' > "$settings"
 headless_rime_palette dark
@@ -183,11 +188,11 @@ logged "apps are given the size that is set" randr "--output HEADLESS-1 --scale 
 logged "hypridle has the times that are set" idle " timeout = 45 timeout = 60 "
 
 echo "── opening it ──"
-# The only app there is: the first in the dock.
-t tap 194 2077; want "its icon opens it" "s['view'] == 'app' and s['apps'] == ['org.rimeos.Settings']"
+# On the page: the dock has the other one.
+t tap 942 1780; want "its icon opens it" "s['view'] == 'app' and s['apps'] == ['org.rimeos.Settings']"
 page "at the list" list; shot list
 press "Display"; page "a row opens its page" display; shot display
-press "All settings"; page "the button under the thumb goes back" list
+press "Back"; page "the arrow at the top goes back" list
 
 echo "── display ──"
 press "Display"; page "display" display
@@ -195,6 +200,9 @@ press "Larger"; logged "a size is asked of the compositor" randr "--output HEADL
 kept "what else was in the file still is" notchRadius 11
 press "Normal"; logged "and back" randr "--output HEADLESS-1 --scale 2.5"
 press "Tinted"; kept "tinted icons" iconStyle '"tinted"'
+# A swipe shows a window that is told its scale then: the icons load again under their tint.
+t swipe 540 2385 540 1300 120; sleep 1.5; want "home stands with tinted icons" "s['view'] == 'home'"
+call phonesettings open display >/dev/null; page "and back to it" display
 press "Their own colours"; kept "and back" iconStyle '"colour"'
 press "2 min"; logged "a new time restarts hypridle with it" idle " timeout = 105 timeout = 120 "; kept "kept" screenTimeout 120
 eq "one hypridle runs" "$(pgrep -cf "sleep 600" -P "$qs")" "$(( 1 ))"
@@ -228,11 +236,13 @@ press "Snappy"; kept "animation speed" motionSpeed '"snappy"'
 
 echo "── network ──"
 call phonesettings open network >/dev/null; page "network" network; sleep 0.4; shot network
+call phonesettings open mobile >/dev/null; page "mobile" mobile; sleep 0.4; shot mobile
 press "Mobile data"; logged "mobile data" nmcli "radio wwan on"
 press "Home NAS"; logged "a VPN" nmcli "connection up u1"
 
 echo "── sound and devices ──"
 call phonesettings open devices >/dev/null; page "devices" devices; shot devices
+press "Watch"; page "the watch has a page over it" watch; shot watchnone
 press "Pair a watch"; logged "a watch is looked for" watch '{"t":"pair"}'; sleep 0.3; shot watchcode
 press "Yes, pair"; logged "the numbers match" watch '{"t":"confirm","ok":true}'; sleep 0.3
 press "Ring the watch"; logged "it rings" watch '{"t":"find","on":true}'; sleep 0.2; shot watch
@@ -251,6 +261,7 @@ press "Share readings with Laptop"; logged "and gets the readings once a person 
 press "Forget this watch"; press "Keep it"
 eq "forgetting asks first" "$(grep -c forget "$W/watch.log")" 0
 press "Forget this watch"; press "Forget"; logged "forgotten" watch '{"t":"forget"}'
+press "Back"; page "back is the page under it" devices; press "Back"; page "and then the first" list
 call phonesettings open sound >/dev/null; page "sound" sound; shot sound
 press "Do not disturb"; want "is the shell's own switch" "s['dnd']"
 press "Do not disturb"; want "both ways" "not s['dnd']"
@@ -264,7 +275,8 @@ json.dump(s, open(path + ".test", "w")); os.replace(path + ".test", path)
 X
 sleep 0.4; }
 asked() { logged "$1" buds/buds "$2"; sleep 0.35; }
-call phonesettings open devices >/dev/null; page "devices again" devices; shot buds
+call phonesettings open devices >/dev/null; page "devices again" devices; sleep 0.3; shot devicesbuds
+press "WF-1000XM6"; page "the earbuds have a page" earbuds; shot buds
 if [ -n "$(call phonesettings where "Ambient level")" ]; then bad "the ambient level shows while noise is cancelled"; else ok "no ambient level while noise is cancelled"; fi
 press "Ambient"; asked "ambient sound" "set noise -- ambient"
 : > "$W/buds/buds.log"
@@ -286,7 +298,7 @@ if [ -n "${by:-}" ]; then t swipe $((bx * 5 / 2)) $((by * 5 / 2 + 105)) $((bx * 
 press "Two devices at once"; asked "one device only" "set multipoint -- off"
 press "Test laptop"; asked "play from another device" "set play-from -- AA:BB:CC:00:00:02"
 press "30 minutes"; asked "auto power off" "set auto-power-off -- 30-min"; shot budspower
-call phonesettings open sound >/dev/null; page "away" sound; call phonesettings open devices >/dev/null; page "and back, at the top" devices
+call phonesettings open sound >/dev/null; page "away" sound; call phonesettings open earbuds >/dev/null; page "and back, at the top" earbuds
 buds 's["wearing"] = {"left": False, "right": False}'
 : > "$W/buds/buds.log"; press "Cancel noise"; sleep 0.5
 eq "with neither worn, noise control is not tried" "$(cat "$W/buds/buds.log")" ""; shot budsoff
@@ -326,9 +338,14 @@ press "Done"; press "Works"
 if until_ 4 grep -q '"touch":{"works":true' "$HOME/.config/rime-shell/src/user_data/hardware.json" 2>/dev/null; then ok "a person's verdict is kept"; else bad "the verdict was not kept"; fi
 shot hardwaresaid
 
+echo "── battery and storage ──"
+call phonesettings open battery >/dev/null; page "battery" battery; shot battery
+press "Screen off after"; page "leads to where that is set" display
+call phonesettings open storage >/dev/null; page "storage" storage; sleep 0.6; shot storage
+
 echo "── update, search, closing ──"
 call phonesettings open update >/dev/null; page "update" update; shot update
-press "All settings"; page "back" list
+press "Back"; page "back" list
 press "Search settings"; want "search brings the keyboard" "s['keyboard']"; sleep 0.3
 type_ "dark"; sleep 0.3; shot search
 press "Dark theme"; page "a thing found opens its page" display

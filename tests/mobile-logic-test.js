@@ -90,6 +90,14 @@ is("a flick opens it, however short", G.panelRelease(0.05, 1, false), true);
 is("a flick closes it, however far open", G.panelRelease(0.95, -1, true), false);
 is("a third of the way opens it", G.panelRelease(0.35, 0, false), true);
 is("less does not", G.panelRelease(0.25, 0, false), false);
+const near = (a, b) => Math.abs(a - b) < 0.01;
+is("Controls start as the camera's notch", G.shadeDepth(0, 913), 34);
+is("and end at the other edge", near(G.shadeDepth(1, 913), 913), true);
+is("on its side too, where that is nearer", near(G.shadeDepth(1, 411), 411), true);
+is("pushed back, the edge is where the finger is", [100, 300, 456, 800].every(d => near(G.shadeDepth(G.shadeAt(d, 913), 913), d)), true);
+is("it only ever gets deeper", [0.1, 0.3, 0.5, 0.9].every(p => G.shadeSlope(p, 913) > 0 && G.shadeSlope(p, 380) > 0), true);
+is("the notch widens first", G.notchWidth(1 / 1.8, 411, 1.8), 411);
+is("from the camera's own width", G.notchWidth(0, 411, 1.8), 118);
 is("open, a small push springs back", G.panelRelease(0.8, 0, true), true);
 is("open, a third of the way closes it", G.panelRelease(0.65, 0, true), false);
 
@@ -147,6 +155,8 @@ console.log("── long lists ──");
 is("one group an app, the newest first, the quiet ones apart",
    L.byApp([{ app: "b", name: "B" }, { app: "a", name: "A" }, { app: "B", name: "B" }, { app: "c", name: "C", quiet: true }]),
    { groups: [{ key: "app:b", name: "B", at: [0, 2] }, { key: "app:a", name: "A", at: [1] }], quiet: [3] });
+is("what waits for an answer is first, with its app",
+   L.byApp([{ app: "a", name: "A" }, { app: "b", name: "B" }, { app: "b", name: "B", asks: true }]).groups.map(g => [g.name, g.at]), [["B", [2, 1]], ["A", [0]]]);
 is("many titles as one", [["Mum", "Mum"], ["Run 6 failed", "Run 5 failed", "Run #4 failed"], ["Run 2 failed", "Run 1 passed"], ["Hello", "Bye"], ["Track 1 is on", "Track 2 is on"]].map(L.sumUp),
    ["Mum", "3 runs failed", "2 updates", "2 updates", "2 updates"]);
 is("the button that says yes", [["Not now", "Allow once"], ["Reply", "Mark as read"], ["Allow once", "Allow always"], ["Okra"], ["OK"]].map(L.mainOf), [1, -1, -1, -1, 0]);
@@ -154,6 +164,12 @@ is("an app called like a property of every object is an app", L.byApp([{ app: "c
 is("letters", ["Élan", "alpha", "2048", "", "Ωmega"].map(L.letterOf), ["E", "A", "#", "#", "Ω"]);
 is("apps for a phone, not for a desk", [{ id: "a", name: "A" }, { id: "b", name: "B", noDisplay: true }, { id: "nvim", name: "Neovim wrapper", runInTerminal: true },
     { id: "gammastep-indicator", name: "Gammastep" }, { id: "c", name: "" }].filter(L.onPhone).map(e => e.id), ["a"]);
+is("what is typed is in a word, in a row", [["WhatsApp", "ta"], ["Calculator", "cat"], ["Wi-Fi", "wifi"], ["Rime Clock", "clo ri"], ["Notes", ""]].map(p => L.holds([p[0], undefined], p[1])), [false, false, true, true, true]);
+{
+    const was = ["a", "b", "c", "d"];
+    is("the four used most, made up from the dock", [L.likely(["a", null, "b"], ["b", null, "c", "d", "e"], []), L.likely(["a", "b", "c", "d", "e"], ["f"], [])], [was, was]);
+    is("the same four are not laid out again", [L.likely(["a", "b"], ["c", "d"], was) === was, L.likely(["b", "a"], ["c", "d"], was) === was, L.likely([], [], was)], [true, false, []]);
+}
 is("each letter once, where it starts", L.letters(["2048", "Alpha", "Amp", "Beta"]),
    [{ letter: "#", at: 0 }, { letter: "A", at: 1 }, { letter: "B", at: 3 }]);
 is("past the strip's ends is its ends", [-0.2, 0, 0.5, 1, 1.4].map(d => L.under(d, 4)), [0, 0, 2, 3, 3]);

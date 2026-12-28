@@ -9,13 +9,14 @@ Item {
     readonly property ThemeSet theme: Phone.theme
     property real value: 0
     property string glyph: ""
+    property string sign: ""            // or one of Rime's own (LineSign)
+    property real corner: root.height / 2
     property string name: ""
     property real floor: 0
     property string says: ""            // the value, at the right end
+    property color track: Theme.surfaceHigh
     property color fill: Theme.active
     property color ink: Theme.onAccent
-    property color track: Theme.surfaceHigh
-    property real corner: root.height / 2
     height: root.theme.px(52)
 
     signal moved(real value)
@@ -35,12 +36,19 @@ Item {
         Rectangle {
             width: parent.height + (parent.width - parent.height) * root.shown; height: parent.height
             radius: root.corner; color: root.fill
+            // On a bar with small corners it ends straight, until it is full.
+            topRightRadius: root.corner < height / 2 ? Math.max(0, root.corner - (parent.width - width)) : radius
+            bottomRightRadius: topRightRadius
             Behavior on width { enabled: root._held < 0; NumberAnimation { duration: Motion.valueFollow } }
         }
         Text {
             anchors { left: parent.left; leftMargin: root.theme.px(16); verticalCenter: parent.verticalCenter }
             text: root.glyph; color: root.ink
             font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(20)
+        }
+        LineSign {
+            visible: root.sign !== ""; name: root.sign; ink: root.ink; line: 1.9
+            width: root.theme.px(22); height: width; x: root.theme.px(15); anchors.verticalCenter: parent.verticalCenter
         }
         Text {
             anchors { right: parent.right; rightMargin: root.theme.px(18); verticalCenter: parent.verticalCenter }

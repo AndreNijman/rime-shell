@@ -3,13 +3,15 @@
 // apps by letter. Plain functions, asked by node too (tests/mobile-logic-test.js).
 // ─────────────────────────────────────────────────────────────────────────────
 
-// notes: [{ app, name, quiet }], the newest first. One group an app, the app with
-// the newest first; those that asked for no attention are apart. `at` are places
-// in `notes`.
+// notes: [{ app, name, quiet, asks }], the newest first. One group an app, the app
+// with the newest first; those that asked for no attention are apart, and one that
+// waits for an answer (`asks`) comes before all others, in its app's group and with
+// its app. `at` are places in `notes`.
 function byApp(notes) {
-    var groups = [], quiet = [], seen = {};
-    for (var i = 0; i < notes.length; i++) {
-        var n = notes[i], key = "app:" + (n.app || "").toLowerCase();
+    var groups = [], quiet = [], seen = {}, order = notes.map(function (n, i) { return i; });
+    order = order.filter(function (i) { return notes[i].asks; }).concat(order.filter(function (i) { return !notes[i].asks; }));
+    for (var j = 0; j < order.length; j++) {
+        var i = order[j], n = notes[i], key = "app:" + (n.app || "").toLowerCase();
         if (n.quiet) { quiet.push(i); continue; }
         if (seen[key] === undefined) { seen[key] = groups.length; groups.push({ key: key, name: n.name, at: [] }); }
         groups[seen[key]].at.push(i);
@@ -31,6 +33,13 @@ function mainOf(labels) {
     var yes = [];
     labels.forEach(function (l, i) { if (/^(allow|accept|approve|answer|yes|ok|confirm)\b/i.test(l.trim())) yes.push(i); });
     return yes.length === 1 ? yes[0] : -1;
+}
+
+// Whether each word typed is in one of these, its letters in a row.
+function holds(texts, typed) {
+    var plain = function (t) { return (t || "").toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ""); };       // wifi finds Wi-Fi
+    var all = texts.map(plain);
+    return plain(typed).split(/\s+/).every(function (w) { return all.some(function (t) { return t.indexOf(w) >= 0; }); });
 }
 
 // The letter an app is found under: Élan under E, 2048 and the like under #.
@@ -61,5 +70,13 @@ function onPhone(e) {
     return !e.noDisplay && !e.runInTerminal && !!e.name && e.id !== "gammastep" && e.id !== "gammastep-indicator";
 }
 
+// The four apps in the row over the list: the ones used most, made up to four from
+// the dock. `was` itself if they are the same four, so that nothing is laid out again.
+function likely(used, dock, was) {
+    var out = [];
+    used.concat(dock).forEach(function (e) { if (e && out.length < 4 && out.indexOf(e) < 0) out.push(e); });
+    return out.length === was.length && out.every(function (e, i) { return e === was[i]; }) ? was : out;
+}
+
 if (typeof module !== "undefined")
-    module.exports = { byApp: byApp, sumUp: sumUp, mainOf: mainOf, letterOf: letterOf, letters: letters, under: under, onPhone: onPhone };
+    module.exports = { byApp: byApp, sumUp: sumUp, mainOf: mainOf, letterOf: letterOf, letters: letters, under: under, holds: holds, likely: likely, onPhone: onPhone };

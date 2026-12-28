@@ -170,7 +170,7 @@ echo "── in the phone's shell ──"
 # "3 min" is on the row pressed below, and the first part can take a minute.
 FAKE_LINK_NOW="$(($(date +%s) * 1000))"; export FAKE_LINK_NOW
 phone_shell_start "$root/dots-extra/computers-app/org.rimeos.Computers.desktop"
-shot home; p tap 194 2077
+shot home; p tap 139 2057
 if until_ 15 phone "s['view'] == 'app' and s['apps'] == ['org.rimeos.Computers'] and not s['moving']"; then ok "its icon opens it, under its own name"; else bad "the icon (the shell: $("$root/bin/rime-shell-mobile" ipc call mobile status 2>/dev/null))"; fi
 want "asking for the passcode, with the keyboard up and room made for it" "s['width'] == 432 and 600 < s['height'] < 700"
 press() { phone_press "$1"; }

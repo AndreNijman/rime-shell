@@ -13,7 +13,7 @@ LazyLoader {
         title: "Settings"
         implicitWidth: Phone.width
         implicitHeight: Phone.height - Phone.statusHeight - Phone.navHeight
-        color: Theme.background
+        color: PhoneLook.page
         // Thrown away in the switcher, or closed by the compositor.
         onVisibleChanged: if (!visible) Qt.callLater(PhoneSettings.closed)
 

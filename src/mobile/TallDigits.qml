@@ -13,7 +13,8 @@ Item {
     property string text
     property color ink: PhoneLook.ink               // before the colon, and the colon
     property color after: PhoneLook.accent
-    property real wide: root.height * 77 / 236      // one digit
+    // The clock's own proportions; a level that stands alone is a little wider.
+    property real wide: root.height * 77 / 236
     property real stroke: root.height * 19.5 / 236
     property real gap: root.height * 12 / 236
     readonly property var set: Numerals.set(root.text, root.wide, root.height, root.stroke, root.gap)

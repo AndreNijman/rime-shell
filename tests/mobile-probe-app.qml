@@ -15,6 +15,8 @@ ShellRoot {
         id: win
         title: root.name
         implicitWidth: 600; implicitHeight: 600
+        minimumSize: Quickshell.env("PROBE_FIXED") ? Qt.size(300, 400) : Qt.size(0, 0)
+        maximumSize: Quickshell.env("PROBE_FIXED") ? Qt.size(300, 400) : Qt.size(0, 0)
         color: root.name === "Alpha" ? "#205080" : root.name === "Beta" ? "#806020" : "#406040"
         onWidthChanged: size.restart()
         onHeightChanged: size.restart()

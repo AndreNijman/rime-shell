@@ -6,6 +6,7 @@ import "earbuds.js" as Buds
 // column; it takes no room while none are connected.
 Column {
     id: root
+    property var tones: PhoneLook.paper      // or PhoneLook.panel
     readonly property ThemeSet theme: Phone.theme
     property bool named: true
     readonly property string mode: Earbuds.value("noise") ?? ""
@@ -17,18 +18,18 @@ Column {
 
     component Words: Text {
         width: root.width; wrapMode: Text.Wrap; textFormat: Text.PlainText
-        color: Theme.textSecondary; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14)
+        color: root.tones.second; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14)
     }
 
     Item {
         width: root.width; height: Phone.touch; visible: root.named
         Words { anchors.verticalCenter: parent.verticalCenter; width: root.width - leave.width - root.theme.px(8); text: Earbuds.name
-                color: Theme.textPrimary; font.pixelSize: root.theme.fs(17); font.weight: Font.DemiBold }
+                color: root.tones.ink; font.pixelSize: root.theme.fs(17); font.weight: Font.DemiBold }
         TouchButton {
             id: leave
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
             visible: Earbuds.device !== null
-            label: "Disconnect"; name: "Disconnect " + Earbuds.name; fill: Theme.surfaceHigh
+            label: "Disconnect"; name: "Disconnect " + Earbuds.name; fill: root.tones.off
             onTapped: Earbuds.device.disconnect()
         }
     }
@@ -42,11 +43,11 @@ Column {
                 spacing: root.theme.px(4)
                 Accessible.role: Accessible.StaticText
                 Accessible.name: modelData.text
-                Text { anchors.verticalCenter: parent.verticalCenter; visible: cell.modelData.charging; text: "󰂄"; color: Theme.accentText
+                Text { anchors.verticalCenter: parent.verticalCenter; visible: cell.modelData.charging; text: "󰂄"; color: root.tones.strong
                        font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(16) }
-                Text { anchors.verticalCenter: parent.verticalCenter; text: cell.modelData.part; color: Theme.textSecondary
+                Text { anchors.verticalCenter: parent.verticalCenter; text: cell.modelData.part; color: root.tones.second
                        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14) }
-                Text { anchors.verticalCenter: parent.verticalCenter; text: cell.modelData.level + "%"; color: cell.modelData.low ? Theme.danger : Theme.textPrimary
+                Text { anchors.verticalCenter: parent.verticalCenter; text: cell.modelData.level + "%"; color: cell.modelData.low ? Theme.danger : root.tones.ink
                        font.family: Theme.fontMono; font.pixelSize: root.theme.fs(15) }
             }
         }
@@ -66,7 +67,7 @@ Column {
                 width: (modes.width - 2 * modes.spacing) / 3
                 radius: root.theme.px(picked ? 24 : 14)
                 label: modelData.label; name: "Noise control: " + modelData.label
-                fill: picked ? Theme.active : Theme.surfaceHigh; ink: picked ? Theme.onAccent : Theme.textPrimary
+                fill: picked ? root.tones.on : root.tones.off; ink: picked ? root.tones.inkOn : root.tones.ink
                 Accessible.role: Accessible.RadioButton
                 Accessible.checked: option.picked
                 onTapped: Earbuds.set("noise", modelData.value)
@@ -84,7 +85,7 @@ Column {
             width: parent.width; name: label; glyph: "󰟅"
             opacity: enabled ? 1 : 0.4
             // Softer than a picked button, which a full bar would look like.
-            fill: Qt.tint(Theme.surfaceHigh, Qt.alpha(Theme.active, 0.26)); ink: Theme.textPrimary
+            fill: Qt.tint(root.tones.off, Qt.alpha(root.tones.on, 0.26)); ink: root.tones.ink
             says: visible ? Buds.barToLevel(shown, root.range) : ""
             value: visible ? Buds.levelToBar(Earbuds.value("ambient-level") ?? root.range[0], root.range) : 0
             // Not one change for every pixel: where the finger rests.
@@ -105,7 +106,7 @@ Column {
                     width: (extras.width - extras.spacing) / 2
                     radius: root.theme.px(on ? 24 : 14)
                     label: modelData.label
-                    fill: on ? Theme.active : Theme.surfaceHigh; ink: on ? Theme.onAccent : Theme.textPrimary
+                    fill: on ? root.tones.on : root.tones.off; ink: on ? root.tones.inkOn : root.tones.ink
                     Accessible.role: Accessible.CheckBox
                     Accessible.checked: extra.on
                     onTapped: Earbuds.set(modelData.setting, !extra.on)
@@ -118,7 +119,7 @@ Column {
     Words { visible: text !== "" && Earbuds.problem === ""; text: Earbuds.trouble !== "" ? Earbuds.trouble : modes.visible && !root.worn ? "Put one in to change noise control" : !modes.visible ? "Reading the earbuds" : "" }
     TouchButton {
         visible: Earbuds.trouble !== ""
-        label: Earbuds.state?.disabled ? "Turn on" : "Try again"; fill: Theme.surfaceHigh
+        label: Earbuds.state?.disabled ? "Turn on" : "Try again"; fill: root.tones.off
         onTapped: Earbuds.retry()
     }
 }

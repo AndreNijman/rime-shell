@@ -16,24 +16,24 @@ Column {
         id: name
         width: parent.width; height: Phone.touch
         verticalAlignment: TextInput.AlignVCenter; clip: true; maximumLength: 24
-        color: Theme.textPrimary; selectionColor: Theme.active; selectedTextColor: Theme.onAccent
+        color: PhoneLook.panel.ink; selectionColor: PhoneLook.panel.on; selectedTextColor: PhoneLook.panel.inkOn
         font.family: PhoneLook.font; font.pixelSize: root.theme.fs(20); font.weight: Font.DemiBold
         inputMethodHints: Qt.ImhNoPredictiveText
-        cursorDelegate: Rectangle { width: root.theme.px(2); color: Theme.active; visible: name.activeFocus }
+        cursorDelegate: Rectangle { width: root.theme.px(2); color: PhoneLook.panel.on; visible: name.activeFocus }
         Accessible.role: Accessible.EditableText
         Accessible.name: "Folder name"
         Component.onCompleted: if (root.whole) text = root.folder.name
         onEditingFinished: { if (root.whole && text.trim() !== root.folder.name) HomeLayout.rename(root.place, text.trim()) }
         onAccepted: focus = false
         Text { visible: name.text === "" && name.preeditText === ""; anchors.fill: parent; verticalAlignment: Text.AlignVCenter
-               text: "Name this folder"; color: Theme.textSecondary; font: name.font }
+               text: "Name this folder"; color: PhoneLook.panel.second; font: name.font }
     }
     Grid {
         id: grid
         width: parent.width; columns: 4; rowSpacing: root.theme.px(8)
         Repeater {
             model: root.whole ? root.folder.apps : []
-            AppTile { required property var modelData; entry: modelData; width: grid.width / 4; onOpened: MobileState.closeSheet() }
+            AppTile { required property var modelData; entry: modelData; ink: PhoneLook.ink; width: grid.width / 4; onOpened: MobileState.closeSheet() }
         }
     }
 }

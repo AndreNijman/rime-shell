@@ -106,7 +106,7 @@ ln -s "$tree/bin/rime-shell-mobile" "$W/bin/rime-shell-mobile"
 export XDG_DATA_DIRS="$W/none" LC_ALL=C.UTF-8
 apps="$XDG_DATA_HOME/applications"; mkdir -p "$apps"
 for a in Alpha Beta Gamma; do
-    printf '#!/bin/sh\nPROBE_NAME=%s QS_APP_ID=%s exec quickshell -p "%s/mobile-probe-app.qml" >> "%s/%s.log" 2>&1\n' "$a" "$a" "$here" "$W" "$a" > "$W/bin/$a"
+    printf '#!/bin/sh\n[ ! -e "%s/slow" ] || sleep 17\nPROBE_NAME=%s QS_APP_ID=%s exec quickshell -p "%s/mobile-probe-app.qml" >> "%s/%s.log" 2>&1\n' "$W" "$a" "$a" "$here" "$W" "$a" > "$W/bin/$a"
     chmod +x "$W/bin/$a"; : > "$W/$a.log"
     printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s\n' "$a" "$W/bin/$a" > "$apps/$a.desktop"
 done
@@ -177,6 +177,8 @@ shot() { [ -n "${SHOTS:-}" ] && command -v grim >/dev/null && { mkdir -p "$SHOTS
 # In pixels of the panel; the shell rounds them in the compositor's.
 u() { python3 -c 'import sys
 s = float(sys.argv[1]); print(*(round(round(float(v) * 1080 / s / 411) * s) for v in sys.argv[2:]))' "$SCALE" "$@"; }
+# front <label> <app id>: what the shell writes down for the programs that pause the others
+front() { if until_ 2 eval '[ "$(cat "$XDG_RUNTIME_DIR/rime-mobile/front")" = "'"$2"'" ]'; then ok "$1"; else bad "$1 (front: $(cat "$XDG_RUNTIME_DIR/rime-mobile/front"))"; fi; }
 # room <heights in units...>: "width,height" an app is left with, in its own pixels
 room() { python3 -c 'import sys
 s = float(sys.argv[1]); print("%d,%d" % (1080 / s, 2400 / s - sum(round(float(v) * 1080 / s / 411) for v in sys.argv[2:])))' "$SCALE" 40 28 "$@"; }
@@ -213,9 +215,9 @@ switcher_() { t swipe 540 $EDGE 540 1650 350 200; }
 back_()     { t swipe "${1:-5}" 1200 "${2:-400}" 1200 150; }
 FIELD=$((BAR + 675))        # the probe app's text field
 # The dock's four, and a place of the home grid: columns from the left, rows from the dock up.
-tile() { t tap $(( 194 + 231 * $1 )) 2077; }
-cx() { echo $(( 170 + 247 * $1 )); }
-cy() { echo $(( 2400 - $(u 176) - $(u 98) * $1 - $(u 64) )); }
+tile() { t tap $(( 139 + 267 * $1 )) 2057; }
+cx() { echo $(( 139 + 267 * $1 )); }
+cy() { echo $(( 2400 - $(u 237) - $(u 98) * $1 )); }
 carry() { t press "$1" "$2" 600 "then" on "$1" "$2" "$3" "$4" 300 "then" wait 100 "then" up; sleep 0.3; }
 
 # Drawn as with a GPU, wherever this runs. QT_QUICK_BACKEND=software is a phone without.
@@ -249,9 +251,18 @@ t tap 540 1200; want "and a touch wakes it" "s['screen'] == 'awake' and s['locke
     chmod +x "$W/bin/loop"; loop() { RIME_SHELL_QUICKSHELL=loop rime-shell-mobile; }
     ( unset QSG_RENDER_LOOP; export QML_IMPORT_PATH=/none QML2_IMPORT_PATH=; loop; QML_IMPORT_PATH="/none:$W/qml" loop; QSG_RENDER_LOOP=threaded loop )
     [ "$(tr -d '\n' < "$W/loop")" = "[basic][][threaded]" ] || { echo "which loop: $(cat "$W/loop")"; exit 1; }
+    # The panel's highest rate at its own size, set before the shell starts; one there already is left alone.
+    mkdir "$W/rate"; printf '#!/bin/sh\n[ $# -eq 0 ] || { echo "$*" >> "%s/panel"; exit; }\ncat "%s/modes"\n' "$W" "$W" > "$W/rate/wlr-randr"; chmod +x "$W/rate/wlr-randr"
+    printf '#!/bin/sh\necho shell >> "%s/panel"\n' "$W" > "$W/bin/panel"; chmod +x "$W/bin/panel"
+    modes() { printf 'DSI-1 "Panel"\n  Modes:\n    1080x2400 px, 60.000000 Hz (preferred%s)\n    1080x2400 px, 90.000000 Hz%s\n    720x1600 px, 120.000000 Hz\n' "$1" "$2" > "$W/modes"
+              PATH="$W/rate:$PATH" RIME_SHELL_QUICKSHELL=panel rime-shell-mobile; }
+    modes ", current" ""; modes "" " (current)"
+    [ "$(tr '\n' ';' < "$W/panel")" = "--output DSI-1 --mode 1080x2400@90.000000Hz;shell;shell;" ] || { echo "the panel: $(cat "$W/panel")"; exit 1; }
+    # Where apps put themselves is there before the shell looks for it.
+    ( unset XDG_DATA_HOME; start ); [ -d "$HOME/.local/share/applications" ] || { echo "no folder for new apps"; exit 1; }
     echo '{"currentWall":"/old/rime-shell-default-0.png"}' > "$u"; start; grep -q mobile/wallpaper.jpg "$u" || exit 1
     echo '{"currentWall":"/mine.jpg"}' > "$u"; start; grep -q /mine.jpg "$u"
-) && ok "the old default gives way to it, a chosen one stays; no GPU is Qt's own painter; the loop that is not late" || bad "which wallpaper gives way, or what draws"
+) && ok "the old default gives way to it, a chosen one stays; no GPU is Qt's own painter; the loop that is not late; the panel at its best before that, and a folder for new apps" || bad "which wallpaper gives way, or what draws"
 sleep 0.7; ask_; pin "2580>"; want "the PIN lets it in" "not s['locked'] and not s['secure']"; : > "$tree/pam.d/received"
 # Before any app has had the keyboard.
 sleep 0.7; t swipe 540 1300 540 600 180; want "every app, first thing" "s['drawer'] == 1"
@@ -262,7 +273,7 @@ sleep 0.7; shot home
 if part apps; then
 echo "── an app ──"
 mark Alpha; tile 0
-want "a tap on its icon opens the app" "s['view'] == 'app' and s['apps'] == ['Alpha']"
+want "a tap on its icon opens the app" "s['view'] == 'app' and s['apps'] == ['Alpha']"; front "and it is named as the one in front" Alpha
 heard "it is given the space between the strips" Alpha "{\"size\":[$(room)]}"
 want "the full-screen layer is unmapped behind it" "not s['stage']"
 t tap 500 1000
@@ -318,6 +329,25 @@ key .; if typedlast Alpha "the\. "; then ok "a full stop goes up against the wor
 for _ in 1 2; do typed "zorbla"; key space; sleep 0.1; done; typed "zor"; offer 1
 if typedlast Alpha "zorbla zorbla zorbla "; then ok "a word typed twice is offered"; else bad "zorbla: $(grep PROBE "$W/Alpha.log" | tail -2 | tr '\n' ' ')"; fi
 
+echo "── whole words, slid away ──"
+# In the seconds after a slip the finger brings them back itself.
+typed "one"; key space; typed "two"; key space; typed "three"; sleep 0.3
+read -r x y <<<"$(k backspace)"; w=$(u 26)
+mark Alpha; still; t press "$x" "$y" 60 "then" on "$x" "$y" $((x - w * 5 / 2)) "$y" 200 "then" wait 150 "then" up
+if typedlast Alpha "one "; then ok "slid left on Backspace, a word goes for each step"; else bad "slid left: $(grep PROBE "$W/Alpha.log" | tail -3 | tr '\n' ' ')"; fi
+felt "each of them felt" "8 30,10 40,10 40"; shot undo
+mark Alpha; offer 1
+if typedlast Alpha "three"; then ok "Undo has every letter back"; else bad "Undo: $(grep PROBE "$W/Alpha.log" | tail -3 | tr '\n' ' ')"; fi
+mark Alpha; t press "$x" "$y" 60 "then" on "$x" "$y" $((x - w * 5 / 2)) "$y" 200 "then" wait 100 "then" on $((x - w * 5 / 2)) "$y" $((x - w * 3 / 2)) "$y" 200 "then" wait 100 "then" up
+if typedlast Alpha "two "; then ok "slid back, the last one returns"; else bad "slid back: $(grep PROBE "$W/Alpha.log" | tail -3 | tr '\n' ' ')"; fi
+mark Alpha; key a; offer 1; sleep 0.3
+if tail -c +$(( ${at[Alpha]} + 1 )) "$W/Alpha.log" | grep -q "three"; then bad "Undo stayed after a new letter"; else ok "a new letter ends what Undo can bring back"; fi
+
+read -r x y <<<"$(k f)"
+above() { grim -g "$(python3 -c 'import sys; s, x, y = map(float, sys.argv[1:]); print("%d,%d 40x20" % (x / s - 20, y / s))' "$SCALE" "$x" $((y - $(u 62))))" -t ppm - | md5sum; }
+sleep 0.3; was=$(above); t press "$x" "$y" 120; [ "$(above)" != "$was" ] && ok "a pressed letter shows above the finger" || bad "no letter above the finger"; shot popup
+t up; sleep 0.3; [ "$(above)" = "$was" ] && ok "and goes with it" || bad "the letter stayed"
+
 echo "── back ──"
 mark Alpha; back_; want "from the side, with the keyboard up: the keyboard goes" "not s['keyboard'] and s['view'] == 'app'"
 if until_ 3 grep -q '"zorbla":3' "$words" && [ "$(stat -c %a "$words")" = 600 ]; then ok "what it learned is kept, for this person only"; else bad "the learned words: $(ls -l "$words"; cat "$words")"; fi
@@ -354,8 +384,8 @@ for n in 0 1 0 1 0 1; do
 done
 [ -z "$lost" ] && ok "home and straight into the next app, six times over, loses no tap" || bad "lost taps:$lost (state: $(state))"
 [ "$a" = Beta ] && { home_; sleep 0.15; tile 0; want "the first again" "s['front'] == 'Alpha'"; }
-t hold 540 $EDGE 500; want "the pill held over an app: the shade" "s['shade'] == 1"; sleep 0.4
-t drag 540 $EDGE 540 $((EDGE - 500)) 200; want "up from the pill, the shade follows" "0.2 < s['shade'] < 0.9"; t up
+t hold 540 $EDGE 700; want "the pill held over an app: the shade" "s['shade'] == 1"; sleep 0.4
+t drag 540 $EDGE 540 $((EDGE - 500)) 200; want "up from the pill, the shade follows" "0.2 < s['shade'] < 0.97"; t up
 want "and goes, with the app where it was" "s['shade'] == 0 and s['view'] == 'app' and not s['stage']"
 home_; want "home, into its icon" "s['view'] == 'home' and s.get('icon')"
 tile 2; want "a third app" "s['apps'] == ['Gamma', 'Alpha', 'Beta']"
@@ -374,6 +404,7 @@ t drag 540 $EDGE 540 $((EDGE - 500)) 200; want "up from the pill, the drawer fol
 back_; want "and closes" "s['drawer'] == 0"
 t swipe 540 1300 540 1150 40 300; sleep 0.6; want "a quick start that stops is no flick" "s['drawer'] == 0"
 t swipe 540 1300 540 600 180; want "up from home: every app" "s['drawer'] == 1"; shot drawer
+t swipe 300 20 300 1200 200; want "the shade comes over it" "s['shade'] == 1"; back_; want "and goes" "s['shade'] == 0 and s['drawer'] == 1"
 t swipe 540 900 540 1700 200; want "pulled down, it goes" "s['drawer'] == 0"
 t tap 540 $((2400 - NAV - $(u 30))); want "Search opens it with the keyboard" "s['drawer'] == 1 and s['keyboard']"
 typed "bet"; sleep 0.3; shot search
@@ -406,7 +437,7 @@ t tap 950 975; want "not full screen" "not s['film']"
 home_; want "home" "s['view'] == 'home'"
 
 echo "── a hundred apps ──"
-read -r FIRST LIKELY AZ <<<"$(u 100 170 383)"
+read -r FIRST LIKELY AZ <<<"$(u 33 79 383)"
 t swipe 540 1300 540 600 180; want "every app" "s['drawer'] == 1"; shot apps
 t press "$AZ" 600 50 "then" on "$AZ" 600 "$AZ" 1890 300 "then" up; sleep 0.2; shot letters
 t tap 150 $((FIRST + BAR)); want "down the letters to the last: other apps are there" "s['launching'] and s['apps'] == ['Beta']"
@@ -415,39 +446,48 @@ home_; want "home" "s['view'] == 'home'"; t swipe 540 1300 540 600 180; want "ev
 t press "$AZ" 1650 50 "then" on "$AZ" 1650 "$AZ" 300 300 "then" up; sleep 0.2
 t tap 150 $((FIRST + BAR)); want "and up them to the first" "s['view'] == 'app' and s['front'] == 'Alpha'"
 home_; want "home" "s['view'] == 'home'"; t swipe 540 1300 540 600 180; want "every app" "s['drawer'] == 1"
-t tap 150 $((2400 - NAV - LIKELY + $(u 40))); want "the ones used most are by the thumb" "s['view'] == 'app' and s['front'] in ('Alpha', 'Beta', 'Gamma')"
+t tap 150 $((BAR + LIKELY)); want "the ones used most stand before them" "s['view'] == 'app' and s['front'] in ('Alpha', 'Beta', 'Gamma')"
 home_; want "home" "s['view'] == 'home'"
 
 echo "── while an app opens ──"
-t tap 887 2077 "then" wait 60 "then" swipe 540 $EDGE 540 1500 60; want "a flick up as an app opens is home, at once" "not s['launching'] and s['view'] == 'home' and s['drawer'] == 0"
+t tap 940 2057 "then" wait 60 "then" swipe 540 $EDGE 540 1500 60; want "a flick up as an app opens is home, at once" "not s['launching'] and s['view'] == 'home' and s['drawer'] == 0"
 tile 3; sleep 0.8; t drag 540 $EDGE 540 $((EDGE - 300)) 150; want "the pill takes hold of an app that is opening" "s['launching'] and s['drawer'] == 0"
 t on 540 $((EDGE - 300)) 540 $EDGE 200 "then" up; sleep 0.4; want "back down, it still opens" "s['launching'] and s['view'] == 'home'"
 back_; want "back gives it up" "not s['launching'] and s['view'] == 'home' and s['drawer'] == 0"
+is "'Gamma' not in s['apps']" || bad "the third app is still there"
+: > "$W/slow"; tile 2; want "an app that is slow to start" "s['launching']"; front "is in front from the start" Gamma
+until_ 17 is "not s['launching'] and s['notice'] == 'Gamma has not opened yet'" && ok "is said to be late" || bad "after 15 s (state: $(state))"
+until_ 8 is "s['view'] == 'app' and s['front'] == 'Gamma' and not s['notice']" && ok "and opens when it comes" || bad "its late window (state: $(state))"
+rm "$W/slow"; switcher_; t swipe 540 1100 540 300 150; want "closed again" "'Gamma' not in s['apps']"; home_; want "home" "s['view'] == 'home'"
 
 fi
 
 if part system; then
 echo "── moving things on home ──"
-still; carry 194 2077 "$(cx 0)" "$(cy 2)"; want "an app is carried out of the dock" "s['view'] == 'home' and s['sheet'] == ''"; felt "picked up and put down" "16 55,10 40"; shot moved
+still; carry 139 2057 "$(cx 0)" "$(cy 2)"; want "an app is carried out of the dock" "s['view'] == 'home' and s['sheet'] == ''"; felt "picked up and put down" "16 55,10 40"; shot moved
 t tap "$(cx 0)" "$(cy 2)"; want "and opens from where it was put" "s['view'] == 'app' and s['front'] == 'Alpha'"
 home_; want "home" "s['view'] == 'home'"
 carry "$(cx 3)" "$(cy 0)" "$(cx 0)" "$(cy 2)"; t tap "$(cx 0)" "$(cy 2)"; want "one put on another makes a folder" "s['sheet'] == 'folder'"; sleep 0.5; shot folder
 t tap 170 $((2400 - NAV - $(u 16) - $(u 56))); want "which opens its apps" "s['view'] == 'app' and s['front'] == 'Alpha'"
 home_; want "home" "s['view'] == 'home'"
-carry "$(cx 0)" "$(cy 2)" 194 2077; t tap 194 2077; want "a folder may stand in the dock" "s['sheet'] == 'folder'"
+carry "$(cx 0)" "$(cy 2)" 139 2057; t tap 139 2057; want "a folder may stand in the dock" "s['sheet'] == 'folder'"
 back_; want "back closes it" "s['sheet'] == ''"
-carry 194 2077 "$(cx 0)" "$(cy 0)"; t tap "$(cx 0)" "$(cy 0)"; want "and be taken out again" "s['sheet'] == 'folder'"; back_; want "closed" "s['sheet'] == ''"
+carry 139 2057 "$(cx 0)" "$(cy 0)"; t tap "$(cx 0)" "$(cy 0)"; want "and be taken out again" "s['sheet'] == 'folder'"; back_; want "closed" "s['sheet'] == ''"
 
 echo "── the shade ──"
 t swipe 540 900 540 1700 200; want "down from home: quick settings" "s['shade'] == 1"; shot shade
 t swipe 540 $EDGE 540 1700 150; want "the pill closes it" "s['shade'] == 0 and s['view'] == 'home'"
+t swipe 139 1950 139 2170 90; want "a short flick is enough, on an icon too" "s['shade'] == 1"
+t swipe 155 $((2400 - $(u 67))) 155 1500 150; want "and up from one of its switches" "s['shade'] == 0 and s['view'] == 'home' and not s['dnd']"
 tile 1; want "an app in front" "s['view'] == 'app'"
 t swipe 300 20 300 1200 200; want "down from the status bar, over the app" "s['shade'] == 1 and s['view'] == 'app'"
-# The small switches stand on the grip; "Do not disturb" is in the row above them.
-read -r GRIP TILE MINI GAP <<<"$(u 36 60 52 8)"
-dnd=$((2400 - NAV - GRIP - MINI - GAP - TILE / 2))
-t tap 300 $dnd; want "a tile is a switch" "s['dnd']"
-t tap 300 $dnd; want "both ways" "not s['dnd']"
+# With no torch "Do not disturb" is the first of the round switches, 34 from the bottom.
+dnd=$((2400 - $(u 67)))
+t tap 155 $dnd; want "a tile is a switch" "s['dnd']"
+t tap 155 $dnd; want "both ways" "not s['dnd']"
+t swipe 900 $dnd 250 $dnd 120; sleep 0.5; t tap 155 $dnd; sleep 0.3; want "a swipe along them brings the next four" "s['shade'] == 1 and not s['dnd']"
+t swipe 250 $dnd 900 $dnd 120; sleep 0.5; t tap 155 $dnd; want "and the first four back" "s['shade'] == 1 and s['dnd']"
+t tap 155 $dnd; want "off again" "not s['dnd']"
 t swipe 540 2280 540 1200 200; want "its lower edge pushes it up, and the app is there" "s['shade'] == 0 and s['view'] == 'app' and not s['stage']"
 home_; want "home" "s['view'] == 'home'"
 if command -v gdbus >/dev/null; then
@@ -459,21 +499,64 @@ if command -v gdbus >/dev/null; then
     # tell <app> <summary> <urgency> [ms]
     tell() { gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
         --method org.freedesktop.Notifications.Notify "$1" 0 "" "$2" "Its text" "[]" "{'urgency': <byte $3>}" "${4:-8000}" >/dev/null 2>&1; }
+    gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+        --method org.freedesktop.Notifications.Notify "Alpha" 0 "" "May I?" "It waits" "['yes', 'Allow once', 'no', 'Not now']" "{'x-rime-asks': <true>}" 8000 >/dev/null 2>&1
+    tell Gamma News 1; want "a question and some news" "s['notifications'] == 2 and s['cards'] == 2"
+    t swipe 540 900 540 1700 200; want "the shade" "s['shade'] == 1"; sleep 0.3; shot asks
+    t tap "$(u 355)" "$(u 333)"; want "what waits for an answer is not cleared with the rest" "s['notifications'] == 1"
+    t tap 300 "$(u 203)"; want "it goes with its answer" "s['notifications'] == 0"
+    back_; want "home" "s['view'] == 'home' and s['shade'] == 0"
     tell Gamma One 1; tell Beta One 1; tell Beta Two 1; tell Beta Three 1; tell Alpha Hush 0
     want "one card an app, the quiet ones apart" "s['notifications'] == 5 and s['cards'] == 2 and s['quiet'] == 1"
     t swipe 540 900 540 1700 200; want "the shade" "s['shade'] == 1"; shot notes
-    low=$((2400 - NAV - GRIP - MINI - GAP * 3 - TILE * 2 - $(u 40)))
-    t swipe 300 $low 900 $low 150; want "thrown sideways, an app's card takes all of its own" "s['notifications'] == 2 and s['cards'] == 1"
-    t tap 720 $((BAR + $(u 28))); want "Clear takes the rest" "s['notifications'] == 0"
+    # The first card stands 120 down; what clears them all is under the last.
+    card=$(u 150); clear="$(u 355) $(u 211)"
+    t swipe 300 $card 900 $card 150; want "thrown sideways, an app's card takes all of its own" "s['notifications'] == 2 and s['cards'] == 1"
+    t tap $clear; want "Clear takes the rest" "s['notifications'] == 0"
     back_; want "home" "s['view'] == 'home' and s['shade'] == 0"
+    echo "── an answer in the card ──"
+    gdbus monitor --session --dest org.freedesktop.Notifications >"$W/replied.log" 2>&1 & said_=$!
+    gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+        --method org.freedesktop.Notifications.Notify "Beta" 0 "" "Sam" "Are you there?" "['inline-reply', 'Reply', 'read', 'Mark as read']" "{'x-kde-reply-placeholder-text': <'Reply to Sam'>}" 8000 >/dev/null 2>&1
+    want "a message" "s['notifications'] == 1"; sleep 0.3
+    t swipe 540 $((BAR + 60)) 540 $((BAR + 400)) 150; want "pulled down, it is open in the shade" "s['shade'] == 1"; sleep 0.3; shot reply1
+    t tap 300 "$(u 203)"; want "Reply brings the keyboard" "s['keyboard'] and s['shade'] == 1"; sleep 0.3; shot reply2
+    typed "yes"; sleep 0.3; shot reply3; key enter
+    until_ 3 grep -q "NotificationReplied.*yes" "$W/replied.log" && ok "Enter sends it to the app" || bad "the reply: $(tail -3 "$W/replied.log")"
+    want "and the keyboard goes, the shade stays" "not s['keyboard'] and s['shade'] == 1"; shot reply4
+    kill "$said_"
+    back_; want "home" "s['view'] == 'home' and s['shade'] == 0"
+    tile 1; want "an app" "s['view'] == 'app'"; front "in front" Beta
+    call idle screenOff; want "the screen off" "s['screen'] == 'off'"; front "and none is, with nobody to see it" ""
+    call idle wake; want "on" "s['screen'] == 'awake'"; front "in front once more" Beta; home_; want "home" "s['view'] == 'home'"
     call idle screenOff; want "the screen off" "s['screen'] == 'off'"
     tell Gamma News 1; sleep 0.4; is "s['screen'] == 'off'" && ok "an ordinary notification leaves it off" || bad "an ordinary notification lit the screen"
     tell Gamma Call 2 0; want "one that rings turns it on" "s['screen'] == 'awake'"
     until_ 2 grep -q -- '--what=idle' "$W/inhibit.log" && ok "and keeps it on" || bad "nothing holds the screen on"
     t swipe 540 900 540 1700 200; want "the shade" "s['shade'] == 1"
-    t tap 720 $((BAR + $(u 28))); want "both cleared" "s['notifications'] == 0"
+    t tap $clear; want "both cleared" "s['notifications'] == 0"
     until_ 2 eval '! pgrep -f "sh $W/bin/systemd-inhibit|why=Something is ringing" >/dev/null' && ok "and once it is gone nothing holds the screen" || bad "the screen is still held on"
     back_; want "home" "s['view'] == 'home' and s['shade'] == 0"
+    echo "── an app that is not opened from here ──"
+    # Installed now, and of a fixed size, which labwc takes for a dialog.
+    sed 's/Gamma/Delta/g; s/exec/PROBE_FIXED=1 exec/' "$W/bin/Gamma" > "$W/bin/Delta"; chmod +x "$W/bin/Delta"; : > "$W/Delta.log"; at[Delta]=0
+    sed 's/Gamma/Delta/g' "$apps/Gamma.desktop" > "$apps/Delta.desktop"
+    front "at home none is in front" ""
+    until_ 5 eval '[ "$(call mobile open Delta)" = true ]' && ok "an app installed while the shell runs is there" || bad "the new app is not known"
+    want "and opened by a command that asks the shell, it is in front" "s['view'] == 'app' and s['front'] == 'Delta'"
+    heard "a window of a fixed size fills the screen" Delta "{\"size\":[$(room)]}"; shot fixed
+    closed_() { local p; for p in $(pgrep -f mobile-probe-app.qml); do if grep -qz "^PROBE_NAME=Delta$" "/proc/$p/environ" 2>/dev/null && grep -qzF "$W" "/proc/$p/environ"; then kill "$p"; fi; done; }
+    closed_; want "closed, home" "s['view'] == 'home' and 'Delta' not in s['apps']"
+    Delta & until_ 8 is "'Delta' in s['apps']"; sleep 0.8; want "one that starts by itself waits behind home" "s['view'] == 'home' and 'Delta' in s['apps']"; front "and is not in front" ""
+    closed_; want "closed" "'Delta' not in s['apps']"
+    # The app behind the notification opens it when its button is tapped.
+    gdbus monitor --session --dest org.freedesktop.Notifications 2>/dev/null | { grep -m1 -q "ActionInvoked.*'go'" && exec Delta; } & said_=$!
+    gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+        --method org.freedesktop.Notifications.Notify "Alpha" 0 "" "A link" "Its text" "['go', 'Open link']" "{}" 8000 >/dev/null 2>&1
+    want "a notification with a link" "s['notifications'] == 1"
+    t swipe 540 900 540 1700 200; want "the shade" "s['shade'] == 1"; sleep 0.3; shot link
+    t tap 300 "$(u 203)"; want "the app its button opens comes to the front" "s['view'] == 'app' and s['front'] == 'Delta' and s['shade'] == 0"
+    closed_; kill "$said_" 2>/dev/null; want "closed, home" "s['view'] == 'home' and 'Delta' not in s['apps']"; rm "$apps/Delta.desktop"
 else echo "  SKIP  notifications: no gdbus"; fi
 
 echo "── the lock ──"
@@ -495,7 +578,8 @@ pin "2599<<80>"; want "the right one, corrected on the way, unlocks" "not s['loc
 want "back in the app that was open" "s['view'] == 'app' and s['apps'][0] == 'Beta'"
 if tail -c +$(( ${at[Beta]} + 1 )) "$W/Beta.log" | grep -q 'PROBE Beta {"text"'; then bad "what was typed on the lock reached an app"; else ok "nothing typed on the lock reached the app"; fi
 
-call mobile power; want "the power key locks" "s['locked'] and s['secure']"
+front "it is in front again" Beta
+call mobile power; want "the power key locks" "s['locked'] and s['secure']"; front "and none is in front" ""
 until_ 3 grep -q 'SetIdleHint b true$' "$W/busctl.log" && ok "and logind hears that the phone is idle" || bad "SetIdleHint: $(cat "$W/busctl.log")"
 sleep 0.9; ask_; t tap 540 $((2400 - $(u 62))); sleep 0.4
 kl() { local p; p="$(node -e '
@@ -596,7 +680,7 @@ read -r NAV <<<"$(u 68)"
 # nav <0 back, 1 home, 2 apps, 3 controls, 4 keys>
 nav() { t tap $(( 130 + 205 * $1 )) $((2400 - NAV / 2)); }
 nav 1; want "Home" "s['view'] == 'home'"; still "home, with its buttons"; shot buttonshome
-t tap 928 $((2400 - NAV - $(u 30))); want "the grid beside Search is all the apps, with no keyboard" "s['drawer'] == 1 and not s['keyboard']"
+t tap 959 $((2400 - NAV - $(u 30))); want "the grid beside Search is all the apps, with no keyboard" "s['drawer'] == 1 and not s['keyboard']"
 nav 0; want "Back closes them" "s['drawer'] == 0"
 mark Gamma; t tap "$(cx 0)" $(( $(cy 4) - NAV + $(u 28) )); want "an app" "s['front'] == 'Gamma'"
 want "its field still has the keyboard" "s['keyboard']"; mark Gamma; nav 4; want "Keys puts it away" "not s['keyboard']"
@@ -611,7 +695,7 @@ nav 2; want "Apps is the switcher" "s['view'] == 'switcher'"; sleep 0.4; shot bu
 t tap 126 $((2400 - NAV - $(u 52))); want "the arrow goes to an older card" "s['index'] == 1"
 nav 2; want "and Apps opens the one in the middle" "s['view'] == 'app' and s['front'] != 'Gamma'"
 nav 1; want "home again" "s['view'] == 'home'"; sleep 0.4
-t tap 928 $((2400 - NAV - $(u 30))); want "all the apps" "s['drawer'] == 1"; t tap 408 $((BAR + $(u 60))); want "the second of them" "s['front'] == 'Beta'"; sleep 0.5
+t tap 959 $((2400 - NAV - $(u 30))); want "all the apps" "s['drawer'] == 1"; t tap 392 $((BAR + $(u 216))); want "the second of them" "s['front'] == 'Beta'"; sleep 0.5
 # With the keyboard up the buttons stay, over a film too, and its field may have
 # been left in use by an earlier part.
 t tap 500 $FIELD; until_ 3 is "s['keyboard']"; nav 4; want "Keys, before the film" "not s['keyboard']"; sleep 0.3
