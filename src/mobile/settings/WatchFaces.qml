@@ -2,6 +2,7 @@ import QtQuick
 import "../"
 import "../../"
 import "../../services"
+import "../../apps/kit"
 
 // The faces the watch can wear, as pictures. The one it has wears a ring.
 Column {
@@ -10,16 +11,12 @@ Column {
     readonly property var watch: WatchService
     readonly property var chosen: root.watch.faces.find(f => f.id === root.watch.face) ?? null
     width: parent ? parent.width : 0
-    topPadding: root.theme.px(6); bottomPadding: root.theme.px(10)
 
-    Text {
-        x: root.theme.px(18); bottomPadding: root.theme.px(10)
-        text: "Watch face"; color: Theme.textPrimary
-        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(16)
-    }
+    Section { width: parent.width; text: "Watch face" }
+    Item { width: 1; height: root.theme.px(6) }
     Grid {
         id: grid
-        x: root.theme.px(18); width: parent.width - 2 * x
+        width: parent.width
         columns: 3; spacing: root.theme.px(10)
         Repeater {
             model: root.watch.faces
@@ -36,7 +33,7 @@ Column {
                 Rectangle {
                     width: parent.width; height: width; radius: width / 2
                     color: "transparent"
-                    border { width: root.theme.px(3); color: face.picked ? Theme.active : "transparent" }
+                    border { width: root.theme.px(3); color: face.picked ? PhoneLook.appAccent : "transparent" }
                     scale: area.pressed ? 0.95 : 1
                     Behavior on scale { NumberAnimation { duration: Motion.pressIn } }
                     Image {
@@ -47,13 +44,11 @@ Column {
                         smooth: true; mipmap: true; asynchronous: true
                     }
                 }
-                Text {
+                Line {
                     id: name
                     anchors.bottom: parent.bottom; width: parent.width
                     horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
-                    text: face.label; textFormat: Text.PlainText
-                    color: face.picked ? Theme.textPrimary : Theme.textSecondary
-                    font.family: PhoneLook.font; font.pixelSize: root.theme.fs(13)
+                    text: face.label; size: 14.5; quiet: !face.picked; wrapMode: Text.NoWrap
                 }
                 MouseArea { id: area; anchors.fill: parent; onClicked: root.watch.setFace(face.modelData.id) }
             }

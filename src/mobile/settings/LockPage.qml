@@ -3,6 +3,7 @@ import Quickshell.Io
 import Quickshell.Services.Pipewire
 import "../"
 import "../../"
+import "../../apps/kit"
 import "../../components"
 import "../../services"
 import "pages.js" as Pages
@@ -11,7 +12,7 @@ import "system.js" as Sys
 Column {
     id: root
     readonly property ThemeSet theme: Phone.theme
-    readonly property bool grows: true
+    width: parent ? parent.width : 0
     readonly property var mic: Pipewire.defaultAudioSource
     readonly property bool micReady: root.mic !== null && root.mic.ready && root.mic.audio !== null
     PwObjectTracker { objects: root.mic ? [root.mic] : [] }
@@ -20,33 +21,33 @@ Column {
     SetGroup {
         title: "Screen lock"
         SetRow {
-            glyph: "󰌾"; label: "Change PIN or password"; arrow: !root.changing
+            label: "Change PIN or password"; arrow: !root.changing
             detail: root.done ? "Changed" : "One secret for the lock screen and for admin changes"
             onTapped: { if (root.changing) root.stop(); else root.changing = true; root.done = false }
         }
         Column {
             visible: root.changing
-            x: root.theme.px(18); width: parent.width - 2 * x; spacing: root.theme.px(8)
+            width: parent.width; spacing: root.theme.px(8); topPadding: root.theme.px(4); bottomPadding: root.theme.px(14)
             SetField { id: current; width: parent.width; secret: true; placeholder: "Current PIN or password"; onAccepted: wanted.take() }
             SetField { id: wanted; width: parent.width; secret: true; placeholder: "New one, 6 or more"; onAccepted: again.take() }
             SetField { id: again; width: parent.width; secret: true; placeholder: "New one again"; onAccepted: root.change() }
-            Text {
-                visible: root.problem !== ""; width: parent.width; wrapMode: Text.Wrap; text: root.problem
-                color: Theme.danger; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14)
-            }
+            SetNote { wrong: true; text: root.problem }
             Row {
-                anchors.right: parent.right; spacing: root.theme.px(8); bottomPadding: root.theme.px(8)
-                TouchButton { label: "Cancel"; onTapped: root.stop() }
-                TouchButton { label: passwd.running ? "Changing" : "Change"; enabled: !passwd.running; fill: Theme.active; ink: Theme.onAccent; onTapped: root.change() }
+                width: parent.width; spacing: root.theme.px(8)
+                PillButton { width: (parent.width - parent.spacing) / 2; label: "Cancel"; onTapped: root.stop() }
+                PillButton { width: (parent.width - parent.spacing) / 2; strong: true; label: passwd.running ? "Changing" : "Change"; enabled: !passwd.running; onTapped: root.change() }
             }
         }
         SetRow {
-            glyph: "󰔛"; label: "Lock after"; detail: Pages.seconds(SettingsService.screenTimeout) + " without a touch"; arrow: true
+            label: "Lock after"; end: Pages.seconds(SettingsService.screenTimeout); arrow: true
             onTapped: PhoneSettings.page = "display"
         }
-        SetRow { glyph: "󰍁"; label: "Lock now"; onTapped: LockState.lock() }
+        SetRow { label: "Lock now"; onTapped: LockState.lock() }
+    }
+    SetGroup {
+        title: "Notifications while locked"
         SetChoice {
-            label: "Notifications while locked"
+            name: "Notifications while locked"
             detail: SettingsService.lockNotifications === "all" ? "Anyone who picks up the phone can read them"
                   : SettingsService.lockNotifications === "none" ? "Nothing until it is unlocked" : "Only which app, and how many"
             value: SettingsService.lockNotifications
@@ -93,18 +94,18 @@ Column {
         title: "Privacy"
         SetSwitch {
             visible: root.micReady
-            glyph: on ? "󰍬" : "󰍭"; label: "Microphone"; detail: on ? "Apps can listen when you use them" : "Muted for every app"
+            label: "Microphone"; detail: on ? "Apps can listen when you use them" : "Muted for every app"
             on: root.micReady && !root.mic.audio.muted
             onToggled: root.mic.audio.muted = on
         }
-        SetRow { visible: !root.micReady; tappable: false; glyph: "󰍭"; label: "Microphone"; detail: "None found" }
+        SetRow { visible: !root.micReady; tappable: false; label: "Microphone"; end: "Not working"; detail: "Rime found no microphone in this phone" }
     }
 
     SetGroup {
         title: "App access"
         SetNote {
             text: !PermissionsService.checked ? "Reading what each app may use"
-                : !PermissionsService.available ? PermissionsService.unavailableReason + ". This is not the same as no access."
+                : !PermissionsService.available ? "Rime can't read what apps may use here. That doesn't mean they can use nothing."
                 : PermissionsService.apps.length === 0 ? "No app has asked for anything." : ""
         }
         SetNote { wrong: true; text: PermissionsService.lastError }
@@ -119,7 +120,8 @@ Column {
                 property bool more: false
                 width: parent.width
                 SetRow {
-                    glyph: "󰀻"; label: app.said.name; detail: app.said.detail
+                    lined: app.index > 0
+                    label: app.said.name; detail: app.said.detail
                     onTapped: app.more = !app.more
                 }
                 Repeater {
@@ -138,12 +140,12 @@ Column {
                         }
                         Flow {
                             visible: one.controls.length > 0
-                            x: root.theme.px(18); width: parent.width - 2 * x; spacing: root.theme.px(8); bottomPadding: root.theme.px(8)
+                            width: parent.width; spacing: root.theme.px(8); bottomPadding: root.theme.px(8)
                             Repeater {
                                 model: one.controls
-                                TouchButton {
+                                PillButton {
                                     required property var modelData
-                                    label: modelData.label; fill: Theme.surfaceHigh; enabled: !PermissionsService.busy
+                                    label: modelData.label; enabled: !PermissionsService.busy
                                     onTapped: PermissionsService.revoke(one.row, modelData.verb)
                                 }
                             }

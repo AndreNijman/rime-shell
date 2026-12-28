@@ -5,6 +5,7 @@ import "../../"
 
 Column {
     id: root
+    width: parent ? parent.width : 0
     readonly property var devices: Pipewire.nodes.values.filter(n => n.audio && !n.isStream)
     readonly property var outs: root.devices.filter(n => n.isSink)
     readonly property var ins: root.devices.filter(n => !n.isSink)
@@ -16,14 +17,14 @@ Column {
     SetGroup {
         SetSlider {
             visible: MobileVolume.ready
-            label: "Volume"; glyph: MobileVolume.glyph; says: MobileVolume.muted ? "Muted" : Math.round(value * 100) + "%"
+            label: "Volume"; sign: MobileVolume.muted ? "mute" : "vol"; says: MobileVolume.muted ? "Muted" : Math.round(value * 100) + "%"
             value: MobileVolume.value
             onMoved: v => MobileVolume.set(v)
             onGlyphTapped: MobileVolume.toggleMute()
         }
-        SetRow { visible: !MobileVolume.ready; tappable: false; glyph: "󰖁"; label: "Volume"; detail: "No speaker found" }
+        SetRow { visible: !MobileVolume.ready; tappable: false; label: "Volume"; end: "Not working"; detail: "Rime found no speaker in this phone" }
         SetSwitch {
-            glyph: "󰂛"; label: "Do not disturb"; detail: "Notifications arrive quietly"
+            label: "Do not disturb"; detail: "Notifications arrive quietly"
             on: ShellState.dnd
             onToggled: ShellState.dnd = !ShellState.dnd
         }
@@ -35,7 +36,7 @@ Column {
             SetRow {
                 required property var modelData
                 readonly property bool used: modelData === Pipewire.defaultAudioSink
-                glyph: used ? "󰄬" : "󰓃"; strong: used; label: root.called(modelData)
+                strong: used; label: root.called(modelData)
                 onTapped: Pipewire.preferredDefaultAudioSink = modelData
             }
         }
@@ -44,7 +45,7 @@ Column {
         title: "Microphone"
         SetSlider {
             visible: root.micReady
-            label: "Level"; glyph: root.micReady && root.mic.audio.muted ? "󰍭" : "󰍬"
+            label: "Level"; sign: "mic"
             says: root.micReady && root.mic.audio.muted ? "Muted" : Math.round(value * 100) + "%"
             value: root.micReady ? root.mic.audio.volume : 0
             onMoved: v => { root.mic.audio.muted = false; root.mic.audio.volume = v }
@@ -55,7 +56,7 @@ Column {
             SetRow {
                 required property var modelData
                 readonly property bool used: modelData === root.mic
-                glyph: used ? "󰄬" : "󰍬"; strong: used; label: root.called(modelData)
+                strong: used; label: root.called(modelData)
                 onTapped: Pipewire.preferredDefaultAudioSource = modelData
             }
         }

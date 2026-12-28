@@ -2,35 +2,55 @@ import QtQuick
 import Quickshell
 import "../"
 import "../../"
+import "../../services"
+import "../earbuds.js" as Buds
 
 Column {
     id: root
-    readonly property ThemeSet theme: Phone.theme
-    readonly property bool grows: Earbuds.connected
+    width: parent ? parent.width : 0
 
-    EarbudsSettings { }
-    SetGroup {
-        Item { width: 1; height: root.theme.px(4) }
-        BluetoothSheet { card: false; x: root.theme.px(18); width: parent.width - 2 * x; visible: Radios.bluetooth !== null }
-        SetRow { visible: Radios.bluetooth === null; tappable: false; glyph: "󰂲"; label: "Bluetooth"; detail: "No Bluetooth device found" }
+    SetSwitch {
+        visible: Radios.bluetooth !== null
+        label: "Bluetooth"; on: Radios.bluetoothOn
+        onToggled: Radios.toggleBluetooth()
     }
-    SetGroup {
+    SetRow { visible: Radios.bluetooth === null; tappable: false; label: "Bluetooth"; end: "Not working"; detail: "Rime found no Bluetooth in this phone" }
+    SetSwitch {
         visible: Radios.bluetoothOn
-        SetSwitch {
-            glyph: "󰛐"; label: "Visible to other devices"
-            detail: Radios.bluetooth ? "As " + Radios.bluetooth.name : ""
-            on: Radios.bluetooth !== null && Radios.bluetooth.discoverable
-            onToggled: Radios.bluetooth.discoverable = !Radios.bluetooth.discoverable
+        label: "Visible to other devices"
+        detail: Radios.bluetooth ? "As " + Radios.bluetooth.name : ""
+        on: Radios.bluetooth !== null && Radios.bluetooth.discoverable
+        onToggled: Radios.bluetooth.discoverable = !Radios.bluetooth.discoverable
+    }
+    // What has a page of its own.
+    SetGroup {
+        title: "Yours"
+        visible: Earbuds.connected || WatchService.available
+        SetRow {
+            visible: Earbuds.connected
+            label: Earbuds.name; arrow: true
+            detail: Buds.batteries(Earbuds.state).map(b => b.part + " " + b.level + "%").join(", ")
+            onTapped: PhoneSettings.page = "earbuds"
+        }
+        SetRow {
+            visible: WatchService.available
+            label: WatchService.paired ? WatchService.name || "Watch" : "Watch"; arrow: true
+            detail: !WatchService.paired ? "None paired" : !WatchService.connected ? "Not connected"
+                  : WatchService.battery < 0 ? "Connected" : WatchService.battery + "%" + (WatchService.charging ? ", charging" : "")
+            onTapped: PhoneSettings.page = "watch"
         }
     }
-    WatchSettings {}
     SetGroup {
+        title: "Devices"; visible: Radios.bluetoothOn
+        BluetoothSheet { headed: false; card: false; tones: PhoneLook.plain; width: parent.width }
+    }
+    SetGroup {
+        id: computers
         title: "Computers"
         readonly property var app: DesktopEntries.byId("org.rimeos.Computers")
-        id: computers
         SetRow {
             visible: computers.app !== null
-            glyph: "󰌢"; label: "Your computers"; detail: "Pair and control them in Rime Computers"; arrow: true
+            label: "Your computers"; detail: "Paired and controlled in Rime Computers"; arrow: true
             onTapped: MobileState.launch(computers.app, Qt.rect(0, 0, Phone.width, Phone.height))
         }
         SetNote { visible: computers.app === null; text: "Rime Computers is not installed." }

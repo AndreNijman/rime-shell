@@ -8,6 +8,7 @@ import "../services"
 Column {
     id: root
     property var tones: PhoneLook.paper      // or PhoneLook.panel
+    property bool headed: true               // its name and its switch, above the list
     readonly property ThemeSet theme: Phone.theme
     spacing: root.theme.px(6)
     property bool card: true            // the earbuds in use, above the list
@@ -28,7 +29,7 @@ Column {
     Component.onDestruction: if (Radios.bluetoothOn) Radios.bluetooth.discovering = false
     Connections { target: Radios; function onBluetoothOnChanged() { root.look() } }
 
-    SheetTitle { tones: root.tones; width: parent.width; text: "Bluetooth"; switchable: true; on: Radios.bluetoothOn; onToggled: Radios.toggleBluetooth() }
+    SheetTitle { visible: root.headed; tones: root.tones; width: parent.width; text: "Bluetooth"; switchable: true; on: Radios.bluetoothOn; onToggled: Radios.toggleBluetooth() }
     EarbudsCard { tones: root.tones; id: buds; width: parent.width; bottomPadding: root.theme.px(8); visible: root.card && Earbuds.connected }
     WatchCard { tones: root.tones; id: watch; width: parent.width; visible: root.card && WatchService.available && WatchService.paired }
     Text {
@@ -38,7 +39,8 @@ Column {
     }
     ListView {
         width: parent.width
-        height: Math.min(contentHeight, Phone.height * 0.5 - (buds.visible ? Math.min(buds.height, Phone.height * 0.3) : 0) - (watch.visible ? watch.height : 0))
+        interactive: !root.tones.flat
+        height: root.tones.flat ? contentHeight : Math.min(contentHeight, Phone.height * 0.5 - (buds.visible ? Math.min(buds.height, Phone.height * 0.3) : 0) - (watch.visible ? watch.height : 0))
         clip: true
         model: ScriptModel { values: root.devices }
         delegate: SheetRow {

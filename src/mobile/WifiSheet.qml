@@ -7,6 +7,7 @@ import "../"
 Column {
     id: root
     property var tones: PhoneLook.paper      // or PhoneLook.panel
+    property bool headed: true               // its name and its switch, above the list
     readonly property ThemeSet theme: Phone.theme
     property var asking: null       // the network whose password is being typed
     property string problem: ""
@@ -48,12 +49,12 @@ Column {
     Component.onCompleted: if (Radios.wifi) Radios.wifi.scannerEnabled = true
     Component.onDestruction: if (Radios.wifi) Radios.wifi.scannerEnabled = false
 
-    SheetTitle { tones: root.tones; width: parent.width; text: "Wi-Fi"; switchable: true; on: Radios.wifiOn; onToggled: Radios.toggleWifi() }
+    SheetTitle { visible: root.headed; tones: root.tones; width: parent.width; text: "Wi-Fi"; switchable: true; on: Radios.wifiOn; onToggled: Radios.toggleWifi() }
     Text {
         visible: text !== ""
         width: parent.width; wrapMode: Text.Wrap
         text: root.problem !== "" ? root.problem : !Radios.wifiOn ? "Wi-Fi is off" : root.networks.length === 0 ? "Looking for networks" : ""
-        color: root.problem !== "" ? Theme.danger : root.tones.second
+        color: root.problem !== "" ? (root.tones.flat ? root.tones.strong : Theme.danger) : root.tones.second
         font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14)
     }
 
@@ -66,7 +67,7 @@ Column {
             color: root.tones.ink; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(15)
         }
         Rectangle {
-            width: parent.width; height: root.theme.px(52); radius: root.theme.px(16); color: root.tones.off
+            width: parent.width; height: root.theme.px(52); radius: root.theme.px(root.tones.flat ? 14 : 16); color: root.tones.off
             border.width: psk.activeFocus ? root.theme.px(2) : 0; border.color: root.tones.on
             TextInput {
                 id: psk
@@ -85,15 +86,16 @@ Column {
         Row {
             anchors.right: parent.right
             spacing: root.theme.px(8)
-            TouchButton { label: "Cancel"; onTapped: root.asking = null }
-            TouchButton { label: "Join"; enabled: psk.text.length >= 8; fill: root.tones.on; ink: root.tones.inkOn; onTapped: root.join() }
+            TouchButton { label: "Cancel"; ink: root.tones.ink; radius: join.radius; onTapped: root.asking = null }
+            TouchButton { id: join; label: "Join"; radius: root.tones.flat ? root.theme.px(14) : height / 2; enabled: psk.text.length >= 8; fill: root.tones.on; ink: root.tones.inkOn; onTapped: root.join() }
         }
     }
 
     ListView {
         visible: root.asking === null
         width: parent.width
-        height: Math.min(contentHeight, Phone.height * 0.5)
+        interactive: !root.tones.flat
+        height: root.tones.flat ? contentHeight : Math.min(contentHeight, Phone.height * 0.5)
         clip: true
         model: ScriptModel { values: root.networks }
         delegate: SheetRow {

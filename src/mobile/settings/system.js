@@ -43,6 +43,18 @@ function modem(text, code) {
     return { found: true, line: state === "searching" ? "Looking for a network" : "Not connected", detail: "" };
 }
 
+// Of what DiskService lists, the one a person fills: where their files are, or
+// else the root, or else the first.
+function mainDisk(disks) {
+    var at = function (m) { return disks.filter(function (d) { return d.mount === m; })[0]; };
+    return at("/home") || at("/var/home") || at("/") || at("/var") || at("/nix") || disks[0] || null;
+}
+// "38 GB", "128 GB": what stands beside the 38.
+function unit(used, total) {
+    var u = String(used).split(" ")[1] || "";
+    return (u !== "" && u !== String(total).split(" ")[1] ? u + " " : "") + "of " + total;
+}
+
 // What rime-hwcheck.py printed, with what the person said about each part.
 // Only a person can say a part works: a driver that loaded proves a driver.
 function parts(text, verdicts) {
@@ -91,4 +103,4 @@ function access(a, name) {
 }
 
 if (typeof module !== "undefined")
-    module.exports = { fields: fields, vpns: vpns, modem: modem, parts: parts, summary: summary, passwdProblem: passwdProblem, access: access };
+    module.exports = { mainDisk: mainDisk, unit: unit, fields: fields, vpns: vpns, modem: modem, parts: parts, summary: summary, passwdProblem: passwdProblem, access: access };

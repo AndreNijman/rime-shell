@@ -27,7 +27,11 @@ eq(first("wi"), ["network", "Wi-Fi"]);
 eq(first("bluetooth"), ["devices", "Bluetooth"]);
 eq(first("dark"), ["display", "Dark theme"]);
 eq(first("pin"), ["lock", "Change PIN"]);
-eq(first("headphones"), ["devices", "Bluetooth"], "by what it is also called");
+eq(first("headphones"), ["earbuds", "Earbuds"], "by what it is also called");
+eq(first("storage"), ["storage", "Storage"]);
+eq(P.find("earbuds")[0].where, "Bluetooth", "and says what it is under");
+eq(P.chain(""), []); eq(P.chain("battery"), ["battery"]); eq(P.chain("watch"), ["devices", "watch"]);
+for (const p of P.PAGES) if (p.under) eq(P.page(p.under) !== null && !P.page(p.under).under, true, p.id + " is under a page of the first one");
 eq(first("sound"), ["sound", "Sound"], "a page before what is on it");
 eq(first("buttons"), ["touch", "Bottom of the screen"]);
 eq(first("change pin"), ["lock", "Change PIN"]);
@@ -54,6 +58,13 @@ eq(S.fields("a\\:b:c\\\\:"), ["a:b", "c\\", ""]);
 eq(S.vpns("u1:wireguard:yes:Home\\: NAS\nu2:802-11-wireless:yes:HomeNet\nu3:vpn:no:Work\n"),
    [{ uuid: "u1", active: true, name: "Home: NAS" }, { uuid: "u3", active: false, name: "Work" }]);
 eq(S.vpns(""), []);
+
+// ── storage ──────────────────────────────────────────────────────────────────
+const disk = (mount, usedStr, totalStr) => ({ mount, usedStr, totalStr });
+eq(S.mainDisk([]), null);
+eq(S.mainDisk([disk("/boot"), disk("/")]).mount, "/");
+eq(S.mainDisk([disk("/"), disk("/home")]).mount, "/home", "where a person's files are");
+eq(S.unit("38 GB", "128 GB"), "of 128 GB"); eq(S.unit("900 MB", "4 GB"), "MB of 4 GB");
 
 // ── mmcli ────────────────────────────────────────────────────────────────────
 const modem = (generic, g3) => S.modem(JSON.stringify({ modem: { generic, "3gpp": g3 } }), 0);

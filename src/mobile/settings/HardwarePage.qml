@@ -4,6 +4,7 @@ import Quickshell.Io
 import Quickshell.Services.Pipewire
 import "../"
 import "../../"
+import "../../apps/kit"
 import "system.js" as Sys
 
 // Every part of the phone: whether the system has a driver for it, a way to
@@ -11,7 +12,7 @@ import "system.js" as Sys
 Column {
     id: root
     readonly property ThemeSet theme: Phone.theme
-    readonly property bool grows: true
+    width: parent ? parent.width : 0
     readonly property var parts: HardwareState.parts
     property string open: ""
     readonly property var mic: Pipewire.defaultAudioSource
@@ -25,7 +26,7 @@ Column {
                 : root.parts === null ? "Looking" : Sys.summary(root.parts)
         }
         SetNote { text: "\"Found\" means Rime has a driver for it. Only trying it shows that it works." }
-        TouchButton { x: root.theme.px(8); label: "Look again"; glyph: "󰑐"; ink: Theme.accentText; onTapped: HardwareState.look() }
+        PillButton { plain: true; label: "Look again"; onTapped: HardwareState.look() }
     }
     SetGroup {
         Repeater {
@@ -37,40 +38,40 @@ Column {
                 readonly property bool more: one.part !== null && root.open === one.part.id
                 width: parent.width
                 SetRow {
-                    glyph: one.part ? one.part.glyph : ""
+                    lined: one.index > 0
                     label: one.part ? one.part.label : ""
-                    detail: one.part ? one.part.detail + (one.part.said !== "" ? ". " + one.part.said : "") : ""
+                    detail: one.part && one.part.state !== "missing" ? one.part.detail + (one.part.said !== "" ? ". " + one.part.said : "") : ""
                     onTapped: root.open = one.more ? "" : one.part.id
-                    Text {
+                    Line {
                         readonly property string tone: one.part ? one.part.tone : ""
                         text: ({ good: "Works", bad: "Broken", found: "Found", off: "No driver", unknown: "Not known" })[tone] ?? ""
-                        color: tone === "good" ? Theme.success : tone === "bad" ? Theme.danger : tone === "found" ? Theme.textPrimary : Theme.textSecondary
-                        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(13); font.weight: Font.DemiBold
+                        size: 15; quiet: true
+                        color: tone === "bad" ? PhoneLook.appAccent : PhoneLook.pageSecond
                     }
                 }
                 Column {
                     visible: one.more
-                    x: root.theme.px(18); width: parent.width - 2 * x; spacing: root.theme.px(8); bottomPadding: root.theme.px(10)
+                    width: parent.width; spacing: root.theme.px(8); topPadding: root.theme.px(4); bottomPadding: root.theme.px(14)
                     // The microphone's own bar: it moves when it hears.
                     Rectangle {
                         visible: one.more && one.part.test === "mic"
-                        width: parent.width; height: root.theme.px(14); radius: height / 2; color: Theme.surfaceHigh
-                        Rectangle { height: parent.height; radius: height / 2; color: Theme.active; width: Math.max(height, parent.width * Math.min(1, ear.peak)) }
+                        width: parent.width; height: root.theme.px(14); radius: root.theme.px(3); color: PhoneLook.pageHigh
+                        Rectangle { height: parent.height; radius: parent.radius; color: PhoneLook.appAccent; width: Math.max(height, parent.width * Math.min(1, ear.peak)) }
                         PwNodePeakMonitor { id: ear; node: root.mic; enabled: parent.visible && root.mic !== null }
                     }
                     Flow {
                         width: parent.width; spacing: root.theme.px(8)
-                        TouchButton {
+                        PillButton {
                             visible: one.part !== null && ["touch", "colour", "speaker"].indexOf(one.part.test) >= 0
                             label: one.part && one.part.test === "speaker" ? (tone.running ? "Playing" : "Play a tone") : "Try it"
-                            fill: Theme.active; ink: Theme.onAccent
+                            strong: true
                             onTapped: if (one.part.test === "speaker") tone.running = true; else HardwareState.test = one.part.test
                         }
-                        TouchButton { visible: one.part !== null && one.part.state !== "missing"; label: "Works"; fill: Theme.surfaceHigh; onTapped: HardwareState.say(one.part.id, true) }
-                        TouchButton { visible: one.part !== null && one.part.state !== "missing"; label: "Doesn't"; fill: Theme.surfaceHigh; onTapped: HardwareState.say(one.part.id, false) }
-                        TouchButton { visible: one.part !== null && one.part.said !== ""; label: "Clear"; onTapped: HardwareState.say(one.part.id, null) }
+                        PillButton { visible: one.part !== null && one.part.state !== "missing"; label: "Works"; onTapped: HardwareState.say(one.part.id, true) }
+                        PillButton { visible: one.part !== null && one.part.state !== "missing"; label: "Doesn't"; onTapped: HardwareState.say(one.part.id, false) }
+                        PillButton { visible: one.part !== null && one.part.said !== ""; label: "Clear"; plain: true; onTapped: HardwareState.say(one.part.id, null) }
                     }
-                    SetNote { x: 0; width: parent.width; wrong: true; text: one.more && one.part.test === "speaker" ? root.toneProblem : "" }
+                    SetNote { wrong: true; text: one.more && one.part.test === "speaker" ? root.toneProblem : "" }
                 }
             }
         }

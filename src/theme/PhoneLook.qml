@@ -74,6 +74,8 @@ QtObject {
     // The same roles by the same names, for what is on a panel here and on a page there.
     readonly property var panel: ({ ink: root.ink, second: root.second, off: root.raised, on: root.lit, inkOn: root.litInk, strong: root.ink })
     readonly property var paper: ({ ink: root.pageInk, second: root.pageSecond, off: root.pageHigh, on: root.pageButton, inkOn: root.pageButtonInk, strong: root.appAccent })
+    // As paper, on a page that has no blocks: rows with a line between them.
+    readonly property var plain: Object.assign({ flat: true }, root.paper)
 
     // Figtree, one file a weight: Qt picks between files, not along a variable one.
     readonly property var _faces: ["Regular", "Medium", "SemiBold", "Bold", "ExtraBold"].map(w => _face.createObject(root, { source: Qt.resolvedUrl("../mobile/fonts/Figtree-" + w + ".ttf") }))
