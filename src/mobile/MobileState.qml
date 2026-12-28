@@ -318,6 +318,8 @@ Singleton {
         LauncherState.recordLaunch(entry.id)
         root._due = { entry: entry, until: Date.now() + _launchCap.interval }
         if (command) Quickshell.execDetached(command)
+        // In this very process: its program would only find that out, in three starts.
+        else if (entry.id === "org.rimeos.Settings") root.settingsAsked("")
         else if (!DesktopExec.launch(entry)) root._launchFailed()
     }
     function say(text) { root.notice = text; _notice.restart() }
