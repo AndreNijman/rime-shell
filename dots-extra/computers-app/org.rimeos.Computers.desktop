@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Computers
+GenericName=Remote computers
+Comment=Your computers, their agents, a terminal and a touchpad
+Exec=rime-computers
+Icon=org.rimeos.Computers
+Terminal=false
+Categories=Network;RemoteAccess;
+Keywords=Rime;agent;terminal;touchpad;remote;pair;
+StartupNotify=true
+StartupWMClass=org.rimeos.Computers
