@@ -12,7 +12,7 @@ Line {
     width: parent ? parent.width : 0
     topPadding: Phone.theme.px(12)
     visible: root.why !== ""
-    size: 15; text: root.why; color: PhoneLook.appAccent
+    size: PhoneLook.text.small; text: root.why
     Accessible.role: Accessible.AlertMessage; Accessible.name: root.why
     Connections { target: root.of; function onTextChanged() { if (root.of.text !== "") root.why = "" } }
 }
