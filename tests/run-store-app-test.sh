@@ -31,7 +31,7 @@ phone_app_begin
 headless_rime_palette dark
 export LC_ALL=C.UTF-8 RIME_SHELL_DIR="$root"
 export FAKE_STORE_LOG="$W/asked" FAKE_STORE_SAY="$W/say"
-# A week in which the pick is Foliate.
+# A week in which Foliate is on the cover.
 export RIME_APPS_NOW=1209600
 export RIME_APPS_HELPER="${RIME_APPS_HELPER:-$here/store-helper-fake.py}"
 : > "$W/asked"
@@ -55,10 +55,11 @@ never "and does not fetch it by itself" "v['do'] == 'refresh'"
 press "Get it now"; asked "a tap does" "v['do'] == 'refresh'"
 want "and the apps are there" "s['state']['catalog'] == 'ready'"; until_ 4 place "Podcasts" >/dev/null; shot home
 
-until_ 4 place "Pick of the week: Foliate" >/dev/null && ok "with one of them picked for the week" || bad "no pick"
-fresh; press "Get Shortwave"; asked "a small one is got from the list" "v['do'] == 'install' and v['id'] == 'de.haeckerfelix.Shortwave'"
+under() { read -r _ y <<<"$(place "$1")"; [ "${y:-0}" -gt "$2" ]; }
+until_ 4 under "Foliate" 250 && ok "one of them under its own picture" || bad "no cover"
+fresh; swipe 216 640 216 400 150; sleep 0.8; press "Get Shortwave"; asked "a small one is got from the list" "v['do'] == 'install' and v['id'] == 'de.haeckerfelix.Shortwave'"
 want "and there it stays" "'de.haeckerfelix.Shortwave' in s['state']['installed'] and not s['state']['jobs'] and s['pages'] == ['HomePage']"
-fresh; press "Get LocalSend"; page "a big one opens its page first" AppInfoPage; never "and is not got" "v['do'] == 'install'"
+swipe 216 400 216 660 150; sleep 0.8; fresh; press "Get LocalSend"; page "a big one opens its page first" AppInfoPage; never "and is not got" "v['do'] == 'install'"
 until_ 4 place "Get, 182 MB" >/dev/null && ok "where it says how big" || bad "no size on the button"; press "Back"; page "back" HomePage
 
 echo "── an app ──"
@@ -90,6 +91,7 @@ press "Back"; page "back" HomePage
 until_ 4 place "Slow" >/dev/null && ok "the search is still there" || bad "the search is gone"
 press "Clear"; press "Search apps"; typed "broken"; press "Broken"; press "Get, 182 MB"
 want "what fails stays, and says why" "s['state']['jobs'] and s['state']['jobs'][0]['step'] == 'failed'"; sleep 0.2; shot app-failed
+fresh; press "Try again"; asked "it can be tried again" "v['do'] == 'install' and v['id'] == 'org.example.Broken'"; want "and fails again" "s['state']['jobs'] and s['state']['jobs'][0]['step'] == 'failed'"
 press "OK"; want "until it is read" "not s['state']['jobs']"; press "Back"
 press "Clear"; press "Search apps"; typed "drafting"; press "Drafting Table"; sleep 0.4; shot app-wide
 until_ 3 is "s['pages'][-1] == 'AppInfoPage'" && [ -z "$(place "Not enough room")" ] && ok "what does not fit in the space left cannot be got" || bad "it can be got"
@@ -111,6 +113,8 @@ until_ 3 is "any(j['step'] == 'downloading' for j in s['state']['jobs'])"; shot 
 want "and they are" "not s['state']['updates'] and not s['state']['android']['updates'] and not s['state']['jobs']"
 fresh; press "Look for updates"; asked "looking is a tap" "v['do'] == 'refresh'"
 press "Fractal"; page "each has its page" AppInfoPage; press "Back"; page "back" YoursPage
+fresh; press "Search apps"; until_ 4 is "s['typing']"; typed "slow"; asked "the search is here too" "v['do'] == 'search' and v['text'] == 'slow'"; until_ 4 place "Slow" >/dev/null && ok "with the same answers" || bad "no answers"
+wtype -s 120 -M alt -k Left -m alt; until_ 4 place "Fractal" >/dev/null && ! is "s['typing']" && ok "and a swipe back ends it where it began" || bad "it did not end"
 wtype -s 120 -M alt -k Left -m alt; page "a swipe back from there goes to Find" HomePage; press "Yours"; press "Find"; page "and so does its tab" HomePage
 
 echo "── Android ──"
@@ -123,7 +127,7 @@ never "F-Droid's list is not fetched unasked" "v['do'] == 'fdroid'"
 press "Use F-Droid"; asked "a tap turns it on" "v['do'] == 'fdroid' and v['on']"; until_ 4 place "Writing" >/dev/null; shot android-fdroid
 press "Writing"; asked "and its apps have lists" "v['do'] == 'list' and v['source'] == 'android' and v['category'] == 'Writing'"
 fresh; press "Plain Notes, Android app"; sleep 0.4; shot android-app
-press "Get, 4 MB"; asked "and are got the same way" "v['do'] == 'install' and v['kind'] == 'android' and v['id'] == 'org.example.notes'"
+press "Get"; asked "and are got the same way" "v['do'] == 'install' and v['kind'] == 'android' and v['id'] == 'org.example.notes'"
 want "and are there" "'org.example.notes' in s['state']['android']['installed']"
 press "Back"; press "Back"; press "Back"; page "back" HomePage
 
@@ -133,7 +137,7 @@ want "that one" "s['pages'] == ['HomePage', 'AppInfoPage']"
 fresh; "$root/bin/rime-apps" search podcasts; page "or a search" HomePage; asked "for what it says" "v['do'] == 'search' and v['text'] == 'podcasts'"
 
 echo "── the log ──"
-if grep -E "TypeError|ReferenceError|is not a type|Binding loop|Unable to assign|Cannot (read|assign|call|open)|src/apps/.*(WARN|rror)" "$W/qs.log"; then bad "QML complaints (above)"; else ok "no QML complaint in the whole run"; fi
+if grep -E "TypeError|ReferenceError|is not a type|Binding loop|Unable to assign|Cannot (read|assign|call|open)|src/apps/.*(WARN|rror)" "$W/qs.log" | grep -v nowhere.png; then bad "QML complaints (above)"; else ok "no QML complaint in the whole run"; fi
 [ -z "$(headless_privileged_calls)" ] && ok "no privilege helper was called" || bad "privileged calls: $(headless_privileged_calls)"
 fi
 

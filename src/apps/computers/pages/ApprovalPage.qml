@@ -8,6 +8,7 @@ import "../format.js" as Format
 // One request, whole. The answers come after everything there is to read.
 AppPage {
     id: root
+    gap: root.theme.px(13)
     property var app: null
     property string computer: ""
     property string approval: ""

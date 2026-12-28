@@ -6,7 +6,8 @@ import "../../mobile"
 // it holds, and what is pressed most along the bottom, where a thumb is. As it
 // scrolls the name goes small, beside the way back. A `fixed` page fills its
 // middle itself and has the small name from the start; a page that is one long
-// list gives it as `list`, with a PageTitle for its header.
+// list gives it as `list`, with a PageTitle for its header. What a page holds
+// sits straight on it, `side` from its edges.
 Item {
     id: root
     readonly property ThemeSet theme: Phone.theme
@@ -17,7 +18,8 @@ Item {
     property bool fixed: false
     property Flickable list: null
     property bool bare: false           // no name and no way back, for a moment
-    property int gap: root.theme.px(13)
+    property int gap: 0                 // rows and headings bring their own space
+    property real bleed: 0              // the height of the picture it starts with, from edge to edge
     property real spare: 0              // kept free at the bottom, for an app's tabs
     default property alias content: column.data
     property alias bar: tools.data
@@ -27,12 +29,14 @@ Item {
     property bool shown: false
     signal back()
 
-    readonly property int side: root.theme.px(16)
+    readonly property int side: root.theme.px(22)
     // How much of the page the strip at the top covers.
     readonly property int strip: root.theme.px(58)
     readonly property Flickable _moves: root.list || view
     readonly property real _gone: root._moves.contentY - root._moves.originY
-    readonly property real _small: root.fixed ? 1 : Math.max(0, Math.min(1, (root._gone - root.theme.px(root.large ? 44 : 60)) / root.theme.px(26)))
+    readonly property real _small: root.fixed ? 1 : Math.max(0, Math.min(1, (root._under - root.theme.px(!root.large ? 60 : root.backable ? 44 : 22)) / root.theme.px(26)))
+    // How far what is under the strip has gone: a picture goes first.
+    readonly property real _under: root._gone - Math.max(0, root.bleed - root.strip)
 
     Rectangle { anchors.fill: parent; color: PhoneLook.page }
     Flickable {
@@ -61,9 +65,9 @@ Item {
     // What has scrolled goes under this.
     Item {
         width: parent.width; height: root.strip; visible: !root.bare
-        Rectangle { width: parent.width; height: root.theme.px(48); color: PhoneLook.page; opacity: root._gone > 0 || root.fixed ? 1 : 0 }
+        Rectangle { width: parent.width; height: root.theme.px(48); color: PhoneLook.page; opacity: root._under > 0 || root.fixed ? 1 : 0 }
         Rectangle {
-            visible: !root.fixed && root._gone > 0
+            visible: !root.fixed && root._under > 0
             y: root.theme.px(48); width: parent.width; height: parent.height - y
             gradient: Gradient { GradientStop { position: 0; color: PhoneLook.page } GradientStop { position: 1; color: Qt.alpha(PhoneLook.page, 0) } }
         }
@@ -76,33 +80,33 @@ Item {
             Line { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: root.title; size: 17.5; strong: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
             Line { width: parent.width; horizontalAlignment: Text.AlignHCenter; visible: root.fixed && text !== ""; text: root.subtitle; size: 13; quiet: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
         }
-        PillButton {
-            id: backButton
-            visible: root.backable
-            x: root.side; y: root.theme.px(6); width: root.theme.px(44); height: width; small: true
-            glyph: "back"; name: "Back"; fill: PhoneLook.group
-            onTapped: root.back()
-        }
     }
 
-    // What the last thing pressed came to, when it needs saying.
+    // What the last thing pressed came to, when it needs saying: a block across
+    // the top, in the place of the page's name.
     Rectangle {
         id: notice
         property bool bad: false
-        anchors { top: parent.top; topMargin: root.strip + root.theme.px(8); horizontalCenter: parent.horizontalCenter }
-        width: Math.min(parent.width - 2 * root.side, words.implicitWidth + root.theme.px(40)); height: words.height + root.theme.px(24)
-        radius: root.theme.px(24); color: PhoneLook.pageRaised
+        width: parent.width; height: Math.max(root.strip, words.height + root.theme.px(32))
+        color: PhoneLook.pageRaised
         visible: opacity > 0; opacity: 0
         Behavior on opacity { NumberAnimation { duration: Motion.fadeIn } }
         Line {
             id: words
-            anchors.centerIn: parent
-            width: Math.min(implicitWidth, root.width - 2 * root.side - root.theme.px(40))
-            color: notice.bad ? Theme.danger : PhoneLook.pageInk
+            anchors.verticalCenter: parent.verticalCenter
+            x: backButton.visible ? backButton.x + backButton.width + root.theme.px(6) : root.side; width: parent.width - x - root.side
+            color: notice.bad ? PhoneLook.appAccent : PhoneLook.pageInk
         }
         Timer { id: hide; onTriggered: notice.opacity = 0 }
         MouseArea { anchors.fill: parent; onClicked: notice.opacity = 0 }
         Accessible.role: Accessible.AlertMessage; Accessible.name: words.text
+    }
+    PillButton {
+        id: backButton
+        visible: root.backable && !root.bare
+        x: root.theme.px(2); y: root.theme.px(5); width: root.theme.px(48); plain: true
+        glyph: "back"; name: "Back"; ink: PhoneLook.pageInk
+        onTapped: root.back()
     }
     function say(text, bad) {
         if (!text) return
@@ -115,8 +119,8 @@ Item {
 
     Item {
         id: foot
-        x: root.side; width: parent.width - 2 * x; height: tools.height
-        anchors { bottom: parent.bottom; bottomMargin: root.spare > 0 ? root.spare : root.theme.px(6) }
+        x: root.theme.px(16); width: parent.width - 2 * x; height: tools.height
+        anchors { bottom: parent.bottom; bottomMargin: root.spare > 0 ? root.spare : root.theme.px(8) }
         Row { id: tools; width: parent.width; spacing: root.theme.px(10) }
     }
 }

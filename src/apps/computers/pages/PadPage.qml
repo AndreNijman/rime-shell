@@ -9,6 +9,7 @@ import "../format.js" as Format
 // is worked out by the helper; this hands over where they are.
 AppPage {
     id: root
+    gap: root.theme.px(13)
     property var app: null
     property string computer: ""
     readonly property var c: Link.computer(root.computer) || ({ name: "" })

@@ -9,6 +9,7 @@ import "../format.js" as Format
 // fingers apart or together set the size of the text.
 AppPage {
     id: root
+    gap: root.theme.px(13)
     property var app: null
     property string computer: ""
     property var session: 0

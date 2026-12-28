@@ -1,4 +1,5 @@
 import QtQuick
 import "../../"
 
-Symbol { glyph: "next"; size: 20; color: PhoneLook.pageSecond }
+// Only where a page opens.
+Symbol { glyph: "next"; size: 16; weight: 2.6; color: PhoneLook.pageSecond }

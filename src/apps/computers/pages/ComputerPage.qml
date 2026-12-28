@@ -8,6 +8,7 @@ import "../format.js" as Format
 // One computer: what it is asking, its agents, and what else it can do.
 AppPage {
     id: root
+    gap: root.theme.px(13)
     property var app: null
     property string computer: ""
     readonly property var c: Link.computer(root.computer) || ({ name: "", phase: "off", can: {}, status: {} })

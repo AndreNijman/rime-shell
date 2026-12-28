@@ -9,6 +9,7 @@ import "../format.js" as Format
 // any of them is waiting to be allowed to do.
 AppPage {
     id: root
+    gap: root.theme.px(13)
     property var app: null
     readonly property var waiting: Format.waiting(Link.computers, Link.asks)
     readonly property int online: Link.computers.filter(c => c.phase === "up").length

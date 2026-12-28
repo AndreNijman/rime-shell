@@ -7,6 +7,7 @@ import "../../../mobile"
 // Pairing: the computer shows a code, a person brings it here.
 AppPage {
     id: root
+    gap: root.theme.px(13)
     property var app: null
     title: "Pair a computer"
     function pair() {

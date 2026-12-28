@@ -19,12 +19,12 @@ AppPage {
 
     middle: AppList {
         id: apps_
-        anchors { fill: parent; leftMargin: root.side; rightMargin: root.side }
+        anchors.fill: parent; side: root.side
         model: root.apps
         onPicked: app => root.app.go("AppInfoPage", { card: app })
-        header: PageTitle { page: root; width: apps_.width }
+        header: PageTitle { page: root; x: root.side; width: apps_.width - 2 * x }
         footer: Note {
-            width: apps_.width; topPadding: root.theme.px(14); bottomPadding: root.theme.px(18)
+            x: root.side; width: apps_.width - 2 * x; topPadding: root.theme.px(14); bottomPadding: root.theme.px(18)
             text: root.asked && root.apps.length < root.count ? "The first " + root.apps.length + " are here. Search finds the rest." : ""
         }
     }

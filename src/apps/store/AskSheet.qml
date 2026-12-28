@@ -3,8 +3,8 @@ import "../kit"
 import "../../"
 import "../../mobile"
 
-// A question at the bottom of a page, over what it is about. A tap beside it
-// is no.
+// A question at the bottom of a page, over what it is about: a block that
+// stands on the page's edge. A tap beside it is no.
 Item {
     id: root
     property bool open: false
@@ -21,8 +21,8 @@ Item {
     }
     Card {
         id: card
-        anchors { bottom: parent.bottom; bottomMargin: Phone.theme.px(6); horizontalCenter: parent.horizontalCenter }
-        width: parent.width - 2 * Phone.theme.px(16)
+        anchors.bottom: parent.bottom
+        x: side; width: parent.width - 2 * x; pad: Phone.theme.px(22)
         opacity: shade.opacity / 0.7
         MouseArea { parent: card; anchors.fill: parent; z: -1 }
     }

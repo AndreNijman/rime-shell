@@ -18,12 +18,14 @@ FocusScope {
         folder: "../store/pages"
         owner: app
         inFront: app.inFront
-        onBottomed: app.tab = 0
+        onBottomed: app.bottomed()
     }
     function go(name, args) { stack.go(name, args) }
     function back() { return stack.back() }
     function rest() { stack.rest() }
     function where(name) { return stack.where(name) }
+    // Back was asked for on the first page, which knows what there is to leave.
+    signal bottomed()
     // From outside: an app's own page, or the search with something typed.
     signal searched(string text)
     function show(kind, id) { stack.go("AppInfoPage", { card: { kind: kind, id: id, name: "", summary: "", icon: "", fit: "", "with": "" } }) }

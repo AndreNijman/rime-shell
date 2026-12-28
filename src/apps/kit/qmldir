@@ -1,5 +1,5 @@
 # What the phone's own apps are built from (src/apps/*): pages that slide over
-# each other, groups of rows, cards, fields, buttons and tabs, in the look of
+# each other, rows on the page, blocks, fields, buttons and tabs, in the look of
 # src/theme/PhoneLook.qml.
 PageStack 1.0 PageStack.qml
 AppPage 1.0 AppPage.qml
@@ -13,6 +13,7 @@ Note 1.0 Note.qml
 Chevron 1.0 Chevron.qml
 Card 1.0 Card.qml
 Line 1.0 Line.qml
+Cut 1.0 Cut.qml
 Field 1.0 Field.qml
 PillButton 1.0 PillButton.qml
 Symbol 1.0 Symbol.qml

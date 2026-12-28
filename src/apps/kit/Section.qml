@@ -1,10 +1,16 @@
 import QtQuick
 import "../../mobile"
 
-// The words over a Group: nearer to it than to what is above.
+// The words over rows that belong together, much nearer to them than to what
+// is above, and perhaps one thing to do with all of them.
 Item {
+    id: root
     property alias text: words.text
-    implicitHeight: words.height + Phone.theme.px(7)
-    Accessible.role: Accessible.Heading; Accessible.name: words.text
-    Line { id: words; x: Phone.theme.px(8); y: Phone.theme.px(11); width: parent.width - 2 * x; size: 14.5; strong: true; quiet: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+    property alias action: act.label
+    property real above: 34
+    signal tapped()
+    implicitHeight: words.y + words.height + Phone.theme.px(4)
+    Line { id: words; y: Phone.theme.px(root.above); width: parent.width - (act.visible ? act.width + Phone.theme.px(12) : 0); size: 17; weight: 700; maximumLineCount: 2; elide: Text.ElideRight
+           Accessible.role: Accessible.Heading; Accessible.name: text }
+    PillButton { id: act; visible: label !== ""; plain: true; anchors { right: parent.right; verticalCenter: words.verticalCenter } onTapped: root.tapped() }
 }

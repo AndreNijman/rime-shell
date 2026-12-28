@@ -30,7 +30,7 @@ Rectangle {
             id: edit
             width: view.width; height: Math.max(contentHeight, view.height)
             textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap
-            color: PhoneLook.pageInk; selectionColor: PhoneLook.iconGround; selectedTextColor: PhoneLook.pageInk
+            color: PhoneLook.pageInk; selectionColor: PhoneLook.pageHigh; selectedTextColor: PhoneLook.pageInk
             font.family: PhoneLook.font; font.pixelSize: Phone.theme.fs(16.5); font.weight: Font.Medium
             // Still: a blinking one draws twice a second.
             cursorDelegate: Rectangle { width: Phone.theme.px(2); color: PhoneLook.appAccent; visible: edit.activeFocus }

@@ -4,6 +4,7 @@ AppArt 1.0 AppArt.qml
 AppRow 1.0 AppRow.qml
 Progress 1.0 Progress.qml
 AskSheet 1.0 AskSheet.qml
-AppPicture 1.0 AppPicture.qml
 AppList 1.0 AppList.qml
-PickCard 1.0 PickCard.qml
+Cover 1.0 Cover.qml
+Shot 1.0 Shot.qml
+Fact 1.0 Fact.qml

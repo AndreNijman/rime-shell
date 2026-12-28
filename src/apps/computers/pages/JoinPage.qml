@@ -8,6 +8,7 @@ import "../../../mobile"
 // phone's own Rime Remote does the pairing and keeps it.
 AppPage {
     id: root
+    gap: root.theme.px(13)
     property var app: null
     property string computer: ""
     readonly property var c: Link.computer(root.computer) || ({ name: "the computer" })

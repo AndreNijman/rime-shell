@@ -6,6 +6,7 @@ import "../../../mobile"
 
 AppPage {
     id: root
+    gap: root.theme.px(13)
     property var app: null
     title: "Settings"
     function change() {

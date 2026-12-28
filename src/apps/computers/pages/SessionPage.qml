@@ -8,6 +8,7 @@ import "../format.js" as Format
 // One agent: the end of what it has said, and a reply.
 AppPage {
     id: root
+    gap: root.theme.px(13)
     property var app: null
     property string computer: ""
     property var session: 0
@@ -92,6 +93,6 @@ AppPage {
                       onTapped: root.menu = !root.menu },
         GrowField { id: reply; anchors.bottom: parent.bottom; width: parent.width - 2 * (t.width + parent.spacing); hint: "Reply"; enabled: root.live },
         TouchButton { anchors.bottom: parent.bottom; width: root.theme.px(52); height: width; glyph: reply.text === "" ? "󰌑" : "󰁝"; name: reply.text === "" ? "Press Enter" : "Send"
-                      fill: PhoneLook.appAccent; ink: PhoneLook.appAccentInk; enabled: root.live; onTapped: root.send() }
+                      fill: PhoneLook.pageButton; ink: PhoneLook.pageButtonInk; enabled: root.live; onTapped: root.send() }
     ]
 }

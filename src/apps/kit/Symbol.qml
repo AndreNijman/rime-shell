@@ -9,8 +9,8 @@ import "symbols.js" as Symbols
 Item {
     id: root
     property string glyph: ""
-    property int size: 21
-    property real weight: 2
+    property int size: 24
+    property real weight: 1.9
     property color color: PhoneLook.pageInk
     readonly property bool drawn: Symbols.has(root.glyph)
     implicitWidth: Phone.theme.px(root.size); implicitHeight: implicitWidth
