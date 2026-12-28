@@ -28,32 +28,22 @@ AppPage {
                 readonly property var c: all.list[index] || ({ name: "", status: {} })
                 width: all.width
                 label: c.name; detail: Format.computerLine(c); badge: c.needs || 0
-                detailInk: c.phase === "refused" ? PhoneLook.appAccent : PhoneLook.pageSecond
                 onTapped: root.app.go("ComputerPage", { computer: c.id })
             }
         }
     }
 
-    Item { width: 1; height: root.theme.px(6) }
-    Column {
-        width: parent.width; spacing: root.theme.px(2)
-        Repeater {
-            model: root.waiting.length
-            delegate: ApprovalCard {
-                required property int index
-                width: parent.width
-                item: root.waiting[index] || null
-                onOpened: root.app.go("ApprovalPage", { computer: item.computer, approval: item.ask.id })
-                onTold: (ok, m) => root.say(m, !ok)
-            }
-        }
+    Questions {
+        width: parent.width; shown: root.shown; list: root.waiting
+        onOpened: item => root.app.go("ApprovalPage", { computer: item.computer, approval: item.ask.id })
+        onTold: (ok, m) => { if (!ok) root.say(m, true) }        // allowed or not, it leaves
     }
     Line { width: parent.width; visible: root.none; quiet: true; text: "None paired yet. Pair one to watch its agents, answer them, use its terminal, or make this phone its touchpad." }
-    Section { width: parent.width; visible: root.online.length > 0; text: "Online"; above: root.waiting.length > 0 ? 26 : 12 }
+    Section { width: parent.width; visible: root.online.length > 0; text: "Online"; above: root.waiting.length > 0 ? PhoneLook.section - PhoneLook.gap : 0 }
     Computers { visible: root.online.length > 0; list: root.online }
-    Section { width: parent.width; visible: root.away.length > 0; text: "Away"; above: root.online.length > 0 || root.waiting.length > 0 ? 34 : 12 }
+    Section { width: parent.width; visible: root.away.length > 0; text: "Away"; above: root.online.length > 0 ? PhoneLook.section : root.waiting.length > 0 ? PhoneLook.section - PhoneLook.gap : 0 }
     Computers { visible: root.away.length > 0; list: root.away }
-    Item { width: 1; height: root.theme.px(26) }
+    Item { width: 1; height: root.theme.px(root.none ? PhoneLook.pad : PhoneLook.gap) }
     Group {
         width: parent.width
         Row2 { width: parent.width; visible: !root.none; label: "Pair a computer"; onTapped: root.app.go("PairPage") }

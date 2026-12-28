@@ -29,8 +29,8 @@ AppPage {
             root.app.swap("SessionPage", { computer: root.computer, session: e.session.id, started: e.session.started })
         })
     }
-    Line { width: parent.width; visible: root.projects.length === 0; quiet: true; topPadding: root.theme.px(6); text: "This computer has no projects open. Open a folder with an agent there once, and it shows here." }
-    Section { width: parent.width; above: 12; visible: root.projects.length > 0; text: "Folder" }
+    Line { width: parent.width; visible: root.projects.length === 0; quiet: true; text: "This computer has no projects open. Open a folder with an agent there once, and it shows here." }
+    Section { width: parent.width; above: 0; visible: root.projects.length > 0; text: "Folder" }
     Group {
         id: folders
         width: parent.width
@@ -59,7 +59,7 @@ AppPage {
             }
         }
     }
-    Item { width: 1; height: root.theme.px(26) }
+    Item { width: 1; height: root.theme.px(PhoneLook.gap) }
     Group {
         width: parent.width
         SwitchRow { width: parent.width; on: root.checkpoint; label: "Save a checkpoint first"; detail: "So its changes can be undone"; onTapped: root.checkpoint = !root.checkpoint }

@@ -25,7 +25,12 @@ AppPage {
     subtitle: root.up ? (root.c.relay ? "Connected through the relay" : "Connected directly") : "Not connected"
     onShownChanged: { root.sure = false; if (root.shown) Link.ask("look_here"); Link.ask("near", { computer: root.shown ? root.computer : "" }) }
 
-    Section { width: parent.width; above: 12; visible: root.grants.length + root.system.length > 0; text: "Its agents may always" }
+    component Back: PillButton {
+        property string what: ""
+        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+        small: true; label: "Take back"; name: "Take back " + what
+    }
+    Section { width: parent.width; above: 0; visible: root.grants.length + root.system.length > 0; text: "Its agents may always" }
     Group {
         id: always
         width: parent.width
@@ -34,8 +39,8 @@ AppPage {
             delegate: Row2 {
                 required property int index
                 readonly property var g: root.grants[index] || ({ project: "" })
-                width: always.width; opens: false; label: g.key || ""; detail: g.project; end: "Take back"; endInk: PhoneLook.appAccent
-                onTapped: Link.ask("revoke", { computer: root.computer, project: g.project, key: g.key }, root.told)
+                width: always.width; leads: false; label: g.key || ""; detail: g.project
+                ending: Back { what: g.key || ""; onTapped: Link.ask("revoke", { computer: root.computer, project: g.project, key: g.key }, root.told) }
             }
         }
         Repeater {
@@ -43,13 +48,13 @@ AppPage {
             delegate: Row2 {
                 required property int index
                 readonly property var g: root.system[index] || ({ what: [] })
-                width: always.width; opens: false; end: "Take back"; endInk: PhoneLook.appAccent
+                width: always.width; leads: false
                 label: g.everything ? "Anything, as administrator" : (g.what || []).join(", "); detail: g.agent || ""
-                onTapped: Link.ask("revoke_system", { computer: root.computer, grant: g.id }, root.told)
+                ending: Back { what: label; onTapped: Link.ask("revoke_system", { computer: root.computer, grant: g.id }, root.told) }
             }
         }
     }
-    Item { width: 1; height: root.theme.px(always.implicitHeight > 0 ? 34 : 6) }
+    Item { width: 1; height: root.theme.px(always.implicitHeight > 0 ? PhoneLook.section : 0) }
     Group {
         width: parent.width
         // Only once this phone's Rime Remote has said that it is not paired.
@@ -58,7 +63,7 @@ AppPage {
         Row2 { width: parent.width; visible: root.c.can.lock === true; enabled: root.up; dim: !root.up; opens: false; label: "Lock " + root.c.name; detail: "It can only be unlocked at its keyboard"
                onTapped: Link.ask("lock_computer", { computer: root.computer }, root.told) }
         Row2 {
-            width: parent.width; opens: false; labelInk: PhoneLook.appAccent
+            width: parent.width; opens: false
             label: root.sure ? "Tap again to remove it" : "Remove from this phone"
             detail: root.sure ? "This phone’s key for it is destroyed" : ""
             onTapped: {
