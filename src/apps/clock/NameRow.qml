@@ -16,5 +16,5 @@ Ruled {
         Accessible.role: Accessible.EditableText; Accessible.name: "Name"
         onAccepted: root.done()
     }
-    Words { anchors.verticalCenter: parent.verticalCenter; visible: input.text === "" && input.preeditText === ""; text: "Name"; size: 23; font.weight: Font.Medium; color: Qt.alpha(Look.second, 0.75) }
+    Words { anchors.verticalCenter: parent.verticalCenter; visible: input.text === "" && input.preeditText === ""; text: "Name"; size: 23; font.weight: Font.Medium; quiet: true }
 }

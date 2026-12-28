@@ -29,7 +29,7 @@ Row {
                     id: word
                     anchors.verticalCenter: parent.verticalCenter
                     text: one.modelData; size: 23; font.weight: Font.Medium; font.letterSpacing: -0.01 * Phone.theme.fs(size)
-                    color: root.at === one.index ? Look.ink : Qt.alpha(Look.second, 0.75)
+                    color: root.at === one.index ? Look.ink : Look.second
                     Behavior on color { enabled: !Motion.reduced; ColorAnimation { duration: 200 } }
                 }
                 MouseArea { anchors.fill: parent; anchors.margins: -Phone.theme.px(6); onClicked: root.chosen(one.index) }

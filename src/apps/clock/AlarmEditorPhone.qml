@@ -13,6 +13,7 @@ Item {
     readonly property var alarm: root.app ? root.app.alarm : null
     property int days: 0
     property int again: 31              // the days that Repeat stands for: the last ones chosen here
+    property bool live: false           // open, so what changes moves
     readonly property bool h24: Time.use24h
 
     onAppChanged: {
@@ -22,6 +23,7 @@ Item {
         label.text = a ? a.label : ""
         if (a) { hour.set(a.hour); minute.set(a.minute) }
         else { hour.arrive(7); minute.arrive(0) }
+        root.live = true
     }
     function remove() { ClockService.remove(root.alarm.id); root.app.back() }
     function save() {
@@ -70,10 +72,14 @@ Item {
                 onChosen: index => hour.set(hour.value % 12 + 12 * index)
             }
         }
+        // There once it repeats; the row under it makes room.
         Ruled {
+            height: root.days ? root.theme.px(76) : 0
+            visible: height > 0; clip: true
+            Behavior on height { enabled: root.live && !Motion.reduced; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.soft } }
             Row {
                 id: week
-                anchors.verticalCenter: parent.verticalCenter
+                anchors { bottom: parent.bottom; bottomMargin: root.theme.px(16) }
                 width: parent.width; spacing: (width - 7 * root.theme.px(44)) / 6
                 Repeater {
                     model: Fmt.DAYS

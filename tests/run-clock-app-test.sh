@@ -126,7 +126,8 @@ tap "Add an alarm"; want "a new alarm" "s['editing'] == 'alarm'"; shot new-alarm
 wtype -s 150 -M alt -k Left; want "back leaves it, and nothing is made" "s['editing'] == '' and s['alarms'] == []"
 tap "Add an alarm"; turn "Hour, 07" 1
 x=$(place "Minute, 00") && read -r x y <<<"$x" && t swipe "$x" "$y" "$x" "$(python3 -c "print($y - 350)")" 300 150; sleep 0.8
-for d in Mon Tue; do tap "$d, off"; done
+there "Mon, off" && bad "the days are there for an alarm that rings once"
+tap Repeat; for d in Wed Thu Fri; do tap "$d, on"; done
 shot alarm-set
 fresh; tap Save
 asked "the wheels and the days make an alarm" "v['t'] == 'alarm' and v['id'] == '' and v['hour'] == 8 and v['minute'] > 0 and v['days'] == 3"
