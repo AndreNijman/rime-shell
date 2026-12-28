@@ -131,6 +131,8 @@ is("many titles as one", [["Mum", "Mum"], ["Run 6 failed", "Run 5 failed", "Run 
 is("the button that says yes", [["Not now", "Allow once"], ["Reply", "Mark as read"], ["Allow once", "Allow always"], ["Okra"], ["OK"]].map(L.mainOf), [1, -1, -1, -1, 0]);
 is("an app called like a property of every object is an app", L.byApp([{ app: "constructor", name: "x" }]).groups.length, 1);
 is("letters", ["Élan", "alpha", "2048", "", "Ωmega"].map(L.letterOf), ["E", "A", "#", "#", "Ω"]);
+is("apps for a phone, not for a desk", [{ id: "a", name: "A" }, { id: "b", name: "B", noDisplay: true }, { id: "nvim", name: "Neovim wrapper", runInTerminal: true },
+    { id: "gammastep-indicator", name: "Gammastep" }, { id: "c", name: "" }].filter(L.onPhone).map(e => e.id), ["a"]);
 is("each letter once, where it starts", L.letters(["2048", "Alpha", "Amp", "Beta"]),
    [{ letter: "#", at: 0 }, { letter: "A", at: 1 }, { letter: "B", at: 3 }]);
 is("past the strip's ends is its ends", [-0.2, 0, 0.5, 1, 1.4].map(d => L.under(d, 4)), [0, 0, 2, 3, 3]);

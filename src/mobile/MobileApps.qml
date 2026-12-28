@@ -10,7 +10,7 @@ Singleton {
     id: root
 
     readonly property var all: {
-        const out = DesktopEntries.applications.values.filter(e => !e.noDisplay && e.name)
+        const out = DesktopEntries.applications.values.filter(Lists.onPhone)
         return out.sort((a, b) => a.name.localeCompare(b.name))
     }
     function find(term) {
