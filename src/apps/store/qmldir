@@ -7,4 +7,8 @@ AskSheet 1.0 AskSheet.qml
 AppList 1.0 AppList.qml
 Cover 1.0 Cover.qml
 Shot 1.0 Shot.qml
-Fact 1.0 Fact.qml
+Facts 1.0 Facts.qml
+Uses 1.0 Uses.qml
+Tag 1.0 Tag.qml
+Going 1.0 Going.qml
+AppHead 1.0 AppHead.qml

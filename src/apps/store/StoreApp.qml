@@ -29,6 +29,8 @@ FocusScope {
     // From outside: an app's own page, or the search with something typed.
     signal searched(string text)
     function show(kind, id) { stack.go("AppInfoPage", { card: { kind: kind, id: id, name: "", summary: "", icon: "", fit: "", "with": "" } }) }
+    // An app file that was opened: what it is, and whether to install it.
+    function file(path) { stack.home(); stack.go("FilePage", { path: path }) }
     function search(text) { stack.home(); app.tab = 0; app.searched(text) }
 
     // For the test and for a person asking: where the app is.

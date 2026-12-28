@@ -5,6 +5,7 @@
 #      rime-apps                        open it
 #      rime-apps show flathub <id>      at one app's page (or: show android <package>)
 #      rime-apps search <words>         with something searched for
+#      rime-apps file <file>            at what an Android app file holds (or just the whole path)
 #      rime-apps ipc call store status  anything else goes to the running one
 #
 #  QS_APP_ID makes the window's app id org.rimeos.Apps, which
@@ -22,6 +23,11 @@ case "${1:-}" in
         shift
         "$qs" -p "$app" ipc call store search "$*" 2>/dev/null && exit 0
         export RIME_APPS_OPEN="search $*" ;;
+    file | /*)      # a bare path is what a file manager gives
+        [ "$1" = file ] && shift
+        file="$(realpath -- "$1")" || exit 1
+        "$qs" -p "$app" ipc call store openFile "$file" 2>/dev/null && exit 0
+        export RIME_APPS_OPEN="file $file" ;;
     *) exec "$qs" -p "$app" "$@" ;;
 esac
 QS_APP_ID=org.rimeos.Apps exec "$qs" -n -p "$app"

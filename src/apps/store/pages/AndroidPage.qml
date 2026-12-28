@@ -1,41 +1,26 @@
 import QtQuick
-import Quickshell
 import "../../kit"
 import "../"
 import "../../../"
 import "../../../mobile"
+import "../words.js" as Words
 
-// Android apps: Android itself first, then where its apps come from.
+// Where Android apps come from: Google Play, and the repositories whose apps
+// are in this store's own lists.
 AppPage {
     id: root
     property var app: null
     readonly property var a: Store.android
     readonly property bool ready: root.a.there === "ready"
-    readonly property bool offering: root.ready && root.a.offered && root.a.fdroid !== "ready"
+    readonly property var repos: root.a.repos || []
+    readonly property bool wanted: root.ready && root.repos.some(r => r.on && r.list === "ask")
     title: "Android apps"
 
     Column {
-        width: parent.width; visible: !root.ready; topPadding: root.theme.px(10); spacing: root.theme.px(6)
-        Line { width: parent.width; size: PhoneLook.text.strong; weight: 700; text: "Android isn’t on this phone yet" }
-        Line { width: parent.width; quiet: true; size: PhoneLook.text.entry; text: "It runs beside Rime and only starts when you open an Android app. Setting it up downloads it. Choose GAPPS there if you want Google Play." }
+        width: parent.width; visible: !root.ready; spacing: root.theme.px(PhoneLook.tight)
+        Line { width: parent.width; size: PhoneLook.text.heading; text: "Android isn’t on this phone yet" }
+        Line { width: parent.width; quiet: true; size: PhoneLook.text.small; text: "It runs beside Rime and only starts when you open an Android app. Setting it up downloads it. Choose GAPPS there if you want Google Play." }
     }
-    Column {
-        width: parent.width; visible: root.offering; topPadding: root.theme.px(10); bottomPadding: root.theme.px(20); spacing: root.theme.px(6)
-        Line { width: parent.width; size: PhoneLook.text.strong; weight: 700; text: "F-Droid" }
-        Line { width: parent.width; quiet: true; size: PhoneLook.text.entry; text: "Thousands of free, open-source Android apps, with no account. Its list is a download of about 25 MB." }
-        Line { width: parent.width; visible: text !== ""; size: PhoneLook.text.entry; text: root.a.why || ""; color: PhoneLook.appAccent }
-    }
-    Section { width: parent.width; visible: kinds.visible; text: "From F-Droid"; above: 20 }
-    Group {
-        id: kinds
-        width: parent.width; visible: root.ready && root.a.fdroid === "ready"
-        Repeater {
-            model: root.a.categories || []
-            Row2 { required property var modelData; width: kinds.width; label: modelData.title; end: modelData.count
-                   onTapped: root.app.go("ListPage", { title: modelData.title, category: modelData.id, source: "android", count: modelData.count }) }
-        }
-    }
-    Item { width: 1; height: root.theme.px(26); visible: kinds.visible }
     Group {
         width: parent.width; visible: root.ready
         Row2 {
@@ -44,16 +29,31 @@ AppPage {
             onTapped: { const e = Store.entry({ kind: "android", id: "com.android.vending" }); if (e) e.execute() }
         }
     }
-    PillButton { visible: kinds.visible; plain: true; label: "Stop using F-Droid"; onTapped: Store.ask("fdroid", { on: false }) }
-    Note { width: parent.width; topPadding: root.theme.px(kinds.visible ? 4 : 18); visible: root.ready
-           text: (kinds.visible ? "Apps from it stay on the phone. " : "") + "An APK file from somewhere else installs when you open it in Files." }
+    Section { width: parent.width; visible: root.ready; text: "Repositories" }
+    Group {
+        id: list
+        width: parent.width; visible: root.ready
+        Repeater {
+            model: root.repos.length
+            SwitchRow {
+                required property int index
+                readonly property var r: root.repos[index] || ({})
+                width: list.width; visible: r.own === false;
+                on: r.on === true; label: r.name || ""; detail: Words.repo(r)
+                onTapped: Store.ask("repo", { id: r.id, on: !r.on }, root.told)
+            }
+        }
+        Repeater {
+            model: root.repos.filter(r => r.own)
+            Row2 { required property var modelData; width: list.width; label: modelData.name; detail: Words.repo(modelData); onTapped: root.app.go("RepoPage", { repo: modelData.id }) }
+        }
+        Row2 { width: parent.width; label: "Add a repository"; onTapped: root.app.go("AddRepoPage") }
+    }
+    Note { width: parent.width; topPadding: root.theme.px(PhoneLook.edge); visible: root.ready
+           text: "Their apps are in Find with all the others. To install one from an APK file, open the file." }
 
     bar: [
         PillButton { visible: !root.ready; width: parent.width; strong: true; label: "Set up Android"; onTapped: Store.ask("android_setup") },
-        PillButton {
-            visible: root.offering; width: parent.width; strong: true; enabled: root.a.fdroid !== "loading"
-            label: root.a.fdroid === "loading" ? "Getting its list" : root.a.fdroid === "offline" ? "Try again" : "Use F-Droid"
-            onTapped: Store.ask("fdroid", { on: true })
-        }
+        PillButton { visible: root.wanted; width: parent.width; strong: true; label: "Get the lists"; onTapped: Store.ask("refresh", {}, root.told) }
     ]
 }
