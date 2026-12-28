@@ -38,7 +38,7 @@ Rectangle {
             Rectangle {
                 property bool on: false
                 width: root.width / root.across; height: root.height / root.down
-                color: on ? PhoneLook.appAccent : "transparent"; border.width: 1; border.color: PhoneLook.pageDivider
+                color: on ? PhoneLook.pageButton : "transparent"; border.width: 1; border.color: PhoneLook.pageDivider
             }
         }
     }

@@ -42,7 +42,6 @@ Column {
         visible: !SettingsService.navButtons
         SetChoice {
             name: "Hold the bar for controls"; detail: "Opens them from below"
-            columns: 4
             value: SettingsService.pillHoldMs
             options: [{ value: 0, label: "Off" }, { value: 250, label: "Short" }, { value: 350, label: "Normal" }, { value: 600, label: "Long" }]
             onChosen: v => SettingsService.set("pillHoldMs", v)
@@ -68,7 +67,6 @@ Column {
         visible: Haptics.present
         SetChoice {
             name: "Vibration under your finger"; detail: "For a hold, a swipe that has gone far enough, a switch"
-            columns: 4
             value: SettingsService.haptics
             options: [{ value: "off", label: "None" }, { value: "light", label: "Light" }, { value: "medium", label: "Medium" }, { value: "strong", label: "Strong" }]
             onChosen: v => { SettingsService.set("haptics", v); if (v !== "off") Haptics.sample() }

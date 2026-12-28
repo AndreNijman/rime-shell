@@ -13,7 +13,7 @@ SetField 1.0 SetField.qml
 EqBars 1.0 EqBars.qml
 SetLevels 1.0 SetLevels.qml
 SetFigure 1.0 SetFigure.qml
-SetMeter 1.0 SetMeter.qml
+SetGround 1.0 SetGround.qml
 SetPage 1.0 SetPage.qml
 WatchComputers 1.0 WatchComputers.qml
 WatchFaces 1.0 WatchFaces.qml

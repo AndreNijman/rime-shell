@@ -53,6 +53,7 @@ Column {
     Text {
         visible: text !== ""
         width: parent.width; wrapMode: Text.Wrap
+        topPadding: root.tones.flat ? root.theme.px(14) : 0; bottomPadding: topPadding
         text: root.problem !== "" ? root.problem : !Radios.wifiOn ? "Wi-Fi is off" : root.networks.length === 0 ? "Looking for networks" : ""
         color: root.problem !== "" ? root.tones.strong : root.tones.second
         font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.small)
@@ -61,6 +62,7 @@ Column {
     Column {
         width: parent.width
         visible: root.asking !== null
+        topPadding: root.tones.flat ? root.theme.px(14) : 0; bottomPadding: topPadding
         spacing: root.theme.px(10)
         Text {
             text: root.asking ? "Password for " + root.asking.name : ""; textFormat: Text.PlainText
@@ -96,7 +98,7 @@ Column {
         width: parent.width
         interactive: !root.tones.flat
         height: root.tones.flat ? contentHeight : Math.min(contentHeight, Phone.height * 0.5)
-        clip: true
+        clip: interactive
         model: ScriptModel { values: root.networks }
         delegate: SheetRow {
             tones: root.tones

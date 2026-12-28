@@ -5,18 +5,17 @@ import "../../services"
 import "../../apps/kit"
 
 // The faces the watch can wear, as pictures. The one it has wears a ring.
-Column {
+SetGroup {
     id: root
     readonly property ThemeSet theme: Phone.theme
     readonly property var watch: WatchService
     readonly property var chosen: root.watch.faces.find(f => f.id === root.watch.face) ?? null
-    width: parent ? parent.width : 0
+    title: "Watch face"
 
-    Section { width: parent.width; text: "Watch face" }
-    Item { width: 1; height: root.theme.px(6) }
     Grid {
         id: grid
         width: parent.width
+        topPadding: root.theme.px(14); bottomPadding: topPadding
         columns: 3; spacing: root.theme.px(10)
         Repeater {
             model: root.watch.faces
@@ -33,9 +32,9 @@ Column {
                 Rectangle {
                     width: parent.width; height: width; radius: width / 2
                     color: "transparent"
-                    border { width: root.theme.px(3); color: face.picked ? PhoneLook.appAccent : "transparent" }
+                    border { width: root.theme.px(3); color: face.picked ? PhoneLook.pageButton : "transparent" }
                     scale: area.pressed ? 0.95 : 1
-                    Behavior on scale { NumberAnimation { duration: Motion.pressIn } }
+                    Behavior on scale { NumberAnimation { duration: Motion.softPress } }
                     Image {
                         anchors { fill: parent; margins: root.theme.px(6) }
                         // A face this phone has no picture of is still there to choose, by its name.
@@ -48,7 +47,7 @@ Column {
                     id: name
                     anchors.bottom: parent.bottom; width: parent.width
                     horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
-                    text: face.label; size: 14.5; quiet: !face.picked; wrapMode: Text.NoWrap
+                    text: face.label; size: PhoneLook.text.label; quiet: !face.picked; wrapMode: Text.NoWrap
                 }
                 MouseArea { id: area; anchors.fill: parent; onClicked: root.watch.setFace(face.modelData.id) }
             }

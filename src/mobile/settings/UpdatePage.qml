@@ -23,13 +23,7 @@ Column {
         SetRow {
             tappable: false
             label: root.hero.title; detail: root.hero.detail.replace("This computer", "This phone")
-            detailInk: root.hero.tone === "bad" ? PhoneLook.appAccent : PhoneLook.pageSecond
-        }
-        PillButton {
-            width: parent.width; strong: true
-            visible: root.hasRime
-            label: "Update in a terminal"
-            onTapped: DesktopExec.runInTerminal(L.UPDATE_ARGV)
+            detailInk: root.hero.tone === "bad" ? PhoneLook.pageInk : PhoneLook.pageSecond
         }
         SetRow {
             visible: UpdateStateService.whatsNew !== null
@@ -38,6 +32,16 @@ Column {
         }
         SetNote { visible: root.asked && !root.hasRime; text: "The rime command is not on this system, so it can't update itself yet." }
         SetNote { visible: root.hasRime; text: "It asks for your PIN or password. Keep the phone on a charger." }
+    }
+    Item {
+        visible: root.hasRime
+        width: parent.width; height: go.height + go.y
+        PillButton {
+            id: go
+            x: -Phone.theme.px(PhoneLook.inset - PhoneLook.edge); y: Phone.theme.px(PhoneLook.gap); width: parent.width - 2 * x
+            strong: true; label: "Update in a terminal"
+            onTapped: DesktopExec.runInTerminal(L.UPDATE_ARGV)
+        }
     }
     SetGroup {
         title: "This phone"

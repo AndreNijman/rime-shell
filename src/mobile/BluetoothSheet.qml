@@ -35,6 +35,7 @@ Column {
     WatchCard { tones: root.tones; id: watch; width: parent.width; visible: root.card && WatchService.available && WatchService.paired }
     Text {
         visible: root.devices.length === 0 && !buds.visible && !watch.visible
+        topPadding: root.tones.flat ? root.theme.px(14) : 0; bottomPadding: topPadding
         text: Radios.bluetoothOn ? "Looking for devices" : "Bluetooth is off"
         color: root.tones.second; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.small)
     }
@@ -42,7 +43,7 @@ Column {
         width: parent.width
         interactive: !root.tones.flat
         height: root.tones.flat ? contentHeight : Math.min(contentHeight, Phone.height * 0.5 - (buds.visible ? Math.min(buds.height, Phone.height * 0.3) : 0) - (watch.visible ? watch.height : 0))
-        clip: true
+        clip: interactive
         model: ScriptModel { values: root.devices }
         delegate: SheetRow {
             tones: root.tones

@@ -43,10 +43,10 @@ Item {
                 Rectangle {
                     id: bar
                     anchors { top: parent.top; bottom: parent.bottom; topMargin: root.theme.px(20); bottomMargin: root.theme.px(20); horizontalCenter: parent.horizontalCenter }
-                    width: root.theme.px(22); radius: root.theme.px(5); color: PhoneLook.pageHigh
+                    width: root.theme.px(22); radius: width / 2; color: PhoneLook.pageHigh
                     Rectangle {
                         anchors.bottom: parent.bottom
-                        width: parent.width; height: width + (parent.height - width) * (band.gain + 6) / 12; radius: parent.radius; color: PhoneLook.appAccent
+                        width: parent.width; height: width + (parent.height - width) * (band.gain + 6) / 12; radius: parent.radius; color: PhoneLook.pageButton
                     }
                 }
                 Line { anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter } text: band.modelData; size: PhoneLook.text.label; quiet: true }
