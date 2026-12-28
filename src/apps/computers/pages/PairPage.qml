@@ -8,7 +8,9 @@ import "../../../mobile"
 AppPage {
     id: root
     property var app: null
+    readonly property int out: root.side - root.theme.px(PhoneLook.edge)       // from the words to the edge of a card
     title: "Pair a computer"
+    readonly property bool filled: code.text.trim() !== ""
     function pair() {
         Link.ask("pair", { code: code.text.trim() }, (ok, m, e) => {
             if (!ok) return wrong.say(m)
@@ -18,20 +20,24 @@ AppPage {
             else root.app.back()
         })
     }
-    ToRun { width: parent.width; topPadding: root.theme.px(6); lead: "On the computer, run"; command: "rime remote pair --text"
-            after: "It prints one line that starts with apex-remote: and works for three minutes. Copy it to this phone and paste it below. Pair only with a code you made yourself." }
-    Item { width: 1; height: root.theme.px(20) }
+    ToRun { width: parent.width; lead: "On the computer, run"; command: "rime remote pair --text"
+            after: "It prints one line, good for three minutes. Copy it to this phone and paste it below. Pair only with a code you made yourself." }
+    Item { width: 1; height: root.theme.px(PhoneLook.gap) }
     Field {
-        id: code; width: parent.width; hint: "Pairing code"
+        id: code; x: -root.out; width: parent.width + 2 * root.out; hint: "Pairing code"
         input.inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
         onAccepted: root.pair()
     }
     Wrong { id: wrong; of: code }
     bar: [
-        PillButton { id: paste; label: "Paste"; onTapped: { code.input.selectAll(); code.input.paste() } },
+        PillButton { id: paste; label: "Paste"; strong: !root.filled; width: root.filled ? implicitWidth : parent.width - go.implicitWidth - parent.spacing
+                     Behavior on width { enabled: root.shown; Soft { id: turn } }
+                     onTapped: { code.input.selectAll(); code.input.paste() } },
         PillButton {
+            id: go
+            // Not while it grows to where Paste was: a second tap there is not a yes.
             width: parent.width - paste.width - parent.spacing; strong: true
-            enabled: code.text.trim() !== "" && !Link.pairing
+            enabled: root.filled && !turn.running && !Link.pairing
             label: Link.pairing ? "Pairing…" : "Pair"
             onTapped: root.pair()
         }

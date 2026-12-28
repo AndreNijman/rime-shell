@@ -23,23 +23,17 @@ AppPage {
     Timer { interval: 30000; repeat: true; running: root.shown; onTriggered: root.now = Date.now() }
     Connections { target: Link; function onSessionsChanged() { root.now = Date.now() } }
 
-    Item { width: 1; height: root.theme.px(6) }
     Line {
-        width: parent.width; visible: text !== ""; quiet: true; bottomPadding: root.theme.px(10)
+        width: parent.width; visible: text !== ""; quiet: true; bottomPadding: root.theme.px(PhoneLook.pad)
         text: root.c.phase === "refused" ? "It was removed there, or its Rime was set up again. Remove it here, then pair it again." : root.up || root.c.phase === "connecting" ? "" : root.c.detail || ""
     }
+    Questions {
+        width: parent.width; shown: root.shown; named: false; list: root.waiting
+        onOpened: item => root.app.go("ApprovalPage", { computer: item.computer, approval: item.ask.id })
+        onTold: (ok, m) => { if (!ok) root.say(m, true) }        // allowed or not, it leaves
+    }
     Column {
-        width: parent.width; spacing: root.theme.px(2)
-        Repeater {
-            model: root.waiting.length
-            delegate: ApprovalCard {
-                required property int index
-                width: parent.width; named: false
-                item: root.waiting[index] || null
-                onOpened: root.app.go("ApprovalPage", { computer: root.computer, approval: item.ask.id })
-                onTold: (ok, m) => root.say(m, !ok)
-            }
-        }
+        width: parent.width; spacing: root.theme.px(PhoneLook.gap); bottomPadding: (root.asks.requests || []).length > 0 ? spacing : 0
         Repeater {
             model: (root.asks.requests || []).length
             delegate: Card {
@@ -47,10 +41,10 @@ AppPage {
                 required property int index
                 readonly property var r: root.asks.requests[index] || ({})
                 width: parent.width
-                Line { width: parent.width; size: PhoneLook.text.detail; quiet: true; text: (card.r.agent || "Something") + " needs an administrator" }
-                Line { width: parent.width; size: PhoneLook.text.title; weight: 700; text: (card.r.effect || "Something") + "?" }
+                Line { width: parent.width; size: PhoneLook.text.small; quiet: true; text: (card.r.agent || "Something") + " needs an administrator" }
+                Line { width: parent.width; size: PhoneLook.text.card; text: (card.r.effect || "Something") + "?" }
                 Note { width: parent.width; visible: text !== ""; text: card.r.reason ? "The agent says: " + card.r.reason : "" }
-                Line { width: parent.width; size: PhoneLook.text.detail; text: "Only someone at " + root.c.name + " can answer this." }
+                Line { width: parent.width; size: PhoneLook.text.small; text: "Only someone at " + root.c.name + " can answer this." }
             }
         }
     }
@@ -64,7 +58,7 @@ AppPage {
         Row2 { width: parent.width; label: "Manage " + root.c.name; onTapped: root.app.go("AccessPage", { computer: root.computer }) }
     }
     Section { width: parent.width; text: "Agents"; visible: root.up || root.sessions.length > 0 }
-    Note { width: parent.width; visible: root.up && root.sessions.length === 0; topPadding: root.theme.px(6); text: "None have run here yet." }
+    Note { width: parent.width; visible: root.up && root.sessions.length === 0; text: "None have run here yet." }
     Group {
         id: agents
         width: parent.width
@@ -76,7 +70,6 @@ AppPage {
                 width: agents.width
                 label: s.name; detail: Format.sessionLine(s, root.now)
                 dim: !s.live || !root.up
-                detailInk: s.live && s.needs && !s.paused || s.label === "failed" ? PhoneLook.appAccent : PhoneLook.pageSecond
                 onTapped: root.app.go("SessionPage", { computer: root.computer, session: s.id, started: s.started })
             }
         }

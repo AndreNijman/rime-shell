@@ -8,8 +8,9 @@ import "../../../mobile"
 // phone's keys, which are sealed with it and useless without it.
 AppPage {
     id: root
-    gap: root.theme.px(12)
+    gap: root.theme.px(PhoneLook.gap)
     property var app: null
+    readonly property int out: root.side - root.theme.px(PhoneLook.edge)       // from the words to the edge of a card
     readonly property bool first: Link.vault === "none"
     readonly property bool gone: Link.vault === "gone"
     property bool busy: false
@@ -37,23 +38,23 @@ AppPage {
     Line {
         width: parent.width; visible: root.first; quiet: true
         text: "It keeps the keys to your computers sealed on this phone. If you forget it, the only way on is to pair again."
-        bottomPadding: root.theme.px(8)
+        bottomPadding: root.theme.px(PhoneLook.gap)
     }
     Field {
         id: code
         onTextChanged: if (text !== "") wrong.why = ""
-        width: parent.width; visible: !root.gone; secret: true
+        x: -root.out; width: parent.width + 2 * root.out; visible: !root.gone; secret: true
         hint: root.first ? "Passcode, 8 or more characters" : "Passcode"
         onAccepted: root.first ? again.input.forceActiveFocus() : root.go()
     }
-    Field { id: again; width: parent.width; visible: root.first; secret: true; hint: "The same again"; onAccepted: root.go() }
+    Field { id: again; x: -root.out; width: parent.width + 2 * root.out; visible: root.first; secret: true; hint: "The same again"; onAccepted: root.go() }
     Wrong { id: wrong; topPadding: 0; visible: why !== "" && !root.gone; of: again }
     Card {
         width: parent.width; visible: root.erasing && !root.first && !root.gone
-        Line { width: parent.width; size: PhoneLook.text.title; weight: 700; text: "Start again without the passcode?" }
+        Line { width: parent.width; size: PhoneLook.text.heading; text: "Start again without the passcode?" }
         Note { width: parent.width; text: "This phone forgets every computer. Remove it on each one too, then pair again." }
         Row {
-            width: parent.width; spacing: root.theme.px(10)
+            width: parent.width; spacing: root.theme.px(PhoneLook.gap)
             PillButton { width: (parent.width - parent.spacing) / 2; label: "Keep them"; onTapped: root.erasing = false }
             PillButton { width: (parent.width - parent.spacing) / 2; danger: true; label: "Forget them"; onTapped: { root.erasing = false; Link.ask("erase", {}, root.told) } }
         }
