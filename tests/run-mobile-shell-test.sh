@@ -248,6 +248,8 @@ heard "it is given the space between the strips" Alpha "{\"size\":[$(room)]}"
 want "the full-screen layer is unmapped behind it" "not s['stage']"
 t tap 500 1000
 heard "a touch reaches it, where it was" Alpha "{\"touch\":[$(app 500 $((1000 - BAR)))]}"
+strips_() { [ "$(for y in 2 950; do grim -s 1 -g "6,$y 1x1" -t ppm - | tail -c 3 | od -An -tu1; done | tr -s ' \n' ' ')" = "$1" ]; }
+until_ 5 strips_ " 32 80 128 32 80 128 " && ok "the strips over and under it take its colour" || bad "the strips' colour"
 shot app
 
 echo "── the keyboard ──"

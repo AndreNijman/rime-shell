@@ -3,6 +3,7 @@ singleton Phone 1.0 Phone.qml
 singleton MobileState 1.0 MobileState.qml
 singleton Torch 1.0 Torch.qml
 singleton PhoneBattery 1.0 PhoneBattery.qml
+singleton Strips 1.0 Strips.qml
 singleton OskService 1.0 OskService.qml
 singleton MobileIpc 1.0 MobileIpc.qml
 singleton MobileVolume 1.0 MobileVolume.qml

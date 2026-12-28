@@ -79,6 +79,13 @@ Item {
             Accessible.name: MobileState.nameFor(card.modelData)
             Accessible.onPressAction: MobileState.openApp(card.modelData)
 
+            // The strip over it goes with it, until it is a card.
+            Rectangle {
+                visible: opacity > 0 && card.index === MobileState.index && !card.icon
+                anchors { left: parent.left; right: parent.right; bottom: parent.top }
+                height: Phone.statusHeight; color: Strips.top
+                opacity: 1 - 4 * MobileState.lift
+            }
             RoundClip {
                 anchors.fill: parent
                 radius: card.mix(root.theme.px(32) * Math.min(1, MobileState.lift * 3), width * 0.33)
