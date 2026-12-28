@@ -217,6 +217,8 @@ echo "── in the phone's shell ──"
 [ -n "$qs" ] && { kill "$qs" 2>/dev/null; wait "$qs" 2>/dev/null; }
 "$rr" --output HEADLESS-1 --custom-mode 1080x2400 --scale 2.5
 export XDG_DATA_DIRS="$W/none"
+# "3 min" is on the row pressed below, and the first part can take a minute.
+FAKE_LINK_NOW="$(($(date +%s) * 1000))"; export FAKE_LINK_NOW
 mkdir -p "$XDG_DATA_HOME/applications"
 # The log says what the app draws: every frame ends in a wl_surface.commit.
 printf '#!/bin/sh\nWAYLAND_DEBUG=1 exec "%s" > "%s" 2>&1\n' "$root/bin/rime-computers" "$W/wayland.log" > "$W/bin/computers-traced"; chmod +x "$W/bin/computers-traced"
