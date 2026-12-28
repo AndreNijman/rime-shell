@@ -93,7 +93,7 @@ Item {
                         width: root.theme.px(44); height: width
                         label: modelData.slice(0, 1); name: modelData + (on ? ", on" : ", off")
                         fill: on ? Look.main : Qt.alpha(Look.main, 0); ink: on ? Look.mainInk : Look.second
-                        Behavior on fill { enabled: !Motion.reduced; ColorAnimation { duration: 200 } }
+                        Behavior on fill { enabled: !Motion.reduced; ColorAnimation { duration: Motion.state } }
                         onTapped: root.days ^= 1 << index
                     }
                 }
