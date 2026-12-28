@@ -82,5 +82,13 @@ function passwdProblem(code, text) {
     return "It was not changed (passwd ended with " + code + ")";
 }
 
+// One app's line under App access. a: PermissionsService's own, whose words are
+// the desktop's; name: the app's, "" where it is not a known one.
+function access(a, name) {
+    if (a.native) return { name: "Apps that came with the system", detail: "They can use everything on this phone, and that can’t be turned off here" };
+    return { name: name || a.id,
+             detail: a.controllable > 0 ? a.controllable + (a.controllable === 1 ? " permission" : " permissions") + " you can turn off" : "Nothing you can turn off" };
+}
+
 if (typeof module !== "undefined")
-    module.exports = { fields: fields, vpns: vpns, modem: modem, parts: parts, summary: summary, passwdProblem: passwdProblem };
+    module.exports = { fields: fields, vpns: vpns, modem: modem, parts: parts, summary: summary, passwdProblem: passwdProblem, access: access };
