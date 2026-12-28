@@ -54,13 +54,13 @@ Item {
         property real y0: 0
         // The finger stopped on its way up: letting go now is the switcher.
         property bool paused: false
+        property bool told: false       // that was felt, once a finger
         TouchSpeed {
             id: finger
             onStopped: {
-                const was = area.paused
                 area.paused = area.up > Gestures.LIFTED && MobileState.view !== "switcher"
                 if (!area.paused) return
-                if (!was && MobileState.recents.length > 0 && MobileState.sheet === "" && !MobileState.shadeOpen) Haptics.play("click")
+                if (!area.told && MobileState.recents.length > 0 && MobileState.sheet === "" && !MobileState.shadeOpen) { area.told = true; Haptics.play("click") }
                 MobileState.navPaused()
             }
             onLifted: (vx, vy) => {
@@ -100,7 +100,7 @@ Item {
         onPressed: m => {
             finger.mine = true
             x0 = m.x; y0 = m.y; up = 0; side = 0
-            paused = false; held = false
+            paused = false; told = false; held = false
             // The stage may be about to go, and this finger may be on it.
             MobileState.touching = true
             if (SettingsService.pillHoldMs > 0) { hold.drop(); hold.start() }

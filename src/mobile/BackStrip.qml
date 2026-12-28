@@ -12,7 +12,9 @@ Item {
     readonly property alias zone: area
     readonly property real pulled: area.pressed ? Math.max(0, area.inward) : 0
     readonly property bool armed: Gestures.backRelease(root.pulled / root.theme.px(1), 0)
-    onArmedChanged: if (root.armed) Haptics.play("click")
+    // Once a finger, however it wavers there.
+    property bool told: false
+    onArmedChanged: if (root.armed && !root.told) { root.told = true; Haptics.play("click") }
     width: Phone.backReach
 
     MouseArea {
@@ -35,7 +37,7 @@ Item {
                 if (go) MobileState.back()
             }
         }
-        onPressed: m => { finger.mine = true; x0 = m.x; arrow.at = m.y; inward = 0 }
+        onPressed: m => { finger.mine = true; root.told = false; x0 = m.x; arrow.at = m.y; inward = 0 }
         onPositionChanged: m => inward = (m.x - x0) * (root.atLeft ? 1 : -1)
         onCanceled: { finger.mine = false; inward = 0 }
     }

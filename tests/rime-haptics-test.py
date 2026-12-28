@@ -87,6 +87,13 @@ eq("a pattern is played to its end", [f[1:] for f in fake.felt], [(30, 50), (30,
 gap = fake.felt[1][0] - fake.felt[0][0] if len(fake.felt) > 1 else 0
 eq("with its pause", 0.095 < gap < 0.25, True)
 fake.felt.clear()
+for _ in range(20):
+    os.write(w, b"10 40\n")
+    time.sleep(0.01)
+time.sleep(0.1)
+gaps = [b[0] - a[0] for a, b in zip(fake.felt, fake.felt[1:])]
+eq("a fast run is thinned out, not a buzz", (len(fake.felt) > 2, min(gaps, default=0) >= 0.03), (True, True))
+fake.felt.clear()
 os.write(w, b"10 40\n10 40\n10 40\n")
 time.sleep(0.1)
 eq("ticks that arrive together are one", len(fake.felt), 1)

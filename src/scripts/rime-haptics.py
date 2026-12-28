@@ -27,7 +27,7 @@ import time
 LONGEST = 60            # ms: a tick, never a buzz
 PULSES = 3              # in one pattern
 PAUSE = 200             # ms, between two of them
-CLOSEST = 0.015         # s: patterns nearer than this to the last are one
+CLOSEST = 0.03          # s: what comes sooner after the last is dropped, not queued
 
 EV_FF, FF_RUMBLE = 0x15, 0x50
 # struct ff_effect: type, id, direction, trigger (2), replay length and delay,

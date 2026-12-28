@@ -114,8 +114,8 @@ Item {
                     const step = root.theme.px(10)
                     if (!h.cursor && Math.abs(p.x - h.x) < root.theme.px(18)) continue
                     if (!h.cursor) { h.cursor = true; h.used = true; h.x = p.x }
-                    while (p.x - h.x >= step) { root.key("Right", []); h.x += step }
-                    while (h.x - p.x >= step) { root.key("Left", []); h.x -= step }
+                    while (p.x - h.x >= step) { root.key("Right", []); h.x += step; Haptics.play("key") }
+                    while (h.x - p.x >= step) { root.key("Left", []); h.x -= step; Haptics.play("key") }
                 } else if (h.k.kind === "char") {
                     // It is the key the finger leaves that counts.
                     const i = Layout.keyAt(root.keys, p.x, p.y)

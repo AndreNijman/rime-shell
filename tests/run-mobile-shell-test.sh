@@ -310,6 +310,7 @@ mark Alpha; back_; want "from the side, with the keyboard up: the keyboard goes"
 if until_ 3 grep -q '"zorbla":3' "$words" && [ "$(stat -c %a "$words")" = 600 ]; then ok "what it learned is kept, for this person only"; else bad "the learned words: $(ls -l "$words"; cat "$words")"; fi
 sleep 0.3; if said Alpha '{"alt":'; then bad "and the app was told to go back as well"; else ok "and that is all"; fi
 mark Alpha; still; back_; heard "again: the app is told to go back" Alpha '{"alt":"left"}'; felt "a swipe back says when it is far enough" "16 55"
+still; t press 5 1200 50 "then" on 5 1200 300 1200 100 "then" on 300 1200 40 1200 100 "then" on 40 1200 300 1200 100 "then" on 300 1200 8 1200 100 "then" up; felt "once, however the finger wavers" "16 55"
 mark Alpha; back_ 1075 700; heard "from the other side too" Alpha '{"alt":"left"}'
 mark Alpha; t drag 5 1200 300 1200 150 "then" on 300 1200 60 1200 200 "then" up; sleep 0.4
 if said Alpha '{"alt":'; then bad "turned round before it was lifted, it went back"; else ok "turned round before it is lifted, it is nothing"; fi
@@ -347,7 +348,7 @@ home_; want "home, into its icon" "s['view'] == 'home' and s.get('icon')"
 tile 2; want "a third app" "s['apps'] == ['Gamma', 'Alpha', 'Beta']"
 switcher_; want "three cards" "s['view'] == 'switcher'"; shot switcher3
 t swipe 300 1100 800 1100 250; want "sideways moves through them" "s['index'] == 1"
-t swipe 540 1100 540 300 150
+still; t swipe 540 1100 540 300 150; felt "felt where letting go throws a card away" "10 40"
 if until_ 5 is "s['apps'] == ['Gamma', 'Beta']" && ! pgrep -f "PROBE_NAME=Alpha|$W/bin/Alpha" >/dev/null; then ok "a card thrown up closes its app"; else bad "the card thrown up (state: $(state))"; fi
 want "and the switcher stays" "s['view'] == 'switcher'"
 t tap 351 $((2400 - NAV - $(u 28) - $(u 24))); want "Close closes the one in the middle" "s['view'] == 'switcher' and len(s['apps']) == 1"
@@ -414,7 +415,7 @@ fi
 
 if part system; then
 echo "── moving things on home ──"
-carry 194 2077 "$(cx 0)" "$(cy 2)"; want "an app is carried out of the dock" "s['view'] == 'home' and s['sheet'] == ''"; shot moved
+still; carry 194 2077 "$(cx 0)" "$(cy 2)"; want "an app is carried out of the dock" "s['view'] == 'home' and s['sheet'] == ''"; felt "picked up and put down" "16 55,10 40"; shot moved
 t tap "$(cx 0)" "$(cy 2)"; want "and opens from where it was put" "s['view'] == 'app' and s['front'] == 'Alpha'"
 home_; want "home" "s['view'] == 'home'"
 carry "$(cx 3)" "$(cy 0)" "$(cx 0)" "$(cy 2)"; t tap "$(cx 0)" "$(cy 2)"; want "one put on another makes a folder" "s['sheet'] == 'folder'"; sleep 0.5; shot folder
