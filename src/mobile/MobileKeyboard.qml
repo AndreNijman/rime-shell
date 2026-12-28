@@ -12,7 +12,7 @@ PanelWindow {
     visible: OskService.open && !LockState.locked
     anchors { bottom: true; left: true; right: true }
     implicitHeight: pane.implicitHeight + root.theme.px(6) + (bar.visible ? bar.height : 0)
-    color: PhoneLook.backdrop
+    color: PhoneLook.keyGround
     WlrLayershell.namespace: "rime-mobile-keyboard"
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None

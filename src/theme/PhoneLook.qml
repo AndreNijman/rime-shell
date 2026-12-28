@@ -34,34 +34,35 @@ QtObject {
         return "file://" + (root.own ? wall.replace(/\.jpg$/, (name ? "-" + name : "") + (root.dark ? "-dark" : "") + (ending ?? ".jpg")) : wall)
     }
 
-    readonly property color backdrop: root.dark ? "#0b0b0b" : "#e3e5e7"      // behind Controls and the keyboard
+    readonly property color backdrop: root.dark ? "#0b0b0b" : "#dfdcd5"      // behind Controls
     readonly property color surface:  root.dark ? "#222222" : "#ffffff"      // a card, a tile that is off, a PIN key
-    readonly property color raised:   root.dark ? "#343434" : "#e9ebed"      // something on a card
-    readonly property color ink:      root.dark ? "#ffffff" : "#1b1d20"
-    readonly property color second:   root.dark ? "#a3a3a3" : "#62676d"
+    readonly property color raised:   root.dark ? "#343434" : "#e9e6df"      // something on a card
+    readonly property color ink:      root.dark ? "#ffffff" : "#1d1c1a"
+    readonly property color second:   root.dark ? "#a3a3a3" : "#615d56"
     // Round a button that is not filled. Too faint to say anything by itself: what is in it is in ink.
-    readonly property color outline:  root.dark ? "#4a4a4a" : "#c3c7cb"
+    readonly property color outline:  root.dark ? "#4a4a4a" : "#c6c1b7"
     // On, chosen, the main button, and what is written on it.
-    readonly property color lit:      root.dark ? "#ffffff" : "#1b1d20"
+    readonly property color lit:      root.dark ? "#ffffff" : "#1d1c1a"
     readonly property color litInk:   root.dark ? "#151515" : "#ffffff"
 
     // The dock and a tab bar: dark by day too, what is on it white, the chosen one a white pill.
-    readonly property color nav:       root.dark ? "#080808" : "#1b1d20"
+    readonly property color nav:       root.dark ? "#080808" : "#1d1c1a"
     readonly property color navInk:    "#ffffff"
     readonly property color navLit:    "#ffffff"
     readonly property color navLitInk: "#151515"
-    readonly property color placeholder: "#62676d"      // on that white, before anything is written
+    readonly property color placeholder: "#615d56"      // on that white, before anything is written
 
     // An app's own page, and the list of them.
-    readonly property color page:          root.dark ? "#151515" : "#f1f2f3"
+    readonly property color page:          root.dark ? "#151515" : "#eeece7"
     readonly property color pageRaised:    root.surface       // a group of rows, a field
-    readonly property color pageHigh:      root.raised        // a second button on it, a switch that is off, a slider's track
-    readonly property color pageDivider:   root.dark ? "#323232" : "#e9ebed"
+    readonly property color pageHigh:      root.raised        // a second button on it, a slider's track
+    readonly property color switchOff:     root.dark ? "#343434" : "#cdc8be"
+    readonly property color pageDivider:   root.dark ? "#323232" : "#e9e6df"
     readonly property color pageInk:       root.ink
     readonly property color pageSecond:    root.second
     readonly property color pageButton:    root.lit
     readonly property color pageButtonInk: root.litInk
-    readonly property color pageBar:       root.dark ? "#343434" : "#c3c7cb"      // a chart's bar that is not the chosen one
+    readonly property color pageBar:       root.dark ? "#343434" : "#c6c1b7"      // a chart's bar that is not the chosen one
 
     // The one coloured block. Its buttons are filled with blockInk, or have a line of it.
     readonly property color block:       root.own ? "#ffb48f" : root._blockOf(Theme.active)
@@ -72,11 +73,12 @@ QtObject {
     readonly property color stack3: root.dark ? "#4b3b34" : "#ecdcd3"
 
     // The keyboard's letters, and its other keys.
+    readonly property color keyGround: root.dark ? "#0b0b0b" : "#e4e1d9"
     readonly property color key:      root.dark ? "#2e2e2e" : "#ffffff"
-    readonly property color keyOther: root.dark ? "#1d1d1d" : "#d3d6d9"
+    readonly property color keyOther: root.dark ? "#1d1d1d" : "#cfcac0"
 
     readonly property color iconGround: root.dark ? "#262626" : "#ffffff"
-    readonly property color icon:       root.dark ? "#ffffff" : "#1b1d20"
+    readonly property color icon:       root.dark ? "#ffffff" : "#1d1c1a"
 
     // Over the wallpaper, the same by day: words, a notification on the lock screen, one that pops down.
     readonly property color overPicture: "#ffffff"

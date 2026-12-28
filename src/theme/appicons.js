@@ -33,6 +33,6 @@ var SIGNS = {
 function signOf(id) { return SIGNS[String(id || "").toLowerCase().replace(/\.desktop$/, "")] || ""; }
 
 // What an icon can stand on, by its colour. Anything else is a plain rounded square.
-var GROUNDS = ["#262626", "#ffffff", "#343434", "#e9ebed", "#1c1310"];
+var GROUNDS = ["#262626", "#ffffff", "#343434", "#e9e6df", "#1c1310"];
 
 if (typeof module !== "undefined") module.exports = { SIGNS: SIGNS, GROUNDS: GROUNDS, signOf: signOf };
