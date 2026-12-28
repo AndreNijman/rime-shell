@@ -14,6 +14,9 @@
  * One command per line on the FIFO; positions are 0..1 of the output:
  *   down <id> <x> <y>    move <id> <x> <y>    up <id>
  *
+ * What labwc starts does not get it: a nix-built one's libraries would stop
+ * the host's own programs there.
+ *
  * Test only: nothing in the shell or in any package loads it.
  */
 #define _GNU_SOURCE
@@ -99,6 +102,7 @@ struct wlr_backend *wlr_backend_autocreate(struct wl_event_loop *loop,
     struct wlr_backend *(*real)(struct wl_event_loop *, struct wlr_session **) =
         dlsym(RTLD_NEXT, "wlr_backend_autocreate");
     backend = real(loop, session);
+    unsetenv("LD_PRELOAD");
     const char *path = getenv("RIME_TOUCH_FIFO");
     if (!backend || !path)
         return backend;

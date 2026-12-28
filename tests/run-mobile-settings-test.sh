@@ -169,8 +169,8 @@ logged "apps are given the size that is set" randr "--output HEADLESS-1 --scale 
 logged "hypridle has the times that are set" idle " timeout = 45 timeout = 60 "
 
 echo "── opening it ──"
-# The only app there is, on the right of the bottom row, under the thumb.
-t tap 907 1767; want "its icon opens it" "s['view'] == 'app' and s['apps'] == ['org.rimeos.Settings']"
+# The only app there is: the first in the dock.
+t tap 194 2077; want "its icon opens it" "s['view'] == 'app' and s['apps'] == ['org.rimeos.Settings']"
 page "at the list" list; shot list
 press "Display"; page "a row opens its page" display; shot display
 press "All settings"; page "the button under the thumb goes back" list

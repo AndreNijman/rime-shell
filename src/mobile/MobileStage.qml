@@ -53,7 +53,7 @@ PanelWindow {
         Backdrop {
             anchors.fill: parent
             visible: MobileState.view !== "app" || MobileState.cards || MobileState.launching !== null && MobileState.cover === 1
-            dim: 0.35 + 0.35 * (1 - MobileState.home)
+            deep: 1 - MobileState.home
         }
 
         HomeView {

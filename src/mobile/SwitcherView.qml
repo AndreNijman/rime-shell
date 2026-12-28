@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Widgets
 import "../"
 import "../services"
 
@@ -80,7 +79,7 @@ Item {
             Accessible.name: MobileState.nameFor(card.modelData)
             Accessible.onPressAction: MobileState.openApp(card.modelData)
 
-            ClippingRectangle {
+            RoundClip {
                 anchors.fill: parent
                 radius: card.mix(root.theme.px(32) * Math.min(1, MobileState.lift * 3), width * 0.33)
                 color: Theme.surfaceRaised
