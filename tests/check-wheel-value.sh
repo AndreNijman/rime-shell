@@ -76,6 +76,7 @@ src/components/TabSwitcher.qml|flips to the next or previous page|page selection
 src/modules/Center/CenterContent.qml|advances the status carousel|the handler drives statusList.contentY, so this IS the scroll of the thing under the pointer
 src/modules/Right/SysTray.qml|forwards the delta to the tray item|the StatusNotifierItem protocol defines wheel-over-icon; the value, if any, belongs to the other application
 src/popups/WallpaperPopup.qml|turns a vertical wheel into horizontal scroll|the grid scrolls sideways and a mouse has no sideways wheel; this is scrolling, spelled differently
+src/apps/clock/Wheel.qml|turns the number wheel of an alarm or a timer|the control is itself a list of numbers that scrolls, in a dialog that does not, and nothing is kept until Save
 "
 
 # ── The denylist: files that draw a value bar ───────────────────────────────
@@ -90,7 +91,7 @@ src/components/TimeInput.qml|root.incH()|the HH:MM spinners behind the sleep tim
 
 # Occurrences, not files, so a second handler added to a file that is already
 # listed still fails. A WheelHandler and the onWheel inside it are one site.
-EXPECT_TOTAL=5
+EXPECT_TOTAL=6
 
 TMP=$(mktemp -d) || exit 2
 trap 'rm -rf "$TMP"' EXIT

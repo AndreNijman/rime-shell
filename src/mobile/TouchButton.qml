@@ -2,7 +2,8 @@ import QtQuick
 import "../"
 
 // A thing a finger presses: the shell's press language (the dip, the state
-// layer) without hover, at a touch size. `glyph` and `label` draw a plain
+// layer) without hover, at a touch size. On a desktop (Phone.desk) it also
+// answers the mouse and the keyboard. `glyph` and `label` draw a plain
 // button; put children in it for anything else.
 Item {
     id: root
@@ -29,6 +30,11 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: root.name
     Accessible.onPressAction: root.tapped()
+    Accessible.focusable: Phone.desk
+
+    activeFocusOnTab: Phone.desk && root.enabled
+    Keys.enabled: Phone.desk
+    Keys.onPressed: e => { if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(e.key) && !e.isAutoRepeat) { e.accepted = true; root.tapped() } }
 
     // Deeper and sooner than under a pointer: the finger covers most of it.
     scale: root.pressed && Motion.pressScale < 1 ? 0.94 : 1
@@ -42,9 +48,15 @@ Item {
             anchors.fill: parent
             radius: parent.radius
             color: Theme.textPrimary
-            opacity: root.pressed ? 0.12 : 0
+            opacity: root.pressed ? 0.12 : area.hoverEnabled && area.containsMouse ? 0.06 : 0
             Behavior on opacity { NumberAnimation { duration: Motion.hover } }
         }
+    }
+    Rectangle {
+        anchors { fill: parent; margins: -root.theme.px(3) }
+        visible: Phone.desk && root.activeFocus
+        radius: root.radius + root.theme.px(3); color: "transparent"
+        border.width: root.theme.px(2); border.color: Theme.active
     }
     Row {
         id: row
@@ -68,6 +80,7 @@ Item {
     MouseArea {
         id: area
         anchors.fill: parent
+        hoverEnabled: Phone.desk
         onClicked: root.tapped()
         pressAndHoldInterval: 450
         onPressAndHold: root.held()

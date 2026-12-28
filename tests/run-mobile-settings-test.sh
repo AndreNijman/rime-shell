@@ -16,7 +16,7 @@ set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/.." && pwd)"
 . "$here/lib/headless.sh"
-headless_require quickshell labwc wlr-randr python3 node
+headless_require quickshell labwc wlr-randr python3 node wtype
 
 pass=0; fail=0
 ok()  { echo "  PASS  $1"; pass=$((pass + 1)); }
@@ -86,8 +86,15 @@ stand_in rime <<X
 case "\$*" in
     "permissions list --json") cat "$here/fixtures/permissions-list.json" ;;
     "permissions revoke"*) echo "\$*" >> "$W/rime.log" ;;
+    "remote computers list --json") cat "$W/computers.json" ;;
+    "remote computers add"*) read -r code; echo "\$* \$code" >> "$W/rime.log"
+        [ "\$code" = 123456 ] || { echo "rime: That was not the code. Show a new one." >&2; exit 1; }
+        echo '[{"id":"-Laptop_0123456","name":"Laptop","health":false}]' > "$W/computers.json" ;;
+    "remote computers health"*) echo "\$*" >> "$W/rime.log"
+        echo '[{"id":"-Laptop_0123456","name":"Laptop","health":true}]' > "$W/computers.json" ;;
 esac
 X
+echo "[]" > "$W/computers.json"
 mkdir "$W/buds"; export RIME_BUDS_DIR="$W/buds"
 cp "$here/fixtures/rime-buds-state.json" "$W/buds/buds.json"
 ln -s "$here/fixtures/rime-buds" "$W/bin/rime-buds"
@@ -145,21 +152,25 @@ console.log(Math.round(px(3) + k.x + k.width / 2), Math.round(2400 - px(28) - (h
 cat > "$W/watch.py" <<'X'
 import json, socket, sys
 s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen()
-st = {"t": "status", "paired": False, "connected": False, "name": "", "battery": None, "charging": False, "notify": True, "calls": True, "media": True, "finding": False, "ringing": False}
+st = {"t": "status", "paired": False, "connected": False, "name": "", "battery": None, "charging": False, "notify": True, "calls": True, "media": True, "finding": False, "ringing": False, "faces": None, "changing": False, "settings": []}
+faces = {"list": [{"id": i, "name": "Rime " + i.title()} for i in ("line", "stack", "hands")], "current": "line", "shown": True, "failed": False}
+settings = [{"name": "always_on", "value": 0, "min": 0, "max": 1}, {"name": "brightness", "value": 128, "min": 1, "max": 255}, {"name": "screen_timeout", "value": 15, "min": 5, "max": 600}]
 c, _ = s.accept()
 def say(m): c.sendall((json.dumps(m) + "\n").encode())
 say(st)
 for line in c.makefile():
     m = json.loads(line)
-    if m["t"] not in ("pair", "confirm", "find", "notify", "calls", "media", "forget"): continue
+    if m["t"] not in ("pair", "confirm", "find", "notify", "calls", "media", "forget", "face", "set"): continue
     print(json.dumps(m, separators=(",", ":")), file=open(sys.argv[2], "a"), flush=True)
     if m["t"] == "pair": say({"t": "pairing", "state": "confirm", "code": "482 913", "why": ""})
     elif m["t"] == "confirm":
-        if m["ok"]: st.update(paired=True, connected=True, name="Galaxy Watch Ultra", battery=81)
+        if m["ok"]: st.update(paired=True, connected=True, name="Galaxy Watch Ultra", battery=81, faces=faces, settings=settings)
         say({"t": "pairing", "state": "done" if m["ok"] else "failed", "code": "", "why": "" if m["ok"] else "The numbers did not match"})
     elif m["t"] == "find": st["finding"] = m["on"]
     elif m["t"] in ("notify", "calls", "media"): st[m["t"]] = m["on"]
-    elif m["t"] == "forget": st.update(paired=False, connected=False, name="", battery=None)
+    elif m["t"] == "face": faces.update(current=m["id"], shown=False)
+    elif m["t"] == "set": next(x for x in settings if x["name"] == m["name"])["value"] = m["value"]
+    elif m["t"] == "forget": st.update(paired=False, connected=False, name="", battery=None, faces=None, settings=[])
     say(st)
 X
 python3 "$W/watch.py" "$XDG_RUNTIME_DIR/rime-watch.sock" "$W/watch.log" & watch=$!
@@ -229,6 +240,14 @@ press "Stop ringing the watch"; logged "and stops" watch '{"t":"find","on":false
 press "Notifications on the watch"; logged "no notifications on it" watch '{"t":"notify","on":false}'
 press "Calls on the watch"; logged "no calls on it" watch '{"t":"calls","on":false}'
 press "Music on the watch"; logged "no music on it" watch '{"t":"media","on":false}'
+press "Rime Stack"; logged "a face is put on it" watch '{"t":"face","id":"stack"}'; sleep 0.3; shot watchface
+press "Watch always shows the time"; logged "its own settings are changed" watch '{"t":"set","name":"always_on","value":1}'
+press "1 min"; logged "and its screen's time" watch '{"t":"set","name":"screen_timeout","value":60}'; shot watchown
+press "See readings on a computer"; sleep 0.3
+press "Address"; sleep 0.6; wtype -s 120 "192.168.1.20"; press "Six digits"; sleep 0.3; wtype -s 120 "000000"; shot watchcomputer
+press "Pair the computer"; logged "a computer is asked with its digits" rime "remote computers add -- 192.168.1.20 000000"; sleep 0.4; shot watchcomputerwrong
+press "Six digits"; sleep 0.3; wtype -s 120 "123456"; press "Pair the computer"; sleep 0.8
+press "Share readings with Laptop"; logged "and gets the readings once a person says so" rime "remote computers health -- -Laptop_0123456 on"; sleep 0.4; shot watchshared
 press "Forget this watch"; press "Keep it"
 eq "forgetting asks first" "$(grep -c forget "$W/watch.log")" 0
 press "Forget this watch"; press "Forget"; logged "forgotten" watch '{"t":"forget"}'

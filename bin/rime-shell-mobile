@@ -7,6 +7,8 @@
 #
 #      rime-shell-mobile ipc call mobile status
 # ─────────────────────────────────────────────────────────────────────────────
+# What is started from here, and draws a window on a desktop too, draws it for a phone.
+export RIME_PHONE=1
 shellDir="${RIME_SHELL_DIR:-/usr/share/rime-shell}"
 
 if [ $# -eq 0 ]; then

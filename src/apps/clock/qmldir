@@ -1,0 +1,11 @@
+# The phone's Clock app (app-clock.qml).
+ClockApp 1.0 ClockApp.qml
+Words 1.0 Words.qml
+Toggle 1.0 Toggle.qml
+Wheel 1.0 Wheel.qml
+AlarmsPage 1.0 AlarmsPage.qml
+TimersPage 1.0 TimersPage.qml
+StopwatchPage 1.0 StopwatchPage.qml
+AlarmEditor 1.0 AlarmEditor.qml
+TimerEditor 1.0 TimerEditor.qml
+LabelField 1.0 LabelField.qml

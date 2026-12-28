@@ -13,5 +13,7 @@ SetField 1.0 SetField.qml
 EqBars 1.0 EqBars.qml
 EarbudsSettings 1.0 EarbudsSettings.qml
 WatchSettings 1.0 WatchSettings.qml
+WatchComputers 1.0 WatchComputers.qml
+WatchFaces 1.0 WatchFaces.qml
 Ask 1.0 Ask.qml
 HardwareTest 1.0 HardwareTest.qml

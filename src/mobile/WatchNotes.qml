@@ -38,7 +38,7 @@ QtObject {
 
     // Not for the watch: "your watch is looking for this phone", and an alarm,
     // which the watch rings for itself (rime-clock).
-    function _mine(n) { return n.hints && (n.hints["x-rime-key"] === root._ringKey || n.hints["x-rime-local"] === true) }
+    function _mine(n) { return n.hints && [root._ringKey, "rime-clock"].includes(n.hints["x-rime-key"]) }
 
     function _follow(n) {
         const key = root._key(n)

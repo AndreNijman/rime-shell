@@ -33,6 +33,8 @@
 //                       than handoff cards: then `handoff` is null, and the
 //                       pages offer neither the switch nor "Open link there",
 //                       since that daemon has no `computers open` either.
+//   health              what this computer's watch measures goes there
+//                       (effective). Absent, and null here, from an older one.
 //   agents              off|view|control: what THIS computer lets that one do
 //                       with the agent sessions here (`computers grant`)
 //   can_agents          off|view|control: what THAT computer says it lets
@@ -144,6 +146,7 @@ function parseComputers(text) {
             files: c.files === true,
             // null: this daemon has no handoff cards (see the header).
             handoff: typeof c.handoff === "boolean" ? (trusted && c.handoff) : null,
+            health: typeof c.health === "boolean" ? (trusted && c.health) : null,
             agents: agentLevel(c.agents),
             canAgents: agentLevel(c.can_agents),
             canAgentsMs: ms(c.can_agents_ms)
@@ -221,7 +224,7 @@ function summary(list, nowMs) {
 
 var LIST_COMMAND = ["rime", "remote", "computers", "list", "--json"]
 
-var SWITCHES = ["clipboard_send", "clipboard_receive", "files", "handoff"]
+var SWITCHES = ["clipboard_send", "clipboard_receive", "files", "handoff", "health"]
 
 // `clipboard` sets both directions in one word, so a change to one keeps the
 // other as the list last said.
