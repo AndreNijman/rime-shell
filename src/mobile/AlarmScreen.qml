@@ -9,7 +9,7 @@ import "../services"
 PanelWindow {
     id: root
     screen: Phone.screen
-    visible: card.here && !LockState.locked
+    visible: Phone.here && card.here && !LockState.locked
     anchors.bottom: true
     exclusionMode: ExclusionMode.Ignore
     implicitWidth: Phone.width - 2 * Phone.theme.px(12); implicitHeight: Math.max(1, card.height + card.under)

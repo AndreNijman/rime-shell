@@ -23,17 +23,27 @@ Singleton {
     // The phone has one panel. With a monitor plugged in, the panel is the
     // portrait one; the shell stays there.
     readonly property var screen: {
-        const all = Quickshell.screens
+        // Without an output Qt makes one up, with no name.
+        const all = Quickshell.screens.filter(s => s.name !== "")
         for (const s of all)
             if (s.height > s.width) return s
         return all.length > 0 ? all[0] : null
     }
+    // The output can go and come back while the phone runs (a sleep that changes the
+    // console). The compositor closes for good what is on it as it goes, so every
+    // window of the shell leaves with it and is made anew; the stage last, as it
+    // belongs over the strips.
+    readonly property bool here: root.screen !== null
+    property bool settled: true
+    onHereChanged: { root.settled = root.settled && root.here; if (root.here) Qt.callLater(() => root.settled = root.here) }
+    // The size stays meanwhile, or everything would be laid out twice for nothing.
+    readonly property var _was: ({ w: 1080, h: 2400 })
     // An app of the phone's on a desktop (its launcher says so): an ordinary window, at the desktop's own sizes, with a
     // mouse and a keyboard.
     readonly property bool desk: Quickshell.env("RIME_DESK") === "1"
     readonly property bool portrait: root.screen !== null && root.screen.height > root.screen.width
-    readonly property real width:  root.screen ? root.screen.width : 1080
-    readonly property real height: root.screen ? root.screen.height : 2400
+    readonly property real width:  { if (root.screen) root._was.w = root.screen.width; return root._was.w }
+    readonly property real height: { if (root.screen) root._was.h = root.screen.height; return root._was.h }
 
     readonly property ThemeSet theme: ThemeSet { scale: root.desk ? Theme.factorForScreen(root.screen) : Math.min(root.width, root.height) / 411 }
 
