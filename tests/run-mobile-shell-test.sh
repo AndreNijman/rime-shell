@@ -30,6 +30,8 @@
 #    * the same phone at compositor scale 1
 #
 #  SHOTS=<dir> keeps a picture of every screen.
+#  PART=apps|system|restart runs one part; none needs another, and they may run
+#  side by side. Without it, all three.
 #  RIME_TOUCH_SHIM=<.so> uses a shim already built; otherwise it is compiled
 #  here, which needs the headers of the wlroots labwc was built with.
 # ─────────────────────────────────────────────────────────────────────────────
@@ -38,6 +40,9 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/.." && pwd)"
 . "$here/lib/headless.sh"
 headless_require quickshell labwc wlr-randr python3 node
+
+case "${PART:-}" in ""|apps|system|restart) ;; *) echo "PART is apps, system or restart"; exit 2 ;; esac
+part() { [ -z "${PART:-}" ] || [ "$PART" = "$1" ]; }
 
 pass=0; fail=0
 ok()  { echo "  PASS  $1"; pass=$((pass + 1)); }
@@ -64,6 +69,7 @@ mkfifo "$W/touch"
 # The phone's own labwc files, less autostart: the shell is started below.
 mkdir "$W/labwc"
 cp "$root/dots-extra/mobile/labwc/rc.xml" "$root/dots-extra/mobile/labwc/environment" "$W/labwc/"
+sed -i 's/mapToOutput="DSI-1"/mapToOutput="HEADLESS-1"/' "$W/labwc/rc.xml"
 export RIME_TOUCH_FIFO="$W/touch"
 cat > "$W/bin/labwc" <<LAB
 #!/bin/sh
@@ -119,6 +125,8 @@ printf '{"currentWall":"%s","mode":"dark"}' "$HEADLESS_WALLPAPER" > "$HOME/.conf
 headless_start labwc 1080x2400 || exit 0
 rr="$(headless_real_wlr_randr)"
 # As the phone's autostart sets it: 432x960 to an app.
+# The shell sets the scale and turns the screen with it, here for real.
+ln -sf "$rr" "$W/bin/wlr-randr"
 "$rr" --output HEADLESS-1 --scale 2.5 || { echo "FAIL: no scale 2.5"; exit 1; }
 SCALE=2.5
 
@@ -193,6 +201,7 @@ if until_ 20 is "s['ready'] and s['keyboardReady']"; then ok "the shell says it 
 until_ 5 grep -q "touchscreen added" "$W/comp.log" || { bad "the compositor has no touchscreen"; exit 1; }
 sleep 0.7; shot home
 
+if part apps; then
 echo "── an app ──"
 mark Alpha; tile 0
 want "a tap on its icon opens the app" "s['view'] == 'app' and s['apps'] == ['Alpha']"
@@ -226,6 +235,9 @@ if until_ 2 said Alpha '{"text":"heytoQuABcè7"}' && said Alpha '{"text":"heytoQ
 key enter
 if until_ 3 said Alpha '{"enter":'; then ok "Enter reaches the app"; else bad "Enter did not reach the app"; fi
 shot keyboard
+mark Alpha; typed "zzok"; sleep 0.4
+if said Alpha '{"field":true}' && tail -c +$(( ${at[Alpha]} + 1 )) "$W/Alpha.log" | grep -q '"text":".*zzok"' && ! said Alpha '{"size":'; then ok "a field left and entered again at once keeps the keyboard, and every key"
+else bad "a field entered again: $(tail -c +$(( ${at[Alpha]} + 1 )) "$W/Alpha.log" | grep PROBE | tail -6 | tr '\n' ' ')"; fi
 mark Alpha; t tap 965 $((2400 - NAV / 2))
 want "its button puts it away" "not s['keyboard']"
 heard "and the app has the room back" Alpha "{\"size\":[$(room)]}"
@@ -288,6 +300,23 @@ t tap 400 600; want "a tap outside puts that away" "s['sheet'] == ''"
 tile 3; want "an app with no window shows its card" "s['launching']"
 sleep 4.2; t tap 540 $((2400 - NAV - $(u 28) - $(u 24))); want "which can be cancelled" "not s['launching'] and s['view'] == 'home'"
 
+echo "── a film ──"
+call mobile turn landscape >/dev/null; is "not s['turned']" && ok "the home screen is not turned" || bad "home turned"
+tile 1; want "an app" "s['view'] == 'app' and s['front'] == 'Beta'"
+mark Beta; t tap 950 1080; heard "it goes full screen" Beta "{\"size\":[432,960]}"; want "as the shell sees" "s['film']"; shot film
+call mobile turn landscape >/dev/null; want "it asks for the screen on its side" "s['turned']"
+heard "and has it" Beta '{"size":[960,432]}'; shot turned
+mark Beta; t tap 800 200; heard "a touch is turned with it" Beta '{"touch":[80,112]}'
+mark Beta; t swipe 15 1200 700 1200 120; want "the pill is along the new lower edge, and goes home" "s['view'] == 'home'"
+want "which stands the screen up again" "not s['turned']"
+until_ 3 eval '"$rr" | grep -q "Transform: normal"' && ok "for real" || bad "the screen is still turned"
+tile 1; want "the film again" "s['film']"; heard "upright" Beta "{\"size\":[432,960]}"; mark Beta
+call mobile turn landscape >/dev/null; heard "turned" Beta '{"size":[960,432]}'
+# The button is at 350,360 of the app: with the screen on its side that is off a panel's left edge by its foot.
+mark Beta; t tap $(( (432 - 390) * 5 / 2 )) $(( 380 * 5 / 2 )); heard "it leaves full screen" Beta '{"film":false}'
+want "and the screen stands up without being asked" "not s['turned'] and not s['film']"; sleep 0.5
+home_; want "home" "s['view'] == 'home'"
+
 echo "── a hundred apps ──"
 read -r FIRST LIKELY AZ <<<"$(u 100 170 383)"
 t swipe 540 1300 540 600 180; want "every app" "s['drawer'] == 1"; shot apps
@@ -301,6 +330,9 @@ home_; want "home" "s['view'] == 'home'"; t swipe 540 1300 540 600 180; want "ev
 t tap 150 $((2400 - NAV - LIKELY + $(u 40))); want "the ones used most are by the thumb" "s['view'] == 'app' and s['front'] in ('Alpha', 'Beta', 'Gamma')"
 home_; want "home" "s['view'] == 'home'"
 
+fi
+
+if part system; then
 echo "── moving things on home ──"
 carry 194 2077 "$(cx 0)" "$(cy 2)"; want "an app is carried out of the dock" "s['view'] == 'home' and s['sheet'] == ''"; shot moved
 t tap "$(cx 0)" "$(cy 2)"; want "and opens from where it was put" "s['view'] == 'app' and s['front'] == 'Alpha'"
@@ -392,11 +424,15 @@ for _ in 1 2 3 4 5; do pin "0000>"; sleep 0.45; done
 pin "2580>"; sleep 0.6; shot lockout
 if [ "$(received | wc -l)" -eq $((n + 5)) ] && is "s['locked'] and s['secure']"; then ok "the sixth has to wait: even the right one is not tried"; else bad "the wait after five wrong PINs"; fi
 
+fi
+
 echo "── the log ──"
 if grep -E "TypeError|ReferenceError|is not a type|Binding loop|Unable to assign|Cannot (read|assign|call)|src/mobile/.*(WARN|rror)" "$W/qs.log" | grep -v textinput; then bad "QML complaints (above)"; else ok "no QML complaint in the whole run"; fi
 [ -z "$(headless_privileged_calls)" ] && ok "no privilege helper was called" || bad "privileged calls: $(headless_privileged_calls)"
 
+if part restart; then
 echo "── at compositor scale 1 ──"
+is "s['locked']" || { call mobile power; until_ 5 is "s['secure']" || bad "it did not lock"; }
 kill "$qs" 2>/dev/null; wait "$qs" 2>/dev/null
 # It comes back to other settings: no back from the right, and a held pill does nothing.
 python3 - "$HOME/.config/rime-shell/src/user_data/settings.json" <<'PY'
@@ -411,7 +447,7 @@ json.dump({"columns": 4, "rows": 5, "dock": ["Alpha", "beta", "Nowhere", "Never"
           open(os.path.join(os.path.dirname(p), "mobile-home.json"), "w"))
 PY
 # A shell killed while it held the lock locks again when it starts.
-rime-shell-mobile > "$W/qs2.log" 2>&1 & qs=$!
+WAYLAND_DEBUG=client rime-shell-mobile > "$W/qs2.log" 2>&1 & qs=$!
 until_ 20 is "s['ready'] and s['secure']" && ok "a shell killed on the lock comes back locked" || bad "restart while locked (state: $(state))"
 "$rr" --output HEADLESS-1 --scale 1; sleep 1; SCALE=1; read -r BAR NAV <<<"$(u 40 28)"; ask_
 pin "2580>"; want "unlocked, at scale 1" "not s['locked']"
@@ -426,6 +462,22 @@ if said Gamma '{"alt":'; then bad "back from the right, though it is switched of
 mark Gamma; back_; heard "and from the left is not" Gamma '{"alt":"left"}'
 t hold 540 $EDGE 700; want "a held pill does nothing when it is switched off" "s['shade'] == 0 and s['view'] == 'app'"
 home_; want "and the pill goes home" "s['view'] == 'home'"
+
+echo "── nothing moves, nothing is drawn ──"
+# Every frame the shell puts up is a wl_surface.commit in its own protocol log.
+frames() { grep -cE 'wl_surface[@#][0-9]+\.commit' "$W/qs2.log"; }
+still() { local a b
+    sleep 1.5; a=$(date +%-S); [ "$a" -lt 56 ] || sleep $((61 - a))      # the clock has its minute
+    a=$(frames); sleep 2.5; b=$(frames)
+    if [ "$a" -gt 0 ] && [ "$a" -eq "$b" ]; then ok "$1"; else bad "$1: $((b - a)) frames in 2.5 s, of $a"; fi; }
+still "home"
+tile 0; want "an app" "s['view'] == 'app'"; still "an app in front"
+t swipe 300 20 300 1200 200; want "the shade" "s['shade'] == 1"; still "the shade"
+back_; want "closed" "s['shade'] == 0"; home_; want "home" "s['view'] == 'home'"
+t tap 540 $((2400 - NAV - $(u 30))); want "Search" "s['drawer'] == 1 and s['keyboard']"; still "the drawer, with its cursor in Search"
+call mobile power; want "locked" "s['locked'] and s['secure']"; still "the lock's clock"
+ask_; still "the PIN pad"
+fi
 
 echo
 echo "run-mobile-shell-test: passed=$pass failed=$fail"
