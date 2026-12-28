@@ -5,6 +5,8 @@ BatteryWarning BatteryWarning.qml
 singleton BatteryAlert 1.0 BatteryAlert.qml
 singleton PhoneFocusService 1.0 PhoneFocusService.qml
 singleton PhoneClipboardService 1.0 PhoneClipboardService.qml
+# The watch joined to a phone running Rime (rime-watch).
+singleton WatchService 1.0 WatchService.qml
 AudioControl AudioControl.qml
 singleton MemService 1.0 ./system/MemService.qml
 singleton NetService 1.0 ./system/NetService.qml

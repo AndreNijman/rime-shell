@@ -1,0 +1,71 @@
+#!/usr/bin/env node
+// The phone's Settings: what its search finds, what it makes of nmcli, mmcli,
+// passwd and the hardware check, and that every page it lists is there.
+"use strict";
+const assert = require("assert"), fs = require("fs"), path = require("path");
+const dir = path.join(__dirname, "../src/mobile/settings");
+const P = require(dir + "/pages.js"), S = require(dir + "/system.js");
+let n = 0;
+const eq = (got, want, what) => { assert.deepStrictEqual(got, want, what); n++; };
+
+// ── the pages ────────────────────────────────────────────────────────────────
+for (const p of P.PAGES) eq(fs.existsSync(path.join(dir, p.file)), true, p.file);
+eq(new Set(P.PAGES.map(p => p.id)).size, P.PAGES.length, "ids are unique");
+eq(P.page("nowhere"), null);
+
+// ── search ───────────────────────────────────────────────────────────────────
+const first = q => { const r = P.find(q)[0]; return r ? [r.page, r.title] : null; };
+eq(P.find(""), []);
+eq(P.find("   "), []);
+eq(first("wi"), ["network", "Wi-Fi"]);
+eq(first("bluetooth"), ["devices", "Bluetooth"]);
+eq(first("dark"), ["display", "Dark theme"]);
+eq(first("pin"), ["lock", "Change PIN"]);
+eq(first("headphones"), ["devices", "Bluetooth"], "by what it is also called");
+eq(first("sound"), ["sound", "Sound"], "a page before what is on it");
+eq(first("change pin"), ["lock", "Change PIN"]);
+eq(P.find("dark bluetooth"), [], "every word has to be found");
+eq(P.find("(.*"), [], "not a pattern");
+
+// ── a new PIN ────────────────────────────────────────────────────────────────
+eq(P.pinProblem("2580", "482913", "482913"), "");
+for (const [a, b, c] of [["", "482913", "482913"], ["2580", "4829", "4829"], ["2580", "482913", "482914"],
+                         ["482913", "482913", "482913"], ["2580", "111111", "111111"], ["2580", "123456", "123456"], ["2580", "654321", "654321"]])
+    eq(P.pinProblem(a, b, c) !== "", true, [a, b, c].join());
+eq(P.seconds(30), "30 seconds"); eq(P.seconds(60), "1 minute"); eq(P.seconds(300), "5 minutes");
+
+// ── what passwd says (Linux-PAM and shadow, measured) ────────────────────────
+eq(S.passwdProblem(0, "passwd: password updated successfully"), "");
+eq(S.passwdProblem(10, "Current password: passwd: Authentication token manipulation error\npasswd: password unchanged"), "Your current PIN or password was not right");
+eq(S.passwdProblem(10, "New password: Retype new password: You must choose a longer password.\npasswd: Authentication token manipulation error"), "The system wants a longer one");
+eq(S.passwdProblem(10, "BAD PASSWORD: it is based on a dictionary word\npasswd: Authentication token manipulation error"), "The system refused it as too easy to guess");
+eq(S.passwdProblem(127, ""), "This system has no way to change it here");
+eq(S.passwdProblem(3, "?"), "It was not changed (passwd ended with 3)");
+
+// ── nmcli ────────────────────────────────────────────────────────────────────
+eq(S.fields("a\\:b:c\\\\:"), ["a:b", "c\\", ""]);
+eq(S.vpns("u1:wireguard:yes:Home\\: NAS\nu2:802-11-wireless:yes:HomeNet\nu3:vpn:no:Work\n"),
+   [{ uuid: "u1", active: true, name: "Home: NAS" }, { uuid: "u3", active: false, name: "Work" }]);
+eq(S.vpns(""), []);
+
+// ── mmcli ────────────────────────────────────────────────────────────────────
+const modem = (generic, g3) => S.modem(JSON.stringify({ modem: { generic, "3gpp": g3 } }), 0);
+eq(S.modem("", 127).found, false);
+eq(S.modem("error: couldn't find modem", 1).line, "No modem found");
+eq(modem({ state: "failed", "state-failed-reason": "sim-missing" }).line, "No SIM");
+eq(modem({ state: "locked" }).line, "SIM is locked");
+eq(modem({ state: "connected", "access-technologies": ["lte"], "signal-quality": { value: "71" } }, { "operator-name": "Telstra" }),
+   { found: true, line: "Telstra", detail: "LTE, 71% signal" });
+eq(modem({ state: "registered", "access-technologies": ["--"], "signal-quality": { value: "--" } }, { "operator-name": "--" }),
+   { found: true, line: "On a network", detail: "" });
+
+// ── the hardware check ───────────────────────────────────────────────────────
+const said = JSON.stringify({ parts: [
+    { id: "a", label: "A", glyph: "", state: "found", detail: "x", test: "touch" }, { id: "b", label: "B", glyph: "", state: "missing", detail: "" },
+    { id: "c", label: "C", glyph: "", state: "unknown", detail: "" }, { id: "d", label: "D", glyph: "", state: "found", detail: "" }] });
+eq(S.parts("nonsense", {}), null, "unreadable is not an empty phone");
+eq(S.parts(said, {}).map(p => p.tone), ["found", "off", "unknown", "found"], "a driver is never 'works'");
+const judged = S.parts(said, { a: { works: true }, b: { works: true }, d: { works: false } });
+eq(judged.map(p => p.tone), ["good", "off", "unknown", "bad"], "no driver outranks an old answer");
+eq(S.summary(judged), "1 of 4 confirmed working, 1 not working, 1 with no driver, 1 not known");
+console.log("mobile-settings-test: " + n + " checks passed");

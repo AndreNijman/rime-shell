@@ -87,7 +87,8 @@ The standard desktop shell of Rime OS: a modular Wayland shell built with Quicks
 - **Lua-Based Config**: Hyprland v0.55+ compatible
 - **Phone shell (early)**: `shell-mobile.qml`, a touch shell of its own on the
   same theme, motion and services: home, app drawer, app switcher, quick
-  settings, on-screen keyboard and lock screen. Start it with
+  settings, on-screen keyboard, lock screen and its own Settings app, with a
+  check of which hardware works. Start it with
   `bin/rime-shell-mobile` under labwc; the session files are in
   `dots-extra/mobile/`. The desktop shell does not load any of it
 - **Multi-Compositor**: Hyprland, niri and labwc, auto-detected; Hyprland-only

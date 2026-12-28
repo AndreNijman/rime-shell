@@ -1,7 +1,9 @@
+//@ pragma AppId org.rimeos.Settings
 import Quickshell
 import Quickshell.Io
 import QtQuick
 import "./src/mobile"
+import "./src/mobile/settings"
 import "./src/services"
 import "./src/"
 
@@ -75,6 +77,8 @@ ShellRoot {
             property var _ring:  RingLight
             property var _scale: PhoneScale
             property var _sleep: PhoneIdle
+            property var _settings: PhoneSettings
+            property var _watch: WatchNotes
 
             // The strips first: what maps later lies on top, and the stage and
             // the keyboard belong over them.
@@ -86,6 +90,8 @@ ShellRoot {
             MobileToast {}
             VolumeOsd {}
             MobileLock {}
+            // The one ordinary window here, so the app id above is its own.
+            SettingsWindow {}
         }
     }
 }
