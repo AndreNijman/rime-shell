@@ -21,7 +21,8 @@ struct Measured {
     std::array<Cell, size_t(kW) * kH> cells{};
     float full = 0;                   // the share of the picture that is too bright for the sensor
     float detail = 0;                 // in the focus window, free of brightness and noise
-    std::array<float, 64> columns{}, rows{};      // brightness along each side, for the steady picture
+    static constexpr int kLine = 384;
+    std::array<float, kLine> columns{}, rows{};      // brightness along each side, for the steady picture
 };
 Measured measure(const RawView &v, const Box &focus);
 
@@ -35,10 +36,11 @@ public:
     // One frame and what it was taken with; the light the next should have.
     double next(const Measured &m, const Exposure &taken, const std::optional<Box> &spot, float ev);
     bool settled() const { return steady >= 4; }
-    void reset() { light = 0; steady = 0; }
+    void reset() { light = 0; steady = 0; moving = true; }
 private:
     double light = 0;
     int steady = 0;
+    bool moving = true;
 };
 
 struct Illuminant { float kelvin, r, b; };      // the gains that make this light white
@@ -88,7 +90,7 @@ public:
     void reset() { have = false; sx = sy = px = py = 0; }
 private:
     bool have = false;
-    std::array<float, 64> c{}, r{};
+    std::array<float, Measured::kLine> c{}, r{};
     float px = 0, py = 0, sx = 0, sy = 0;
 };
 
