@@ -55,7 +55,7 @@ Item {
             anchors { fill: parent; topMargin: root.theme.px(28); leftMargin: Phone.edge; rightMargin: Phone.edge
                       bottomMargin: panel.clear + panel.radius + root.theme.px(16) }
             source: root.showing === "" ? "" : ({ "wifi": "WifiSheet.qml", "bluetooth": "BluetoothSheet.qml",
-                                                  "power": "PowerSheet.qml", "app": "AppSheet.qml" })[root.showing]
+                                                  "power": "PowerSheet.qml", "app": "AppSheet.qml", "folder": "FolderSheet.qml" })[root.showing]
         }
     }
 }

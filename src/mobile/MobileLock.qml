@@ -202,16 +202,10 @@ WlSessionLock {
                 spacing: surface.theme.px(8)
                 opacity: 1 - surface.asked
                 visible: opacity > 0
-                readonly property var apps: {
-                    const n = new Map()
-                    if (SettingsService.lockNotifications === "none") return []
-                    for (const x of NotificationService.list) {
-                        const a = x.appName || "Notification"
-                        if (n.has(a)) n.get(a).many += 1
-                        else n.set(a, { name: a, many: 1, says: [x.summary, x.body].filter(t => t).join(": ") })
-                    }
-                    return Array.from(n.values()).slice(0, 5).reverse()          // the newest lowest
-                }
+                readonly property var apps: SettingsService.lockNotifications === "none" ? []
+                    : MobileNotes.groups.slice(0, 5).reverse().map(g => ({       // the newest lowest
+                        name: g.name, many: g.notes.length,
+                        says: [g.notes[0].summary, MobileNotes.plain(g.notes[0].body)].filter(t => t).join(": ") }))
                 Repeater {
                     model: waiting.apps
                     Rectangle {

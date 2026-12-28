@@ -74,6 +74,7 @@ ShellRoot {
             property var _osk:   OskService
             property var _idle:  IdleDimService
             property var _notes: NotificationService
+            property var _ring:  RingLight
             property var _scale: PhoneScale
             property var _sleep: PhoneIdle
             property var _settings: PhoneSettings
