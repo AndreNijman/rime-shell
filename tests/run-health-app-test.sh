@@ -112,9 +112,13 @@ seen "Heart rate, 71 bpm on average, From 44 to 162" "one heart rate out of both
 shot today
 t swipe 540 1500 540 500 250; sleep 0.8; shot today-lower
 seen "Weight, 70.4 kg, 15.2% body fat" "the rest is a swipe away"
+for _ in 1 2; do t swipe 540 700 540 1900 250; sleep 0.6; done
 tap "Yesterday, 5,731 steps"; want "a tap shows another day" "s['day'] == '$(date -d "$today -1 day" +%F)'"; shot yesterday
 tap "$(name 3), no steps"; seen "Nothing recorded, No readings, Nothing has arrived for this day." "a day not worn says so"; shot nothing-that-day
 wtype -s 150 -M alt -k Left; want "back returns to today" "s['day'] == '$today'"
+tap Sharing; want "the other tab is who else gets them" "s['page'] == 'sharing'"
+seen "See readings on a computer, Pair one with this phone" "a computer can be added from there"; shot sharing
+tap Today; want "and back" "s['page'] == 'today' and s['day'] == '$today'"
 
 echo "── readings that arrive ──"
 quickshell kill -p "$root/app-health.qml" >/dev/null; until_ 5 shell "s['view'] == 'home' and not s['moving']"; sleep 0.5

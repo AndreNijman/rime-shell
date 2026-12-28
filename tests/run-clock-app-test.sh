@@ -147,6 +147,9 @@ tap Alarms; want "but not where nobody sees it" "not s['ticking']"
 tap Timers; fresh; tap Pause; asked "paused" "v == {'t': 'on', 'id': 'p2', 'on': False}"
 want "a paused timer counts nothing" "not s['ticking']"; shot timer-paused
 fresh; tap "Go on"; asked "and on again" "v['t'] == 'on' and v['on']"
+tap "Add a timer"; tap "Start 10 min"; want "two at once" "len(s['timers']) == 2"; there "Show the timer 10 min" && ok "the one that ends first is the large one" || bad "the wrong timer is large"; shot timers-two
+tap "Show the timer 10 min"; if until_ 4 there "Show the timer 5 min"; then ok "a tap makes the other one large"; else bad "the other timer did not come up"; fi
+fresh; tap "Remove this timer"; asked "and its button takes that one away" "v == {'t': 'remove', 'id': 'p3'}"
 
 echo "── the stopwatch ──"
 tap Stopwatch; tap Start; want "it counts" "s['ticking']"

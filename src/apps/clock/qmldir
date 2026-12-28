@@ -9,3 +9,7 @@ StopwatchPage 1.0 StopwatchPage.qml
 AlarmEditor 1.0 AlarmEditor.qml
 TimerEditor 1.0 TimerEditor.qml
 LabelField 1.0 LabelField.qml
+Heading 1.0 Heading.qml
+BigTime 1.0 BigTime.qml
+Tabs 1.0 Tabs.qml
+TimersPhone 1.0 TimersPhone.qml

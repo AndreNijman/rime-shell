@@ -34,7 +34,7 @@ ShellRoot {
     IpcHandler {
         target: "health"
         function status(): string {
-            return JSON.stringify({ day: app.day?.day ?? "", days: app.days.length, nothing: app.nothing, nights: app.nights.length, watch: app.watch, wide: app.wide, size: [win.width, win.height] })
+            return JSON.stringify({ page: app.page, day: app.day?.day ?? "", days: app.days.length, nothing: app.nothing, nights: app.nights.length, watch: app.watch, wide: app.wide, size: [win.width, win.height] })
         }
         function where(name: string): string {
             const find = o => {

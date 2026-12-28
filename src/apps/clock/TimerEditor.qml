@@ -13,7 +13,7 @@ Item {
     onAppChanged: { minute.set(5); if (Phone.desk) minute.take() }
     function start(ms) { ClockService.startTimer(ms, label.text.trim()); root.app.back() }
 
-    Words { x: Phone.edge; y: root.theme.px(14); text: "New timer"; size: 28; strong: true }
+    Heading { y: root.theme.px(root.app && root.app.wide ? 14 : 46); text: "New timer" }
 
     Column {
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: root.theme.px(12) }
@@ -52,8 +52,8 @@ Item {
         Row {
             id: foot
             width: parent.width; spacing: root.theme.px(8)
-            TouchButton { width: (foot.width - foot.spacing) / 2; height: root.theme.px(60); radius: root.theme.px(22); label: "Cancel"; fill: Theme.surfaceHigh; onTapped: root.app.back() }
-            TouchButton { width: (foot.width - foot.spacing) / 2; height: root.theme.px(60); radius: root.theme.px(22); label: "Start"; enabled: root.length > 0
+            TouchButton { width: (foot.width - foot.spacing) / 2; height: root.theme.px(52); label: "Cancel"; fill: Theme.surfaceHigh; onTapped: root.app.back() }
+            TouchButton { width: (foot.width - foot.spacing) / 2; height: root.theme.px(52); label: "Start"; enabled: root.length > 0
                           fill: Theme.active; ink: Theme.onAccent; onTapped: root.start(root.length) }
         }
     }

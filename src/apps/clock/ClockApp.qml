@@ -91,34 +91,18 @@ FocusScope {
     Item {
         anchors.fill: parent
         visible: !app.wide && app.editing === ""
-        Words {
-            id: title
-            x: Phone.edge; y: app.theme.px(14); width: parent.width - 2 * x
-            text: app.names[app.page]; size: 28; strong: true
-            Accessible.role: Accessible.Heading; Accessible.name: text
-        }
+        Heading { id: title; text: app.names[app.page] }
         Loader {
             id: pageHolder
-            anchors { top: title.bottom; topMargin: app.theme.px(10); bottom: tabs.top; left: parent.left; right: parent.right }
-            source: app.wide ? "" : app.pages[app.page]
+            anchors { top: title.bottom; topMargin: app.theme.px(18); bottom: tabs.top; bottomMargin: app.theme.px(12); left: parent.left; right: parent.right }
+            source: app.wide ? "" : app.page === "timers" ? "TimersPhone.qml" : app.pages[app.page]
             onLoaded: item.app = app
         }
-        Row {
+        Tabs {
             id: tabs
-            anchors { bottom: parent.bottom; bottomMargin: app.theme.px(12); horizontalCenter: parent.horizontalCenter }
-            width: parent.width - 2 * app.theme.px(12)
-            spacing: app.theme.px(8)
-            Repeater {
-                model: ["alarms", "timers", "stopwatch"]
-                TouchButton {
-                    required property string modelData
-                    width: (tabs.width - 2 * tabs.spacing) / 3; height: app.theme.px(56)
-                    label: app.names[modelData]
-                    fill: app.page === modelData ? Theme.surfaceSelected : "transparent"
-                    ink: app.page === modelData ? Theme.accentText : Theme.textSecondary
-                    onTapped: app.go(modelData)
-                }
-            }
+            tabs: [{ id: "alarms", label: "Alarms", glyph: "󰂚" }, { id: "timers", label: "Timers", glyph: "󰔛" }, { id: "stopwatch", label: "Stopwatch", glyph: "󰐊" }]
+            at: app.page
+            onChosen: id => app.go(id)
         }
     }
     Rectangle {
