@@ -12,12 +12,13 @@ Item {
 
     readonly property ThemeSet theme: Phone.theme
     height: Phone.navHeight
+    property bool faint: false
 
     Rectangle {
         anchors.centerIn: parent
         width: root.theme.px(124); height: root.theme.px(5); radius: height / 2
         color: Theme.textPrimary
-        opacity: area.pressed ? 1 : 0.75
+        opacity: area.pressed ? 1 : root.faint ? 0.3 : 0.75
     }
 
     MouseArea {
@@ -92,7 +93,7 @@ Item {
     // Where nothing asked for a keyboard, it is one tap away; up, the same
     // place puts it away.
     TouchButton {
-        visible: OskService.ready
+        visible: OskService.ready && !root.faint
         anchors { right: parent.right; rightMargin: root.theme.px(14); verticalCenter: parent.verticalCenter }
         width: Phone.touch; height: parent.height
         glyph: OskService.open ? "󰅀" : "󰌌"

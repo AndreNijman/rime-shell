@@ -44,6 +44,9 @@ Singleton {
     property string sheet: ""       // "" | "wifi" | "bluetooth" | "power" | "app"
     property var sheetApp: null     // the desktop entry the "app" sheet is about
 
+    // A film: nothing of the shell's covers it but the pill, faintly.
+    readonly property bool film: root.view === "app" && root.current !== null && root.current.fullscreen
+
     readonly property bool moving: root._going || _reveal.running
     readonly property bool stageUp: root.view !== "app" || root.gesturing || root.touching || root.moving
                                     || root.shade > 0 || root.sheet !== "" || root.launching !== null
@@ -394,7 +397,7 @@ Singleton {
             front: root.view === "app" && root.current ? root.current.appId : "",
             launching: root.launching !== null, keyboard: OskService.open, keyboardReady: OskService.ready,
             notifications: NotificationService.count, cards: MobileNotes.keys.length, quiet: MobileNotes.quiet.length,
-            screen: IdleDimService.idleState, dnd: ShellState.dnd,
+            screen: IdleDimService.idleState, film: root.film, turned: PhoneTurn.turned, dnd: ShellState.dnd,
             locked: LockState.locked, secure: LockState.lockSecure, notice: root.notice
         })
     }

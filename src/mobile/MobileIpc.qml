@@ -29,6 +29,8 @@ Singleton {
         function status(): string { return MobileState.status() }
         function home(): void { MobileState.goHome() }
         function volume(way: string): void { MobileVolume.step(way === "up" ? 0.05 : -0.05) }
+        // For the app in front (PhoneTurn.qml): "landscape" or "portrait".
+        function turn(way: string): bool { return PhoneTurn.turn(way) }
         function power(): void { root.powerKey() }
     }
 
