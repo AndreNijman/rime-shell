@@ -28,7 +28,7 @@ AppPage {
     readonly property real download: root.cost ? root.cost.download : root.info.download || 0
     readonly property bool tooBig: root.cost !== null && root.cost.space > Store.state.free
 
-    readonly property var reach: root.cost !== null && root.cost.reach !== undefined ? root.cost.reach : null
+    readonly property var reach: root.cost !== null && root.cost.reach !== undefined ? root.cost.reach : root.info.reach !== undefined ? root.info.reach : null
 
     function open() {
         const e = Store.entry(root.info)

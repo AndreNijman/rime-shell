@@ -95,7 +95,9 @@ FocusScope {
             readonly property bool front: holder.index === app.topIndex
             width: app.width; height: app.height
             // 0 in place, 1 off to the right.
-            readonly property alias off: glide.value
+            // The end of a spring is long and slow: the last two units are not
+            // waited for, or a sliver of the page beneath stays at the edge.
+            readonly property real off: glide.value * app.width < 2 ? 0 : glide.value
             // How far the page above has come over this one.
             readonly property real under: { const over = holder.index + 1 < stack.count ? stack.itemAt(holder.index + 1) : null; return over ? 1 - over.off : 0 }
             x: Motion.reduced ? 0 : Math.round((holder.off - 0.24 * holder.under * (1 - holder.off)) * app.width)

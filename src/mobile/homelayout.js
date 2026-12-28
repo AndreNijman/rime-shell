@@ -21,12 +21,22 @@ var CELLS_FIRST = [/whatsapp|whatsie|zapzap/i, /rime.*settings|settings|control/
 
 function copy(l) { return JSON.parse(JSON.stringify(l)); }
 
-// The thumb's side first, from the bottom up.
+// Row by row from the bottom, each from the thumb's side.
 function byReach() {
     var out = [];
-    for (var c = COLUMNS - 1; c >= 0; c--) for (var r = 0; r < 4; r++) out.push({ c: c, r: r });
-    for (c = COLUMNS - 1; c >= 0; c--) for (r = 4; r < ROWS; r++) out.push({ c: c, r: r });
+    for (var r = 0; r < ROWS; r++) for (var c = COLUMNS - 1; c >= 0; c--) out.push({ c: c, r: r });
     return out;
+}
+
+// Where the stack of cards goes (HomeStack.qml), between the icons and never over
+// one: the lowest two free rows; where there are none, the highest two rows free
+// but for one side. r is the lower of the two. null: it isn't shown.
+function stackAt(cells) {
+    function free(c, r) { return !cells.some(function (x) { return x.c === c && x.r === r; }); }
+    function band(c, r, n) { for (var i = c; i < c + n; i++) if (!free(i, r) || !free(i, r + 1)) return false; return true; }
+    for (var r = 0; r < ROWS - 1; r++) if (band(0, r, COLUMNS)) return { c: 0, r: r, wide: COLUMNS };
+    for (r = ROWS - 2; r >= 0; r--) for (var c = 0; c < 2; c++) if (band(c, r, COLUMNS - 1)) return { c: c, r: r, wide: COLUMNS - 1 };
+    return null;
 }
 
 // apps: [{ id, name, terminal }], in the order they are listed.
@@ -137,4 +147,4 @@ function rename(l, at, name) {
 }
 
 if (typeof module !== "undefined")
-    module.exports = { COLUMNS: COLUMNS, ROWS: ROWS, defaults: defaults, fromFile: fromFile, toFile: toFile, resolve: resolve, get: get, move: move, add: add, has: has, remove: remove, rename: rename };
+    module.exports = { COLUMNS: COLUMNS, ROWS: ROWS, stackAt: stackAt, defaults: defaults, fromFile: fromFile, toFile: toFile, resolve: resolve, get: get, move: move, add: add, has: has, remove: remove, rename: rename };

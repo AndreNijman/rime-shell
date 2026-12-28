@@ -54,7 +54,7 @@ Column {
         visible: text !== ""
         width: parent.width; wrapMode: Text.Wrap
         text: root.problem !== "" ? root.problem : !Radios.wifiOn ? "Wi-Fi is off" : root.networks.length === 0 ? "Looking for networks" : ""
-        color: root.problem !== "" ? (root.tones.flat ? root.tones.strong : Theme.danger) : root.tones.second
+        color: root.problem !== "" ? root.tones.strong : root.tones.second
         font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.small)
     }
 
@@ -64,10 +64,10 @@ Column {
         spacing: root.theme.px(10)
         Text {
             text: root.asking ? "Password for " + root.asking.name : ""; textFormat: Text.PlainText
-            color: root.tones.ink; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.plain)
+            color: root.tones.ink; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.small)
         }
         Rectangle {
-            width: parent.width; height: root.theme.px(52); radius: root.theme.px(root.tones.flat ? PhoneLook.corner.control : PhoneLook.corner.row); color: root.tones.off
+            width: parent.width; height: root.theme.px(52); radius: height / 2; color: root.tones.off
             border.width: psk.activeFocus ? root.theme.px(2) : 0; border.color: root.tones.on
             TextInput {
                 id: psk
@@ -76,7 +76,7 @@ Column {
                 echoMode: TextInput.Password
                 inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
                 color: root.tones.ink; selectionColor: root.tones.on; selectedTextColor: root.tones.inkOn
-                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.entry)
+                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.row)
                 Accessible.role: Accessible.EditableText
                 Accessible.name: "Wi-Fi password"
                 Accessible.passwordEdit: true
@@ -87,7 +87,7 @@ Column {
             anchors.right: parent.right
             spacing: root.theme.px(8)
             TouchButton { label: "Cancel"; ink: root.tones.ink; radius: join.radius; onTapped: root.asking = null }
-            TouchButton { id: join; label: "Join"; radius: root.tones.flat ? root.theme.px(PhoneLook.corner.control) : height / 2; enabled: psk.text.length >= 8; fill: root.tones.on; ink: root.tones.inkOn; onTapped: root.join() }
+            TouchButton { id: join; label: "Join"; enabled: psk.text.length >= 8; fill: root.tones.on; ink: root.tones.inkOn; onTapped: root.join() }
         }
     }
 

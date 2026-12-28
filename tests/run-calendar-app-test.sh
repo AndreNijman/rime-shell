@@ -129,7 +129,7 @@ if [ "${1:-}" != alone ]; then
 echo "── in the phone's shell ──"
 phone_shell_start "$root/dots-extra/calendar-app/org.rimeos.Calendar.desktop"
 press() { phone_press "$1"; }
-shot phone-home; p tap 139 2057
+shot phone-home; p tap 134 2195
 if until_ 15 phone "s['view'] == 'app' and s['apps'] == ['org.rimeos.Calendar'] and not s['moving']"; then ok "its icon opens it, under its own name"; else bad "the icon (the shell: $("$root/bin/rime-shell-mobile" ipc call mobile status 2>/dev/null))"; fi
 want "on the month" "s['pages'] == ['MonthPage'] and s['events'] > 3"; sleep 0.5; shot phone-month
 still "which draws nothing while nothing changes"
