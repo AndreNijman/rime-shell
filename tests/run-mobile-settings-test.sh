@@ -159,6 +159,19 @@ eq "one hypridle runs" "$(pgrep -cf "sleep 600" -P "$qs")" "$(( 1 ))"
 
 echo "── touch ──"
 call phonesettings open touch >/dev/null; page "touch" touch; shot touch
+left() { t swipe 8 1200 500 1220 180; sleep 0.6; }
+press "Swipe in from the left edge"; kept "back from the left, off" backLeft false
+left; eq "and the edge does nothing" "$(call phonesettings current)" touch
+press "Swipe in from the left edge"; kept "on again" backLeft true
+left; eq "and it goes back" "$(call phonesettings current)" list
+call phonesettings open touch >/dev/null; page "touch again" touch
+press "Swipe in from the right edge"; kept "back from the right, off" backRight false
+press "Swipe in from the right edge"; kept "and on" backRight true
+press "Wide"; kept "the edge's width" backEdge 32
+press "Narrow"; kept "and back" backEdge 12
+press "Off"; kept "holding the bar, off" pillHoldMs 0
+t swipe 540 2385 540 2384 900; sleep 0.4; want "and a hold opens nothing" "s['shade'] == 0"
+press "Normal"; kept "and as it was" pillHoldMs 350
 press "Reduce motion"; kept "reduce motion" reduceMotion true
 press "Reduce motion"; kept "and off" reduceMotion false
 press "Snappy"; kept "animation speed" motionSpeed '"snappy"'
@@ -176,6 +189,8 @@ press "Do not disturb"; want "both ways" "not s['dnd']"
 
 echo "── the PIN ──"
 call phonesettings open lock >/dev/null; page "lock" lock; shot lock
+press "None"; kept "notifications while locked" lockNotifications '"none"'
+press "App only"; kept "and only the app" lockNotifications '"hidden"'
 press "Change PIN or password"; press "Current PIN or password"; want "a field brings the keyboard" "s['keyboard']"
 fields() { press "Current PIN or password"; type_ "$1"; press "New one, 6 or more"; type_ "$2"; press "New one again"; type_ "$3"; }
 page_key() { local p; p="$(node -e '

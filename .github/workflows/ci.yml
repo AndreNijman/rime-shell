@@ -3413,11 +3413,11 @@ jobs:
           # 105 passed when this was pinned. Raise it with the suite.
           passed=$(sed -n 's/^run-mobile-shell-test: passed=\([0-9]*\) failed=0$/\1/p' mobile.log)
           [ "${passed:-0}" -ge 105 ] || { echo "only ${passed:-0} touch checks passed; at least 105 must"; exit 1; }
-          # The same for Rime Settings on the phone: 48 when pinned.
+          # The same for Rime Settings on the phone: 62 when pinned.
           grep -Eq '^run-mobile-settings-test: passed=[0-9]+ failed=0$' mobile-settings.log
           if grep -E '^ *SKIP' mobile-settings.log; then exit 1; fi
           passed=$(sed -n 's/^run-mobile-settings-test: passed=\([0-9]*\) failed=0$/\1/p' mobile-settings.log)
-          [ "${passed:-0}" -ge 48 ] || { echo "only ${passed:-0} settings checks passed; at least 48 must"; exit 1; }
+          [ "${passed:-0}" -ge 62 ] || { echo "only ${passed:-0} settings checks passed; at least 62 must"; exit 1; }
 
   # ─────────────────────────────────────────────
   #  Structure Sanity Check (both runners agree)
