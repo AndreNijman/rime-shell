@@ -8,6 +8,7 @@ import "../../../mobile"
 AppPage {
     id: root
     property var app: null
+    readonly property int out: root.side - root.theme.px(PhoneLook.edge)       // from the words to the edge of a card
     title: "Pair a computer"
     function pair() {
         Link.ask("pair", { code: code.text.trim() }, (ok, m, e) => {
@@ -18,11 +19,11 @@ AppPage {
             else root.app.back()
         })
     }
-    ToRun { width: parent.width; topPadding: root.theme.px(6); lead: "On the computer, run"; command: "rime remote pair --text"
+    ToRun { width: parent.width; lead: "On the computer, run"; command: "rime remote pair --text"
             after: "It prints one line that starts with apex-remote: and works for three minutes. Copy it to this phone and paste it below. Pair only with a code you made yourself." }
-    Item { width: 1; height: root.theme.px(20) }
+    Item { width: 1; height: root.theme.px(PhoneLook.gap) }
     Field {
-        id: code; width: parent.width; hint: "Pairing code"
+        id: code; x: -root.out; width: parent.width + 2 * root.out; hint: "Pairing code"
         input.inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
         onAccepted: root.pair()
     }
