@@ -18,8 +18,8 @@ Singleton {
 
     property var _seen: ({})        // app id: { top, bottom }, "" where it has no one colour
     readonly property var _of: MobileState.current ? root._seen[MobileState.current.appId] : undefined
-    readonly property color top:    root._of && root._of.top    ? root._of.top    : Theme.surfaceBase
-    readonly property color bottom: root._of && root._of.bottom ? root._of.bottom : Theme.surfaceBase
+    readonly property color top:    root._of && root._of.top    ? root._of.top    : PhoneLook.page
+    readonly property color bottom: root._of && root._of.bottom ? root._of.bottom : PhoneLook.page
     readonly property color topInk:    root.inkOn(root.top)
     readonly property color bottomInk: root.inkOn(root.bottom)
     function inkOn(c) {

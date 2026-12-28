@@ -11,6 +11,8 @@ singleton MobileVolume 1.0 MobileVolume.qml
 singleton MobileApps 1.0 MobileApps.qml
 singleton MobileNotes 1.0 MobileNotes.qml
 singleton HomeLayout 1.0 HomeLayout.qml
+singleton HomeCards 1.0 HomeCards.qml
+singleton Dimming 1.0 Dimming.qml
 singleton RingLight 1.0 RingLight.qml
 singleton BackKeys 1.0 BackKeys.qml
 singleton PhoneTurn 1.0 PhoneTurn.qml
@@ -48,6 +50,7 @@ NavButtons 1.0 NavButtons.qml
 WatchCard 1.0 WatchCard.qml
 SuggestionBar 1.0 SuggestionBar.qml
 singleton Suggest 1.0 Suggest.qml
+HomeStack 1.0 HomeStack.qml
 HomeView 1.0 HomeView.qml
 AppDrawer 1.0 AppDrawer.qml
 AppTile 1.0 AppTile.qml

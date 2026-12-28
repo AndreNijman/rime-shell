@@ -12,7 +12,7 @@ Item {
     property string detail: ""
     property bool on: false
     property string more: ""        // a sheet's name
-    height: root.theme.px(66)
+    height: root.theme.px(70)
     opacity: root.enabled ? 1 : 0.45
 
     signal toggled()
@@ -25,26 +25,26 @@ Item {
     scale: area.pressed && Motion.pressScale < 1 ? 0.97 : 1
     Behavior on scale { NumberAnimation { duration: area.pressed ? Math.min(60, Motion.pressIn) : Motion.pressOut } }
 
-    Rectangle { anchors.fill: parent; radius: root.theme.px(PhoneLook.corner.tile); color: PhoneLook.surface }
+    Rectangle { anchors.fill: parent; radius: height / 2; color: PhoneLook.surface }
     Rectangle {
         id: spot
         anchors { left: parent.left; leftMargin: root.theme.px(9); verticalCenter: parent.verticalCenter }
-        width: root.theme.px(48); height: width; radius: width / 2
+        width: root.theme.px(52); height: width; radius: width / 2
         color: root.on ? PhoneLook.lit : PhoneLook.raised
-        LineSign { anchors.centerIn: parent; width: root.theme.px(24); height: width; name: root.sign; ink: root.on ? PhoneLook.backdrop : PhoneLook.ink }
+        LineSign { anchors.centerIn: parent; width: root.theme.px(24); height: width; name: root.sign; ink: root.on ? PhoneLook.litInk : PhoneLook.ink }
     }
     Column {
         anchors { left: spot.right; leftMargin: root.theme.px(12); right: parent.right; rightMargin: root.theme.px(14); verticalCenter: parent.verticalCenter }
         Text {
             width: parent.width; elide: Text.ElideRight
             text: root.label; color: PhoneLook.ink
-            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.name); font.weight: Font.DemiBold
+            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.row); font.weight: Font.DemiBold
         }
         Text {
             visible: root.detail !== ""
             width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText
             text: root.detail; color: PhoneLook.second
-            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.state)
+            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.label)
         }
     }
     MouseArea {

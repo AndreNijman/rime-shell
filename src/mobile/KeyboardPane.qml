@@ -12,9 +12,9 @@ Item {
     readonly property ThemeSet theme: Phone.theme
     property string purpose: "text"
     property bool control: false
-    // On the lock's flat colour, not on the keyboard's own.
-    readonly property color _key:   PhoneLook.surface
-    readonly property color _other: PhoneLook.raised
+    // The same on the lock as over an app.
+    readonly property color _key:   PhoneLook.key
+    readonly property color _other: PhoneLook.keyOther
     readonly property color _ink:   PhoneLook.ink
     readonly property color _small: PhoneLook.second
     readonly property color _lit:   PhoneLook.lit
@@ -205,7 +205,7 @@ Item {
             Rectangle {
                 anchors { fill: parent; leftMargin: root.theme.px(2.5); rightMargin: root.theme.px(2.5)
                           topMargin: root.theme.px(4); bottomMargin: root.theme.px(4) }
-                radius: root.theme.px(PhoneLook.corner.inner)
+                radius: cap.kind === "enter" ? height / 2 : root.theme.px(PhoneLook.corner.key)
                 color: cap.pressed || cap.on || cap.kind === "enter" ? root._lit
                      : cap.char || cap.kind === "space" ? root._key : root._other
                 Text {
@@ -215,7 +215,7 @@ Item {
                     text: glyph !== "" ? glyph : cap.char ? root.out(cap.modelData) : cap.modelData.label
                     color: cap.pressed || cap.on || cap.kind === "enter" ? root._litInk : root._ink
                     font.family: glyph !== "" ? Theme.fontIcon : PhoneLook.font
-                    font.pixelSize: cap.char || glyph !== "" ? root.theme.fs(PhoneLook.text.head) : root.theme.fs(PhoneLook.text.small)
+                    font.pixelSize: cap.char || glyph !== "" ? root.theme.fs(PhoneLook.text.card) : root.theme.fs(PhoneLook.text.small)
                 }
                 // Rime's own mark, on the key that has nothing to say.
                 Drift { visible: cap.kind === "space"; anchors.centerIn: parent; width: root.theme.px(20); ink: cap.pressed ? root._litInk : root._ink; opacity: 0.8 }
@@ -223,7 +223,7 @@ Item {
                     visible: text !== ""
                     anchors { right: parent.right; top: parent.top; rightMargin: root.theme.px(4); topMargin: root.theme.px(1) }
                     text: cap.modelData.digit; color: cap.pressed ? root._litInk : root._small
-                    font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.least)
+                    font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.caption)
                 }
             }
         }
@@ -238,16 +238,16 @@ Item {
             width: k ? Math.max(k.width, root.theme.px(46)) : 0; height: root.theme.px(50)
             x: k ? Math.max(0, Math.min(root.width - width, k.x + (k.width - width) / 2)) : 0
             y: k ? k.y - height + root.theme.px(6) : 0
-            radius: root.theme.px(PhoneLook.corner.control); color: PhoneLook.raised
+            radius: root.theme.px(PhoneLook.corner.key); color: PhoneLook.raised
             Text { anchors.centerIn: parent; text: parent.k ? root.out(parent.k) : ""; color: root._ink
-                   font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.big) }
+                   font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.page) }
         }
     }
     Rectangle {
         visible: root.alts !== null
         x: root.alts ? root.alts.x : 0; y: root.alts ? root.alts.y : 0
         width: root.alts ? root.alts.w * root.alts.chars.length : 0; height: root.rowHeight
-        radius: root.theme.px(PhoneLook.corner.control); color: PhoneLook.raised
+        radius: root.theme.px(PhoneLook.corner.key); color: PhoneLook.raised
         border.width: 1; border.color: PhoneLook.second
         Row {
             Repeater {
@@ -256,11 +256,11 @@ Item {
                     required property string modelData
                     required property int index
                     width: root.alts ? root.alts.w : 0; height: root.rowHeight
-                    radius: root.theme.px(PhoneLook.corner.control)
+                    radius: root.theme.px(PhoneLook.corner.key)
                     color: root.alts && index === root.alts.at ? root._lit : "transparent"
                     Text { anchors.centerIn: parent; text: parent.modelData
                            color: root.alts && parent.index === root.alts.at ? root._litInk : root._ink
-                           font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.head) }
+                           font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.card) }
                 }
             }
         }

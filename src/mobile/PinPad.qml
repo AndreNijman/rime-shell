@@ -10,7 +10,7 @@ Grid {
     signal submit()
     columns: 3
     readonly property int size: root.theme.px(86)
-    columnSpacing: (root.theme.px(315) - 3 * root.size) / 2; rowSpacing: root.theme.px(15)
+    columnSpacing: (root.theme.px(315) - 3 * root.size) / 2; rowSpacing: root.theme.px(13)
 
     Repeater {
         model: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "back", "0", "enter"]
@@ -27,7 +27,7 @@ Grid {
                 visible: key.digit
                 anchors.centerIn: parent
                 text: key.modelData; color: PhoneLook.ink
-                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.digit)
+                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.page)
             }
             // White is what to press next.
             Rectangle {
@@ -39,7 +39,7 @@ Grid {
                 visible: !key.digit
                 anchors.centerIn: parent; width: root.theme.px(30); height: width
                 name: key.modelData === "back" ? "erase" : "go"
-                ink: key.modelData === "back" ? PhoneLook.ink : PhoneLook.litInk
+                ink: key.modelData === "back" ? PhoneLook.overPicture : PhoneLook.litInk
             }
         }
     }

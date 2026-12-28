@@ -189,7 +189,7 @@ logged "hypridle has the times that are set" idle " timeout = 45 timeout = 60 "
 
 echo "── opening it ──"
 # On the page: the dock has the other one.
-t tap 942 1780; want "its icon opens it" "s['view'] == 'app' and s['apps'] == ['org.rimeos.Settings']"
+t tap 930 1851; want "its icon opens it" "s['view'] == 'app' and s['apps'] == ['org.rimeos.Settings']"
 page "at the list" list; shot list
 press "Display"; page "a row opens its page" display; shot display
 press "Back"; page "the arrow at the top goes back" list

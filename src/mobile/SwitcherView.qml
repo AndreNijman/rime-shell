@@ -90,8 +90,8 @@ Item {
             }
             RoundClip {
                 anchors.fill: parent
-                radius: card.mix(root.theme.px(PhoneLook.corner.cover) * Math.min(1, MobileState.lift * 3), width * 0.33)
-                color: PhoneLook.surface
+                radius: card.mix(root.theme.px(PhoneLook.corner.card) * Math.min(1, MobileState.lift * 3), width * 0.3)
+                color: PhoneLook.iconGround
                 Image {
                     width: parent.width; height: root.cardH
                     source: card.shot
@@ -115,8 +115,8 @@ Item {
                 AppIcon { width: root.theme.px(36); height: width; entry: card.entry; fallback: MobileState.nameFor(card.modelData) }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: MobileState.nameFor(card.modelData); color: PhoneLook.ink
-                    font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.title); font.weight: Font.DemiBold
+                    text: MobileState.nameFor(card.modelData); color: PhoneLook.overPicture; style: Text.Outline; styleColor: PhoneLook.wordEdge
+                    font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.heading); font.weight: Font.DemiBold
                 }
             }
 
@@ -176,7 +176,8 @@ Item {
             onTapped: root.step(1)
         }
         TouchButton {
-            width: root.theme.px(SettingsService.navButtons ? 112 : 132)
+            visible: SettingsService.navButtons        // a swipe up does it otherwise
+            width: root.theme.px(112)
             fill: PhoneLook.surface; ink: PhoneLook.ink; label: "Close"
             name: MobileState.recents[MobileState.index] ? "Close " + MobileState.nameFor(MobileState.recents[MobileState.index]) : "Close"
             onTapped: { const c = cards.itemAt(MobileState.index); if (c) c.away() }

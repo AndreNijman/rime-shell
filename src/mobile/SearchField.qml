@@ -2,8 +2,9 @@ import QtQuick
 import "../"
 import "../services"
 
-// The search field of home and of the app list. On home it is only looked at:
-// what takes the tap is under it (HomeView). It goes up with the keyboard.
+// The white circle at the end of home's dock, and the app list's search field it
+// grows into. On home it is only looked at: what takes the tap is under it
+// (HomeView). It goes up with the keyboard.
 Rectangle {
     id: root
     readonly property ThemeSet theme: Phone.theme
@@ -13,16 +14,17 @@ Rectangle {
     signal accepted()
     function clear() { field.text = "" }
 
-    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: root.theme.px(PhoneLook.margin)
-              rightMargin: root.theme.px(SettingsService.navButtons && !MobileState.drawerOpen ? 78 : 22)
-              bottomMargin: Phone.navHeight + root.theme.px(4) + raise.value }
-    height: Phone.touch; radius: height / 2
-    color: PhoneLook.surface
+    readonly property real grown: MobileState.drawer
+    readonly property real above: Phone.navHeight + root.theme.px(22) + raise.value      // what is under it
+    height: root.theme.px(56); radius: height / 2
+    width: height + (parent.width - root.theme.px(2 * PhoneLook.pad) - height) * root.grown
+    anchors { right: parent.right; rightMargin: root.theme.px(PhoneLook.pad); bottom: parent.bottom; bottomMargin: root.above }
+    color: PhoneLook.navLit
     enabled: MobileState.drawer > 0 && !MobileState.drawerLeaving
     scale: root.pressed && Motion.pressScale < 1 ? 0.97 : 1
     Behavior on scale { NumberAnimation { duration: root.pressed ? 60 : Motion.pressOut } }
 
-    readonly property real wanted: OskService.open && MobileState.drawerOpen ? OskService.height + root.theme.px(6) : 0
+    readonly property real wanted: OskService.open && MobileState.drawerOpen ? OskService.height - root.theme.px(12) : 0
     onWantedChanged: raise.run(root.wanted)
     Glide { id: raise; role: "release"; epsilon: 0.5 }
 
@@ -35,39 +37,38 @@ Rectangle {
         function onDrawerChanged() { if (MobileState.drawer === 0) field.text = "" }
     }
     MouseArea { anchors.fill: parent; onClicked: field.forceActiveFocus() }
-    LineSign {
-        id: glass
-        anchors { left: parent.left; leftMargin: root.theme.px(17); verticalCenter: parent.verticalCenter }
-        width: root.theme.px(21); height: width; name: "search"; ink: PhoneLook.ink
-    }
     TextInput {
         id: field
-        anchors { left: glass.right; leftMargin: root.theme.px(11); right: clear.left; top: parent.top; bottom: parent.bottom }
+        anchors { left: parent.left; leftMargin: root.theme.px(24); right: end.left; rightMargin: root.theme.px(8); top: parent.top; bottom: parent.bottom }
+        opacity: Math.max(0, 2 * root.grown - 1); visible: opacity > 0
         verticalAlignment: TextInput.AlignVCenter
         clip: true
-        color: PhoneLook.ink; selectionColor: PhoneLook.accent; selectedTextColor: PhoneLook.backdrop
-        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.entry); font.weight: Font.Medium
+        color: PhoneLook.navLitInk; selectionColor: PhoneLook.navLitInk; selectedTextColor: PhoneLook.navLit
+        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.row); font.weight: Font.Medium
         inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
         Accessible.role: Accessible.EditableText
         Accessible.name: "Search apps"
         onAccepted: root.accepted()
         // Still, and there only with the keyboard: a blinking one draws twice a second.
-        cursorDelegate: Rectangle { width: root.theme.px(2); color: PhoneLook.accent; visible: field.activeFocus && OskService.open }
+        cursorDelegate: Rectangle { width: root.theme.px(2); color: PhoneLook.navLitInk; visible: field.activeFocus && OskService.open }
         Keys.onEscapePressed: MobileState.setDrawer(false)
         Text {
             visible: field.text === "" && field.preeditText === ""
             anchors { fill: parent; leftMargin: field.activeFocus && OskService.open ? root.theme.px(4) : 0 }
             verticalAlignment: Text.AlignVCenter
-            text: "Search"; color: PhoneLook.second; font: field.font
+            text: "Search"; color: PhoneLook.placeholder; font: field.font
         }
     }
+    // The magnifier, and with something written the way to be rid of it.
     TouchButton {
-        id: clear
-        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-        visible: field.text !== ""
-        width: visible ? implicitWidth : 0
-        name: "Clear"
-        onTapped: root.clear()
-        LineSign { anchors.centerIn: parent; width: root.theme.px(21); height: width; name: "close"; ink: PhoneLook.ink }
+        id: end
+        anchors { right: parent.right; rightMargin: root.theme.px(5); verticalCenter: parent.verticalCenter }
+        width: root.theme.px(46); height: width
+        readonly property bool clears: field.text !== ""
+        name: clears ? "Clear" : "Search"
+        opacity: 1          // on home it only can't be pressed
+        onTapped: if (clears) root.clear(); else field.forceActiveFocus()
+        Rectangle { anchors.fill: parent; radius: width / 2; color: PhoneLook.navLitInk; opacity: root.grown }
+        LineSign { anchors.centerIn: parent; width: root.theme.px(22); height: width; name: end.clears ? "close" : "search"; ink: root.grown > 0.5 ? PhoneLook.navLit : PhoneLook.navLitInk }
     }
 }

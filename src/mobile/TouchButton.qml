@@ -16,6 +16,7 @@ Item {
     property int glyphSize: root.theme.fs(22)
     property color ink: Theme.textPrimary
     property color fill: "transparent"
+    property color ring: "transparent"  // a line around one that isn't filled
     property real radius: root.height / 2
     property real leading: -1           // set: what it shows starts this far in, not in the middle
     readonly property bool pressed: area.pressed && area.containsMouse
@@ -44,10 +45,11 @@ Item {
         anchors.fill: parent
         radius: root.radius
         color: root.fill
+        border.width: root.ring.a > 0 ? 1 : 0; border.color: root.ring
         Rectangle {
             anchors.fill: parent
             radius: parent.radius
-            color: Theme.textPrimary
+            color: root.ink
             opacity: root.pressed ? 0.12 : area.hoverEnabled && area.containsMouse ? 0.06 : 0
             Behavior on opacity { NumberAnimation { duration: Motion.hover } }
         }
@@ -74,7 +76,7 @@ Item {
             visible: root.label !== ""
             anchors.verticalCenter: parent.verticalCenter
             text: root.label; color: root.ink
-            font.family: Phone.desk ? Theme.fontUi : PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.plain); font.weight: Font.DemiBold
+            font.family: Phone.desk ? Theme.fontUi : PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.small); font.weight: Font.Medium
         }
     }
     MouseArea {
