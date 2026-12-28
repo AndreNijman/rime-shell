@@ -112,6 +112,8 @@ for a in Alpha Beta Gamma; do
 done
 printf '#!/bin/sh\necho "$*" >> "%s/inhibit.log"\nexec sleep 45\n' "$W" > "$W/bin/systemd-inhibit"; chmod +x "$W/bin/systemd-inhibit"; : > "$W/inhibit.log"
 printf '#!/bin/sh\n' > "$W/bin/wlopm"; chmod +x "$W/bin/wlopm"      # the panel's power: always works
+# A script keeps its own name, which is what the shell goes by.
+printf '#!/bin/sh\nwhile sleep 0.5; do :; done\n' > "$W/bin/hypridle"; chmod +x "$W/bin/hypridle"
 # logind is told when the screen goes off; never this machine's.
 printf '#!/bin/sh\necho "$*" >> "%s/busctl.log"\n' "$W" > "$W/bin/busctl"; chmod +x "$W/bin/busctl"; : > "$W/busctl.log"
 # A phone whose only light the kernel lists is the torch: brightnessctl answers with that.
