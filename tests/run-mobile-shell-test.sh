@@ -209,6 +209,9 @@ cx() { echo $(( 170 + 247 * $1 )); }
 cy() { echo $(( 2400 - $(u 176) - $(u 98) * $1 - $(u 64) )); }
 carry() { t press "$1" "$2" 600 "then" on "$1" "$2" "$3" "$4" 300 "then" wait 100 "then" up; sleep 0.3; }
 
+# Drawn as with a GPU, wherever this runs. QT_QUICK_BACKEND=software is a phone without.
+export QT_QUICK_BACKEND="${QT_QUICK_BACKEND-}"
+
 echo "── start ──"
 # As at boot, where nothing has asked for a password yet.
 export RIME_SHELL_START_LOCKED=1
@@ -226,9 +229,14 @@ t tap 540 1200; want "and a touch wakes it" "s['screen'] == 'awake' and s['locke
 (
     export HOME="$W/other"; u="$HOME/.config/rime-shell/src/user_data/wallpaper.json"; mkdir -p "${u%/*}"
     start() { RIME_SHELL_QUICKSHELL=true rime-shell-mobile; }
+    # What draws, by whether there is a GPU, and as it was told.
+    printf '#!/bin/sh\necho "[$QT_QUICK_BACKEND]" >> "%s/drawn"\n' "$W" > "$W/bin/drawn"; chmod +x "$W/bin/drawn"; mkdir -p "$W/dri"
+    on() { RIME_DRI_DIR="$W/dri" RIME_SHELL_QUICKSHELL=drawn rime-shell-mobile; }
+    ( unset QT_QUICK_BACKEND; on; touch "$W/dri/renderD128"; on ); rm "$W/dri/renderD128"; QT_QUICK_BACKEND='' on
+    [ "$(tr -d '\n' < "$W/drawn")" = "[software][][]" ] || { echo "which backend: $(cat "$W/drawn")"; exit 1; }
     echo '{"currentWall":"/old/rime-shell-default-0.png"}' > "$u"; start; grep -q mobile/wallpaper.jpg "$u" || exit 1
     echo '{"currentWall":"/mine.jpg"}' > "$u"; start; grep -q /mine.jpg "$u"
-) && ok "the old default gives way to it, a chosen one stays" || bad "which wallpaper gives way"
+) && ok "the old default gives way to it, a chosen one stays; no GPU is Qt's own painter" || bad "which wallpaper gives way, or what draws"
 sleep 0.7; ask_; pin "2580>"; want "the PIN lets it in" "not s['locked'] and not s['secure']"; : > "$tree/pam.d/received"
 sleep 0.7; shot home
 
