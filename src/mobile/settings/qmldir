@@ -11,5 +11,6 @@ SetSlider 1.0 SetSlider.qml
 SetNote 1.0 SetNote.qml
 SetField 1.0 SetField.qml
 WatchSettings 1.0 WatchSettings.qml
+WatchFaces 1.0 WatchFaces.qml
 Ask 1.0 Ask.qml
 HardwareTest 1.0 HardwareTest.qml

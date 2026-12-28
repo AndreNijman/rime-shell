@@ -71,6 +71,48 @@ SetGroup {
         detail: root.watch.finding ? "It is ringing" : "To find it"
         onTapped: root.watch.find(!root.watch.finding)
     }
+
+    // ── The watch itself, while it is here to answer ────────────────────────
+    WatchFaces { visible: root.watch.connected && root.watch.faces.length > 0 }
+    Column {
+        id: own
+        visible: root.watch.connected && root.watch.settings.length > 0
+        width: parent.width
+        readonly property var autoBrightness: root.watch.setting("auto_brightness")
+        component Switch: SetSwitch {
+            property string key
+            readonly property var here: root.watch.setting(key)
+            visible: here !== null
+            on: here !== null && here.value > 0
+            onToggled: root.watch.setSetting(key, on ? 0 : 1)
+        }
+        component Slide: SetSlider {
+            id: slide
+            property string key
+            readonly property var here: root.watch.setting(key)
+            visible: here !== null
+            value: here ? (here.value - here.min) / (here.max - here.min) : 0
+            says: Math.round(value * 100) + "%"
+            onMoved: v => { later.to = v; if (!later.running) later.start() }
+            // Bluetooth is slower than a finger: where it is now, a few times a second.
+            Timer { id: later; property real to: 0; interval: 150
+                onTriggered: if (slide.here) root.watch.setSetting(slide.key, slide.here.min + to * (slide.here.max - slide.here.min)) }
+        }
+        Switch { key: "always_on"; glyph: "󰥔"; label: "Watch always shows the time"; detail: "Uses more of its battery" }
+        Switch { key: "tilt_to_wake"; glyph: "󰹈"; label: "Watch wakes when the wrist turns" }
+        Switch { key: "touch_to_wake"; glyph: "󰆽"; label: "Watch wakes on a tap" }
+        Switch { key: "auto_brightness"; glyph: "󰃡"; label: "Watch brightness follows the light" }
+        Slide { key: "brightness"; glyph: "󰃠"; label: "Watch brightness"; enabled: own.autoBrightness === null || own.autoBrightness.value === 0 }
+        Slide { key: "volume"; glyph: "󰕾"; label: "Watch volume" }
+        SetChoice {
+            readonly property var here: root.watch.setting("screen_timeout")
+            visible: here !== null
+            label: "Watch screen turns off after"
+            options: [{ value: 15, label: "15 sec" }, { value: 30, label: "30 sec" }, { value: 60, label: "1 min" }]
+            value: here ? here.value : 0
+            onChosen: v => root.watch.setSetting("screen_timeout", v)
+        }
+    }
     SetRow {
         visible: root.watch.paired
         glyph: "󰆴"; label: "Forget this watch"

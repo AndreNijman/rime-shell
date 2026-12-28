@@ -168,6 +168,20 @@ try:
     s = until(shell, lambda s: s.get("calls") is False)
     check("... and the switches show what rime-watch says", (s["notify"], s["calls"], s["media"]) == (True, False, True), s)
 
+    faces = {"list": [{"id": "line", "name": "Rime Line"}, {"id": "stack", "name": "Rime Stack"}], "shown": False, "failed": False}
+    light = {"name": "brightness", "value": 128, "min": 1, "max": 255}
+    check("rime-watch from before faces and settings leaves none", (s["faces"], s["settings"]) == ([], []), s)
+    d.say(**status(faces=faces, changing=False, settings=[light]))
+    s = until(shell, lambda s: s.get("faces"))
+    check("the faces and settings a watch offers are there", (s["faces"], s["face"], s["settings"]) == (["line", "stack"], "", [light]), s)
+    person("face", "stack")
+    person("set", "brightness", "200")
+    m = [d.heard(), d.heard()]
+    check("a face and a setting are asked for", m == [{"t": "face", "id": "stack"}, {"t": "set", "name": "brightness", "value": 200}], m)
+    d.say(**status(faces={**faces, "current": "stack", "shown": True}, changing=False, settings=[light]))
+    s = until(shell, lambda s: s.get("faceShown"))
+    check("... and shown as the watch says they are", (s["face"], s["settings"]) == ("stack", [light]), s)
+
     person("dnd", "true")
     m = d.heard()
     check("Do Not Disturb goes to the watch", m == {"t": "dnd", "on": True}, m)

@@ -139,21 +139,25 @@ console.log(Math.round(px(3) + k.x + k.width / 2), Math.round(2400 - px(28) - (h
 cat > "$W/watch.py" <<'X'
 import json, socket, sys
 s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen()
-st = {"t": "status", "paired": False, "connected": False, "name": "", "battery": None, "charging": False, "notify": True, "calls": True, "media": True, "finding": False, "ringing": False}
+st = {"t": "status", "paired": False, "connected": False, "name": "", "battery": None, "charging": False, "notify": True, "calls": True, "media": True, "finding": False, "ringing": False, "faces": None, "changing": False, "settings": []}
+faces = {"list": [{"id": i, "name": "Rime " + i.title()} for i in ("line", "stack", "hands")], "current": "line", "shown": True, "failed": False}
+settings = [{"name": "always_on", "value": 0, "min": 0, "max": 1}, {"name": "brightness", "value": 128, "min": 1, "max": 255}, {"name": "screen_timeout", "value": 15, "min": 5, "max": 600}]
 c, _ = s.accept()
 def say(m): c.sendall((json.dumps(m) + "\n").encode())
 say(st)
 for line in c.makefile():
     m = json.loads(line)
-    if m["t"] not in ("pair", "confirm", "find", "notify", "calls", "media", "forget"): continue
+    if m["t"] not in ("pair", "confirm", "find", "notify", "calls", "media", "forget", "face", "set"): continue
     print(json.dumps(m, separators=(",", ":")), file=open(sys.argv[2], "a"), flush=True)
     if m["t"] == "pair": say({"t": "pairing", "state": "confirm", "code": "482 913", "why": ""})
     elif m["t"] == "confirm":
-        if m["ok"]: st.update(paired=True, connected=True, name="Galaxy Watch Ultra", battery=81)
+        if m["ok"]: st.update(paired=True, connected=True, name="Galaxy Watch Ultra", battery=81, faces=faces, settings=settings)
         say({"t": "pairing", "state": "done" if m["ok"] else "failed", "code": "", "why": "" if m["ok"] else "The numbers did not match"})
     elif m["t"] == "find": st["finding"] = m["on"]
     elif m["t"] in ("notify", "calls", "media"): st[m["t"]] = m["on"]
-    elif m["t"] == "forget": st.update(paired=False, connected=False, name="", battery=None)
+    elif m["t"] == "face": faces.update(current=m["id"], shown=False)
+    elif m["t"] == "set": next(x for x in settings if x["name"] == m["name"])["value"] = m["value"]
+    elif m["t"] == "forget": st.update(paired=False, connected=False, name="", battery=None, faces=None, settings=[])
     say(st)
 X
 python3 "$W/watch.py" "$XDG_RUNTIME_DIR/rime-watch.sock" "$W/watch.log" & watch=$!
@@ -215,6 +219,9 @@ press "Stop ringing the watch"; logged "and stops" watch '{"t":"find","on":false
 press "Notifications on the watch"; logged "no notifications on it" watch '{"t":"notify","on":false}'
 press "Calls on the watch"; logged "no calls on it" watch '{"t":"calls","on":false}'
 press "Music on the watch"; logged "no music on it" watch '{"t":"media","on":false}'
+press "Rime Stack"; logged "a face is put on it" watch '{"t":"face","id":"stack"}'; sleep 0.3; shot watchface
+press "Watch always shows the time"; logged "its own settings are changed" watch '{"t":"set","name":"always_on","value":1}'
+press "1 min"; logged "and its screen's time" watch '{"t":"set","name":"screen_timeout","value":60}'; shot watchown
 press "Forget this watch"; press "Keep it"
 eq "forgetting asks first" "$(grep -c forget "$W/watch.log")" 0
 press "Forget this watch"; press "Forget"; logged "forgotten" watch '{"t":"forget"}'
