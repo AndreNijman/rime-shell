@@ -56,12 +56,13 @@ class Renderer final : public QQuickRhiItemRenderer
     // An upload may read a frame's memory until the GPU has it.
     std::shared_ptr<const Shown> keep[3]; int turn = 0;
 
-    void prepare(Pass &p, const char *frag, QRhiRenderTarget *to, const QList<QRhiTexture *> &textures, bool exact)
+    void prepare(Pass &p, const char *frag, QRhiRenderTarget *to, const QList<QRhiTexture *> &textures, bool exact, bool numbers = true)
     {
         if (!p.block) { p.block.reset(rhi_->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, sizeof(Block))); p.block->create(); }
         if (p.bound != textures) {
             p.binds.reset(rhi_->newShaderResourceBindings());
-            QList<QRhiShaderResourceBinding> b{ QRhiShaderResourceBinding::uniformBuffer(0, QRhiShaderResourceBinding::VertexStage | QRhiShaderResourceBinding::FragmentStage, p.block.get()) };
+            QList<QRhiShaderResourceBinding> b;
+            if (numbers) b << QRhiShaderResourceBinding::uniformBuffer(0, QRhiShaderResourceBinding::FragmentStage, p.block.get());
             for (int i = 0; i < textures.size(); i++) b << QRhiShaderResourceBinding::sampledTexture(i + 1, QRhiShaderResourceBinding::FragmentStage, textures[i], exact ? nearest.get() : linear.get());
             p.binds->setBindings(b.cbegin(), b.cend());
             p.binds->create();
@@ -175,11 +176,10 @@ class Renderer final : public QQuickRhiItemRenderer
             luma.make(rhi_, QRhiTexture::R8, size, QRhiTexture::UsedAsTransferSource);
             chroma.make(rhi_, QRhiTexture::RG8, size / 2, QRhiTexture::UsedAsTransferSource);
             prepare(filmed, "live.frag", film.to.get(), in, false);
-            prepare(y, "luma.frag", luma.to.get(), { film.texture.get() }, false);
-            prepare(uv, "chroma.frag", chroma.to.get(), { film.texture.get() }, false);
+            prepare(y, "luma.frag", luma.to.get(), { film.texture.get() }, false, false);
+            prepare(uv, "chroma.frag", chroma.to.get(), { film.texture.get() }, false, false);
             Block b; fill(b, f, 1, 0, light.texture->pixelSize());
             up->updateDynamicBuffer(filmed.block.get(), 0, sizeof b, &b);
-            up->updateDynamicBuffer(y.block.get(), 0, 16, b.v); up->updateDynamicBuffer(uv.block.get(), 0, 16, b.v);
             run(cb, filmed, film.to.get(), up); up = rhi_->nextResourceUpdateBatch();
             // Both come back when the GPU is done with them, in order.
             struct Back { QRhiReadbackResult y, uv; };

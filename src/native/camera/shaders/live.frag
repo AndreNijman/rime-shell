@@ -3,7 +3,7 @@
 layout(location = 0) in vec2 at;
 layout(location = 0) out vec4 colour;
 layout(std140, binding = 0) uniform Block {
-    vec4 flip;
+    vec4 flip;                        // -1 where up is up in the frame, 1 where it is down
     vec4 across, down;                // a place on the picture to a place on the sensor
     vec4 wb;
     vec4 m0, m1, m2;
@@ -31,7 +31,8 @@ vec3 through(vec3 c)
 }
 void main()
 {
-    vec2 p = vec2(dot(u.across.xyz, vec3(at, 1.0)), dot(u.down.xyz, vec3(at, 1.0)));
+    vec3 q = vec3(at.x, (at.y - 0.5) * u.flip.x + 0.5, 1.0);
+    vec2 p = vec2(dot(u.across.xyz, q), dot(u.down.xyz, q));
     vec3 s = sensor(p);
     float full = max(max(s.r, s.g), s.b);
     vec3 v = s * u.wb.rgb;
