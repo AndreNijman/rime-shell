@@ -23,6 +23,7 @@
 #include <sys/mman.h>
 #include <sys/sysmacros.h>
 #include <unistd.h>
+#include <utility>
 
 namespace rime {
 namespace {
@@ -100,6 +101,7 @@ class V4l2 final : public Source {
     int width = 0, height = 0, stride = 0;
     std::array<int, 4> cfa{ 0, 1, 1, 2 };
     double lineUs = 9, readoutUs = 16000;
+    bool first = true;
     int shortest = 0, blank = 0, longestBlank = 0, topGain = 0, blankNow = -1;
     double (*gainOf)(int) = sony512;
     std::vector<double> gains;
@@ -244,7 +246,7 @@ public:
         }
         p->running = true;
         for (uint32_t i = 0; i < r.count; i++) p->queue(i);
-        sets.clear(); moves.clear(); seen = 0;
+        sets.clear(); moves.clear(); seen = 0; first = true;
         pool = p;
         expose({ 10000, 1 });
         sets.front().from = 0;
@@ -275,6 +277,8 @@ public:
                 bad("The camera stopped.");
             }
             seen = b.sequence;
+            // The Pixel 7a's receiver hands the first one back empty, and doesn't mark it.
+            if (std::exchange(first, false) && b.index < pool->buffers.size()) { pool->queue(b.index); continue; }
             if (b.flags & V4L2_BUF_FLAG_ERROR || b.index >= pool->buffers.size()) { pool->queue(b.index); continue; }      // a torn frame
             while (sets.size() > 1 && sets[1].from <= b.sequence) sets.pop_front();
             while (moves.size() > 1 && moves[1].first <= b.sequence) moves.pop_front();
