@@ -7,6 +7,36 @@ import "../../services"
 // once something reads it.
 Column {
     SetGroup {
+        title: "Back"
+        SetSwitch {
+            glyph: "󰁔"; label: "Swipe in from the left edge"
+            on: SettingsService.backLeft
+            onToggled: SettingsService.set("backLeft", !on)
+        }
+        SetSwitch {
+            glyph: "󰁍"; label: "Swipe in from the right edge"
+            on: SettingsService.backRight
+            onToggled: SettingsService.set("backRight", !on)
+        }
+        SetChoice {
+            label: "Width of the edge"; detail: "Wider is easier to catch, but apps get no touches there"
+            enabled: SettingsService.backLeft || SettingsService.backRight
+            value: SettingsService.backEdge
+            options: [{ value: 12, label: "Narrow" }, { value: 20, label: "Medium" }, { value: 32, label: "Wide" }]
+            onChosen: v => SettingsService.set("backEdge", v)
+        }
+    }
+    SetGroup {
+        title: "Bar"
+        SetChoice {
+            label: "Hold the bar for controls"; detail: "Opens them from below"
+            columns: 4
+            value: SettingsService.pillHoldMs
+            options: [{ value: 0, label: "Off" }, { value: 250, label: "Short" }, { value: 350, label: "Normal" }, { value: 600, label: "Long" }]
+            onChosen: v => SettingsService.set("pillHoldMs", v)
+        }
+    }
+    SetGroup {
         title: "Motion"
         SetSwitch {
             glyph: "󰗘"; label: "Reduce motion"; detail: "Panels appear at once, without sliding"

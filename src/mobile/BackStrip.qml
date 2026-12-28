@@ -1,0 +1,57 @@
+import QtQuick
+import "../"
+import "gestures.js" as Gestures
+
+// One side edge. A finger that comes in from it goes back; turned round before
+// it is lifted, it does not. The arrow says which of the two it would be.
+Item {
+    id: root
+
+    property bool atLeft: true
+    readonly property ThemeSet theme: Phone.theme
+    readonly property alias zone: area
+    readonly property real pulled: area.pressed ? Math.max(0, area.inward) : 0
+    readonly property bool armed: Gestures.backRelease(root.pulled / root.theme.px(1), 0)
+    width: Phone.backReach
+
+    MouseArea {
+        id: area
+        width: Phone.backZone; height: parent.height
+        anchors.left: root.atLeft ? parent.left : undefined
+        anchors.right: root.atLeft ? undefined : parent.right
+        preventStealing: true
+        Accessible.role: Accessible.Button
+        Accessible.name: "Back"
+        Accessible.onPressAction: MobileState.back()
+
+        property real x0: 0
+        property real inward: 0
+        TouchSpeed {
+            id: finger
+            onLifted: vx => {
+                const go = Gestures.backRelease(area.inward / root.theme.px(1), vx * (root.atLeft ? 1 : -1) / Phone.width)
+                area.inward = 0
+                if (go) MobileState.back()
+            }
+        }
+        onPressed: m => { finger.mine = true; x0 = m.x; arrow.at = m.y; inward = 0 }
+        onPositionChanged: m => inward = (m.x - x0) * (root.atLeft ? 1 : -1)
+        onCanceled: { finger.mine = false; inward = 0 }
+    }
+
+    Rectangle {
+        id: arrow
+        property real at: 0
+        readonly property real out: Math.min(1, root.pulled / root.theme.px(56))
+        visible: root.pulled > root.theme.px(4)
+        width: root.theme.px(44); height: width; radius: width / 2
+        y: Math.max(0, Math.min(root.height - height, at - height / 2))
+        x: root.atLeft ? out * (width + root.theme.px(8)) - width : root.width - out * (width + root.theme.px(8))
+        color: root.armed ? Theme.active : Theme.surfaceHigh
+        Text {
+            anchors.centerIn: parent
+            text: root.atLeft ? "󰅁" : "󰅂"; color: root.armed ? Theme.onAccent : Theme.textPrimary
+            font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(24)
+        }
+    }
+}

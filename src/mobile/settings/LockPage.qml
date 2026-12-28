@@ -45,6 +45,14 @@ Column {
             onTapped: PhoneSettings.page = "display"
         }
         SetRow { glyph: "󰍁"; label: "Lock now"; onTapped: LockState.lock() }
+        SetChoice {
+            label: "Notifications while locked"
+            detail: SettingsService.lockNotifications === "all" ? "Anyone who picks up the phone can read them"
+                  : SettingsService.lockNotifications === "none" ? "Nothing until it is unlocked" : "Only which app, and how many"
+            value: SettingsService.lockNotifications
+            options: [{ value: "all", label: "Everything" }, { value: "hidden", label: "App only" }, { value: "none", label: "None" }]
+            onChosen: v => SettingsService.set("lockNotifications", v)
+        }
     }
 
     // passwd is told on its own input, never on a command line, which any

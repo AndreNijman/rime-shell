@@ -82,6 +82,7 @@ ShellRoot {
             // the keyboard belong over them.
             MobileStatusBar {}
             MobileNavBar {}
+            MobileBack {}
             MobileStage {}
             MobileKeyboard {}
             MobileToast {}

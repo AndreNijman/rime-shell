@@ -22,20 +22,20 @@ Item {
         enabled: root.choosing
         property real x0: 0
         property real slide0: 0
-        property var trail: []
-        onPressed: m => { x0 = m.x; slide0 = MobileState.slide; trail = [{ t: Date.now(), x: m.x }] }
+        TouchSpeed {
+            id: finger
+            onLifted: vx => {
+                const by = (MobileState.slide + vx * 0.18) / MobileState.pitch
+                MobileState.centreOn(MobileState.index + Math.round(by))
+                MobileState.settleSlide(vx)
+            }
+        }
+        onPressed: m => { x0 = m.x; slide0 = MobileState.slide }
         onPositionChanged: m => {
-            const now = Date.now()
-            trail = trail.filter(p => now - p.t < 90).concat([{ t: now, x: m.x }])
-            MobileState.slide = slide0 + m.x - x0
+            finger.mine = true
+            MobileState.dragSlide(slide0 + m.x - x0)
         }
-        onReleased: m => {
-            const a = trail[0], b = trail[trail.length - 1]
-            const speed = trail.length < 2 ? 0 : (b.x - a.x) / Math.max(1, b.t - a.t)      // px per ms
-            const by = (MobileState.slide + speed * 180) / MobileState.pitch
-            MobileState.centreOn(MobileState.index + Math.round(by))
-            MobileState.settleSlide()
-        }
+        onCanceled: { finger.mine = false; MobileState.settleSlide() }
         onClicked: m => { if (Math.abs(m.x - x0) < root.theme.px(8)) MobileState.goHome() }
     }
 

@@ -18,7 +18,7 @@ Column {
     function pick(d) {
         if (d.connected) d.disconnect()
         else if (d.paired) d.connect()
-        else d.pair()
+        else Radios.pair(d)
     }
     function look() { if (Radios.bluetoothOn) Radios.bluetooth.discovering = true }
     Component.onCompleted: root.look()

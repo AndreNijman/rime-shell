@@ -40,7 +40,7 @@ MODS = {"shift": (SHIFT, 42), "ctrl": (CTRL, 29), "alt": (ALT, 56), "super": (SU
 KEYS = {
     "Escape": 1, "BackSpace": 14, "Tab": 15, "Return": 28, "space": 57, "Home": 102,
     "Up": 103, "Prior": 104, "Left": 105, "Right": 106, "End": 107, "Down": 108,
-    "Next": 109, "Insert": 110, "Delete": 111,
+    "Next": 109, "Insert": 110, "Delete": 111, "XF86Back": 158,
 }
 CHARS = {}
 for row, first in (("1234567890-=", 2), ("qwertyuiop[]", 16), ("asdfghjkl;'`", 30), ("\\zxcvbnm,./", 43)):
