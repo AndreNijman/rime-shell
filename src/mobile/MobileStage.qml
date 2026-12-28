@@ -63,12 +63,11 @@ PanelWindow {
             // a quick thumb is on an icon by then.
             visible: opacity > 0 || enabled && MobileState.drawer === 0
             enabled: MobileState.view === "home"
-            scale: 0.94 + 0.06 * MobileState.home
+            scale: MobileState.homeSize
         }
         SwitcherView {
             anchors.fill: parent
-            visible: MobileState.cards && opacity > 0
-            opacity: 1 - MobileState.home
+            visible: MobileState.cards && MobileState.home < 1
         }
         StatusRow {
             width: parent.width
