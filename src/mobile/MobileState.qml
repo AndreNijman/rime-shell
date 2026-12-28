@@ -333,6 +333,7 @@ Singleton {
     readonly property bool drawerLeaving: _drawer.running && _drawer.target === 0
     signal drawerClosed()
     signal searchAsked()
+    signal settingsAsked(string page)
 
     function openSheet(name, app) { root.sheetApp = app ?? null; root.sheet = name }
     function closeSheet() { root.sheet = "" }
