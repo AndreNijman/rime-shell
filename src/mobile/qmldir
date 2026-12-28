@@ -23,6 +23,7 @@ singleton WatchNotes 1.0 WatchNotes.qml
 MobileStage 1.0 MobileStage.qml
 TouchSpeed 1.0 TouchSpeed.qml
 Glide 1.0 Glide.qml
+Pull 1.0 Pull.qml
 BackStrip 1.0 BackStrip.qml
 Backdrop 1.0 Backdrop.qml
 BigClock 1.0 BigClock.qml

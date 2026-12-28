@@ -15,32 +15,26 @@ Item {
     readonly property bool searchPressed: search.pressed
     readonly property real restOpacity: rest.opacity
 
-    DragHandler {
+    Pull {
         id: drag
-        target: null
         // Under an open panel's last few pixels this is still here, and it would
         // take the panel's own drag from it.
         enabled: root.carrying === null && (active || !MobileState.drawerOpen && !MobileState.shadeOpen)
-        xAxis.enabled: false
-        grabPermissions: PointerHandler.CanTakeOverFromAnything
-        onActiveTranslationChanged: {
-            if (!active) return
-            const at = from + activeTranslation.y / Phone.height
-            if (at < 0) { MobileState.dragDrawer(-at / MobileState.drawerReach); MobileState.dragShade(0) }
-            else { MobileState.dragShade(at / MobileState.shadeReach); MobileState.dragDrawer(0) }
-        }
-        function lifted(speed) {
-            if (MobileState.shade > 0) MobileState.setShade(Gestures.panelRelease(MobileState.shade, speed, false), speed)
-            else if (MobileState.drawer > 0) MobileState.setDrawer(Gestures.panelRelease(MobileState.drawer, -speed, false), -speed)
-        }
-        // Lifted, the finger's own speed decides; taken away, where it was.
         // One of them may still be on its way out: it is taken from there. In
         // screens, the shade down and the drawer up.
         property real from: 0
-        onActiveChanged: if (active) { pace.mine = true; from = MobileState.shade > 0 ? MobileState.shade * MobileState.shadeReach : -MobileState.drawer * MobileState.drawerReach }
-            else Qt.callLater(() => { if (pace.mine) { pace.mine = false; drag.lifted(0) } })
+        onActiveChanged: if (active) from = MobileState.shade > 0 ? MobileState.shade * MobileState.shadeReach : -MobileState.drawer * MobileState.drawerReach
+        onPulled: by => {
+            const at = from + by / Phone.height
+            if (at < 0) { MobileState.dragDrawer(-at / MobileState.drawerReach); MobileState.dragShade(0) }
+            else { MobileState.dragShade(at / MobileState.shadeReach); MobileState.dragDrawer(0) }
+        }
+        onLifted: vy => {
+            const speed = vy / Phone.height
+            if (MobileState.shade > 0) MobileState.setShade(Gestures.panelRelease(MobileState.shade, speed, false), speed)
+            else if (MobileState.drawer > 0) MobileState.setDrawer(Gestures.panelRelease(MobileState.drawer, -speed, false), -speed)
+        }
     }
-    TouchSpeed { id: pace; onLifted: (vx, vy) => drag.lifted(vy / Phone.height) }
 
     // Where an app is, on its own or in a folder.
     function iconOf(entry) {
