@@ -50,18 +50,26 @@ Singleton {
             root.ready = true
             if (w[1] !== "1") console.warn("rime-osk: no input-method protocol here; the keyboard only opens by hand")
         } else if (w[0] === "active") {
+            _left.stop()
             root.hint = Number(w[1]) || 0
             root.purposeId = Number(w[2]) || 0
             root.fieldActive = true
             root.dismissed = false
             root.fieldChanged()
         } else if (w[0] === "inactive") {
-            root.fieldActive = false
-            root.manual = false
+            _left.restart()
         } else if (w[0] === "unavailable") {
             root.fieldActive = false
             console.warn("rime-osk: another input method owns this seat; the keyboard only opens by hand")
         }
+    }
+
+    // Chromium leaves a field and enters it again at once when its kind changes,
+    // and so does a finger going from one to the next. The keyboard stays for
+    // it: closed and opened, the app would move under the next key.
+    readonly property Timer _left: Timer {
+        interval: 60
+        onTriggered: { root.fieldActive = false; root.manual = false }
     }
 
     // Started again if it dies, a few times: a phone with no keyboard is a
