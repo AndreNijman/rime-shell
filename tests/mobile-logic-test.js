@@ -54,6 +54,8 @@ is("still going up, it is home from a tenth on",
    [0.1, 0.2, 0.6].map(up =>           G.navRelease(up,   0,    0.2, 0, "app",      1, 0, false)), ["home", "home", "home"]);
 is("up and stopped is the switcher from any height",
    [0.05, 0.2, 0.6].map(up =>           G.navRelease(up,   0,    0,   0, "app",      1, 0, true)), ["switcher", "switcher", "switcher"]);
+is("brought back down after the stop, it stays",
+   ["app", "home", "switcher"].map(v =>  G.navRelease(0,    0,    0,   0, v,          1, 0, true)), ["stay", "stay", "stay"]);
 is("a drift after the stop is still the switcher", G.navRelease(0.3, 0, 0.3, 0, "app", 1, 0, true), "switcher");
 is("a flick after the stop is home",    G.navRelease(0.3,  0,    2,   0, "app",      1, 0, true), "home");
 is("thrown back down stays",            G.navRelease(0.3,  0,   -2,   0, "app",      1, 0, true), "stay");
