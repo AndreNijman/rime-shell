@@ -34,5 +34,6 @@ Flickable {
             x: Phone.theme.px(PhoneLook.inset - PhoneLook.edge); width: parent.width - 2 * x; topPadding: Phone.theme.px(8)
             text: CalendarService.available ? "Nothing on" : "The calendar service isn't running"; quiet: true; size: PhoneLook.text.row
         }
+        PillButton { visible: !CalendarService.available; x: Phone.theme.px(PhoneLook.inset - PhoneLook.edge); outlined: true; label: "Start it"; onTapped: CalendarService.start() }
     }
 }

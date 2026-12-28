@@ -10,6 +10,7 @@ Row {
     property var words: []              // { id, label }, and `name` where the label alone says too little
     property var at: ""                 // the chosen one's id
     property int size: 19
+    property bool asks: false           // nothing is chosen yet and it matters: every word in ink
     signal chosen(var id)
 
     readonly property real _air: Phone.theme.px(root.size > 20 ? 10 : 8)
@@ -34,7 +35,7 @@ Row {
                 id: label
                 x: word.before; anchors.verticalCenter: parent.verticalCenter
                 text: word.modelData.label; size: root.size; weight: 500; wrapMode: Text.NoWrap
-                color: word.on ? PhoneLook.pageInk : PhoneLook.pageSecond
+                color: word.on || root.asks ? PhoneLook.pageInk : PhoneLook.pageSecond
                 Behavior on color { ColorAnimation { duration: Motion.effect(200) } }
             }
             // Half the way to the words beside it.

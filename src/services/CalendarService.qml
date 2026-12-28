@@ -43,6 +43,12 @@ QtObject {
         if (done) root._asked[n] = done
         root._send(Object.assign({ t: what, n: n }, m || {}))
     }
+    // Where it stopped, or gave up on it.
+    function start() {
+        Quickshell.execDetached(["systemctl", "--user", "restart", "rime-calendar.socket", "rime-calendar.service"])
+        root._tries = 1
+        root._again.restart()
+    }
     function calendar(id) { return root.calendars.find(c => c.id === id) || null }
 
     function _send(m) { if (m.n === undefined) m.n = ++root._n; root._sock.write(JSON.stringify(m) + "\n"); root._sock.flush() }

@@ -56,6 +56,7 @@ QtObject {
     readonly property color page:          root.dark ? "#151515" : "#f1f2f3"
     readonly property color pageRaised:    root.surface       // a group of rows, a field
     readonly property color pageHigh:      root.raised        // a second button on it, a switch that is off, a slider's track
+    readonly property color pageTab:       root.dark ? "#343434" : "#d6d9dc"      // a chosen day that is not today
     readonly property color pageDivider:   root.dark ? "#323232" : "#e9ebed"
     readonly property color pageInk:       root.ink
     readonly property color pageSecond:    root.second

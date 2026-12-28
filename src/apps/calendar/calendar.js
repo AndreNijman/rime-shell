@@ -152,9 +152,9 @@ function remindOf(d) { return d.reminders.length + (d.otherReminders || 0) > 1 |
 // The choices for how long it is: "other" is the end picked by hand.
 const LENGTHS = [[30, "30 min"], [60, "1 h"], [120, "2 h"]]
 function lengthOf(d) { const m = (d.end - d.start) / MIN; return LENGTHS.some(l => l[0] === m) ? m : "other" }
-// A new time for its end: on the day it ends, or on the next one if that is before its start.
+// A new time for its end: the first such time after its start, or on the day it ends where it is longer than a day.
 function ends(d, minutesPast) {
-    const n = last(d), end = at(n, minutesPast)
+    const end = at(d.end - d.start > 1440 * MIN ? last(d) : first(d), minutesPast)
     return { end: end > d.start ? end : at(first(d) + 1, minutesPast) }
 }
 // Its last day. The first one goes no further than that.

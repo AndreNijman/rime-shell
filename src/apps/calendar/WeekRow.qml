@@ -29,7 +29,7 @@ Item {
         x: Math.round((day - root.start) * root.cell); width: Math.round(root.cell); height: root.height
         bottomLeftRadius: root.theme.px(14); bottomRightRadius: bottomLeftRadius
     }
-    Tab { day: root.soft === root.lit ? -1 : root.soft; color: PhoneLook.pageHigh }
+    Tab { day: root.soft === root.lit ? -1 : root.soft; color: PhoneLook.pageTab }
     Tab { day: root.lit; color: PhoneLook.lit }
     Repeater {
         model: 7

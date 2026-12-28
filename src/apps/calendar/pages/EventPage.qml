@@ -17,13 +17,14 @@ AppPage {
     property string which: "this"       // of a series
     readonly property var e: root.event || root.brief || { title: "", start: 0, end: 0, allDay: true, calendar: "", place: "", answer: "" }
     readonly property bool ready: root.event !== null
+    readonly property bool invited: root.e.answer !== ""        // by somebody else, whose it is to change
     readonly property var calendar: CalendarService.calendar(root.e.calendar)
     title: root.e.title || (root.e.start ? "Untitled" : "")
 
     function load() {
         CalendarService.ask("event", { id: root.ref }, (ok, m) => {
             if (ok) { root.event = m.event; root.app.show(Cal.first(m.event)) }
-            else if (root.shown) { if (root.ready) root.back(); else root.say(m.why, true) }
+            else if (root.shown) { root.back(); if (!root.ready) root.app.pages.say(m.why) }
         })
     }
     onAppChanged: root.load()
@@ -48,7 +49,7 @@ AppPage {
     }
     RuledRow {
         width: parent.width; visible: root.ready && root.e.answer !== ""
-        WordChoice { anchors.verticalCenter: parent.verticalCenter; at: root.e.answer; words: [{ id: "yes", label: "Going" }, { id: "maybe", label: "Maybe" }, { id: "no", label: "Not going" }]; onChosen: id => root.answer(id) }
+        WordChoice { anchors.verticalCenter: parent.verticalCenter; at: root.e.answer; asks: root.e.answer === "none"; words: [{ id: "yes", label: "Going" }, { id: "maybe", label: "Maybe" }, { id: "no", label: "Not going" }]; onChosen: id => root.answer(id) }
     }
     RuledRow { width: parent.width; visible: root.e.place !== ""; text: root.e.place; leads: true; end: "Map"; onTapped: Qt.openUrlExternally("geo:0,0?q=" + encodeURIComponent(root.e.place)) }
     RuledRow { width: parent.width; visible: root.ready && !!root.e.link; text: root.ready ? (root.e.link || "").replace(/^https?:\/\//, "").replace(/\/.*/, "") : ""; end: "Open"; leads: true
@@ -76,8 +77,8 @@ AppPage {
         }
         Row {
             width: parent.width; spacing: root.theme.px(PhoneLook.gap)
-            PillButton { width: (parent.width - parent.spacing) / 2; label: root.removing ? "Keep" : "Delete"; onTapped: root.removing = !root.removing }
-            PillButton { width: (parent.width - parent.spacing) / 2; strong: true; label: root.removing ? "Delete" : "Change"; name: root.removing ? "Delete it" : "Change"; onTapped: if (root.removing) root.remove(); else root.app.change(root.event) }
+            PillButton { width: root.invited && !root.removing ? parent.width : (parent.width - parent.spacing) / 2; outlined: root.invited && !root.removing; label: root.removing ? "Keep" : root.invited ? "Remove" : "Delete"; onTapped: root.removing = !root.removing }
+            PillButton { width: (parent.width - parent.spacing) / 2; visible: root.removing || !root.invited; strong: true; label: !root.removing ? "Change" : root.invited ? "Remove" : "Delete"; name: root.removing ? "Delete it" : "Change"; onTapped: if (root.removing) root.remove(); else root.app.change(root.event) }
         }
     }
 }

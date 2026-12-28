@@ -20,9 +20,10 @@ AppPage {
     }
     RuledRow {
         width: parent.width; under: true; visible: root.c !== null && root.c.writable
-        text: "New events go here"; leads: root.c !== null && CalendarService.preferred !== root.c.id; opens: false
+        readonly property bool here: root.c !== null && CalendarService.preferred === root.c.id
+        text: here ? "New events go here" : "Use for new events"; leads: !here; opens: false
         onTapped: CalendarService.ask("prefer", { id: root.ref }, (ok, m) => { if (!ok) root.say(m.why, true) })
-        Symbol { visible: root.c !== null && CalendarService.preferred === root.c.id; anchors { right: parent.right; verticalCenter: parent.verticalCenter } glyph: "check" }
+        Symbol { visible: parent.parent.here; anchors { right: parent.right; verticalCenter: parent.verticalCenter } glyph: "check" }
     }
     bar: PillButton { visible: root.c !== null && root.c.removable; width: parent.width; label: "Remove this calendar"; onTapped: root.app.go("RemovePage", { ref: root.ref, name: root.c.name, phone: root.c.kind === "phone" }) }
 }

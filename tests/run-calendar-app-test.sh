@@ -9,7 +9,7 @@
 #
 #    * the month, a week and its days, turning them with a finger, and today
 #    * an event: what it says, an invitation's answer, deleting (which asks)
-#    * a new one: its name, time, day, repeats, reminder; changing one
+#    * a new one: its name, its time turned with a finger, day, repeats, reminder; changing one
 #    * search, the calendars, adding one (and a wrong password), removing one
 #    * what comes from outside: a reminder's event, a file of events
 #    * in the phone's own shell: its icon, its keyboard, the swipe back, and
@@ -68,16 +68,19 @@ asked "and is asked for whole" "v['t'] == 'event' and v['id'] == '1'"; until_ 4 
 fresh; press "Delete"; never "deleting asks first" "v['t'] == 'remove'"; shot event-delete
 press "Keep"; never "and can be left" "v['t'] == 'remove'"; press "Back"; page "back" MonthPage
 press "Family dinner, 13:00 to 15:00, you are invited"; page "an invitation" EventPage; until_ 4 place "Going" >/dev/null; shot invitation
-fresh; press "Going"; asked "is answered with a tap" "v['t'] == 'answer' and v['answer'] == 'yes'"; press "Back"; page "back" MonthPage
+fresh; [ -z "$(place "Change")" ] && ok "cannot be changed, being somebody else's" || bad "it can be changed"; press "Going"; asked "is answered with a tap" "v['t'] == 'answer' and v['answer'] == 'yes'"; press "Back"; page "back" MonthPage
 press "Robotics workshop, 10:00 to 12:00, Hall 2"; press "Delete"; press "And later"; fresh; press "Delete it"; asked "a repeating one goes from that day on, if that is what was chosen" "v['t'] == 'remove' and v['id'] == '1' and v['which'] == 'later'"
 page "and its page goes" MonthPage; want "and it is off the week" "s['next'] == 'Pick up the drawings'"
 
 echo "── a new one ──"
 press "New event"; page "has a page" EditPage; until_ 4 is "s['typing']" && ok "ready for its name" || bad "no cursor"; shot new
-typed "Science fair"; press "Starts at 10:00"; page "its time" TimePage; shot time
-read -r x y <<<"$(place "Hour, 10")"; [ -n "${y:-}" ] && { swipe "$x" $((y + 60)) "$x" $((y - 30)) 300; sleep 0.8; }
-want "turns with a finger" "s['draft']['start'] != $(date -d 'today 10:00' +%s)000"
-press "Done"; page "back" EditPage
+typed "Science fair"; sleep 0.2
+read -r x y <<<"$(place "Hour, 10")"; swipe "$x" $((y + 30)) "$x" $((y - 48)) 400 150
+want "its hour turns with a finger, right there" "s['draft']['start'] >= $(date -d 'today 11:00' +%s)000 and s['pages'][-1] == 'EditPage'"
+read -r x y <<<"$(place "Minute, 00")"; t tap "$x" $((y + 40)); want "and a tap takes it five minutes on" "s['draft']['start'] // 60000 % 60 == 5"; shot new-time
+want "it stays an hour long" "s['draft']['end'] - s['draft']['start'] == 3600000"
+end="$(state | python3 -c 'import json,sys,time; print(time.strftime("%H:%M", time.localtime(json.load(sys.stdin)["draft"]["end"] / 1000)))')"
+press "Until $end"; page "another end has a page" EndPage; shot end; read -r x y <<<"$(place "Minute, 05")"; t tap "$x" $((y + 40)); want "where it is turned too" "s['draft']['end'] - s['draft']['start'] == 3900000"; press "Done"; page "back" EditPage
 press "2 h"; want "how long is a tap" "s['draft']['end'] - s['draft']['start'] == 7200000"
 press "$(day today), Today"; page "its day" DayPage; shot day; press "$(day tomorrow)"; press "Done"; page "back" EditPage
 want "is the one that was tapped" "s['draft']['start'] >= $(date -d 'tomorrow 00:00' +%s)000"
@@ -101,7 +104,7 @@ until_ 4 place "Science fair" >/dev/null; sleep 0.3; shot search; press "Back"; 
 echo "── the calendars ──"
 press "Calendars"; page "are on a page" CalendarsPage; sleep 0.3; shot calendars
 press "Club"; page "each has one" CalendarPage; shot calendar; fresh; press "Hidden, no reminders"; asked "it can be hidden" "v['t'] == 'show' and v['id'] == 'club' and v['on'] is False"
-press "Shown"; asked "and shown" "v['t'] == 'show' and v['on']"; press "New events go here"; asked "and get the new events" "v['t'] == 'prefer' and v['id'] == 'club'"; press "Back"; page "back" CalendarsPage
+press "Shown"; asked "and shown" "v['t'] == 'show' and v['on']"; press "Use for new events"; asked "and get the new events" "v['t'] == 'prefer' and v['id'] == 'club'"; press "Back"; page "back" CalendarsPage
 press "Add a calendar"; page "one more" AddPage; sleep 0.3; shot add; press "iCloud"; page "from an account" AccountPage; until_ 4 is "s['typing']"
 typed "kim@example.org"; press "Password"; typed "wrong"; fresh; press "Add"; asked "asks its server" "v['t'] == 'caldav' and v['server'] == 'icloud' and v['user'] == 'kim@example.org' and v['password']"
 until_ 4 place "That name or password isn't right" >/dev/null && ok "and says what is wrong, on the page" || bad "it does not say"; shot account-wrong
@@ -111,11 +114,10 @@ press "Remove"; asked "then does" "v['t'] == 'remove_calendar' and v['id'] == 'a
 
 echo "── from outside ──"
 say_ '{"t":"open","id":"4","offer":null}'; page "a reminder opens its event" EventPage; until_ 4 place "Change" >/dev/null && ok "whole" || bad "no event"
-say_ '{"t":"open","id":"3","offer":null}'; until_ 4 place "That event isn't there any more" >/dev/null && ok "one that is gone says so" || bad "it says nothing"
-[ -z "$(place "Change")$(place "Delete")" ] && ok "and cannot be changed" || bad "it can be changed"; shot gone; press "Back"; page "back" MonthPage
+say_ '{"t":"open","id":"3","offer":null}'; page "one that is gone goes back to the calendar" MonthPage; until_ 4 place "That event isn't there any more" >/dev/null && ok "which says so" || bad "it says nothing"; shot gone
 say_ '{"t":"open","id":"","offer":{"path":"/tmp/x.ics","count":1,"events":[{"id":"x","calendar":"","title":"From a file","place":"Library","start":1798700400000,"end":1798704000000,"allDay":false,"answer":"","cancelled":false}]}}'
 page "a file of events shows what is in it" OfferPage; fresh; sleep 0.4; shot offer; press "Add"; asked "and is added with a tap" "v['t'] == 'take' and v['path'] == '/tmp/x.ics' and v['calendar']"; page "to the calendar" MonthPage
-kill "$fake"; wait "$fake" 2>/dev/null; want "without its service it says so" "not s['available']"; sleep 0.4; shot no-service
+kill "$fake"; wait "$fake" 2>/dev/null; want "without its service it says so" "not s['available']"; until_ 4 place "Start it" >/dev/null && ok "and offers to start it" || bad "no way to start it"; sleep 0.4; shot no-service
 
 echo "── the log ──"
 if grep -E "TypeError|ReferenceError|is not a type|Binding loop|Unable to assign|Cannot (read|assign|call|open)|src/apps/.*(WARN|rror)" "$W/qs.log"; then bad "QML complaints (above)"; else ok "no QML complaint in the whole run"; fi

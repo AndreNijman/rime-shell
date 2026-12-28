@@ -48,7 +48,7 @@ AppPage {
             id: name
             readonly property string full: root.app ? Cal.month(root.app.month, root.today) : ""
             x: root.theme.px(PhoneLook.inset); y: root.theme.px(73) - height / 2
-            size: PhoneLook.text.page; title: true; wrapMode: Text.NoWrap
+            size: PhoneLook.text.page; title: true; wrapMode: Text.NoWrap; opacity: 1 - root.noticed
             text: metrics.advanceWidth(full) <= ways.x - x - root.theme.px(14) || !root.app ? full : Cal.month(root.app.month, root.today, true)
             Accessible.role: Accessible.Heading; Accessible.name: full
             FontMetrics { id: metrics; font: name.font }
@@ -58,7 +58,7 @@ AppPage {
             anchors { right: parent.right; rightMargin: root.theme.px(PhoneLook.inset) }
             y: name.y + name.baselineOffset - root.theme.px(24 + 6.5)
             words: [{ id: true, label: "Week" }, { id: false, label: "Month" }]
-            at: root.week
+            at: root.week; opacity: 1 - root.noticed
             onChosen: id => { if (id && root.app.month !== Cal.monthOf(root.app.day)) root.app.show(Cal.firstOf(root.app.month)); root.app.week = id }
         }
         WeekHeads { x: whole.side; y: root.theme.px(101); width: parent.width - 2 * x; lit: Cal.weekday(root.today) }

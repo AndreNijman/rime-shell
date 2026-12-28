@@ -3451,11 +3451,11 @@ jobs:
           if grep -E '^ *SKIP' store.log; then exit 1; fi
           passed=$(sed -n 's/^run-store-app-test: passed=\([0-9]*\) failed=0$/\1/p' store.log)
           [ "${passed:-0}" -ge 116 ] || { echo "only ${passed:-0} Rime Apps checks passed; at least 116 must"; exit 1; }
-          # The same for Rime Calendar: 94 when pinned.
+          # The same for Rime Calendar: 98 when pinned.
           grep -Eq '^run-calendar-app-test: passed=[0-9]+ failed=0$' calendar.log
           if grep -E '^ *SKIP' calendar.log; then exit 1; fi
           passed=$(sed -n 's/^run-calendar-app-test: passed=\([0-9]*\) failed=0$/\1/p' calendar.log)
-          [ "${passed:-0}" -ge 90 ] || { echo "only ${passed:-0} Rime Calendar checks passed; at least 90 must"; exit 1; }
+          [ "${passed:-0}" -ge 95 ] || { echo "only ${passed:-0} Rime Calendar checks passed; at least 95 must"; exit 1; }
           # The same for Rime Settings on the phone: 105 when pinned.
           grep -Eq '^run-mobile-settings-test: passed=[0-9]+ failed=0$' mobile-settings.log
           if grep -E '^ *SKIP' mobile-settings.log; then exit 1; fi

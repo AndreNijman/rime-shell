@@ -42,25 +42,14 @@ AppPage {
 
     Item { width: 1; height: root.theme.px(10) }
     Entry { id: name; width: parent.width; hint: root.title; name: "Name"; size: PhoneLook.text.page; weight: 600; onAccepted: root.app.rest() }
-    // The time it starts, as the alarm page has its time.
+    // The time it starts, turned right here, as on the alarm page.
     Item {
-        id: clock
-        readonly property string words: Cal.clock(root.d.start, Time.use24h)
-        width: parent.width; height: visible ? digits.y + digits.height + root.theme.px(26) : root.theme.px(14); visible: !root.d.allDay
-        Accessible.role: Accessible.Button; Accessible.name: "Starts at " + words; Accessible.onPressAction: root.app.go("TimePage", { what: "start" })
-        TallDigits {
-            id: digits
-            y: root.theme.px(26); height: root.theme.px(124)
-            wide: height * 0.44; stroke: height * 0.098; gap: height * 0.07
-            text: { const t = new Date(root.d.start), m = String(t.getMinutes()).padStart(2, "0"); return Time.use24h ? String(t.getHours()).padStart(2, "0") + ":" + m : (t.getHours() % 12 || 12) + ":" + m }
-            ink: PhoneLook.pageInk; after: PhoneLook.pageInk
+        width: parent.width; height: clock.y + clock.height + root.theme.px(26); visible: !root.d.allDay
+        SetTime {
+            id: clock
+            y: root.theme.px(26); minutes: Cal.minutes(root.d.start)
+            onTurned: m => { if (root.app) root.set(Cal.starts(root.d, Cal.at(Cal.first(root.d), m))) }
         }
-        Line {
-            visible: !Time.use24h
-            anchors { left: digits.right; leftMargin: root.theme.px(12); bottom: digits.bottom }
-            text: clock.words.slice(-2); size: PhoneLook.text.card; weight: 500; quiet: true
-        }
-        MouseArea { width: parent.width; height: parent.height; onClicked: root.app.go("TimePage", { what: "start" }) }
     }
     Item { width: 1; height: root.theme.px(14); visible: root.d.allDay }
     RuledRow {
@@ -81,7 +70,7 @@ AppPage {
             anchors.verticalCenter: parent.verticalCenter
             at: Cal.lengthOf(root.d)
             words: Cal.LENGTHS.map(l => ({ id: l[0], label: l[1] })).concat([{ id: "other", label: "Until " + Cal.clock(root.d.end, Time.use24h) }])
-            onChosen: id => { if (id === "other") root.app.go("TimePage", { what: "end" }); else root.set({ end: root.d.start + id * Cal.MIN }) }
+            onChosen: id => { if (id === "other") root.app.go("EndPage"); else root.set({ end: root.d.start + id * Cal.MIN }) }
         }
     }
     RuledRow {
