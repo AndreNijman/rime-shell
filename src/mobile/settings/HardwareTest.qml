@@ -59,7 +59,7 @@ Rectangle {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.touch ? root.count + " of " + root.across * root.down + ", " + glass.most + (glass.most === 1 ? " finger" : " fingers") : "Tap for the next colour"
-                color: Theme.textPrimary; font.family: Theme.fontUi; font.pixelSize: root.theme.fs(14)
+                color: Theme.textPrimary; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14)
             }
             TouchButton { label: "Done"; fill: Theme.active; ink: Theme.onAccent; onTapped: HardwareState.test = "" }
         }

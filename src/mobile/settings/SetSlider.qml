@@ -22,7 +22,7 @@ Item {
         spacing: root.theme.px(8)
         Item {
             width: parent.width; height: name.implicitHeight
-            Text { id: name; text: root.label; color: Theme.textPrimary; font.family: Theme.fontUi; font.pixelSize: root.theme.fs(16) }
+            Text { id: name; text: root.label; color: Theme.textPrimary; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(16) }
             Text { anchors.right: parent.right; text: root.says; color: Theme.textSecondary; font.family: Theme.fontMono; font.pixelSize: root.theme.fs(14) }
         }
         TouchSlider { id: bar; width: parent.width; name: root.label; onMoved: v => root.moved(v); onGlyphTapped: root.glyphTapped() }

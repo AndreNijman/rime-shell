@@ -21,12 +21,12 @@ Rectangle {
         Text {
             width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText
             text: root.player ? root.player.trackTitle : ""; color: Theme.textPrimary
-            font.family: Theme.fontUi; font.pixelSize: root.theme.fs(15); font.weight: Font.DemiBold
+            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(15); font.weight: Font.DemiBold
         }
         Text {
             width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText
             text: [root.player ? root.player.trackArtist : "", MobileVolume.output].filter(t => t).join(" · "); color: Theme.textSecondary
-            font.family: Theme.fontUi; font.pixelSize: root.theme.fs(13)
+            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(13)
         }
     }
     Row {

@@ -17,7 +17,7 @@ Column {
 
     component Words: Text {
         width: root.width; wrapMode: Text.Wrap; textFormat: Text.PlainText
-        color: Theme.textSecondary; font.family: Theme.fontUi; font.pixelSize: root.theme.fs(14)
+        color: Theme.textSecondary; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14)
     }
 
     Item {
@@ -45,7 +45,7 @@ Column {
                 Text { anchors.verticalCenter: parent.verticalCenter; visible: cell.modelData.charging; text: "󰂄"; color: Theme.accentText
                        font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(16) }
                 Text { anchors.verticalCenter: parent.verticalCenter; text: cell.modelData.part; color: Theme.textSecondary
-                       font.family: Theme.fontUi; font.pixelSize: root.theme.fs(14) }
+                       font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14) }
                 Text { anchors.verticalCenter: parent.verticalCenter; text: cell.modelData.level + "%"; color: cell.modelData.low ? Theme.danger : Theme.textPrimary
                        font.family: Theme.fontMono; font.pixelSize: root.theme.fs(15) }
             }

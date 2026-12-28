@@ -50,7 +50,7 @@ Item {
                     }
                 }
                 Text { anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter } text: band.modelData; color: Theme.textSecondary
-                       font.family: Theme.fontUi; font.pixelSize: root.theme.fs(12) }
+                       font.family: PhoneLook.font; font.pixelSize: root.theme.fs(12) }
                 MouseArea {
                     anchors.fill: parent; preventStealing: true
                     property real y0: 0

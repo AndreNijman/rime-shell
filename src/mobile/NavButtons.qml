@@ -28,7 +28,7 @@ Item {
             Text { anchors.horizontalCenter: parent.horizontalCenter; text: nav.sign; color: Theme.textPrimary
                    font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(24) }
             Text { anchors.horizontalCenter: parent.horizontalCenter; text: nav.word; color: Theme.textPrimary
-                   font.family: Theme.fontUi; font.pixelSize: root.theme.fs(13); font.weight: Font.DemiBold }
+                   font.family: PhoneLook.font; font.pixelSize: root.theme.fs(13); font.weight: Font.DemiBold }
         }
     }
 

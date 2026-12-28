@@ -61,7 +61,7 @@ Item {
             visible: root.label !== ""
             anchors.verticalCenter: parent.verticalCenter
             text: root.label; color: root.ink
-            font.family: Theme.fontUi; font.pixelSize: root.theme.fs(15); font.weight: Font.DemiBold
+            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(15); font.weight: Font.DemiBold
         }
     }
     MouseArea {
