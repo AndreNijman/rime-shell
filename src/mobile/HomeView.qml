@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
 import "../"
+import "../services"
 import "gestures.js" as Gestures
 
 // The home screen: the time, the apps where they were put, the dock, and a way
@@ -94,6 +95,7 @@ Item {
         id: dock
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Phone.navHeight + root.theme.px(136)
+        readonly property real foot: height - (Phone.navHeight - Phone.lip)
         Shape {
             anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer
@@ -101,14 +103,14 @@ Item {
                 readonly property real u: root.theme.scale
                 strokeWidth: -1; fillColor: Theme.surfaceBase
                 startX: 0; startY: dock.height
-                PathLine { x: 0; y: dock.height - 16 * root.theme.scale }
-                PathArc { x: 18 * root.theme.scale; y: dock.height - 36 * root.theme.scale; radiusX: 20 * root.theme.scale; radiusY: radiusX; direction: PathArc.Counterclockwise }
+                PathLine { x: 0; y: dock.foot - 16 * root.theme.scale }
+                PathArc { x: 18 * root.theme.scale; y: dock.foot - 36 * root.theme.scale; radiusX: 20 * root.theme.scale; radiusY: radiusX; direction: PathArc.Counterclockwise }
                 PathLine { x: 18 * root.theme.scale; y: 32 * root.theme.scale }
                 PathArc { x: 50 * root.theme.scale; y: 0; radiusX: 32 * root.theme.scale; radiusY: radiusX }
                 PathLine { x: dock.width - 50 * root.theme.scale; y: 0 }
                 PathArc { x: dock.width - 18 * root.theme.scale; y: 32 * root.theme.scale; radiusX: 32 * root.theme.scale; radiusY: radiusX }
-                PathLine { x: dock.width - 18 * root.theme.scale; y: dock.height - 36 * root.theme.scale }
-                PathArc { x: dock.width; y: dock.height - 16 * root.theme.scale; radiusX: 20 * root.theme.scale; radiusY: radiusX; direction: PathArc.Counterclockwise }
+                PathLine { x: dock.width - 18 * root.theme.scale; y: dock.foot - 36 * root.theme.scale }
+                PathArc { x: dock.width; y: dock.foot - 16 * root.theme.scale; radiusX: 20 * root.theme.scale; radiusY: radiusX; direction: PathArc.Counterclockwise }
                 PathLine { x: dock.width; y: dock.height }
             }
         }
@@ -122,12 +124,20 @@ Item {
             }
         }
         TouchButton {
-            anchors { left: parent.left; right: parent.right; leftMargin: root.theme.px(34); rightMargin: root.theme.px(34) }
+            anchors { left: parent.left; right: parent.right; leftMargin: root.theme.px(34); rightMargin: root.theme.px(SettingsService.navButtons ? 92 : 34) }
             y: root.theme.px(82); height: Phone.touch
             fill: Theme.surfaceHigh
             glyph: "󰍉"; glyphSize: root.theme.fs(20); label: "Search apps"
             ink: Theme.textSecondary; leading: root.theme.px(18)
             onTapped: { MobileState.setDrawer(true); MobileState.searchAsked() }
+        }
+        // All of them, without the swipe up and without the keyboard.
+        TouchButton {
+            visible: SettingsService.navButtons
+            anchors { right: parent.right; rightMargin: root.theme.px(34) }
+            y: root.theme.px(82); width: Phone.touch; height: width
+            fill: Theme.surfaceHigh; glyph: "󰀻"; name: "All apps"
+            onTapped: MobileState.setDrawer(true)
         }
     }
 

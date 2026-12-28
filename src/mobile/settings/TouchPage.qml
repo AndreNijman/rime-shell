@@ -7,7 +7,17 @@ import "../../services"
 // once something reads it.
 Column {
     SetGroup {
+        title: "Getting around"
+        SetChoice {
+            label: "Bottom of the screen"; detail: "Buttons do everything the swipes do"
+            value: SettingsService.navButtons
+            options: [{ value: false, label: "Swipes" }, { value: true, label: "Buttons" }]
+            onChosen: v => SettingsService.set("navButtons", v)
+        }
+    }
+    SetGroup {
         title: "Back"
+        visible: !SettingsService.navButtons
         SetSwitch {
             glyph: "󰁔"; label: "Swipe in from the left edge"
             on: SettingsService.backLeft
@@ -28,6 +38,7 @@ Column {
     }
     SetGroup {
         title: "Bar"
+        visible: !SettingsService.navButtons
         SetChoice {
             label: "Hold the bar for controls"; detail: "Opens them from below"
             columns: 4

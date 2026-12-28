@@ -139,7 +139,7 @@ PanelWindow {
             BackStrip {
                 required property bool modelData
                 atLeft: modelData
-                visible: MobileState.canGoBack && (modelData ? SettingsService.backLeft : SettingsService.backRight)
+                visible: MobileState.canGoBack && (modelData ? Phone.backLeft : Phone.backRight)
                 y: Phone.statusHeight
                 x: atLeft ? 0 : root.width - width
                 height: root.height - y - Phone.navHeight - (OskService.open ? OskService.height : 0)

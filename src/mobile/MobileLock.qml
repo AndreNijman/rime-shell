@@ -175,7 +175,7 @@ WlSessionLock {
             // Settings asks for that: a phone lies on tables.
             Column {
                 id: waiting
-                anchors { bottom: parent.bottom; bottomMargin: Phone.navHeight + surface.theme.px(72); left: parent.left; right: parent.right
+                anchors { bottom: parent.bottom; bottomMargin: Phone.lip + surface.theme.px(72); left: parent.left; right: parent.right
                           leftMargin: Phone.edge; rightMargin: Phone.edge }
                 spacing: surface.theme.px(8)
                 opacity: 1 - surface.asked
@@ -206,7 +206,7 @@ WlSessionLock {
             }
             // The words are a button too: not everyone can swipe.
             TouchButton {
-                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Phone.navHeight + surface.theme.px(8) }
+                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Phone.lip + surface.theme.px(8) }
                 opacity: 1 - surface.asked
                 enabled: surface.asked < 0.5; visible: opacity > 0
                 label: "Swipe up to unlock"; ink: Theme.textSecondary
@@ -280,7 +280,7 @@ WlSessionLock {
                 }
                 TouchButton {
                     id: swap
-                    anchors { bottom: parent.bottom; bottomMargin: Phone.navHeight; horizontalCenter: parent.horizontalCenter }
+                    anchors { bottom: parent.bottom; bottomMargin: Phone.lip; horizontalCenter: parent.horizontalCenter }
                     label: sessionLock.letters ? "Use PIN pad" : "Use letters"; ink: Theme.textSecondary
                     onTapped: sessionLock.useLetters(!sessionLock.letters)
                 }

@@ -27,7 +27,7 @@
 #      a right PIN is not even asked about during it, that nothing typed on the
 #      lock reaches an app, and that the power key locks
 #    * back, from either edge
-#    * the same phone at compositor scale 1
+#    * the same phone at compositor scale 1, and with buttons instead of swipes
 #
 #  SHOTS=<dir> keeps a picture of every screen.
 #  PART=apps|system|restart runs one part; none needs another, and they may run
@@ -504,6 +504,37 @@ back_; want "closed" "s['shade'] == 0"; home_; want "home" "s['view'] == 'home'"
 t tap 540 $((2400 - NAV - $(u 30))); want "Search" "s['drawer'] == 1 and s['keyboard']"; still "the drawer, with its cursor in Search"
 call mobile power; want "locked" "s['locked'] and s['secure']"; still "the lock's clock"
 ask_; still "the PIN pad"
+
+echo "── buttons instead of swipes ──"
+SCALE=2.5; read -r BAR NAV <<<"$(u 40 28)"      # the shell set its own scale as it reloaded
+pin "2580>"; want "unlocked" "not s['locked']"
+call phonesettings open touch >/dev/null; want "Settings, at touch" "s['front'] == 'org.rimeos.Settings'"; sleep 0.8
+call phonesettings where Buttons >/dev/null; sleep 0.2; read -r x y <<<"$(call phonesettings where Buttons)"
+mark Gamma; t tap $((x * 5 / 2)) $((y * 5 / 2 + BAR)); sleep 0.6
+read -r NAV <<<"$(u 68)"
+# nav <0 back, 1 home, 2 apps, 3 controls, 4 keys>
+nav() { t tap $(( 130 + 205 * $1 )) $((2400 - NAV / 2)); }
+nav 1; want "Home" "s['view'] == 'home'"; still "home, with its buttons"; shot buttonshome
+t tap 928 $((2400 - NAV - $(u 30))); want "the grid beside Search is all the apps, with no keyboard" "s['drawer'] == 1 and not s['keyboard']"
+nav 0; want "Back closes them" "s['drawer'] == 0"
+mark Gamma; t tap "$(cx 0)" $(( $(cy 4) - NAV + $(u 28) )); want "an app" "s['front'] == 'Gamma'"
+want "its field still has the keyboard" "s['keyboard']"; mark Gamma; nav 4; want "Keys puts it away" "not s['keyboard']"
+heard "the app has the space above the buttons" Gamma "{\"size\":[$(room 40)]}"
+nav 4; want "and brings it" "s['keyboard']"; nav 0; want "Back puts it away first" "not s['keyboard']"
+mark Gamma; nav 0; heard "Back is the app's own key" Gamma '{"escape":true}'
+back_; sleep 0.3; [ "$(grep -c 'PROBE Gamma {"escape":true}' <(tail -c +$(( ${at[Gamma]} + 1 )) "$W/Gamma.log"))" -eq 1 ] && ok "the edge is the app's again" || bad "the edge still goes back"
+t swipe 540 $((2400 - NAV / 2)) 540 1300 120; want "a swipe up from the buttons does nothing" "s['front'] == 'Gamma'"
+nav 3; want "Controls" "s['shade'] == 1"; shot buttonsshade; nav 3; want "and away" "s['shade'] == 0"
+nav 2; want "Apps is the switcher" "s['view'] == 'switcher'"; sleep 0.4; shot buttonsapps
+[ -n "$(find "$XDG_RUNTIME_DIR/rime-shell" -name 'card-*.ppm' -size +0 2>/dev/null)" ] && ok "with the app's picture" || bad "no picture of the app left by a button"
+t tap 126 $((2400 - NAV - $(u 52))); want "the arrow goes to an older card" "s['index'] == 1"
+nav 2; want "and Apps opens the one in the middle" "s['view'] == 'app' and s['front'] != 'Gamma'"
+nav 1; want "home again" "s['view'] == 'home'"; sleep 0.4
+t tap 928 $((2400 - NAV - $(u 30))); want "all the apps" "s['drawer'] == 1"; t tap 408 $((BAR + $(u 60))); want "the second of them" "s['front'] == 'Beta'"; sleep 0.5
+mark Beta; t tap 950 1080; heard "a film has the whole screen" Beta '{"size":[432,960]}'; want "as the shell sees" "s['film']"; sleep 0.3; shot buttonsfilm
+nav 1; sleep 0.4; want "where the buttons were, a touch is the film's" "s['film']"
+t tap 540 $EDGE; sleep 0.4; shot buttonspeek; nav 1; want "a tap on the pill brings them, and Home leaves it" "s['view'] == 'home'"
+until_ 3 grep -q '"navButtons":true' "$HOME/.config/rime-shell/src/user_data/settings.json" && ok "it is kept" || bad "the choice was not saved"
 fi
 
 echo

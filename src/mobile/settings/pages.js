@@ -12,7 +12,7 @@ var PAGES = [
     { id: "display", title: "Display", sub: "Brightness, colour, size", glyph: "󰃠", file: "DisplayPage.qml",
       items: ["Brightness|backlight", "Dark theme|light mode night", "Night light|warm blue", "App icons|icon style tinted colour monochrome theme", "Size of everything|scale zoom larger text big small", "Screen off after|timeout sleep lock idle"] },
     { id: "touch", title: "Touch and gestures", sub: "Back, bar, motion", glyph: "󰆽", file: "TouchPage.qml",
-      items: ["Back swipe|edge left right gesture width", "Hold the bar|pill controls quick settings long press", "Reduce motion|animation accessibility", "Animation speed|fast slow snappy"] },
+      items: ["Bottom of the screen|buttons navigation home back swipes gestures easy", "Back swipe|edge left right gesture width", "Hold the bar|pill controls quick settings long press", "Reduce motion|animation accessibility", "Animation speed|fast slow snappy"] },
     { id: "sound", title: "Sound", sub: "Volume, speaker, microphone", glyph: "󰕾", file: "SoundPage.qml",
       items: ["Volume|loud quiet mute", "Play sound through|output speaker headphones", "Microphone|input level", "Do not disturb|silent quiet hours notifications"] },
     { id: "lock", title: "Lock and privacy", sub: "PIN, app access", glyph: "󰌾", file: "LockPage.qml",
