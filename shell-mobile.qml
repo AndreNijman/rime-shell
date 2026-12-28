@@ -85,6 +85,7 @@ ShellRoot {
             property var _ring:  RingLight
             property var _scale: PhoneScale
             property var _sleep: PhoneIdle
+            property var _keys:  BackKeys
 
             // The strips first: what maps later lies on top, and the stage and
             // the keyboard belong over them.
