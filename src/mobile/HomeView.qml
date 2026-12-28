@@ -77,7 +77,7 @@ Item {
         required property var modelData
         entry: modelData.entry ?? null
         apps: modelData.apps ?? []; folderName: modelData.name ?? ""
-        movable: true
+        movable: true; onPicture: true
         opacity: root.carrying === tile ? 0 : 1
         onOpened: { HomeLayout.settle(); if (folder) MobileState.openSheet("folder", modelData.place) }
         onLifted: root.carrying = tile

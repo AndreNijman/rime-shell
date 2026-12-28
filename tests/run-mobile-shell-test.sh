@@ -119,8 +119,9 @@ for a in Oak Pine Quince Rowan Spruce Teak Umbra Vine Willow Xylem Yew Zinnia; d
     for i in 1 2 3 4 5 6 7 8; do printf '[Desktop Entry]\nType=Application\nName=%s %s\nExec=true\n' "$a" "$i" > "$apps/$a$i.desktop"; done
 done
 
-headless_rime_palette dark
-printf '{"currentWall":"%s","mode":"dark"}' "$HEADLESS_WALLPAPER" > "$HOME/.config/rime-shell/src/user_data/wallpaper.json"
+# No wallpaper chosen: the launcher's own is what this is about.
+wall="$HOME/.config/rime-shell/src/user_data/wallpaper.json"
+rm -f "$wall"
 
 headless_start labwc 1080x2400 || exit 0
 rr="$(headless_real_wlr_randr)"
@@ -213,6 +214,17 @@ qs=$!
 until_ 20 is "s['ready']"; is "s['locked'] and s['secure']" && ok "it starts locked, and has nothing else up before that" || bad "it started unlocked (state: $(state))"
 if until_ 20 is "s['ready'] and s['keyboardReady']"; then ok "the shell says it is ready, with its keyboard"; else bad "not ready after 20 s"; tail -20 "$W/qs.log"; exit 1; fi
 until_ 5 grep -q "touchscreen added" "$W/comp.log" || { bad "the compositor has no touchscreen"; exit 1; }
+grep -q "\"$tree/src/mobile/wallpaper.jpg\"" "$wall" && grep -q '#9ecaff' "$HOME/.cache/rime-shell/colors.json" && ok "with Rime's wallpaper and its colours" || bad "the wallpaper: $(cat "$wall")"
+grim -c -t ppm "$W/with.ppm"; grim -t ppm "$W/without.ppm"
+if [ -s "$W/with.ppm" ] && cmp -s "$W/with.ppm" "$W/without.ppm"; then ok "and no pointer"; else bad "a pointer on the screen"; fi
+wtype -k XF86PowerOff; want "the power key turns the screen off, locked as it is" "s['screen'] == 'off'"; sleep 0.8
+t tap 540 1200; want "and a touch wakes it" "s['screen'] == 'awake' and s['locked']"
+(
+    export HOME="$W/other"; u="$HOME/.config/rime-shell/src/user_data/wallpaper.json"; mkdir -p "${u%/*}"
+    start() { RIME_SHELL_QUICKSHELL=true rime-shell-mobile; }
+    echo '{"currentWall":"/old/rime-shell-default-0.png"}' > "$u"; start; grep -q mobile/wallpaper.jpg "$u" || exit 1
+    echo '{"currentWall":"/mine.jpg"}' > "$u"; start; grep -q /mine.jpg "$u"
+) && ok "the old default gives way to it, a chosen one stays" || bad "which wallpaper gives way"
 sleep 0.7; ask_; pin "2580>"; want "the PIN lets it in" "not s['locked'] and not s['secure']"; : > "$tree/pam.d/received"
 sleep 0.7; shot home
 

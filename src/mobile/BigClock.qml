@@ -7,18 +7,17 @@ import "../services"
 Column {
     id: root
     readonly property ThemeSet theme: Phone.theme
-    anchors { top: parent.top; topMargin: Phone.statusHeight + root.theme.px(32); left: parent.left; leftMargin: root.theme.px(28) }
-    spacing: root.theme.px(4)
+    anchors { top: parent.top; topMargin: root.theme.px(56); left: parent.left; leftMargin: root.theme.px(26) }
     Text {
         text: Time.clock(false, false)
         color: Theme.textPrimary
-        font.family: Theme.fontMono; font.pixelSize: root.theme.fs(78); font.weight: Font.Light
-        font.letterSpacing: -root.theme.px(4); font.features: { "tnum": 1 }
+        font.family: "Noto Sans"; font.pixelSize: root.theme.fs(92); font.weight: Font.Light
+        font.letterSpacing: -root.theme.fs(92) * 0.03; font.features: { "tnum": 1 }
     }
     Text {
-        x: root.theme.px(4)
+        x: root.theme.px(3)
         text: Time.format("dddd, d MMMM")
         color: Theme.textPrimary
-        font.family: Theme.fontUi; font.pixelSize: root.theme.fs(17); font.weight: Font.Medium
+        font.family: "Noto Sans"; font.pixelSize: root.theme.fs(18); font.weight: Font.Medium
     }
 }

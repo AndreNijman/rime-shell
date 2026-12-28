@@ -148,7 +148,7 @@ WlSessionLock {
                 event.accepted = true
             }
 
-            Backdrop { anchors.fill: parent; dim: 0.35 + 0.25 * surface.asked }
+            Backdrop { anchors.fill: parent; deep: surface.asked }
 
             StatusRow { width: parent.width; showClock: false }
 
