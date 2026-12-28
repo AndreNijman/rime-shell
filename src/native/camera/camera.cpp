@@ -1,0 +1,631 @@
+#include "camera.h"
+#include <QCoreApplication>
+#include <QDateTime>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QProcess>
+#include <QStandardPaths>
+#include <QUrl>
+#include <pthread.h>
+
+using namespace rime;
+
+// One press of the shutter: the frames that are still to come, and what their burst's description says.
+struct RimeCamera::Take {
+    QString dir;
+    QJsonObject about;
+    QJsonArray frames;
+    QStringList args; QString jpeg;
+    int wanted = 1, got = 0, extra = 0;             // extra: longer ones for the dark parts, after the others
+    std::optional<Exposure> with, longer;           // taken with this, and not with what the live picture has
+    double every = 0, last = 0; int64_t from = 0;   // long ones: seconds between frames
+    bool slow = false;                              // the person is told how far it is
+    int patience = 0;
+    bool failed = false;
+};
+
+static QString cacheDir() { return QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + QStringLiteral("/rime-camera"); }
+static QString looksDir() { return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/rime-camera/looks"); }
+static bool about(double a, double b, double by) { return std::fabs(a / b - 1) < by; }
+
+RimeCamera::RimeCamera(QObject *parent) : QObject(parent), m_builtin(builtinLooks())
+{
+    readLooks();
+    m_levelTimer.setInterval(50);
+    connect(&m_levelTimer, &QTimer::timeout, this, [this] {
+        if (!m_sound) return;
+        const auto l = m_sound->loudest();
+        m_level = { { QStringLiteral("left"), l[0] }, { QStringLiteral("right"), l[1] }, { QStringLiteral("channels"), m_sound->channels() } };
+        emit levelChanged();
+    });
+    m_eye = std::thread([this] { ::pthread_setname_np(::pthread_self(), "camera-eye"); run(); });
+    m_writer = std::thread([this] { ::pthread_setname_np(::pthread_self(), "camera-writer"); write(); });
+    QTimer::singleShot(1500, this, &RimeCamera::leftovers);
+}
+
+RimeCamera::~RimeCamera()
+{
+    stopFilm();
+    { const std::lock_guard held(m_lock); m_quit = true; }
+    m_wake.notify_all();
+    m_eye.join();
+    { const std::lock_guard held(m_pageLock); }
+    m_pageWake.notify_all();
+    m_writer.join();
+    for (std::thread &t : m_closing) t.join();
+}
+
+// ── Asked for ───────────────────────────────────────────────────────────────
+void RimeCamera::after()
+{
+    m_wake.notify_all();
+    // The microphone is on only while a film could start, and off with the camera.
+    const bool hear = m_want.active && m_want.hearing && m_want.mic != QLatin1String("off");
+    if (hear) {
+        if (!m_sound) m_sound = std::make_unique<Sound>(Sound::Told{
+            [this] { QMetaObject::invokeMethod(this, &RimeCamera::micsChanged, Qt::QueuedConnection); },
+            [this](const float *s, size_t n, int64_t ns) {
+                std::shared_ptr<Film> f; int shift;
+                { const std::lock_guard held(m_lock); f = m_film; shift = m_want.micShift; }
+                if (f) f->sound(s, n, ns - int64_t(shift) * 1000000);
+            },
+            [this](const std::string &why) { const QString w = QString::fromStdString(why); QMetaObject::invokeMethod(this, [this, w] { emit failed(w); }, Qt::QueuedConnection); } });
+        // While a film is made its microphone stays: another could have fewer channels.
+        if (!m_film) m_sound->listen(m_want.mic.toStdString());
+        if (!m_levelTimer.isActive()) m_levelTimer.start();
+    } else if (m_sound && !m_film) {
+        m_sound->stop(); m_levelTimer.stop();
+        if (!m_level.isEmpty()) { m_level = {}; emit levelChanged(); }
+    }
+    if (!m_want.active && m_film) stopFilm();
+    emit changed();
+}
+
+void RimeCamera::setZoom(qreal z)
+{
+    z = std::clamp(z, 0.4, 10.0);
+    if (z == m_want.zoom) return;
+    { const std::lock_guard held(m_lock); m_want.zoom = z; }
+    after();
+}
+
+void RimeCamera::setLook(const QString &id)
+{
+    if (id == m_want.look) return;
+    auto cube = cubeOf(id);
+    { const std::lock_guard held(m_lock); m_want.look = cube ? id : QString(); m_want.cube = cube; }
+    after();
+}
+
+std::shared_ptr<const Look> RimeCamera::cubeOf(const QString &id)
+{
+    if (id.isEmpty()) return nullptr;
+    if (const auto c = m_cubes.constFind(id); c != m_cubes.cend()) return *c;
+    std::shared_ptr<const Look> out;
+    for (const Look &l : m_builtin) if (QString::fromStdString(l.id) == id) out = std::make_shared<Look>(l);
+    if (!out && id.startsWith(QLatin1Char('/'))) {
+        try { out = std::make_shared<Look>(findLook(id.toStdString())); } catch (const std::exception &) { }      // gone, or not a look any more
+    }
+    if (out) m_cubes.insert(id, out);
+    return out;
+}
+
+void RimeCamera::readLooks()
+{
+    m_looks = { QVariantMap{ { QStringLiteral("id"), QString() }, { QStringLiteral("name"), QStringLiteral("Natural") }, { QStringLiteral("own"), false } } };
+    for (const Look &l : m_builtin) m_looks << QVariantMap{ { QStringLiteral("id"), QString::fromStdString(l.id) }, { QStringLiteral("name"), QString::fromStdString(l.name) }, { QStringLiteral("own"), false } };
+    const QFileInfoList own = QDir(looksDir()).entryInfoList({ QStringLiteral("*.cube") }, QDir::Files, QDir::Name | QDir::IgnoreCase);
+    for (const QFileInfo &f : own) m_looks << QVariantMap{ { QStringLiteral("id"), f.absoluteFilePath() }, { QStringLiteral("name"), f.completeBaseName() }, { QStringLiteral("own"), true } };
+    emit looksChanged();
+}
+
+QString RimeCamera::importLook(const QUrl &file)
+{
+    const QString from = file.isLocalFile() ? file.toLocalFile() : file.toString();
+    try { readCube(from.toStdString()); } catch (const std::exception &e) { return QString::fromUtf8(e.what()); }
+    QDir().mkpath(looksDir());
+    const QString to = looksDir() + QLatin1Char('/') + QFileInfo(from).completeBaseName() + QStringLiteral(".cube");
+    if (QFileInfo(from).absoluteFilePath() != to) { QFile::remove(to); if (!QFile::copy(from, to)) return QStringLiteral("The look couldn't be kept."); }
+    m_cubes.remove(to);
+    readLooks();
+    setLook(to);
+    return {};
+}
+
+void RimeCamera::removeLook(const QString &id)
+{
+    if (!id.startsWith(looksDir() + QLatin1Char('/'))) return;
+    QFile::remove(id); m_cubes.remove(id);
+    if (m_want.look == id) setLook({});
+    readLooks();
+}
+
+QImage RimeCamera::tile(const QString &look) const { const std::lock_guard held(m_lock); return m_tiles.value(look); }
+
+QVariantMap RimeCamera::now() const
+{
+    return { { QStringLiteral("shutter"), m_said.shutter }, { QStringLiteral("iso"), m_said.iso }, { QStringLiteral("kelvin"), m_said.kelvin }, { QStringLiteral("distance"), m_said.distance },
+             { QStringLiteral("settled"), m_said.settled }, { QStringLiteral("focused"), m_said.focused }, { QStringLiteral("focusing"), m_said.focusing }, { QStringLiteral("held"), m_said.held }, { QStringLiteral("dark"), m_said.iso >= 800 } };
+}
+
+QVariantList RimeCamera::mics() const
+{
+    QVariantList out;
+    if (m_sound) for (const Mic &m : m_sound->mics())
+        out << QVariantMap{ { QStringLiteral("id"), QString::fromStdString(m.id) }, { QStringLiteral("title"), QString::fromStdString(m.title) }, { QStringLiteral("channels"), m.channels }, { QStringLiteral("rate"), m.rate }, { QStringLiteral("bluetooth"), m.bluetooth }, { QStringLiteral("normal"), m.normal } };
+    return out;
+}
+
+QString RimeCamera::folder() const { return QStandardPaths::writableLocation(QStandardPaths::PicturesLocation) + QStringLiteral("/Camera"); }
+
+QString RimeCamera::freshName(const char *ending) const
+{
+    QDir().mkpath(folder());
+    const QString base = folder() + QLatin1Char('/') + QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss"));
+    QString name = base;
+    const auto taken = [&](const QString &n) {
+        for (const char *e : { ".jpg", ".dng", ".mp4" }) if (QFile::exists(n + QLatin1String(e))) return true;
+        for (const Developing &j : m_jobs) if (j.jpeg == n + QLatin1String(".jpg")) return true;
+        return false;
+    };
+    for (int i = 2; taken(name); i++) name = base + QLatin1Char('_') + QString::number(i);
+    return name + QLatin1String(ending);
+}
+
+void RimeCamera::setTiles(bool on)
+{
+    if (on == m_want.tiles) return;
+    std::shared_ptr<std::vector<std::pair<QString, std::shared_ptr<const Look>>>> all;
+    if (on) {
+        all = std::make_shared<std::vector<std::pair<QString, std::shared_ptr<const Look>>>>();
+        for (const QVariant &l : std::as_const(m_looks)) { const QString id = l.toMap()[QStringLiteral("id")].toString(); all->push_back({ id, cubeOf(id) }); }
+    }
+    { const std::lock_guard held(m_lock); m_want.tiles = on; m_want.all = all; }
+    after();
+}
+
+void RimeCamera::lookAt(qreal x, qreal y)
+{
+    { const std::lock_guard held(m_lock); m_want.locked = false; m_ask.spot = true; m_ask.around = false; m_ask.x = x; m_ask.y = y; }
+    after();
+}
+void RimeCamera::lookAround()
+{
+    { const std::lock_guard held(m_lock); m_want.locked = false; m_ask.around = true; m_ask.spot = false; }
+    after();
+}
+
+void RimeCamera::shoot()
+{
+    if (!m_said.ready) return;
+    auto t = std::make_shared<Take>();
+    t->jpeg = freshName(".jpg");
+    t->dir = cacheDir() + QStringLiteral("/burst-") + QFileInfo(t->jpeg).completeBaseName();
+    t->args = { QStringLiteral("--jpeg"), t->jpeg };
+    if (m_want.raw) t->args << QStringLiteral("--dng") << t->jpeg.chopped(4) + QStringLiteral(".dng");
+    m_jobs.append({ {}, t->jpeg, {} });      // its name is taken until the photo is there
+    { const std::lock_guard held(m_lock); m_ask.takes.push_back(t); }
+    m_wake.notify_all();
+    emit developed();
+}
+
+// ── The sensor's thread ─────────────────────────────────────────────────────
+void RimeCamera::say(const QString &error)
+{
+    QMetaObject::invokeMethod(this, [this, error] { if (m_error != error) { m_error = error; emit told(); } }, Qt::QueuedConnection);
+}
+
+static size_t pick(const std::vector<LensInfo> &lenses, const RimeCamera::Want &w)
+{
+    size_t main = 0; std::optional<size_t> wide, front;
+    for (size_t i = 0; i < lenses.size(); i++) { if (lenses[i].role == "main") main = i; else if (lenses[i].role == "wide") wide = i; else if (lenses[i].role == "front") front = i; }
+    if (w.front && front) return *front;
+    return w.zoom < 0.999 && wide ? *wide : main;
+}
+
+// What of the sensor is wanted, as it lies.
+static Box cropOf(const RimeCamera::Want &w, const LensInfo &lens, int width, int height, float room)
+{
+    const bool film = w.mode == QLatin1String("video");
+    const float z = std::max(float(w.zoom / lens.zoom), 1.f), long2short = film || w.aspect == QLatin1String("16:9") ? 16 / 9.f : w.aspect == QLatin1String("1:1") ? 1.f : 4 / 3.f;
+    const bool lying = lens.rotate == 90 || lens.rotate == 270;
+    // The long side of the picture runs along the sensor's.
+    float cw = 1, ch = 1; const float have = float(width) / float(height), want = lying ? long2short : 1 / long2short;
+    if (want > have) ch = have / want; else cw = want / have;
+    const float k = (1 - 2 * room) / z;
+    cw *= k; ch *= k;
+    return { (1 - cw) / 2, (1 - ch) / 2, cw, ch };
+}
+
+void RimeCamera::plan(Take &t, const Want &w, const LensInfo &lens, const Live &live, const Raw &r, qreal toneEv, bool restful)
+{
+    const double light = r.taken.light(), gain = r.taken.gain;
+    const double longest = std::min(lens.longestUs, restful ? 250000.0 : 100000.0);
+    double scale = 1; QString mode = QStringLiteral("photo");
+    const bool small = r.view.width < 3000;
+    if (w.mode == QLatin1String("night")) {
+        const double us = w.shutter > 0 ? w.shutter : std::clamp(light / 1.5, r.taken.us, longest);
+        t.with = Exposure{ us, std::clamp(light / us, 1.0, lens.range.maxGain) };
+        t.wanted = restful ? 14 : 12; t.slow = us * t.wanted > 500000;
+    } else if (w.mode == QLatin1String("long")) {
+        mode = w.trails ? QStringLiteral("trails") : QStringLiteral("silk");
+        const double us = std::clamp(light, lens.range.minUs, std::min(lens.longestUs, 250000.0));
+        t.with = Exposure{ us, std::clamp(light / us, 1.0, lens.range.maxGain) };
+        const double all = std::clamp(w.seconds, 1, 60);
+        t.wanted = std::clamp(int(all * 1e6 / std::max(us, 33000.0)), 4, 48);
+        t.every = all / t.wanted; t.slow = true;
+    } else {
+        // Noise falls with the square root of the frames: more of them the darker it is.
+        t.wanted = gain < 1.6 ? 6 : gain < 4 ? 8 : gain < 8 ? 10 : 13;
+        // A frame or two more for the dark parts, where the sky took all the exposure there was.
+        const bool own = w.shutter > 0 || w.iso > 0;
+        if (!own && live.tone.lift > 2.4f && gain < 4) { t.extra = 2; const double more = std::min(4.0, 40000 * lens.range.maxGain / 4 / light); t.longer = divide(light * more, { r.taken.us, std::max(40000.0, r.taken.us), lens.range.maxGain }, 0); }
+        if (small && gain < 6) scale = 1.5;
+    }
+    if (small && mode == QLatin1String("photo") && w.mode == QLatin1String("night") && gain < 4) scale = 1.5;
+    t.args << QStringLiteral("--scale") << QString::number(scale);
+    const auto list = [](const auto &v) { QJsonArray a; for (auto x : v) a << double(x); return a; };
+    static const char *const names[] = { "R", "G", "B" };
+    QString cfa; for (int c : r.view.cfa) cfa += QLatin1String(names[c]);
+    // The crop as it is without the steadying of films.
+    const Box c = cropOf(w, lens, r.view.width, r.view.height, 0);
+    t.about = {
+        { QStringLiteral("version"), 1 }, { QStringLiteral("width"), r.view.width }, { QStringLiteral("height"), r.view.height }, { QStringLiteral("stride"), r.view.stride }, { QStringLiteral("format"), QStringLiteral("raw10") },
+        { QStringLiteral("cfa"), cfa }, { QStringLiteral("white"), r.view.white }, { QStringLiteral("black"), QJsonArray{ r.view.black, r.view.black, r.view.black, r.view.black } },
+        { QStringLiteral("wb"), list(live.wb) }, { QStringLiteral("ccm"), list(live.ccm) }, { QStringLiteral("rotate"), (lens.rotate + w.turn) % 360 }, { QStringLiteral("mirror"), false },
+        { QStringLiteral("crop"), QJsonArray{ c.x, c.y, c.w, c.h } }, { QStringLiteral("mode"), mode }, { QStringLiteral("ev"), toneEv }, { QStringLiteral("look"), w.look }, { QStringLiteral("strength"), w.strength },
+        { QStringLiteral("lens"), QJsonObject{ { QStringLiteral("make"), QString::fromStdString(lens.lens.make) }, { QStringLiteral("model"), QString::fromStdString(lens.lens.model) }, { QStringLiteral("focal"), lens.lens.focal }, { QStringLiteral("focal35"), lens.lens.focal35 }, { QStringLiteral("fnumber"), lens.lens.fnumber }, { QStringLiteral("base_iso"), lens.lens.baseIso } } },
+        { QStringLiteral("taken_ms"), double(QDateTime::currentMSecsSinceEpoch()) }, { QStringLiteral("zone_minutes"), QDateTime::currentDateTime().offsetFromUtc() / 60 } };
+}
+
+void RimeCamera::run()
+{
+    std::unique_ptr<Source> source;
+    std::vector<LensInfo> lenses;
+    std::optional<size_t> open;
+    Meter meter; Whites whites; Focus focus; Steady steady;
+    std::optional<Box> spot; Box focusBox{ 0.36f, 0.36f, 0.28f, 0.28f };
+    std::deque<Raw> ring;
+    std::deque<std::shared_ptr<Take>> takes; bool planned = false; qreal progress = -1;
+    std::shared_ptr<const Shown> before;
+    std::array<float, 3> wb{ 1.9f, 1, 1.7f };
+    Exposure asked{ 10000, 1 }; double light = 0;
+    uint32_t serial = 0; int empty = 0; double restless = 1;
+    int64_t toldAt = 0, tilesAt = 0;
+
+    const auto drop = [&] {
+        // What a photo has is what it is made of: the app may be gone from the screen in the middle of it.
+        for (const auto &t : takes) keep(t, {}, true);
+        takes.clear(); planned = false; progress = -1; ring.clear();
+    };
+    const auto tell = [&](const Said &s) {
+        { const std::lock_guard held(m_lock); m_saidThere = s; }
+        QMetaObject::invokeMethod(this, [this] { { const std::lock_guard held(m_lock); m_said = m_saidThere; } if (m_film && m_film->failed()) stopFilm(); emit told(); }, Qt::QueuedConnection);
+    };
+    const auto close = [&] {
+        drop(); before.reset();
+        { const std::lock_guard held(m_lock); m_shown.reset(); }
+        if (open && source) source->stop();
+        open.reset(); tell({});
+    };
+
+    for (;;) {
+        Want w; Ask ask; bool filming;
+        {
+            std::unique_lock held(m_lock);
+            m_wake.wait(held, [&] { return m_quit || m_want.active || open || !m_ask.takes.empty(); });
+            if (m_quit) break;
+            w = m_want; ask = std::exchange(m_ask, {}); filming = bool(m_film);
+        }
+        for (auto &t : ask.takes) takes.push_back(t);
+        if (!w.active) { close(); QMetaObject::invokeMethod(this, &RimeCamera::frame, Qt::QueuedConnection); continue; }
+        try {
+            if (!source) {
+                const QByteArray fake = qgetenv("RIME_CAMERA_FAKE");
+                source = fake.isEmpty() ? makeV4l2Source() : makeFakeSource(fake.toStdString());
+                lenses = source->lenses();
+                if (lenses.empty()) { source.reset(); throw std::runtime_error("No camera was found."); }
+                QVariantList l;
+                for (const LensInfo &i : lenses) l << QVariantMap{ { QStringLiteral("role"), QString::fromStdString(i.role) }, { QStringLiteral("name"), QString::fromStdString(i.name) }, { QStringLiteral("zoom"), i.zoom }, { QStringLiteral("focal"), i.lens.focal35 }, { QStringLiteral("focuses"), i.focuses } };
+                QMetaObject::invokeMethod(this, [this, l] { m_lenses = l; emit told(); }, Qt::QueuedConnection);
+            }
+            const size_t which = pick(lenses, w);
+            if (!open || *open != which) {
+                drop(); before.reset(); spot.reset();
+                if (open) source->stop();
+                open.reset();
+                source->start(which);
+                open = which;
+                lenses = source->lenses();
+                meter.reset(); whites = Whites(lenses[which].whites); steady.reset();
+                focus = Focus(lenses[which].farthest, std::max(lenses[which].nearest, lenses[which].farthest));
+                asked = { 10000, 1 }; empty = 0; restless = 1;
+                source->expose(asked);
+                say({});
+            }
+            const LensInfo &lens = lenses[*open];
+
+            const Raw r = source->next(200);
+            if (!r) {
+                if (++empty > 20) { empty = 0; throw std::runtime_error("The camera stopped sending pictures."); }
+                continue;
+            }
+            empty = 0;
+
+            // ── What this frame says ────────────────────────────────────────
+            if (ask.around) { spot.reset(); focusBox = { 0.36f, 0.36f, 0.28f, 0.28f }; focus.free(); focus.search(); }
+            if (ask.spot && before) {
+                const auto p = placing(before->live);
+                const auto x = float(p[0] * ask.x + p[1] * ask.y + p[2]), y = float(p[3] * ask.x + p[4] * ask.y + p[5]);
+                const float bw = 0.14f * before->live.crop.w + 0.03f, bh = 0.14f * before->live.crop.h + 0.03f;
+                spot = Box{ std::clamp(x - bw / 2, 0.f, 1 - bw), std::clamp(y - bh / 2, 0.f, 1 - bh), bw, bh };
+                focusBox = *spot; focus.free(); focus.search();
+            }
+            const Measured m = measure(r.view, focusBox);
+            const bool busy = !takes.empty();
+            const double ev = w.ev;
+            Range range = lens.range;
+            if (w.mode == QLatin1String("night")) range.maxUs = std::min(lens.longestUs, 66000.0);
+            if (!busy) {
+                if (!w.locked || light <= 0) light = meter.next(m, r.taken, spot, float(ev));
+                Exposure e = divide(light, range, 10000);
+                if (w.shutter > 0) { e.us = std::clamp(double(w.shutter), range.minUs, lens.longestUs); e.gain = std::clamp(light / e.us, 1.0, range.maxGain); }
+                if (w.iso > 0) { e.gain = std::clamp(w.iso / lens.lens.baseIso, 1.0, range.maxGain); if (w.shutter <= 0) e.us = std::clamp(light / e.gain, range.minUs, range.maxUs); }
+                if (!about(e.us, asked.us, 0.001) || !about(e.gain, asked.gain, 0.001)) { asked = e; source->expose(e); }
+                if (w.kelvin > 0) wb = whites.at(float(w.kelvin)); else if (!w.locked) wb = whites.next(m);
+                if (lens.focuses) {
+                    if (w.distance >= 0) focus.hold(int(lens.farthest + w.distance * (lens.nearest - lens.farthest)));
+                    else if (!w.locked) {
+                        focus.free();
+                        const bool was = focus.searching();
+                        // A film may not lose its focus to look for a better one, unless it was asked to.
+                        if (was || !filming) focus.next(m.detail);
+                        if (!was && focus.searching() && spot) { spot.reset(); focusBox = { 0.36f, 0.36f, 0.28f, 0.28f }; }
+                    }
+                    source->focus(focus.position());
+                }
+            }
+
+            // ── The live picture ────────────────────────────────────────────
+            const bool film = w.mode == QLatin1String("video");
+            const float room = film && w.steady ? 0.05f : 0;
+            auto s = std::make_shared<Shown>();
+            s->raw = r; s->serial = ++serial;
+            Live &l = s->live;
+            l.wb = wb; l.ccm = lens.ccm; l.look = w.cube; l.strength = float(w.strength);
+            l.rotate = lens.rotate; l.mirror = lens.mirror;
+            l.crop = cropOf(w, lens, r.view.width, r.view.height, room);
+            const Steady::Shift shift = steady.next(m, 0.05f);
+            restless += 0.1 * (std::hypot(shift.x, shift.y) - restless);
+            if (room > 0) { l.crop.x = std::clamp(l.crop.x + shift.x, 0.f, 1 - l.crop.w); l.crop.y = std::clamp(l.crop.y + shift.y, 0.f, 1 - l.crop.h); }
+            double toneEv = ev;
+            rime::look(m, 0, l, nullptr);
+            if (spot) {
+                // The place that was touched comes out as bright as a whole picture would; the tone of the rest goes with it.
+                double logs = 0; int n = 0;
+                for (int y = 0; y < Measured::kH; y++) for (int x = 0; x < Measured::kW; x++) {
+                    const float px = (float(x) + 0.5f) / Measured::kW, py = (float(y) + 0.5f) / Measured::kH;
+                    if (px < spot->x || py < spot->y || px > spot->x + spot->w || py > spot->y + spot->h) continue;
+                    logs += std::log(double(l.around[size_t(y * Measured::kW + x)]) + 1e-4); n++;
+                }
+                if (n) toneEv += std::clamp(std::log2(0.19 / (std::exp(logs / n) * double(l.tone.gain) * std::sqrt(double(l.tone.lift)))), -2.0, 2.0);
+            }
+            rime::look(m, float(toneEv), l, before ? &before->live : nullptr);
+            before = s;
+            { const std::lock_guard held(m_lock); m_shown = s; }
+            QMetaObject::invokeMethod(this, &RimeCamera::frame, Qt::QueuedConnection);
+
+            // ── Photos ──────────────────────────────────────────────────────
+            if (!takes.empty()) {
+                const std::shared_ptr<Take> t = takes.front();
+                if (!planned) {
+                    planned = true;
+                    plan(*t, w, lens, l, r, toneEv, restless < 0.0015);
+                    if (t->with) { asked = *t->with; source->expose(asked); }
+                    else {
+                        // The moment was before the finger came down: frames from then count, if nothing was changing.
+                        for (const Raw &o : ring) if (t->got < t->wanted - 1 && about(o.taken.light(), r.taken.light(), 0.02) && about(o.taken.us, r.taken.us, 0.02) && o.focus == r.focus && r.ns - o.ns < 400000000) { keep(t, o, false); t->got++; }
+                    }
+                    ring.clear();
+                    t->from = r.ns;
+                    QMetaObject::invokeMethod(this, &RimeCamera::took, Qt::QueuedConnection);
+                }
+                const std::optional<Exposure> want = t->got >= t->wanted ? t->longer : t->with;
+                const bool fits = !want || (about(r.taken.us, want->us, 0.05) && about(r.taken.gain, want->gain, 0.08));
+                if (fits && double(r.ns - t->from) * 1e-9 >= t->every * t->got) {
+                    t->got++; t->patience = 0;
+                    const bool last = t->got >= t->wanted + t->extra;
+                    keep(t, r, last);
+                    if (!last && t->got == t->wanted) { asked = *t->longer; source->expose(asked); }
+                    progress = t->slow ? double(t->got) / (t->wanted + t->extra) : -1;
+                    if (last) { takes.pop_front(); planned = false; progress = -1; }
+                } else if (!fits && ++t->patience > 20) {
+                    // The sensor won't take that exposure: with what there is.
+                    keep(t, r, true); takes.pop_front(); planned = false; progress = -1;
+                }
+            } else {
+                const size_t most = std::min<size_t>(source->spare() / 2, 6);
+                ring.push_back(r);
+                while (ring.size() > most) ring.pop_front();
+            }
+
+            // ── For the screen, not at every frame ──────────────────────────
+            if (r.ns - toldAt > 100000000 || progress >= 0) {
+                toldAt = r.ns;
+                Said a;
+                a.ready = true; a.settled = meter.settled(); a.focused = !lens.focuses || focus.found(); a.focusing = lens.focuses && focus.searching() && w.distance < 0; a.held = spot.has_value();
+                a.shutter = r.taken.us; a.iso = r.taken.gain * lens.lens.baseIso; a.kelvin = w.kelvin > 0 ? w.kelvin : double(whites.kelvin());
+                a.distance = lens.nearest != lens.farthest ? double(r.focus - lens.farthest) / (lens.nearest - lens.farthest) : 0;
+                a.progress = progress;
+                if (w.counting) {
+                    std::array<int, 40> h{};
+                    for (size_t i = 0; i < m.cells.size(); i++) {
+                        const auto c = rime::shown(coloured({ m.cells[i].r, m.cells[i].g, m.cells[i].b }, l), l.around[i], l);
+                        h[size_t(std::clamp(int((0.2126f * c[0] + 0.7152f * c[1] + 0.0722f * c[2]) * 40), 0, 39))]++;
+                    }
+                    const int top = std::max(*std::max_element(h.begin(), h.end()), 1);
+                    for (int v : h) a.histogram << double(v) / top;
+                }
+                tell(a);
+            }
+            if (w.tiles && w.all && r.ns - tilesAt > 350000000) {
+                tilesAt = r.ns;
+                Live plain = l; plain.look.reset();
+                // As tall as they are shown; the looks are put on afterwards, one after the other.
+                const std::vector<uint32_t> base = small(r.view, plain, 72, 96);
+                QHash<QString, QImage> tiles;
+                for (const auto &[id, look] : *w.all) {
+                    QImage i(72, 96, QImage::Format_RGBA8888);
+                    for (int y = 0; y < 96; y++) {
+                        uchar *d = i.scanLine(y);
+                        for (int x = 0; x < 72; x++, d += 4) {
+                            const uint32_t v = base[size_t(y * 72 + x)];
+                            float c[3] = { float(v & 255) / 255, float(v >> 8 & 255) / 255, float(v >> 16 & 255) / 255 };
+                            if (look && look->cube.n) look->cube.apply(c[0], c[1], c[2]);
+                            for (int k = 0; k < 3; k++) d[k] = uchar(std::clamp(c[k], 0.f, 1.f) * 255 + 0.5f);
+                            d[3] = 255;
+                        }
+                    }
+                    tiles.insert(id, i);
+                }
+                { const std::lock_guard held(m_lock); m_tiles.swap(tiles); }
+                QMetaObject::invokeMethod(this, &RimeCamera::tilesChanged, Qt::QueuedConnection);
+            }
+        } catch (const std::exception &e) {
+            close();
+            source.reset();
+            say(QString::fromUtf8(e.what()));
+            // Another app may have it for the moment.
+            std::unique_lock held(m_lock);
+            m_wake.wait_for(held, std::chrono::milliseconds(1500), [&] { return m_quit || !m_want.active; });
+        }
+    }
+    close();
+}
+
+// ── Bursts, to disk and to photos ───────────────────────────────────────────
+void RimeCamera::keep(const std::shared_ptr<Take> &t, const Raw &r, bool last)
+{
+    { const std::lock_guard held(m_pageLock); m_pages.push_back({ t, r, last }); }
+    m_pageWake.notify_all();
+}
+
+void RimeCamera::write()
+{
+    for (;;) {
+        Page p;
+        {
+            std::unique_lock held(m_pageLock);
+            const auto quit = [this] { const std::lock_guard h(m_lock); return m_quit; };
+            m_pageWake.wait(held, [&] { return !m_pages.empty() || quit(); });
+            if (m_pages.empty()) return;
+            p = std::move(m_pages.front()); m_pages.pop_front();
+        }
+        Take &t = *p.take;
+        if (p.raw && !t.failed) {
+            if (t.frames.isEmpty()) QDir().mkpath(t.dir);
+            const QString name = QStringLiteral("frame-%1.raw").arg(t.frames.size(), 2, 10, QLatin1Char('0'));
+            QFile f(t.dir + QLatin1Char('/') + name);
+            const qint64 size = qint64(p.raw.view.stride) * p.raw.view.height;
+            t.failed = !f.open(QIODevice::WriteOnly) || f.write(reinterpret_cast<const char *>(p.raw.data.get()), size) != size || !f.flush();
+            t.frames << QJsonObject{ { QStringLiteral("file"), name }, { QStringLiteral("exposure_us"), p.raw.taken.us }, { QStringLiteral("gain"), p.raw.taken.gain } };
+            p.raw = {};
+        }
+        if (!p.last) continue;
+        QString wrong;
+        if (t.failed) wrong = QStringLiteral("There isn't enough room for the photo.");
+        else if (t.frames.isEmpty()) wrong = QStringLiteral("The camera closed before the photo was taken.");
+        else {
+            t.about[QStringLiteral("frames")] = t.frames;
+            const auto put = [&](const char *name, const QJsonObject &o) { QFile f(t.dir + QLatin1Char('/') + QLatin1String(name)); const QByteArray d = QJsonDocument(o).toJson(QJsonDocument::Compact); return f.open(QIODevice::WriteOnly) && f.write(d) == d.size() && f.flush(); };
+            // The description last: a burst with one is whole.
+            if (!put("job.json", { { QStringLiteral("jpeg"), t.jpeg }, { QStringLiteral("args"), QJsonArray::fromStringList(t.args) } }) || !put("burst.json", t.about)) wrong = QStringLiteral("There isn't enough room for the photo.");
+        }
+        if (!wrong.isEmpty()) QDir(t.dir).removeRecursively();
+        const Developing d{ t.dir, t.jpeg, t.args };
+        QMetaObject::invokeMethod(this, [this, d, wrong] {
+            for (qsizetype i = 0; i < m_jobs.size(); i++) if (m_jobs[i].jpeg == d.jpeg) { if (wrong.isEmpty()) m_jobs[i] = d; else m_jobs.removeAt(i); break; }
+            if (!wrong.isEmpty()) { emit failed(wrong); emit developed(); }
+            develop();
+        }, Qt::QueuedConnection);
+    }
+}
+
+void RimeCamera::develop()
+{
+    if (m_busy || m_jobs.isEmpty() || m_jobs.first().dir.isEmpty()) return;
+    m_busy = true;
+    const Developing d = m_jobs.first();
+    QDir().mkpath(folder());
+    { QFile f(d.dir + QStringLiteral("/tried")); std::ignore = f.open(QIODevice::WriteOnly); }
+    auto *p = new QProcess(this);
+    p->setProcessChannelMode(QProcess::SeparateChannels);
+    const auto done = [this, p, d](bool well) {
+        p->deleteLater();
+        if (!well) { qWarning("rime-photo: %s", p->readAllStandardError().trimmed().constData()); QDir(d.dir).removeRecursively(); }
+        m_busy = false; m_jobs.removeFirst();
+        if (well) emit saved(d.jpeg, QStringLiteral("photo")); else emit failed(QStringLiteral("The photo couldn't be made."));
+        emit developed();
+        develop();
+    };
+    connect(p, &QProcess::finished, this, [done, d](int code, QProcess::ExitStatus s) { done(s == QProcess::NormalExit && code == 0 && QFile::exists(d.jpeg)); });
+    connect(p, &QProcess::errorOccurred, this, [done](QProcess::ProcessError e) { if (e == QProcess::FailedToStart) done(false); });
+    p->start(qEnvironmentVariable("RIME_PHOTO", QStringLiteral("rime-photo")), QStringList{ QStringLiteral("develop"), d.dir, QStringLiteral("--remove") } + d.args);
+}
+
+// Photos that were not finished when the app was closed. One that was tried already broke the maker, and is let go.
+void RimeCamera::leftovers()
+{
+    const QFileInfoList dirs = QDir(cacheDir()).entryInfoList({ QStringLiteral("burst-*") }, QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+    for (const QFileInfo &i : dirs) {
+        const QString dir = i.absoluteFilePath();
+        if (std::any_of(m_jobs.cbegin(), m_jobs.cend(), [&](const Developing &d) { return QStringLiteral("burst-") + QFileInfo(d.jpeg).completeBaseName() == i.fileName(); })) continue;
+        QFile job(dir + QStringLiteral("/job.json"));
+        const QJsonObject o = job.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(job.readAll()).object() : QJsonObject();
+        QStringList args; for (const auto &a : o[QStringLiteral("args")].toArray()) args << a.toString();
+        const QString tried = dir + QStringLiteral("/tried");
+        if (!QFile::exists(dir + QStringLiteral("/burst.json")) || args.isEmpty()) { QDir(dir).removeRecursively(); continue; }
+        if (QFile::exists(tried)) { QFile f(dir + QStringLiteral("/again")); if (f.exists()) { QDir(dir).removeRecursively(); continue; } std::ignore = f.open(QIODevice::WriteOnly); }
+        m_jobs.append({ dir, o[QStringLiteral("jpeg")].toString(), args });
+    }
+    if (!m_jobs.isEmpty()) { emit developed(); develop(); }
+}
+
+// ── Films ───────────────────────────────────────────────────────────────────
+bool RimeCamera::startFilm()
+{
+    if (m_film || !m_said.ready) return false;
+    FilmSettings s;
+    s.path = freshName(".mp4").toStdString();
+    const bool lying = m_want.turn == 90 || m_want.turn == 270;
+    s.width = lying ? 1920 : 1080; s.height = lying ? 1080 : 1920; s.turn = m_want.turn;
+    s.every = std::clamp(m_want.lapse, 1, 120);
+    if (m_sound && s.every == 1) s.channels = std::clamp(m_sound->channels(), 0, 2);
+    s.ffmpeg = qEnvironmentVariable("RIME_FFMPEG", QStringLiteral("ffmpeg")).toStdString();
+    s.encoder = qEnvironmentVariable("RIME_CAMERA_ENCODER").toStdString();
+    try {
+        auto f = std::make_shared<Film>(s);
+        const std::lock_guard held(m_lock);
+        m_film = f;
+    } catch (const std::exception &e) { emit failed(QString::fromUtf8(e.what())); return false; }
+    emit filmed(); emit told();
+    return true;
+}
+
+void RimeCamera::stopFilm()
+{
+    std::shared_ptr<Film> f;
+    { const std::lock_guard held(m_lock); f = std::exchange(m_film, nullptr); }
+    if (!f) return;
+    m_closing.emplace_back([this, f] {
+        const std::string wrong = f->finish();
+        const QString path = QString::fromStdString(f->settings().path), why = QString::fromStdString(wrong);
+        QMetaObject::invokeMethod(this, [this, path, why] { if (why.isEmpty()) emit saved(path, QStringLiteral("film")); else { qWarning("film: %s", qPrintable(why)); emit failed(QStringLiteral("The film couldn't be saved.")); } }, Qt::QueuedConnection);
+    });
+    emit filmed(); emit told();
+    after();
+}
