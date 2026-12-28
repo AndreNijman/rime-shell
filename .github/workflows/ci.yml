@@ -3470,7 +3470,7 @@ jobs:
             RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/clock" RIME_CAPTURE_BUS=private \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
             ./tests/run-clock-app-test.sh 2>&1 | tee clock.log
-          grep -qx 'run-clock-app-test: passed=27 failed=0' clock.log
+          grep -qx 'run-clock-app-test: passed=31 failed=0' clock.log
 
       # The phone's Health app, on the same rig, over made-up readings. A SKIP fails.
       - name: The phone's Health app, driven by touch
@@ -3488,7 +3488,7 @@ jobs:
             RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/health" RIME_CAPTURE_BUS=private \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
             ./tests/run-health-app-test.sh 2>&1 | tee health.log
-          grep -qx 'run-health-app-test: passed=13 failed=0' health.log
+          grep -qx 'run-health-app-test: passed=16 failed=0' health.log
 
       # Both apps again as windows on a desktop, with a mouse and a keyboard. A SKIP fails.
       - name: Clock and Health on a desktop

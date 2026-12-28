@@ -12,6 +12,7 @@ import "health.js" as Read
 // set up with, writes.
 FocusScope {
     id: app
+    readonly property Item health: app      // where a name of its own is `app` already
     readonly property ThemeSet theme: Phone.theme
     // Whether a person is looking. Nothing is read otherwise.
     property bool inFront: true
@@ -31,9 +32,9 @@ FocusScope {
     function step(by) { const to = app.days[app.days.indexOf(app.day) + by]; if (to) app.pick(to.day) }
     function pick(day) { app.chosen = day; scroll.contentY = 0 }
     function date(day) { const [y, m, d] = day.split("-").map(Number); return new Date(y, m - 1, d) }
-    function title(day) {
+    function title(day, brief) {
         const back = app.days.length - 1 - app.days.findIndex(d => d.day === day)
-        return back === 0 ? "Today" : back === 1 ? "Yesterday" : app.date(day).toLocaleDateString(Qt.locale(), "dddd d MMMM")
+        return back === 0 ? "Today" : back === 1 ? "Yesterday" : app.date(day).toLocaleDateString(Qt.locale(), brief ? "ddd d MMMM" : "dddd d MMMM")
     }
 
     onInFrontChanged: if (inFront) app.look()
@@ -60,19 +61,17 @@ FocusScope {
         stderr: SplitParser { onRead: line => console.warn(line) }
     }
     property string was: ""
+    property string page: "today"       // or "sharing", on a phone
+    readonly property bool sharing: app.page === "sharing" && !Phone.desk && !app.wide
+    readonly property var pulse: app.day?.pulse?.[app.day.pulse.length - 1] ?? null
+    // The last reading is what the heart does now, for a quarter of an hour.
+    readonly property bool lately: app.pulse !== null && app.day === app.days[app.days.length - 1] && (n => n >= 0 && n <= 15)(Time.date.getHours() * 60 + Time.date.getMinutes() - app.pulse[0])
 
-    Shortcut { sequences: ["Alt+Left", "Back"]; context: Qt.ApplicationShortcut; onActivated: app.chosen = "" }
+    Shortcut { sequences: ["Alt+Left", "Back"]; context: Qt.ApplicationShortcut; onActivated: { app.page = "today"; app.chosen = "" } }
     Keys.enabled: Phone.desk
     Keys.onLeftPressed: app.step(-1)
     Keys.onRightPressed: app.step(1)
-    Rectangle { anchors.fill: parent; color: Theme.background }
-
-    Words {
-        id: title
-        x: app.wide ? app.theme.px(24) : Phone.edge; y: app.theme.px(app.wide ? 20 : 14); width: parent.width - 2 * x - (app.wide ? turn.width : 0)
-        text: app.day && !app.nothing ? app.title(app.day.day) : "Health"; size: 28; strong: true
-        Accessible.role: Accessible.Heading; Accessible.name: text
-    }
+    Rectangle { anchors.fill: parent; color: Look.page }
 
     Row {
         id: turn
@@ -86,15 +85,15 @@ FocusScope {
                   ". Heard from " + Read.ago((Time.date, Date.now()) - app.watch.at)       // Time.date: again every minute
             Accessible.role: Accessible.StaticText; Accessible.name: text
         }
-        TouchButton { visible: !app.nothing; enabled: app.days.indexOf(app.day) > 0; glyph: "󰅁"; name: "The day before"; fill: Theme.surfaceRaised; onTapped: app.step(-1) }
-        TouchButton { visible: !app.nothing; enabled: app.days.indexOf(app.day) < app.days.length - 1; glyph: "󰅂"; name: "The day after"; fill: Theme.surfaceRaised; onTapped: app.step(1) }
+        TouchButton { visible: !app.nothing; enabled: app.days.indexOf(app.day) > 0; glyph: "󰅁"; name: "The day before"; fill: Look.group; onTapped: app.step(-1) }
+        TouchButton { visible: !app.nothing; enabled: app.days.indexOf(app.day) < app.days.length - 1; glyph: "󰅂"; name: "The day after"; fill: Look.group; onTapped: app.step(1) }
     }
 
     Column {
         width: Math.min(parent.width - 2 * Phone.edge, app.theme.px(560))
         anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
         spacing: app.theme.px(12)
-        visible: app.nothing
+        visible: app.nothing && !app.sharing
         Words { width: parent.width; text: "No readings yet"; size: 22; strong: true }
         Words {
             width: parent.width; quiet: true; wrapMode: Text.Wrap; lineHeight: 1.25; elide: Text.ElideNone
@@ -108,52 +107,57 @@ FocusScope {
 
     Flickable {
         id: scroll
-        anchors { top: title.bottom; topMargin: app.theme.px(app.wide ? 24 : 12); bottom: caption.top; bottomMargin: app.theme.px(8); left: parent.left; right: parent.right; leftMargin: app.theme.px(app.wide ? 24 : 12); rightMargin: app.theme.px(app.wide ? 24 : 12) }
-        visible: !app.nothing
+        anchors { top: app.wide ? title.bottom : parent.top; topMargin: app.wide ? app.theme.px(24) : 0; bottom: app.wide ? caption.top : tabs.visible ? tabs.top : parent.bottom; bottomMargin: app.wide ? app.theme.px(8) : 0; left: parent.left; right: parent.right; leftMargin: title.x; rightMargin: title.x }
+        visible: !app.nothing && !app.sharing
         clip: true; boundsBehavior: Flickable.StopAtBounds
-        contentHeight: cards.height
+        contentHeight: cards.y + cards.height
         Cards {
             id: cards
+            y: app.wide ? 0 : app.theme.px(46) + title.height
             width: scroll.width
-            gap: app.theme.px(app.wide ? 16 : 8)
+            flat: !app.wide; gap: app.wide ? app.theme.px(16) : 0
             columns: Math.max(1, Math.min(3, Math.floor(width / app.theme.px(400))))
-            Card { visible: Read.empty(app.day); name: "Nothing recorded"; value: "No readings"; more: "Nothing has arrived for this day." }
+            Card {
+                visible: app.day?.steps !== undefined || !app.wide
+                glyph: "󰄨"; name: "Steps"; none: app.day?.steps === undefined; value: none ? "" : Read.grouped(app.day.steps)
+                more: [app.day?.metres ? Read.distance(app.day.metres) : "", app.day?.kcal ? Read.grouped(app.day.kcal) + " kcal" : ""].filter(t => t).join(", ")
+                Loader {
+                    width: parent.width; height: active ? app.chart : 0; active: app.wide && app.day?.hours !== undefined
+                    sourceComponent: DayChart { columns: true; points: Read.hours(app.day?.hours ?? []); unit: "steps"; clock: app.minute }
+                }
+                Loader { width: parent.width; active: !app.wide; visible: active; sourceComponent: WeekChart { app: health } }
+            }
+            Card { visible: app.wide && Read.empty(app.day); name: "Nothing recorded"; value: "No readings"; more: "Nothing has arrived for this day." }
+            Card { visible: !app.wide && app.nights.length === 0; name: "Sleep"; none: true }
             Repeater {
                 model: app.nights
                 Card {
                     id: slept
                     required property var modelData
-                    name: modelData.slept < 3 * 3600000 ? "Nap" : "Sleep"
+                    glyph: "󰋣"; name: modelData.slept < 3 * 3600000 ? "Nap" : "Sleep"
                     value: Read.length(modelData.slept)
-                    more: modelData.stages.length ? "" : app.when(modelData.start) + " to " + app.when(modelData.end)
+                    more: modelData.stages.length && !flat ? "" : app.when(modelData.start) + " to " + app.when(modelData.end)
                     Loader {
                         width: parent.width; active: slept.modelData.stages.length > 0
-                        sourceComponent: Night { night: slept.modelData; from: app.when(slept.modelData.start); until: app.when(slept.modelData.end) }
+                        sourceComponent: Night { flat: slept.flat; night: slept.modelData; from: app.when(slept.modelData.start); until: app.when(slept.modelData.end) }
                     }
                 }
             }
             Card {
-                visible: app.day?.steps !== undefined
-                name: "Steps"; value: Read.grouped(app.day?.steps ?? 0)
-                more: [app.day?.metres ? Read.distance(app.day.metres) : "", app.day?.kcal ? Read.grouped(app.day.kcal) + " kcal" : ""].filter(t => t).join(", ")
+                readonly property var h: app.day?.heart ?? null
+                visible: h !== null || !app.wide
+                none: h === null
+                glyph: "󰋕"; name: "Heart rate"; value: none ? "" : app.lately ? app.pulse[1] + " now" : h[1] + (flat ? " bpm" : " bpm on average")
+                more: none ? "" : !flat ? "From " + h[0] + " to " + h[2] : app.lately ? h[0] + " to " + h[2] + " today" : "Average, from " + h[0] + " to " + h[2]
                 Loader {
-                    width: parent.width; height: active ? app.chart : 0; active: app.day?.hours !== undefined
-                    sourceComponent: DayChart { columns: true; points: Read.hours(app.day?.hours ?? []); unit: "steps"; clock: app.minute }
-                }
-            }
-            Card {
-                visible: app.day?.heart !== undefined
-                name: "Heart rate"; value: (app.day?.heart?.[1] ?? 0) + " bpm on average"
-                more: "From " + (app.day?.heart?.[0] ?? 0) + " to " + (app.day?.heart?.[2] ?? 0)
-                Loader {
-                    width: parent.width; height: active ? app.chart : 0; active: app.day?.pulse !== undefined
+                    width: parent.width; height: active ? app.chart : 0; active: (app.day?.pulse ?? []).length > 1
                     sourceComponent: DayChart { points: app.day?.pulse ?? []; unit: "bpm"; clock: app.minute }
                 }
             }
             Card {
                 readonly property var o: app.day?.oxygen ? Read.oxygen(app.day.oxygen) : null
                 visible: o !== null
-                name: "Blood oxygen"; value: (o?.mean ?? 0) + "% on average"; more: "Lowest " + (o?.low ?? 0) + "%"
+                name: "Blood oxygen"; value: (o?.mean ?? 0) + (flat ? "%" : "% on average"); more: (flat ? "Average, lowest " : "Lowest ") + (o?.low ?? 0) + "%"
             }
             Repeater {
                 model: app.day?.exercise ?? []
@@ -170,12 +174,31 @@ FocusScope {
         }
     }
 
+    Words {
+        id: title
+        readonly property string full: app.sharing ? "Sharing" : app.day && !app.nothing ? app.title(app.day.day) : "Health"
+        x: app.theme.px(app.wide ? 24 : 22); width: parent.width - 2 * x - (app.wide ? turn.width : 0)
+        // On a phone it goes with the page, and a small one stays.
+        y: app.wide ? app.theme.px(20) : app.theme.px(46) - (scroll.visible ? scroll.contentY : 0)
+        // "Wednesday 30 September" has no room there.
+        text: app.wide || letters.advanceWidth(full) <= width || !app.day ? full : app.title(app.day.day, true)
+        size: app.wide ? 28 : 31; strong: true; font.family: Look.title; font.letterSpacing: Phone.desk ? 0 : -0.02 * font.pixelSize
+        Accessible.role: Accessible.Heading; Accessible.name: text
+        FontMetrics { id: letters; font: title.font }
+    }
+    Rectangle {
+        width: parent.width; height: app.theme.px(48); color: Look.page
+        visible: !app.wide && scroll.visible && scroll.contentY > app.theme.px(46)
+        Words { anchors.centerIn: parent; text: title.text; size: 17; strong: true; Accessible.ignored: true }
+        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Look.divider }
+    }
+
     Words { id: caption; visible: strip.visible; x: title.x; anchors { bottom: strip.top; bottomMargin: app.theme.px(2) } text: "Steps"; size: 12; quiet: true }
     ListView {
         id: strip
-        anchors { bottom: parent.bottom; bottomMargin: app.theme.px(12); left: parent.left; right: parent.right; leftMargin: app.theme.px(app.wide ? 24 : 12); rightMargin: app.theme.px(app.wide ? 24 : 12) }
+        anchors { bottom: parent.bottom; bottomMargin: app.theme.px(12); left: parent.left; right: parent.right; leftMargin: app.theme.px(24); rightMargin: app.theme.px(24) }
         height: app.theme.px(108)
-        visible: !app.nothing
+        visible: !app.nothing && app.wide
         orientation: ListView.Horizontal; layoutDirection: Qt.RightToLeft
         clip: true; boundsBehavior: Flickable.StopAtBounds
         // By number, so that a new reading changes the bars and does not scroll the strip back.
@@ -185,19 +208,31 @@ FocusScope {
             required property int index
             readonly property var of: app.days[app.days.length - 1 - index]
             readonly property bool on: app.day === of
-            width: strip.width / (app.wide ? Math.min(30, Math.max(7, Math.floor(strip.width / app.theme.px(36)))) : 7); height: strip.height
+            width: strip.width / Math.min(30, Math.max(7, Math.floor(strip.width / app.theme.px(36)))); height: strip.height
             Accessible.role: Accessible.Button
             Accessible.name: app.title(of.day) + ", " + (of.steps === undefined ? "no steps" : Read.grouped(of.steps) + " steps")
             Accessible.onPressAction: app.pick(of.day)
-            Rectangle { anchors { fill: parent; margins: 1 } radius: app.theme.px(16); color: one.on ? Theme.surfaceSelected : press.pressed || press.containsMouse ? Theme.surfaceRaised : "transparent" }
+            Rectangle { anchors { fill: parent; margins: 1 } radius: app.theme.px(16); color: one.on ? Look.chosen : press.pressed || press.containsMouse ? Look.group : "transparent" }
             Rectangle {
                 anchors { bottom: letter.top; bottomMargin: app.theme.px(6); horizontalCenter: parent.horizontalCenter }
                 width: app.theme.px(14); height: one.of.steps ? Math.max(3, app.theme.px(48) * one.of.steps / app.most) : 0
-                topLeftRadius: 4; topRightRadius: 4; color: one.on ? Theme.active : Theme.textTertiary
+                topLeftRadius: 4; topRightRadius: 4; color: one.on ? Look.accent : Look.faint
             }
             Words { id: letter; anchors { bottom: number.top; horizontalCenter: parent.horizontalCenter } text: app.date(one.of.day).toLocaleDateString(Qt.locale(), "ddd"); size: 12; quiet: !one.on }
             Words { id: number; anchors { bottom: parent.bottom; bottomMargin: app.theme.px(8); horizontalCenter: parent.horizontalCenter } text: app.date(one.of.day).getDate(); size: 14; strong: one.on; quiet: !one.on }
             MouseArea { id: press; anchors.fill: parent; hoverEnabled: Phone.desk; onClicked: app.pick(one.of.day) }
         }
+    }
+
+    Loader {
+        anchors { top: title.bottom; topMargin: app.theme.px(12); bottom: tabs.top; left: parent.left; right: parent.right }
+        active: app.sharing; source: "SharingPage.qml"
+    }
+    Tabs {
+        id: tabs
+        visible: !app.wide && !Phone.desk
+        tabs: [{ id: "today", label: "Today", glyph: "󰋕" }, { id: "sharing", label: "Sharing", glyph: "󰌢" }]
+        at: app.page
+        onChosen: id => { if (id === "today" && app.page === "today") app.pick(""); app.page = id }
     }
 }

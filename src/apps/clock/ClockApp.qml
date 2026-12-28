@@ -31,7 +31,7 @@ FocusScope {
     Shortcut { sequences: ["Escape"]; enabled: app.editing !== ""; onActivated: app.back() }
     Shortcut { sequences: [StandardKey.New]; enabled: ClockService.available && app.editing === ""; onActivated: app.add("alarm") }
     Item { id: nowhere; focus: true }
-    Rectangle { anchors.fill: parent; color: Theme.background }
+    Rectangle { anchors.fill: parent; color: Look.page }
 
     // ── With room ───────────────────────────────────────────────────────────
     Loader {
@@ -60,7 +60,7 @@ FocusScope {
                     required property string of
                     property string adds: ""
                     width: (columns.width - 2 * columns.spacing) / 3; height: columns.height
-                    radius: app.theme.px(28); color: Theme.surfaceBase; border.width: 1; border.color: Theme.hairline
+                    radius: app.theme.px(28); color: Theme.surfaceBase; border.width: 1; border.color: Look.divider
                     Words {
                         id: heading
                         x: app.theme.px(20); y: app.theme.px(18); text: app.names[column.of]; size: 20; strong: true
@@ -71,7 +71,7 @@ FocusScope {
                         anchors { right: parent.right; rightMargin: app.theme.px(12); verticalCenter: heading.verticalCenter }
                         width: app.theme.px(44); height: width
                         enabled: ClockService.available
-                        glyph: "󰐕"; name: "Add " + (column.adds === "alarm" ? "an alarm" : "a timer"); fill: Theme.active; ink: Theme.onAccent
+                        glyph: "󰐕"; name: "Add " + (column.adds === "alarm" ? "an alarm" : "a timer"); fill: Look.main; ink: Look.mainInk
                         onTapped: app.add(column.adds)
                     }
                     Loader {
@@ -91,34 +91,18 @@ FocusScope {
     Item {
         anchors.fill: parent
         visible: !app.wide && app.editing === ""
-        Words {
-            id: title
-            x: Phone.edge; y: app.theme.px(14); width: parent.width - 2 * x
-            text: app.names[app.page]; size: 28; strong: true
-            Accessible.role: Accessible.Heading; Accessible.name: text
-        }
+        Heading { id: title; text: app.names[app.page] }
         Loader {
             id: pageHolder
-            anchors { top: title.bottom; topMargin: app.theme.px(10); bottom: tabs.top; left: parent.left; right: parent.right }
-            source: app.wide ? "" : app.pages[app.page]
+            anchors { top: title.bottom; topMargin: app.theme.px(14); bottom: tabs.top; left: parent.left; right: parent.right }
+            source: app.wide ? "" : app.page === "timers" ? "TimersPhone.qml" : app.pages[app.page]
             onLoaded: item.app = app
         }
-        Row {
+        Tabs {
             id: tabs
-            anchors { bottom: parent.bottom; bottomMargin: app.theme.px(12); horizontalCenter: parent.horizontalCenter }
-            width: parent.width - 2 * app.theme.px(12)
-            spacing: app.theme.px(8)
-            Repeater {
-                model: ["alarms", "timers", "stopwatch"]
-                TouchButton {
-                    required property string modelData
-                    width: (tabs.width - 2 * tabs.spacing) / 3; height: app.theme.px(56)
-                    label: app.names[modelData]
-                    fill: app.page === modelData ? Theme.surfaceSelected : "transparent"
-                    ink: app.page === modelData ? Theme.accentText : Theme.textSecondary
-                    onTapped: app.go(modelData)
-                }
-            }
+            tabs: [{ id: "alarms", label: "Alarms", glyph: "󰂜" }, { id: "timers", label: "Timers", glyph: "󰔛" }, { id: "stopwatch", label: "Stopwatch", glyph: "󰐊" }]
+            at: app.page
+            onChosen: id => app.go(id)
         }
     }
     Rectangle {
@@ -147,7 +131,7 @@ FocusScope {
         id: notice
         anchors { top: parent.top; topMargin: app.theme.px(70); horizontalCenter: parent.horizontalCenter }
         width: Math.min(app.width - 2 * Phone.edge, words.implicitWidth + app.theme.px(40)); height: app.theme.px(48)
-        radius: height / 2; color: Theme.surfaceSelected
+        radius: Phone.desk ? height / 2 : app.theme.px(14); color: Look.chosen
         visible: opacity > 0; opacity: 0
         Behavior on opacity { NumberAnimation { duration: Motion.fadeIn } }
         Words { id: words; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - app.theme.px(40)) }

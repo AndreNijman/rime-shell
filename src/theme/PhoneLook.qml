@@ -65,6 +65,9 @@ QtObject {
     readonly property color appAccent:   !root.own ? Theme.active         : root.dark ? "#ffb48f" : "#1c4a87"
     readonly property color pageWaiting: root.dark ? "#ffb02e" : "#a86400"      // something waits for an answer
     readonly property color night:       "#0c0f22"      // a terminal by day: programs pick their colours for the dark
+    readonly property color appAccentInk: !root.own ? Theme.onAccent : root.dark ? "#0c0f22" : "#ffffff"
+    readonly property color iconGround:   !root.own ? Theme.surfaceHigh : root.dark ? "#212c42" : "#dfe9f5"
+    readonly property color pageBar:      !root.own ? Theme.textTertiary : root.dark ? "#3b4274" : "#c3c8d0"      // a chart's bar that is not the chosen one
 
     // Letters on a colour taken from a picture, always a dark one, and what dims
     // the screen behind a sheet.

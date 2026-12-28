@@ -12,7 +12,7 @@ Item {
     id: root
     property var app: null
     readonly property ThemeSet theme: Phone.theme
-    // Beside the others it reads from the top: the time, its buttons, the laps.
+    // From the top: the time, its buttons, the laps.
     readonly property bool wide: root.app !== null && root.app.wide
     property real since: 0              // running since, 0 when stopped
     property real held: 0               // from before that
@@ -42,16 +42,16 @@ Item {
     Row {
         id: face
         anchors.horizontalCenter: parent.horizontalCenter
-        y: root.wide ? root.theme.px(24) : laps.y - root.theme.px(24) - height
-        Words { id: big; text: Fmt.count(root.shown, true); numbers: true; size: root.wide ? 52 : 72 }
-        Words { anchors.baseline: big.baseline; visible: !root.running && root.held > 0; text: Fmt.hundredths(root.held); numbers: true; size: root.wide ? 24 : 32; quiet: true }
+        y: root.theme.px(root.wide ? 24 : root.laps.length ? 28 : 84)
+        Behavior on y { enabled: !Motion.reduced; NumberAnimation { duration: Motion.valueFollow } }
+        BigTime { id: big; text: Fmt.count(root.shown, true); size: root.wide ? 70 : text.length > 5 ? 104 : 138 }
+        Words { anchors { bottom: big.bottom; bottomMargin: Phone.desk ? big.height * 0.14 : -root.theme.px(4) } visible: !root.running && root.held > 0; text: Fmt.hundredths(root.held); numbers: true; size: root.wide ? 24 : 32; quiet: true }
     }
     ListView {
         id: laps
         anchors { left: parent.left; right: parent.right; leftMargin: Phone.edge; rightMargin: Phone.edge }
         readonly property real under: foot.y + foot.height + root.theme.px(16)
-        y: root.wide ? under : foot.y - root.theme.px(24) - height
-        height: root.wide ? parent.height - under : Math.min(count, 6) * root.theme.px(44)
+        y: under; height: parent.height - under
         clip: true; interactive: contentHeight > height; boundsBehavior: Flickable.StopAtBounds
         // The newest on top.
         model: root.laps.map((at, i) => ({ n: i + 1, at: at, took: at - (i ? root.laps[i - 1] : 0) })).reverse()
@@ -66,18 +66,19 @@ Item {
     }
     Row {
         id: foot
-        y: root.wide ? face.y + face.height + root.theme.px(24) : parent.height - height - root.theme.px(12)
-        anchors { left: parent.left; right: parent.right; leftMargin: root.theme.px(12); rightMargin: root.theme.px(12) }
-        spacing: root.theme.px(8)
-        TouchButton {
-            width: (foot.width - foot.spacing) / 2; height: root.theme.px(root.wide ? 60 : 76); radius: root.theme.px(24)
+        y: face.y + face.height + root.theme.px(24)
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: root.wide ? parent.width - 2 * root.theme.px(12) : root.theme.px(258)
+        spacing: root.theme.px(10)
+        Press {
+            width: (foot.width - foot.spacing) / 2
             enabled: root.running || root.held > 0
-            label: root.running ? "Lap" : "Reset"; fill: Theme.surfaceHigh
+            label: root.running ? "Lap" : "Reset"
             onTapped: root.lap()
         }
-        TouchButton {
-            width: (foot.width - foot.spacing) / 2; height: root.theme.px(root.wide ? 60 : 76); radius: root.theme.px(24)
-            label: root.running ? "Stop" : "Start"; fill: Theme.active; ink: Theme.onAccent
+        Press {
+            width: (foot.width - foot.spacing) / 2
+            main: true; label: root.running ? "Stop" : "Start"
             onTapped: root.toggle()
         }
     }
