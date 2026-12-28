@@ -1,0 +1,3 @@
+module Rime.Frames
+plugin rimeframes
+classname RimeFramesPlugin

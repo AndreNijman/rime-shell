@@ -240,9 +240,14 @@ t tap 540 1200; want "and a touch wakes it" "s['screen'] == 'awake' and s['locke
     on() { RIME_DRI_DIR="$W/dri" RIME_SHELL_QUICKSHELL=drawn rime-shell-mobile; }
     ( unset QT_QUICK_BACKEND; on; touch "$W/dri/renderD128"; on ); rm "$W/dri/renderD128"; QT_QUICK_BACKEND='' on
     [ "$(tr -d '\n' < "$W/drawn")" = "[software][][]" ] || { echo "which backend: $(cat "$W/drawn")"; exit 1; }
+    # Which render loop, by whether Rime.Frames is there, and as it was told.
+    printf '#!/bin/sh\necho "[$QSG_RENDER_LOOP]" >> "%s/loop"\n' "$W" > "$W/bin/loop"; mkdir -p "$W/qml/Rime/Frames"; : > "$W/qml/Rime/Frames/qmldir"
+    chmod +x "$W/bin/loop"; loop() { RIME_SHELL_QUICKSHELL=loop rime-shell-mobile; }
+    ( unset QSG_RENDER_LOOP; export QML_IMPORT_PATH=/none QML2_IMPORT_PATH=; loop; QML_IMPORT_PATH="/none:$W/qml" loop; QSG_RENDER_LOOP=threaded loop )
+    [ "$(tr -d '\n' < "$W/loop")" = "[basic][][threaded]" ] || { echo "which loop: $(cat "$W/loop")"; exit 1; }
     echo '{"currentWall":"/old/rime-shell-default-0.png"}' > "$u"; start; grep -q mobile/wallpaper.jpg "$u" || exit 1
     echo '{"currentWall":"/mine.jpg"}' > "$u"; start; grep -q /mine.jpg "$u"
-) && ok "the old default gives way to it, a chosen one stays; no GPU is Qt's own painter" || bad "which wallpaper gives way, or what draws"
+) && ok "the old default gives way to it, a chosen one stays; no GPU is Qt's own painter; the loop that is not late" || bad "which wallpaper gives way, or what draws"
 sleep 0.7; ask_; pin "2580>"; want "the PIN lets it in" "not s['locked'] and not s['secure']"; : > "$tree/pam.d/received"
 # Before any app has had the keyboard.
 sleep 0.7; t swipe 540 1300 540 600 180; want "every app, first thing" "s['drawer'] == 1"

@@ -30,6 +30,18 @@ if [ $# -eq 0 ]; then
         for n in "${RIME_DRI_DIR:-/dev/dri}"/renderD*; do if [ -e "$n" ]; then gpu=1; fi; done
         if [ -z "$gpu" ]; then export QT_QUICK_BACKEND=software; fi
     fi
+    # Rime.Frames (src/native/rime-frames-plugin.cpp) keeps what is under a finger
+    # from being a refresh late. Without it Qt's plain render loop does so too,
+    # with animations at 60 a second whatever the panel does.
+    if [ -z "${QSG_RENDER_LOOP+set}" ]; then
+        frames=
+        IFS=:
+        for d in $QML_IMPORT_PATH $QML2_IMPORT_PATH "$shellDir/../../lib/qt-6/qml"; do
+            if [ -e "$d/Rime/Frames/qmldir" ]; then frames=1; fi
+        done
+        unset IFS
+        if [ -z "$frames" ]; then export QSG_RENDER_LOOP=basic; fi
+    fi
     # The pointer goes (dots-extra/mobile/labwc/rc.xml).
     if command -v wtype >/dev/null 2>&1; then wtype -k XF86TouchpadOff 2>/dev/null & fi
 fi
