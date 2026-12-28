@@ -31,8 +31,9 @@ Item {
     readonly property int most: 4       // rows; the rest are a number
     readonly property bool hasMore: root.many > 1 || said.truncated || root.open
 
-    readonly property real above: root.theme.px(root.arriving ? 48 : 13)
-    height: body.y + body.height + root.theme.px(root.arriving ? 18 : 14)
+    readonly property var tones: root.arriving ? PhoneLook.dusk : PhoneLook.panel
+    readonly property real above: root.theme.px(root.arriving ? 48 : 15)
+    height: body.y + body.height + root.theme.px(root.arriving ? 18 : 15)
     Behavior on height { enabled: !root.arriving && MobileState.shade === 1; NumberAnimation { duration: Motion.notificationShift; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.emphasizedDecel } }
 
     function act(note) { MobileNotes.open(note); root.gone() }
@@ -44,11 +45,11 @@ Item {
     Rectangle {
         id: face
         width: parent.width; height: parent.height
-        radius: root.theme.px(PhoneLook.corner.card)
+        radius: root.theme.px(PhoneLook.corner.note)
         color: root.arriving ? "transparent" : PhoneLook.surface
         opacity: 1 - Math.min(1, Math.abs(x) / Math.max(1, width))
         border.width: !root.arriving && root.n && root.n.urgency === NotificationUrgency.Critical ? root.theme.px(2) : 0
-        border.color: PhoneLook.unread
+        border.color: PhoneLook.ink
 
         MouseArea {
             anchors.fill: parent
@@ -85,7 +86,8 @@ Item {
 
         AppIcon {
             id: icon
-            x: root.theme.px(root.arriving ? 26 : 13); y: root.above; width: root.theme.px(40); height: width
+            x: root.theme.px(root.arriving ? 26 : 15); y: root.above; width: root.theme.px(44); height: width
+            ground: root.arriving ? PhoneLook.noticeHigh : PhoneLook.raised
             entry: root.n ? MobileNotes.entryFor(root.n) : null; fallback: root.name
             given: { IconService.revision
                      return root.n ? IconService.forNotification(root.n.appIcon, root.n.desktopEntry, root.n.appName) : "" }
@@ -101,9 +103,9 @@ Item {
                 Text {
                     id: title
                     width: parent.width - when.width - root.theme.px(10) - (count.visible ? count.width + root.theme.px(8) : 0); elide: Text.ElideRight
-                    text: !root.n ? "" : root.summed ? Lists.sumUp(root.notes.map(n => n.summary)) : root.n.summary; color: PhoneLook.ink
+                    text: !root.n ? "" : root.summed ? Lists.sumUp(root.notes.map(n => n.summary)) : root.n.summary; color: root.tones.ink
                     textFormat: Text.PlainText
-                    font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.name); font.weight: Font.DemiBold
+                    font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.row); font.weight: Font.DemiBold
                 }
                 Rectangle {
                     id: count
@@ -116,14 +118,14 @@ Item {
                         visible: root.many > 1
                         anchors.centerIn: parent
                         text: root.many; color: PhoneLook.ink
-                        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.count); font.weight: Font.Bold; font.features: { "tnum": 1 }
+                        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.caption); font.weight: Font.DemiBold; font.features: { "tnum": 1 }
                     }
                     LineSign { visible: root.many === 1; anchors.centerIn: parent; width: root.theme.px(16); height: width; name: root.open ? "up" : "down"; ink: PhoneLook.ink }
                 }
                 Text {
                     id: when
                     anchors { right: parent.right; verticalCenter: title.verticalCenter }
-                    text: root.n ? MobileNotes.timeOf(root.n) : ""; color: PhoneLook.second
+                    text: root.n ? MobileNotes.timeOf(root.n) : ""; color: root.tones.second
                     font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.label); font.features: { "tnum": 1 }
                 }
             }
@@ -134,9 +136,9 @@ Item {
                 Behavior on opacity { NumberAnimation { duration: Motion.fadeIn } }
                 width: parent.width; elide: Text.ElideRight; wrapMode: Text.Wrap
                 maximumLineCount: root.open ? 8 : 2
-                text: !root.n ? "" : (root.summed && root.n.summary !== root.notes[1]?.summary ? root.n.summary + "  " : "") + MobileNotes.plain(root.n.body); color: PhoneLook.second
+                text: !root.n ? "" : (root.summed && root.n.summary !== root.notes[1]?.summary ? root.n.summary + "  " : "") + MobileNotes.plain(root.n.body); color: root.tones.second
                 textFormat: Text.PlainText
-                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.detail)
+                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.small)
             }
             Loader {
                 active: root.writing !== null && !root.arriving
@@ -150,18 +152,19 @@ Item {
                 visible: !root.arriving && many > 0 && root.writing === null
                 readonly property int many: root.buttons.length + (root.replies ? 1 : 0)
                 spacing: root.theme.px(8)
-                height: root.theme.px(48)
+                height: root.theme.px(50)
                 readonly property real each: (body.width - spacing * (many - 1)) / Math.max(1, many)
                 component Choice: TouchButton {
                     id: choice
                     property string says
                     property bool main: false
-                    width: Math.min(choices.each, words.implicitWidth + root.theme.px(30)); height: choices.height
+                    width: Math.min(choices.each, words.implicitWidth + root.theme.px(36)); height: choices.height
                     name: says
                     Rectangle {
-                        y: parent.height - height; width: parent.width; height: root.theme.px(37); radius: height / 2; color: choice.main ? PhoneLook.lit : PhoneLook.raised
+                        y: parent.height - height; width: parent.width; height: root.theme.px(42); radius: height / 2; color: choice.main ? PhoneLook.lit : "transparent"
+                        border.width: choice.main ? 0 : 1; border.color: PhoneLook.outline
                         Text { id: words; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - root.theme.px(20)); elide: Text.ElideRight
-                               text: choice.says; color: choice.main ? PhoneLook.backdrop : PhoneLook.ink; textFormat: Text.PlainText
+                               text: choice.says; color: choice.main ? PhoneLook.litInk : PhoneLook.ink; textFormat: Text.PlainText
                                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.small); font.weight: Font.DemiBold }
                     }
                 }
@@ -199,7 +202,7 @@ Item {
                         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                         elide: Text.ElideRight; textFormat: Text.PlainText
                         text: [older.modelData.summary === root.n?.summary && older.modelData.body !== "" ? "" : older.modelData.summary, MobileNotes.plain(older.modelData.body)].filter(w => w).join("  ")
-                        color: PhoneLook.ink; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.detail)
+                        color: PhoneLook.ink; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.small)
                     }
                     MouseArea { anchors.fill: parent; onClicked: root.act(older.modelData) }
                 }

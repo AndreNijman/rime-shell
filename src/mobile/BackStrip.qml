@@ -50,10 +50,10 @@ Item {
         width: root.theme.px(44); height: width; radius: width / 2
         y: Math.max(0, Math.min(root.height - height, at - height / 2))
         x: root.atLeft ? out * (width + root.theme.px(8)) - width : root.width - out * (width + root.theme.px(8))
-        color: root.armed ? Theme.active : Theme.surfaceHigh
+        color: root.armed ? PhoneLook.lit : PhoneLook.raised
         Text {
             anchors.centerIn: parent
-            text: root.atLeft ? "󰅁" : "󰅂"; color: root.armed ? Theme.onAccent : Theme.textPrimary
+            text: root.atLeft ? "󰅁" : "󰅂"; color: root.armed ? PhoneLook.litInk : PhoneLook.ink
             font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(24)
         }
     }
