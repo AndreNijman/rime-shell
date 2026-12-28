@@ -10,7 +10,7 @@ Item {
     default property alias content: column.data
     property color color: PhoneLook.pageRaised
     property int pad: Phone.theme.px(18)
-    property real side: Phone.theme.px(22)      // from here to the page's edge
+    property real side: Phone.theme.px(PhoneLook.margin)      // from here to the page's edge
     implicitHeight: column.implicitHeight + 2 * root.pad
     Rectangle { x: -root.side; width: parent.width + 2 * root.side; height: parent.height; color: root.color }
     Column {

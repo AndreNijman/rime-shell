@@ -22,7 +22,7 @@ Item {
     Rectangle {
         id: glass
         x: root.theme.px(1); y: root.theme.px(6); width: root.theme.px(72); height: root.theme.px(118)
-        radius: root.theme.px(14); color: PhoneLook.pageHigh
+        radius: root.theme.px(PhoneLook.corner.control); color: PhoneLook.pageHigh
         RoundClip {
             anchors { fill: parent; margins: root.theme.px(3) }
             radius: root.theme.px(11); color: PhoneLook.backdrop
@@ -38,13 +38,13 @@ Item {
     Column {
         anchors { left: glass.right; leftMargin: root.theme.px(20); right: parent.right; verticalCenter: glass.verticalCenter }
         spacing: root.theme.px(2)
-        Line { width: parent.width; text: root.model; size: 21; weight: 700; maximumLineCount: 1; elide: Text.ElideRight }
+        Line { width: parent.width; text: root.model; size: PhoneLook.text.title; weight: 700; maximumLineCount: 1; elide: Text.ElideRight }
         Row {
             spacing: root.theme.px(8)
             Drift { width: root.theme.px(18); ink: PhoneLook.appAccent; anchors.verticalCenter: parent.verticalCenter }
-            Line { text: "Rime"; size: 15; quiet: true }
+            Line { text: "Rime"; size: PhoneLook.text.plain; quiet: true }
         }
-        Line { visible: text !== ""; width: parent.width; text: root.news; size: 15; quiet: true }
+        Line { visible: text !== ""; width: parent.width; text: root.news; size: PhoneLook.text.plain; quiet: true }
     }
     MouseArea { id: area; anchors.fill: parent; onClicked: root.tapped() }
 

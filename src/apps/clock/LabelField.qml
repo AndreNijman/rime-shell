@@ -6,7 +6,7 @@ Rectangle {
     id: root
     property alias text: input.text
     signal done()
-    height: Phone.theme.px(Phone.desk ? 56 : 52); radius: Phone.theme.px(Phone.desk ? 20 : 14); color: Look.field
+    height: Phone.theme.px(Phone.desk ? 56 : 52); radius: Phone.theme.px(Phone.desk ? 20 : PhoneLook.corner.control); color: Look.field
     TextInput {
         id: input
         activeFocusOnTab: Phone.desk
@@ -14,7 +14,7 @@ Rectangle {
         verticalAlignment: TextInput.AlignVCenter; clip: true
         maximumLength: 60
         color: Look.ink; selectionColor: Look.accent; selectedTextColor: Phone.desk ? Theme.onAccent : Look.page
-        font.family: Look.font; font.pixelSize: Phone.theme.fs(16)
+        font.family: Look.font; font.pixelSize: Phone.theme.fs(PhoneLook.text.entry)
         Accessible.role: Accessible.EditableText; Accessible.name: "Name"
         onAccepted: root.done()
     }

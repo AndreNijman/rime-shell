@@ -18,13 +18,13 @@ Column {
 
     component Words: Text {
         width: root.width; wrapMode: Text.Wrap; textFormat: Text.PlainText
-        color: root.tones.second; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14)
+        color: root.tones.second; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.small)
     }
 
     Item {
         width: root.width; height: Phone.touch; visible: root.named
         Words { anchors.verticalCenter: parent.verticalCenter; width: root.width - leave.width - root.theme.px(8); text: Earbuds.name
-                color: root.tones.ink; font.pixelSize: root.theme.fs(17); font.weight: Font.DemiBold }
+                color: root.tones.ink; font.pixelSize: root.theme.fs(PhoneLook.text.strong); font.weight: Font.DemiBold }
         TouchButton {
             id: leave
             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
@@ -46,9 +46,9 @@ Column {
                 Text { anchors.verticalCenter: parent.verticalCenter; visible: cell.modelData.charging; text: "󰂄"; color: root.tones.strong
                        font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(16) }
                 Text { anchors.verticalCenter: parent.verticalCenter; text: cell.modelData.part; color: root.tones.second
-                       font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14) }
+                       font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.small) }
                 Text { anchors.verticalCenter: parent.verticalCenter; text: cell.modelData.level + "%"; color: cell.modelData.low ? Theme.danger : root.tones.ink
-                       font.family: Theme.fontMono; font.pixelSize: root.theme.fs(15) }
+                       font.family: Theme.fontMono; font.pixelSize: root.theme.fs(PhoneLook.text.plain) }
             }
         }
     }
@@ -65,7 +65,7 @@ Column {
                 required property var modelData
                 readonly property bool picked: modelData.value === root.mode
                 width: (modes.width - 2 * modes.spacing) / 3
-                radius: root.theme.px(picked ? 24 : 14)
+                radius: root.theme.px(picked ? PhoneLook.corner.card : PhoneLook.corner.control)
                 label: modelData.label; name: "Noise control: " + modelData.label
                 fill: picked ? root.tones.on : root.tones.off; ink: picked ? root.tones.inkOn : root.tones.ink
                 Accessible.role: Accessible.RadioButton
@@ -104,7 +104,7 @@ Column {
                     required property var modelData
                     readonly property bool on: Earbuds.value(modelData.setting) === true
                     width: (extras.width - extras.spacing) / 2
-                    radius: root.theme.px(on ? 24 : 14)
+                    radius: root.theme.px(on ? PhoneLook.corner.card : PhoneLook.corner.control)
                     label: modelData.label
                     fill: on ? root.tones.on : root.tones.off; ink: on ? root.tones.inkOn : root.tones.ink
                     Accessible.role: Accessible.CheckBox

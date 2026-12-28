@@ -22,7 +22,7 @@ Item {
     }
     Column {
         anchors { left: digits.right; leftMargin: root.theme.px(18); right: parent.right; bottom: digits.bottom }
-        Line { width: parent.width; text: root.of; size: 19; weight: 650 }
-        Line { width: parent.width; visible: text !== ""; text: root.detail; size: 15; quiet: true }
+        Line { width: parent.width; text: root.of; size: PhoneLook.text.button; weight: 650 }
+        Line { width: parent.width; visible: text !== ""; text: root.detail; size: PhoneLook.text.plain; quiet: true }
     }
 }

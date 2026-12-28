@@ -27,7 +27,7 @@ Grid {
                 visible: key.digit
                 anchors.centerIn: parent
                 text: key.modelData; color: PhoneLook.ink
-                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(35)
+                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.digit)
             }
             // White is what to press next.
             Rectangle {

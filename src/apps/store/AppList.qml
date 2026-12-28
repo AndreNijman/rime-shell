@@ -1,11 +1,12 @@
 import QtQuick
+import "../../"
 import "../../mobile"
 
 // Many apps, from one edge of the page to the other: only the rows on the
 // screen are made.
 ListView {
     id: root
-    property real side: Phone.theme.px(22)
+    property real side: Phone.theme.px(PhoneLook.margin)
     signal picked(var app)
     clip: true
     boundsBehavior: Flickable.StopAtBounds

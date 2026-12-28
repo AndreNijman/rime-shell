@@ -32,13 +32,13 @@ Rectangle {
                 required property var modelData
                 readonly property bool on: root.at === modelData.id
                 readonly property color of: on ? Look.accentText : Look.second
-                width: root.width / root.tabs.length; height: parent.height; radius: root.theme.px(14)
+                width: root.width / root.tabs.length; height: parent.height; radius: root.theme.px(PhoneLook.corner.control)
                 name: modelData.label
                 onTapped: root.chosen(modelData.id)
                 Column {
                     anchors.centerIn: parent
                     Text { anchors.horizontalCenter: parent.horizontalCenter; text: tab.modelData.glyph; color: tab.of; font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(23) }
-                    Words { anchors.horizontalCenter: parent.horizontalCenter; text: tab.modelData.label; size: 12; strong: true; color: tab.of }
+                    Words { anchors.horizontalCenter: parent.horizontalCenter; text: tab.modelData.label; size: PhoneLook.text.tag; strong: true; color: tab.of }
                 }
             }
         }

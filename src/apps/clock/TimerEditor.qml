@@ -28,7 +28,7 @@ Item {
                 function set(i) { wheel.set(i) }
                 function take() { wheel.forceActiveFocus() }
                 Wheel { id: wheel; name: unit.text }
-                Words { id: unit; anchors.horizontalCenter: parent.horizontalCenter; quiet: true; size: 13 }
+                Words { id: unit; anchors.horizontalCenter: parent.horizontalCenter; quiet: true; size: PhoneLook.text.label }
             }
             Part { id: hour; many: 24; name: "hours" }
             Part { id: minute; many: 60; name: "minutes" }
@@ -42,7 +42,7 @@ Item {
                 model: [1, 3, 5, 10, 15, 20, 30, 60]
                 TouchButton {
                     required property int modelData
-                    width: (usual.width - 3 * usual.spacing) / 4; height: root.theme.px(Phone.desk ? 52 : 48); radius: root.theme.px(Phone.desk ? 18 : 14)
+                    width: (usual.width - 3 * usual.spacing) / 4; height: root.theme.px(Phone.desk ? 52 : 48); radius: root.theme.px(Phone.desk ? 18 : PhoneLook.corner.control)
                     label: Fmt.length(modelData * 60000); name: "Start " + label; fill: Phone.desk ? Look.raised : "transparent"; ink: Phone.desk ? Look.ink : Look.accentText
                     onTapped: root.start(modelData * 60000)
                 }

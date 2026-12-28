@@ -28,7 +28,7 @@ Item {
             // secondsDate stands still while nothing counts, so never before the last change.
             readonly property real rest: running ? modelData.next - Math.max(Time.secondsDate.getTime(), modelData.changed) : modelData.left
             width: ListView.view.width; height: root.theme.px(112)
-            radius: root.theme.px(24); color: Look.group
+            radius: root.theme.px(PhoneLook.corner.card); color: Look.group
             Words {
                 id: count
                 x: root.theme.px(20); y: root.theme.px(14)

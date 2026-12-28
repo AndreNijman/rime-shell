@@ -90,7 +90,7 @@ PanelWindow {
                 width: Math.min(implicitWidth, root.theme.px(379 - 52)); horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
                 text: root.line; textFormat: Text.PlainText; color: PhoneLook.ink
-                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(16); font.weight: Font.DemiBold
+                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.entry); font.weight: Font.DemiBold
             }
             TouchSlider {
                 visible: root.shown === "volume"

@@ -9,7 +9,7 @@ Item {
     id: root
     property bool pressed: false
     property real inset: 0              // where the line starts: at the words, beside an app's icon
-    property real side: Phone.theme.px(22)
+    property real side: Phone.theme.px(PhoneLook.margin)
     property bool first: root.parent.y <= 0
     anchors.fill: parent
     Rectangle { visible: root.pressed; x: -root.side; width: parent.width + 2 * root.side; height: parent.height; color: PhoneLook.pageRaised }

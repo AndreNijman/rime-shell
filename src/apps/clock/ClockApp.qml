@@ -44,7 +44,7 @@ FocusScope {
                 text: Clock.time(Time.date.getHours(), Time.date.getMinutes(), Time.use24h) + (Time.use24h ? "" : " " + Clock.meridiem(Time.date.getHours(), false))
                 numbers: true; size: 40
             }
-            Words { anchors { left: now.right; leftMargin: app.theme.px(16); baseline: now.baseline } text: Time.date.toLocaleDateString(Qt.locale(), "dddd d MMMM"); quiet: true; size: 16 }
+            Words { anchors { left: now.right; leftMargin: app.theme.px(16); baseline: now.baseline } text: Time.date.toLocaleDateString(Qt.locale(), "dddd d MMMM"); quiet: true; size: PhoneLook.text.entry }
             Words {
                 readonly property real next: Math.min(...ClockService.alarms.filter(a => a.next > 0).map(a => a.next))
                 visible: isFinite(next)
@@ -114,7 +114,7 @@ FocusScope {
     Rectangle {
         anchors { fill: edit; margins: -app.theme.px(12) }
         visible: app.wide && app.editing !== ""
-        radius: app.theme.px(32); color: Theme.surfaceOverlay
+        radius: app.theme.px(PhoneLook.corner.cover); color: Theme.surfaceOverlay
         MouseArea { anchors.fill: parent }
     }
     Loader {
@@ -131,7 +131,7 @@ FocusScope {
         id: notice
         anchors { top: parent.top; topMargin: app.theme.px(70); horizontalCenter: parent.horizontalCenter }
         width: Math.min(app.width - 2 * Phone.edge, words.implicitWidth + app.theme.px(40)); height: app.theme.px(48)
-        radius: Phone.desk ? height / 2 : app.theme.px(14); color: Look.chosen
+        radius: Phone.desk ? height / 2 : app.theme.px(PhoneLook.corner.control); color: Look.chosen
         visible: opacity > 0; opacity: 0
         Behavior on opacity { NumberAnimation { duration: Motion.fadeIn } }
         Words { id: words; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - app.theme.px(40)) }

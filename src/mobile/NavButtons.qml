@@ -19,7 +19,7 @@ Item {
         property string sign: ""
         property string word: ""
         width: row.width / 5; height: row.height
-        radius: root.theme.px(18)
+        radius: root.theme.px(PhoneLook.corner.bubble)
         name: nav.word
         onPressedChanged: MobileState.pressing = nav.pressed && MobileState.stageUp
         Column {
@@ -28,7 +28,7 @@ Item {
             Text { anchors.horizontalCenter: parent.horizontalCenter; text: nav.sign; color: Theme.textPrimary
                    font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(24) }
             Text { anchors.horizontalCenter: parent.horizontalCenter; text: nav.word; color: Theme.textPrimary
-                   font.family: PhoneLook.font; font.pixelSize: root.theme.fs(13); font.weight: Font.DemiBold }
+                   font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.label); font.weight: Font.DemiBold }
         }
     }
 

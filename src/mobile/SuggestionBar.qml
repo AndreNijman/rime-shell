@@ -19,7 +19,7 @@ Item {
             readonly property bool undo: root.undo && index === 1
             readonly property string says: root.undo ? (undo ? "Undo" : "") : Suggest.list[[1, 0, 2][index]] ?? ""
             x: index * root.width / 3; width: root.width / 3; height: root.height
-            radius: root.theme.px(12)
+            radius: root.theme.px(PhoneLook.corner.chip)
             enabled: says !== ""; opacity: 1
             name: says
             Accessible.ignored: says === ""
@@ -29,7 +29,7 @@ Item {
                 width: Math.min(implicitWidth, parent.width - root.theme.px(12)); elide: Text.ElideMiddle
                 text: cell.says; textFormat: Text.PlainText
                 color: cell.index === 1 ? PhoneLook.ink : PhoneLook.second
-                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(16); font.weight: cell.index === 1 ? Font.DemiBold : Font.Normal
+                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.entry); font.weight: cell.index === 1 ? Font.DemiBold : Font.Normal
             }
             Rectangle {
                 visible: cell.index > 0 && Suggest.list.length > 1 && !root.undo

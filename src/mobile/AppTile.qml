@@ -75,7 +75,7 @@ Item {
         text: root.title.replace(/^Rime (?=\S)/, ""); textFormat: Text.PlainText
         fontSizeMode: Text.HorizontalFit; minimumPixelSize: root.theme.fs(11)
         elide: Text.ElideRight; color: root.ink
-        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(13); font.weight: Font.Medium
+        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.label); font.weight: Font.Medium
         style: root.onPicture ? Text.Raised : Text.Normal; styleColor: Qt.alpha(PhoneLook.own ? PhoneLook.backdrop : Theme.background, 0.65)
     }
     MouseArea {

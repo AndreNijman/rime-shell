@@ -27,10 +27,10 @@ Item {
     }
 
     component Heading: Text {
-        x: root.theme.px(22) - grid.x
+        x: root.theme.px(PhoneLook.margin) - grid.x
         height: root.theme.px(34); verticalAlignment: Text.AlignVCenter
         color: PhoneLook.second
-        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(15); font.weight: Font.DemiBold
+        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.plain); font.weight: Font.DemiBold
     }
     // What scrolls under the clock, or under the search field, fades into the page.
     component Fade: Rectangle {
@@ -46,10 +46,10 @@ Item {
         id: grid
         visible: !root.searching
         anchors { top: parent.top; topMargin: Phone.statusHeight; bottom: parent.bottom; bottomMargin: root.floor - root.theme.px(24) }
-        x: root.theme.px(22 + 31) - cellWidth / 2
+        x: root.theme.px(PhoneLook.margin + 31) - cellWidth / 2
         width: 4 * cellWidth + 1
         clip: true
-        cellWidth: (root.width - root.theme.px(22 + 38 + 62)) / 3; cellHeight: root.theme.px(103)
+        cellWidth: (root.width - root.theme.px(PhoneLook.margin + 38 + 62)) / 3; cellHeight: root.theme.px(103)
         model: MobileApps.all
         header: Column {
             width: grid.width
@@ -92,7 +92,7 @@ Item {
                 width: strip.width; y: (index + 0.5) * strip.height / MobileApps.letters.length - height / 2
                 horizontalAlignment: Text.AlignHCenter
                 text: modelData.letter; color: strip.on === index ? PhoneLook.ink : PhoneLook.second
-                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(12); font.weight: strip.on === index ? Font.ExtraBold : Font.DemiBold
+                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.tag); font.weight: strip.on === index ? Font.ExtraBold : Font.DemiBold
             }
         }
         MouseArea {
@@ -117,7 +117,7 @@ Item {
             y: Math.max(0, (strip.on + 0.5) * strip.height / Math.max(1, MobileApps.letters.length) - height / 2)
             width: root.theme.px(64); height: width; radius: width / 2; color: PhoneLook.lit
             Text { anchors.centerIn: parent; text: strip.on >= 0 && MobileApps.letters[strip.on] ? MobileApps.letters[strip.on].letter : ""; color: PhoneLook.litInk
-                   font.family: PhoneLook.font; font.pixelSize: root.theme.fs(30); font.weight: Font.Bold }
+                   font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.big); font.weight: Font.Bold }
         }
     }
 
@@ -125,7 +125,7 @@ Item {
     ListView {
         id: hits
         visible: root.searching
-        anchors { left: parent.left; right: parent.right; leftMargin: root.theme.px(22); rightMargin: root.theme.px(22)
+        anchors { left: parent.left; right: parent.right; leftMargin: root.theme.px(PhoneLook.margin); rightMargin: root.theme.px(PhoneLook.margin)
                   top: parent.top; topMargin: Phone.statusHeight; bottom: parent.bottom; bottomMargin: root.floor + root.theme.px(12) }
         verticalLayoutDirection: ListView.BottomToTop
         clip: true
@@ -142,7 +142,7 @@ Item {
             function open() { const at = icon.mapToItem(null, 0, 0); MobileState.launch(hit.modelData, Qt.rect(at.x, at.y, icon.width, icon.height)) }
             Rectangle {
                 anchors { fill: parent; topMargin: hit.best ? root.theme.px(6) : 0 }
-                radius: root.theme.px(22); color: PhoneLook.surface
+                radius: root.theme.px(PhoneLook.corner.hit); color: PhoneLook.surface
                 visible: hit.best || press.pressed
             }
             AppIcon {
@@ -153,7 +153,7 @@ Item {
             Text {
                 anchors { left: parent.left; leftMargin: root.theme.px(83); right: parent.right; rightMargin: root.theme.px(14); verticalCenter: icon.verticalCenter }
                 text: hit.modelData.name; textFormat: Text.PlainText; elide: Text.ElideRight
-                color: PhoneLook.ink; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(hit.best ? 21 : 16.5); font.weight: Font.DemiBold
+                color: PhoneLook.ink; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(hit.best ? PhoneLook.text.title : PhoneLook.text.row); font.weight: Font.DemiBold
             }
             MouseArea {
                 id: press
@@ -175,6 +175,6 @@ Item {
         visible: root.searching && root.found.length === 0
         anchors { bottom: elsewhere.visible ? elsewhere.top : parent.bottom; bottomMargin: elsewhere.visible ? root.theme.px(16) : root.floor + root.theme.px(40); horizontalCenter: parent.horizontalCenter }
         text: "No app is called that"; color: PhoneLook.second
-        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(15)
+        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.plain)
     }
 }

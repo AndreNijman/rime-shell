@@ -44,7 +44,7 @@ Item {
     Rectangle {
         id: face
         width: parent.width; height: parent.height
-        radius: root.theme.px(24)
+        radius: root.theme.px(PhoneLook.corner.card)
         color: root.arriving ? "transparent" : PhoneLook.surface
         opacity: 1 - Math.min(1, Math.abs(x) / Math.max(1, width))
         border.width: !root.arriving && root.n && root.n.urgency === NotificationUrgency.Critical ? root.theme.px(2) : 0
@@ -103,7 +103,7 @@ Item {
                     width: parent.width - when.width - root.theme.px(10) - (count.visible ? count.width + root.theme.px(8) : 0); elide: Text.ElideRight
                     text: !root.n ? "" : root.summed ? Lists.sumUp(root.notes.map(n => n.summary)) : root.n.summary; color: PhoneLook.ink
                     textFormat: Text.PlainText
-                    font.family: PhoneLook.font; font.pixelSize: root.theme.fs(15.5); font.weight: Font.DemiBold
+                    font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.name); font.weight: Font.DemiBold
                 }
                 Rectangle {
                     id: count
@@ -116,7 +116,7 @@ Item {
                         visible: root.many > 1
                         anchors.centerIn: parent
                         text: root.many; color: PhoneLook.ink
-                        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(12.5); font.weight: Font.Bold; font.features: { "tnum": 1 }
+                        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.count); font.weight: Font.Bold; font.features: { "tnum": 1 }
                     }
                     LineSign { visible: root.many === 1; anchors.centerIn: parent; width: root.theme.px(16); height: width; name: root.open ? "up" : "down"; ink: PhoneLook.ink }
                 }
@@ -124,7 +124,7 @@ Item {
                     id: when
                     anchors { right: parent.right; verticalCenter: title.verticalCenter }
                     text: root.n ? MobileNotes.timeOf(root.n) : ""; color: PhoneLook.second
-                    font.family: PhoneLook.font; font.pixelSize: root.theme.fs(13); font.features: { "tnum": 1 }
+                    font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.label); font.features: { "tnum": 1 }
                 }
             }
             Text {
@@ -136,7 +136,7 @@ Item {
                 maximumLineCount: root.open ? 8 : 2
                 text: !root.n ? "" : (root.summed && root.n.summary !== root.notes[1]?.summary ? root.n.summary + "  " : "") + MobileNotes.plain(root.n.body); color: PhoneLook.second
                 textFormat: Text.PlainText
-                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14.5)
+                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.detail)
             }
             Loader {
                 active: root.writing !== null && !root.arriving
@@ -162,7 +162,7 @@ Item {
                         y: parent.height - height; width: parent.width; height: root.theme.px(37); radius: height / 2; color: choice.main ? PhoneLook.lit : PhoneLook.raised
                         Text { id: words; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - root.theme.px(20)); elide: Text.ElideRight
                                text: choice.says; color: choice.main ? PhoneLook.backdrop : PhoneLook.ink; textFormat: Text.PlainText
-                               font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14); font.weight: Font.DemiBold }
+                               font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.small); font.weight: Font.DemiBold }
                     }
                 }
                 Choice {
@@ -199,7 +199,7 @@ Item {
                         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                         elide: Text.ElideRight; textFormat: Text.PlainText
                         text: [older.modelData.summary === root.n?.summary && older.modelData.body !== "" ? "" : older.modelData.summary, MobileNotes.plain(older.modelData.body)].filter(w => w).join("  ")
-                        color: PhoneLook.ink; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14.5)
+                        color: PhoneLook.ink; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.detail)
                     }
                     MouseArea { anchors.fill: parent; onClicked: root.act(older.modelData) }
                 }
@@ -207,7 +207,7 @@ Item {
             Text {
                 visible: !root.arriving && root.open && root.many > root.most
                 text: "and " + (root.many - root.most) + " more"; color: PhoneLook.second
-                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(13)
+                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.label)
             }
         }
         // Count and time together: a finger's width, over the corner they stand in.

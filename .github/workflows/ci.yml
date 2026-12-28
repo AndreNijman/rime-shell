@@ -361,6 +361,7 @@ jobs:
           # does not reject that at load, and the switcher suites stage their
           # own IpcHandler. This scans every file's imports statically.
           ./tests/check-singleton-imports.sh
+          ./tests/check-phone-sizes.sh
 
       - name: The frame's corners merge into its strips
         run: |

@@ -16,14 +16,14 @@ AppPage {
 
     Column {
         width: parent.width; visible: !root.ready; topPadding: root.theme.px(10); spacing: root.theme.px(6)
-        Line { width: parent.width; size: 17; weight: 700; text: "Android isn’t on this phone yet" }
-        Line { width: parent.width; quiet: true; size: 16; text: "It runs beside Rime and only starts when you open an Android app. Setting it up downloads it. Choose GAPPS there if you want Google Play." }
+        Line { width: parent.width; size: PhoneLook.text.strong; weight: 700; text: "Android isn’t on this phone yet" }
+        Line { width: parent.width; quiet: true; size: PhoneLook.text.entry; text: "It runs beside Rime and only starts when you open an Android app. Setting it up downloads it. Choose GAPPS there if you want Google Play." }
     }
     Column {
         width: parent.width; visible: root.offering; topPadding: root.theme.px(10); bottomPadding: root.theme.px(20); spacing: root.theme.px(6)
-        Line { width: parent.width; size: 17; weight: 700; text: "F-Droid" }
-        Line { width: parent.width; quiet: true; size: 16; text: "Thousands of free, open-source Android apps, with no account. Its list is a download of about 25 MB." }
-        Line { width: parent.width; visible: text !== ""; size: 16; text: root.a.why || ""; color: PhoneLook.appAccent }
+        Line { width: parent.width; size: PhoneLook.text.strong; weight: 700; text: "F-Droid" }
+        Line { width: parent.width; quiet: true; size: PhoneLook.text.entry; text: "Thousands of free, open-source Android apps, with no account. Its list is a download of about 25 MB." }
+        Line { width: parent.width; visible: text !== ""; size: PhoneLook.text.entry; text: root.a.why || ""; color: PhoneLook.appAccent }
     }
     Section { width: parent.width; visible: kinds.visible; text: "From F-Droid"; above: 20 }
     Group {

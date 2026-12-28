@@ -48,8 +48,8 @@ Item {
 
     // Four across, five up from the dock. What is carried hangs from the finger,
     // and the place it would land in is marked.
-    readonly property real cellW: (width - root.theme.px(2 * 22 + 62)) / (HomeLayout.columns - 1)
-    readonly property real side: root.theme.px(22 + 31) - root.cellW / 2      // the icons stand in line with the search field
+    readonly property real cellW: (width - root.theme.px(2 * PhoneLook.margin + 62)) / (HomeLayout.columns - 1)
+    readonly property real side: root.theme.px(PhoneLook.margin + 31) - root.cellW / 2      // the icons stand in line with the search field
     readonly property real cellH: root.theme.px(98)
     readonly property real floorY: dock.y - root.theme.px(9)
     property var carrying: null         // the tile
@@ -90,7 +90,7 @@ Item {
         width: root.width - root.theme.px(24 + 158 + 22 + 20)     // where it comes to rest
         opacity: rest.opacity
         text: Time.format("ddd d MMMM"); wrapMode: Text.WordWrap
-        color: PhoneLook.ink; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(19); font.weight: Font.Bold
+        color: PhoneLook.ink; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.button); font.weight: Font.Bold
     }
 
     Item {
@@ -103,7 +103,7 @@ Item {
             visible: root.over !== null
             readonly property point at: root.over ? root.spot(root.over) : Qt.point(0, 0)
             x: at.x + (root.cellW - width) / 2; y: at.y - root.theme.px(2)
-            width: root.theme.px(74); height: width; radius: root.theme.px(24); z: 1
+            width: root.theme.px(74); height: width; radius: root.theme.px(PhoneLook.corner.card); z: 1
             color: Qt.alpha(PhoneLook.ink, 0.16); border.width: root.theme.px(2); border.color: PhoneLook.ink
         }
         Repeater {
@@ -132,7 +132,7 @@ Item {
         // (SearchField.qml): a swipe that starts on it is home's.
         TouchButton {
             id: search
-            anchors { left: parent.left; leftMargin: root.theme.px(22); right: parent.right; rightMargin: root.theme.px(SettingsService.navButtons ? 78 : 22)
+            anchors { left: parent.left; leftMargin: root.theme.px(PhoneLook.margin); right: parent.right; rightMargin: root.theme.px(SettingsService.navButtons ? 78 : 22)
                       bottom: parent.bottom; bottomMargin: Phone.navHeight + root.theme.px(4) }
             height: Phone.touch; name: "Search apps"
             onTapped: { MobileState.setDrawer(true); MobileState.searchAsked() }
@@ -140,7 +140,7 @@ Item {
         // All of them, without the swipe up and without the keyboard.
         TouchButton {
             visible: SettingsService.navButtons
-            anchors { right: parent.right; rightMargin: root.theme.px(22); verticalCenter: search.verticalCenter }
+            anchors { right: parent.right; rightMargin: root.theme.px(PhoneLook.margin); verticalCenter: search.verticalCenter }
             width: Phone.touch; height: width
             fill: PhoneLook.surface; ink: PhoneLook.ink; glyph: "󰀻"; name: "All apps"
             onTapped: MobileState.setDrawer(true)

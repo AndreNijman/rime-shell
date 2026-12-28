@@ -53,7 +53,7 @@ Item {
         Text {
             anchors { right: parent.right; rightMargin: root.theme.px(18); verticalCenter: parent.verticalCenter }
             text: root.says; color: root.ink
-            font.family: Theme.fontMono; font.pixelSize: root.theme.fs(15)
+            font.family: Theme.fontMono; font.pixelSize: root.theme.fs(PhoneLook.text.plain)
         }
     }
     MouseArea {

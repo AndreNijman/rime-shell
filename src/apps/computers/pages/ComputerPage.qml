@@ -47,10 +47,10 @@ AppPage {
                 required property int index
                 readonly property var r: root.asks.requests[index] || ({})
                 width: parent.width
-                Line { width: parent.width; size: 14.5; quiet: true; text: (card.r.agent || "Something") + " needs an administrator" }
-                Line { width: parent.width; size: 21; weight: 700; text: (card.r.effect || "Something") + "?" }
+                Line { width: parent.width; size: PhoneLook.text.detail; quiet: true; text: (card.r.agent || "Something") + " needs an administrator" }
+                Line { width: parent.width; size: PhoneLook.text.title; weight: 700; text: (card.r.effect || "Something") + "?" }
                 Note { width: parent.width; visible: text !== ""; text: card.r.reason ? "The agent says: " + card.r.reason : "" }
-                Line { width: parent.width; size: 14.5; text: "Only someone at " + root.c.name + " can answer this." }
+                Line { width: parent.width; size: PhoneLook.text.detail; text: "Only someone at " + root.c.name + " can answer this." }
             }
         }
     }

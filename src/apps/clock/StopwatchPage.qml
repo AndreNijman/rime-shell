@@ -45,7 +45,7 @@ Item {
         y: root.theme.px(root.wide ? 24 : root.laps.length ? 28 : 84)
         Behavior on y { enabled: !Motion.reduced; NumberAnimation { duration: Motion.valueFollow } }
         BigTime { id: big; text: Fmt.count(root.shown, true); size: root.wide ? 70 : text.length > 5 ? 104 : 138 }
-        Words { anchors { bottom: big.bottom; bottomMargin: Phone.desk ? big.height * 0.14 : -root.theme.px(4) } visible: !root.running && root.held > 0; text: Fmt.hundredths(root.held); numbers: true; size: root.wide ? 24 : 32; quiet: true }
+        Words { anchors { bottom: big.bottom; bottomMargin: Phone.desk ? big.height * 0.14 : -root.theme.px(4) } visible: !root.running && root.held > 0; text: Fmt.hundredths(root.held); numbers: true; size: root.wide ? PhoneLook.text.cover : 32; quiet: true }
     }
     ListView {
         id: laps

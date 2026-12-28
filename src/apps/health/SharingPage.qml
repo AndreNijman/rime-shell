@@ -24,6 +24,6 @@ Flickable {
             }
         }
         SetGroup { title: "To"; WatchComputers { width: parent.width } }
-        SetNote { x: root.theme.px(22); text: "Readings go straight from this phone to a computer you turn on, and nowhere else." }
+        SetNote { x: root.theme.px(PhoneLook.margin); text: "Readings go straight from this phone to a computer you turn on, and nowhere else." }
     }
 }
