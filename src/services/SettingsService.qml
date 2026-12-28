@@ -127,7 +127,7 @@ QtObject {
     // Back, and backEdge how wide its strip is, in 1/411 of the screen; an app
     // gets no touch there. pillHoldMs: how long the bottom bar is held for quick
     // settings, 0 for never. navButtons: buttons along the bottom instead of all of
-    // those swipes. lockNotifications: what the lock screen says of
+    // those swipes. suggestWords: three words above the keys. lockNotifications: what the lock screen says of
     // them: the app and how many, everything, or nothing.
     property real   appScale:           2.5
     property int    screenTimeout:      60
@@ -136,6 +136,7 @@ QtObject {
     property int    backEdge:           12
     property int    pillHoldMs:         350
     property bool   navButtons:         false
+    property bool   suggestWords:       true
     property string lockNotifications:  "hidden"   // "hidden" | "all" | "none"
     property string iconStyle:          "colour"   // "colour" | "tinted"
 
@@ -168,7 +169,7 @@ QtObject {
         "showVolumePercent", "showBatteryPercent", "clockFormat", "recordingDir", "avatarPath",
         "windowLayout", "openReleaseNotes", "phoneFocus", "phoneClipboard",
         "clockSeconds", "clockShowDate", "declutterShell",
-        "appScale", "screenTimeout", "backLeft", "backRight", "backEdge", "pillHoldMs", "navButtons",
+        "appScale", "screenTimeout", "backLeft", "backRight", "backEdge", "pillHoldMs", "navButtons", "suggestWords",
         "lockNotifications", "iconStyle"
     ]
     readonly property var _defaults: ({
@@ -189,7 +190,7 @@ QtObject {
         clockSeconds: false, clockShowDate: false,
         declutterShell: false,
         appScale: 2.5, screenTimeout: 60,
-        backLeft: true, backRight: true, backEdge: 12, pillHoldMs: 350, navButtons: false,
+        backLeft: true, backRight: true, backEdge: 12, pillHoldMs: 350, navButtons: false, suggestWords: true,
         lockNotifications: "hidden", iconStyle: "colour"
     })
 
@@ -314,6 +315,7 @@ QtObject {
     onBackEdgeChanged:          _scheduleSave()
     onPillHoldMsChanged:        _scheduleSave()
     onNavButtonsChanged:        _scheduleSave()
+    onSuggestWordsChanged:      _scheduleSave()
     onLockNotificationsChanged: _scheduleSave()
     onIconStyleChanged:         _scheduleSave()
 

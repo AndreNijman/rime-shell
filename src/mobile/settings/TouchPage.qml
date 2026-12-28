@@ -48,6 +48,21 @@ Column {
         }
     }
     SetGroup {
+        id: keyboard
+        property bool forgotten: false
+        title: "Keyboard"
+        SetSwitch {
+            glyph: "󰌌"; label: "Suggest words"; detail: "Worked out on the phone, and never for passwords"
+            on: SettingsService.suggestWords
+            onToggled: SettingsService.set("suggestWords", !on)
+        }
+        SetRow {
+            glyph: "󰆴"; label: "Forget my words"
+            detail: keyboard.forgotten ? "Forgotten" : "What the keyboard has learned from your typing"
+            onTapped: { Suggest.forget(); keyboard.forgotten = true }
+        }
+    }
+    SetGroup {
         title: "Motion"
         SetSwitch {
             glyph: "󰗘"; label: "Reduce motion"; detail: "Panels appear at once, without sliding"

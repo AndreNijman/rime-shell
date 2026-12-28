@@ -179,6 +179,10 @@ const width = 1080 - 2 * px(3), height = rows * px(52), keys = L.place(page, pur
 const key = keys.find(k => k.label === want) || keys.find(k => k.kind === want);
 const top = 2400 - px(28) - (rows * px(52) + px(8) + px(6)) + px(4);
 console.log(Math.round(px(3) + key.x + key.width / 2), Math.round(top + key.y + key.height / 2));' "$root" "$SCALE" "$@"; }
+# offer <0 left, 1 middle, 2 right>: one of the words above the keys
+offer() { sleep 0.3; t tap $(( 180 + 360 * $1 )) $((2400 - $(u 28) - 4 * $(u 52) - $(u 8) - $(u 6) - $(u 22))); }
+typedlast() { until_ 3 eval 'tail -c +$(( ${at['"$1"']} + 1 )) "$W/'"$1"'.log" | grep -qE "\"text\":\"([^\"]* )?'"$2"'\""'; }
+words="$HOME/.config/rime-shell/src/user_data/mobile-words.json"
 key() { local x y; read -r x y <<<"$(k "$@")"; t tap "$x" "$y"; sleep 0.04; }
 typed() { local i; for ((i = 0; i < ${#1}; i++)); do key "${1:i:1}"; done; }
 # pin <digits>: on the lock's pad ("<" backspace, ">" enter)
@@ -225,7 +229,7 @@ shot app
 echo "── the keyboard ──"
 mark Alpha; t tap 500 $FIELD
 want "a text field brings the keyboard" "s['keyboard']"
-heard "and the app makes room for it" Alpha "{\"size\":[$(room 52 52 52 52 8 6)]}"
+heard "and the app makes room for it" Alpha "{\"size\":[$(room 52 52 52 52 8 6 44)]}"
 typed "hey"
 heard "taps type" Alpha '{"text":"hey"}'
 # shellcheck disable=SC2046
@@ -262,8 +266,16 @@ mark Alpha; t swipe "$x" "$y" "$x" $((y + $(u 110))) 150; want "a finger down ac
 sleep 0.2; if said Alpha '{"text":'; then bad "and typed on its way"; else ok "and types nothing"; fi
 t tap 965 $((2400 - NAV / 2)); want "back once more" "s['keyboard']"
 
+echo "── the words above the keys ──"
+mark Alpha; key space; typed "teh"; shot words; offer 1
+if typedlast Alpha "the "; then ok "a slip is put right with one tap, and a space after it"; else bad "teh became: $(grep PROBE "$W/Alpha.log" | tail -2 | tr '\n' ' ')"; fi
+key .; if typedlast Alpha "the\. "; then ok "a full stop goes up against the word"; else bad "the full stop: $(grep PROBE "$W/Alpha.log" | tail -2 | tr '\n' ' ')"; fi
+for _ in 1 2; do typed "zorbla"; key space; sleep 0.1; done; typed "zor"; offer 1
+if typedlast Alpha "zorbla zorbla zorbla "; then ok "a word typed twice is offered"; else bad "zorbla: $(grep PROBE "$W/Alpha.log" | tail -2 | tr '\n' ' ')"; fi
+
 echo "── back ──"
 mark Alpha; back_; want "from the side, with the keyboard up: the keyboard goes" "not s['keyboard'] and s['view'] == 'app'"
+if until_ 3 grep -q '"zorbla":3' "$words" && [ "$(stat -c %a "$words")" = 600 ]; then ok "what it learned is kept, for this person only"; else bad "the learned words: $(ls -l "$words"; cat "$words")"; fi
 sleep 0.3; if said Alpha '{"alt":'; then bad "and the app was told to go back as well"; else ok "and that is all"; fi
 mark Alpha; back_; heard "again: the app is told to go back" Alpha '{"alt":"left"}'
 mark Alpha; back_ 1075 700; heard "from the other side too" Alpha '{"alt":"left"}'
@@ -480,6 +492,9 @@ mark Gamma; t tap "$(cx 0)" "$(cy 4)"; want "an app is where the layout's file p
 if until_ 3 said Gamma '{"size":[1080,'; then ok "the app is laid out at scale 1"; else bad "the app's size at scale 1"; fi
 t tap 500 $((BAR + 270)); want "its field brings the keyboard" "s['keyboard']"
 typed "ok"; heard "which types" Gamma '{"text":"ok"}'; shot scale1keyboard
+key space; typed "wnat"; offer 1; heard "in a field that was empty a word is put right as well" Gamma '{"text":"ok what "}'
+typed "his"; t tap 170 500; sleep 0.5; t tap 540 $((2400 - NAV - 4 * $(u 52) - $(u 36))); sleep 0.4
+if said Gamma '{"text":"ok what his"}' && ! said Gamma '{"text":"ok what his ' && ! said Gamma '{"text":"his '; then ok "with the cursor put elsewhere, no word is changed"; else bad "a word was changed after the cursor moved"; fi
 back_; want "back from the left puts the keyboard away" "not s['keyboard']"
 mark Gamma; back_ 1075 700; sleep 0.3
 if said Gamma '{"alt":'; then bad "back from the right, though it is switched off"; else ok "back from the right is switched off"; fi

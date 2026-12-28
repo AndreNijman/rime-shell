@@ -35,6 +35,8 @@ StatusRow 1.0 StatusRow.qml
 GestureStrip 1.0 GestureStrip.qml
 NavButtons 1.0 NavButtons.qml
 WatchCard 1.0 WatchCard.qml
+SuggestionBar 1.0 SuggestionBar.qml
+singleton Suggest 1.0 Suggest.qml
 HomeView 1.0 HomeView.qml
 AppDrawer 1.0 AppDrawer.qml
 AppTile 1.0 AppTile.qml

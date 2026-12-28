@@ -167,6 +167,9 @@ jobs:
       - name: The phone's earbud controls, and what they ask rime-buds for
         run: node tests/mobile-earbuds-test.js
 
+      - name: The words the phone's keyboard offers, and what it remembers
+        run: node tests/mobile-words-test.js
+
       - name: Rime Search decision logic
         run: |
           # §15 turned the launcher into a command surface with system reach,
@@ -3413,14 +3416,14 @@ jobs:
             sh -c './tests/run-mobile-shell-test.sh 2>&1 | tee mobile.log; ./tests/run-mobile-settings-test.sh 2>&1 | tee mobile-settings.log'
           grep -Eq '^run-mobile-shell-test: passed=[0-9]+ failed=0$' mobile.log
           if grep -E '^ *SKIP' mobile.log; then exit 1; fi
-          # 209 passed when this was pinned. Raise it with the suite.
+          # 215 passed when this was pinned. Raise it with the suite.
           passed=$(sed -n 's/^run-mobile-shell-test: passed=\([0-9]*\) failed=0$/\1/p' mobile.log)
-          [ "${passed:-0}" -ge 209 ] || { echo "only ${passed:-0} touch checks passed; at least 209 must"; exit 1; }
-          # The same for Rime Settings on the phone: 91 when pinned.
+          [ "${passed:-0}" -ge 215 ] || { echo "only ${passed:-0} touch checks passed; at least 215 must"; exit 1; }
+          # The same for Rime Settings on the phone: 94 when pinned.
           grep -Eq '^run-mobile-settings-test: passed=[0-9]+ failed=0$' mobile-settings.log
           if grep -E '^ *SKIP' mobile-settings.log; then exit 1; fi
           passed=$(sed -n 's/^run-mobile-settings-test: passed=\([0-9]*\) failed=0$/\1/p' mobile-settings.log)
-          [ "${passed:-0}" -ge 91 ] || { echo "only ${passed:-0} settings checks passed; at least 91 must"; exit 1; }
+          [ "${passed:-0}" -ge 94 ] || { echo "only ${passed:-0} settings checks passed; at least 94 must"; exit 1; }
 
       # A watch joined to a phone running Rime (WatchService, WatchNotes),
       # against a stand-in for rime-watch's socket. The Arch job has no
