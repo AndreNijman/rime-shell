@@ -9,13 +9,14 @@ import "../services"
 PanelWindow {
     id: root
     screen: Phone.screen
-    visible: card.shown && !LockState.locked
+    visible: card.here && !LockState.locked
     anchors.bottom: true
-    margins.bottom: Phone.navHeight + Phone.theme.px(8) + (OskService.open ? OskService.height : 0)
     exclusionMode: ExclusionMode.Ignore
-    implicitWidth: Phone.width - 2 * Phone.theme.px(12); implicitHeight: Math.max(1, card.height)
+    implicitWidth: Phone.width - 2 * Phone.theme.px(12); implicitHeight: Math.max(1, card.height + card.under)
     color: "transparent"
     WlrLayershell.namespace: "rime-mobile-alarm"
     WlrLayershell.layer: WlrLayer.Overlay
-    AlarmCard { id: card; width: parent.width }
+    mask: Region { item: rest }
+    Item { id: rest; width: parent.width; height: card.shown ? card.height : 0 }
+    AlarmCard { id: card; width: parent.width; under: Phone.navHeight + Phone.theme.px(8) + (OskService.open ? OskService.height : 0) }
 }
