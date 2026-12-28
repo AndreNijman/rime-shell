@@ -32,7 +32,10 @@ Singleton {
     // The four most used, for the row by the thumb. Worked out as the drawer
     // closes, never while it is looked at.
     property var likely: []
-    function _guess() { root.likely = LauncherState.topRecent(12).map(id => root.byId(id)).filter(e => e).slice(0, 4) }
+    function _guess() { root.likely = LauncherState.topRecent(12).map(id => root.byId(id)).filter(e => e).slice(0, 4)
+                       // Not four yet: the dock's make up the row.
+                       for (const d of HomeLayout.dock)
+                           if (root.likely.length < 4 && d.entry && root.likely.indexOf(d.entry) < 0) root.likely = root.likely.concat([d.entry]) }
     readonly property Connections _drawer: Connections { target: MobileState; function onDrawerClosed() { root._guess() } }
     readonly property Connections _history: Connections { target: LauncherState; function onHistoryChanged() { if (MobileState.drawer === 0) root._guess() } }
     onAllChanged: if (MobileState.drawer === 0) root._guess()

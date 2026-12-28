@@ -115,9 +115,18 @@ Item {
             // Pushed on past its newest, the whole shade goes up.
             onDragEnded: if (contentY - (originY + contentHeight - height) > root.theme.px(56)) MobileState.setShade(false)
         }
+        // What is scrolled under the header goes out softly.
+        Rectangle {
+            anchors { top: stack.top; left: stack.left; right: stack.right }
+            height: root.theme.px(20); visible: stack.contentHeight > stack.height
+            gradient: Gradient {
+                GradientStop { position: 0; color: Theme.surfaceBase }
+                GradientStop { position: 1; color: Qt.alpha(Theme.surfaceBase, 0) }
+            }
+        }
         Text {
             visible: NotificationService.count === 0
-            anchors.centerIn: stack
+            anchors { horizontalCenter: stack.horizontalCenter; bottom: stack.bottom; bottomMargin: root.theme.px(16) }
             text: "No notifications"; color: Theme.textTertiary
             font.family: Theme.fontUi; font.pixelSize: root.theme.fs(14)
         }

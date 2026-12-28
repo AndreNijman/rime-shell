@@ -23,7 +23,8 @@ Item {
     readonly property int patience: 250
     // What a card shows at rest.
     readonly property real detail: 0.7
-    readonly property rect area: Qt.rect(0, Phone.statusHeight, Phone.width, Phone.height - Phone.statusHeight - Phone.navHeight)
+    // Not the keyboard: it stays behind, and the card is the app's.
+    property rect area
 
     Connections {
         target: MobileState
@@ -33,6 +34,8 @@ Item {
     }
     function take() {
         if (root.taking || !MobileState.current || MobileState.shade > 0 || MobileState.sheet !== "") return
+        root.area = Qt.rect(0, Phone.statusHeight, Phone.width, Phone.height - Phone.statusHeight - Phone.navHeight
+                                                                - (OskService.open ? Math.round(OskService.height) : 0))
         root.app = MobileState.current
         patienceOver.restart()
         copy.captureSource = Phone.screen

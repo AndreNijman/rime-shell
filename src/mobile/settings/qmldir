@@ -12,5 +12,6 @@ SetNote 1.0 SetNote.qml
 SetField 1.0 SetField.qml
 EqBars 1.0 EqBars.qml
 EarbudsSettings 1.0 EarbudsSettings.qml
+WatchSettings 1.0 WatchSettings.qml
 Ask 1.0 Ask.qml
 HardwareTest 1.0 HardwareTest.qml

@@ -148,17 +148,7 @@ WlSessionLock {
                 event.accepted = true
             }
 
-            // The wallpaper out of focus: decoded a few dozen pixels wide and
-            // stretched, which costs a phone nothing where a blur would.
-            Image {
-                anchors.fill: parent
-                source: WallpaperService.currentWall !== "" ? "file://" + WallpaperService.currentWall : ""
-                sourceSize: Qt.size(27, 60)
-                fillMode: Image.PreserveAspectCrop
-                smooth: true
-                asynchronous: true
-            }
-            Rectangle { anchors.fill: parent; color: Theme.background; opacity: 0.55 }
+            Backdrop { anchors.fill: parent; dim: 0.35 + 0.25 * surface.asked }
 
             StatusRow { width: parent.width; showClock: false }
 
@@ -179,19 +169,7 @@ WlSessionLock {
                 }
             }
 
-            Column {
-                anchors { top: parent.top; topMargin: Phone.statusHeight + surface.theme.px(40); horizontalCenter: parent.horizontalCenter }
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: Time.clock(false, false); color: Theme.textPrimary
-                    font.family: Theme.fontUi; font.pixelSize: surface.theme.fs(84); font.weight: Font.Medium; font.features: { "tnum": 1 }
-                }
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: Time.format("dddd, d MMMM"); color: Theme.textSecondary
-                    font.family: Theme.fontUi; font.pixelSize: surface.theme.fs(17)
-                }
-            }
+            BigClock {}
 
             // Which apps have something, and how much. What it says only where
             // Settings asks for that: a phone lies on tables.

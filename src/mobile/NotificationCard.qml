@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Services.Notifications
 import "../"
 import "../services"
+import "lists.js" as Lists
 
 // What one app has to say. Closed it is one line of the newest, open it is all of
 // them with their buttons. Tapped it does what the app meant by it, thrown
@@ -20,6 +21,8 @@ Item {
 
     readonly property var n: root.notes[0] ?? null
     readonly property int many: root.notes.length
+    readonly property bool summed: !root.open && root.many > 1
+    readonly property int main: Lists.mainOf(root.buttons.map(b => b.text))
     readonly property int most: 4       // rows; the rest are a number
     readonly property var buttons: root.n ? root.n.actions.filter(a => a.identifier !== "default" && a.text !== "").slice(0, 3) : []
     // A single short one has nothing more to show.
@@ -85,14 +88,14 @@ Item {
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.name + "  " + (root.n ? MobileNotes.timeOf(root.n) : "")
-                    textFormat: Text.PlainText; color: Theme.textSecondary
+                    width: Math.min(implicitWidth, body.width - more.width - when.width - root.theme.px(34)); elide: Text.ElideRight
+                    text: root.name; textFormat: Text.PlainText; color: Theme.textSecondary
                     font.family: Theme.fontUi; font.pixelSize: root.theme.fs(13)
                 }
             }
             Text {
                 width: parent.width - (more.visible ? root.theme.px(44) : 0); elide: Text.ElideRight
-                text: root.n ? root.n.summary : ""; color: Theme.textPrimary
+                text: !root.n ? "" : root.summed ? Lists.sumUp(root.notes.map(n => n.summary)) : root.n.summary; color: Theme.textPrimary
                 textFormat: Text.PlainText
                 font.family: Theme.fontUi; font.pixelSize: root.theme.fs(15); font.weight: Font.DemiBold
             }
@@ -101,7 +104,7 @@ Item {
                 visible: text !== ""
                 width: parent.width; elide: Text.ElideRight; wrapMode: Text.Wrap
                 maximumLineCount: !root.open ? 1 : root.many > 1 ? 2 : 6
-                text: root.n ? MobileNotes.plain(root.n.body) : ""; color: Theme.textSecondary
+                text: !root.n ? "" : (root.summed && root.n.summary !== root.notes[1].summary ? root.n.summary + "  " : "") + MobileNotes.plain(root.n.body); color: Theme.textSecondary
                 textFormat: Text.PlainText
                 font.family: Theme.fontUi; font.pixelSize: root.theme.fs(14)
             }
@@ -135,19 +138,30 @@ Item {
                     model: root.buttons
                     TouchButton {
                         required property var modelData
+                        required property int index
                         width: (body.width - root.theme.px(8) * (root.buttons.length - 1)) / root.buttons.length
-                        label: modelData.text; fill: Theme.surfaceHigh
+                        label: modelData.text; fill: index === root.main ? Theme.active : Theme.surfaceHigh
+                        ink: index === root.main ? Theme.onAccent : Theme.textPrimary
                         onTapped: { modelData.invoke(); root.gone() }
                     }
                 }
             }
         }
 
+        Text {
+            id: when
+            anchors { right: more.visible ? more.left : parent.right; rightMargin: more.visible ? 0 : root.theme.px(16)
+                      top: parent.top; topMargin: root.theme.px(12) }
+            height: root.theme.px(20); verticalAlignment: Text.AlignVCenter
+            text: root.n ? MobileNotes.timeOf(root.n) : ""; color: Theme.textSecondary
+            font.family: Theme.fontUi; font.pixelSize: root.theme.fs(13); font.features: { "tnum": 1 }
+        }
         // How many, and the way to see them.
         TouchButton {
             id: more
             visible: root.foldable && root.hasMore
-            anchors { right: parent.right; rightMargin: root.theme.px(4); top: parent.top; topMargin: root.theme.px(2) }
+            anchors { right: parent.right; rightMargin: root.theme.px(4); top: parent.top; topMargin: -root.theme.px(2) }
+            trailingGlyph: true
             label: root.many > 1 ? String(root.many) : ""
             glyph: root.open ? "󰅃" : "󰅀"; glyphSize: root.theme.fs(18)
             ink: Theme.textSecondary
