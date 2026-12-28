@@ -3443,9 +3443,9 @@ jobs:
           [ "${passed:-0}" -ge 280 ] || { echo "only ${passed:-0} touch checks passed; at least 280 must"; exit 1; }
           grep -Eq '^run-computers-app-test: passed=[0-9]+ failed=0$' computers.log
           if grep -E '^ *SKIP' computers.log; then exit 1; fi
-          # 102 passed when this was pinned. Raise it with the suite.
+          # 107 passed when this was pinned. Raise it with the suite.
           passed=$(sed -n 's/^run-computers-app-test: passed=\([0-9]*\) failed=0$/\1/p' computers.log)
-          [ "${passed:-0}" -ge 102 ] || { echo "only ${passed:-0} Rime Computers checks passed; at least 102 must"; exit 1; }
+          [ "${passed:-0}" -ge 107 ] || { echo "only ${passed:-0} Rime Computers checks passed; at least 107 must"; exit 1; }
           # The same for Rime Apps, the phone's app store: 116 when pinned.
           grep -Eq '^run-store-app-test: passed=[0-9]+ failed=0$' store.log
           if grep -E '^ *SKIP' store.log; then exit 1; fi
@@ -3479,7 +3479,7 @@ jobs:
             RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/clock" RIME_CAPTURE_BUS=private \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
             ./tests/run-clock-app-test.sh 2>&1 | tee clock.log
-          grep -qx 'run-clock-app-test: passed=31 failed=0' clock.log
+          grep -qx 'run-clock-app-test: passed=37 failed=0' clock.log
 
       # The phone's Health app, on the same rig, over made-up readings. A SKIP fails.
       - name: The phone's Health app, driven by touch

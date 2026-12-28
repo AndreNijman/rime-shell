@@ -10,6 +10,7 @@ import "../format.js" as Format
 AppPage {
     id: root
     property var app: null
+    readonly property int out: root.side - root.theme.px(PhoneLook.edge)       // from the words to the edge of a card
     property string computer: ""
     readonly property var c: Link.computer(root.computer) || ({ name: "the computer" })
     readonly property string digits: code.text.replace(/[^0-9]/g, "")
@@ -23,11 +24,11 @@ AppPage {
             root.app.back()
         })
     }
-    ToRun { width: parent.width; topPadding: root.theme.px(6); lead: "On " + root.c.name + ", run"; command: "rime remote computers add --show-code"; size: 15
+    ToRun { width: parent.width; lead: "On " + root.c.name + ", run"; command: "rime remote computers add --show-code"
             after: "It shows six digits for two minutes. They work once, so a wrong digit means a new code. Both have to be on the same network." }
-    Item { width: 1; height: root.theme.px(20) }
+    Item { width: 1; height: root.theme.px(PhoneLook.gap) }
     Field {
-        id: code; width: parent.width; hint: "Six digits"
+        id: code; x: -root.out; width: parent.width + 2 * root.out; hint: "Six digits"
         input.inputMethodHints: Qt.ImhDigitsOnly | Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
         input.maximumLength: 7
         onAccepted: root.join()

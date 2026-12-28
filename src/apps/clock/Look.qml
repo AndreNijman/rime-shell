@@ -21,7 +21,8 @@ QtObject {
     readonly property color accentText: desk ? Theme.accentText      : PhoneLook.pageInk
     readonly property color main:       desk ? Theme.active          : PhoneLook.lit             // the one filled button, a switch that is on
     readonly property color mainInk:    desk ? Theme.onAccent        : PhoneLook.litInk
-    readonly property color knob:       desk ? Theme.textSecondary   : PhoneLook.navLit         // of a switch that is off
+    readonly property color off:        desk ? Theme.surfaceSelected : PhoneLook.switchOff      // a switch that is off
+    readonly property color knob:       desk ? Theme.textSecondary   : PhoneLook.navLit         // of that one
     readonly property color block:       desk ? Theme.surfaceRaised  : PhoneLook.block
     readonly property color blockInk:    desk ? Theme.textPrimary    : PhoneLook.blockInk
     readonly property color blockSecond: desk ? Theme.textSecondary  : PhoneLook.blockSecond

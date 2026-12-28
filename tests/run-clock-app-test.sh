@@ -142,6 +142,9 @@ shot change
 fresh; tap "Mon, on"; tap Save; asked "a change keeps the alarm it is" "v['t'] == 'alarm' and v['id'] == 'p1' and v['days'] == 2 and v['hour'] == 8"
 tap "Add an alarm"; tap Name; sleep 0.8; wtype -s 150 Bins; shot naming; fresh; tap Save; asked "a name, with the keyboard up" "v['label'] == 'Bins' and v['hour'] == 7"
 want "a second alarm" "len(s['alarms']) == 2"; shot alarms-two
+# The strip under the app has the colour of the page just over it, not of the keyboard that lay there.
+strip() { [ "$(for y in 929 950; do grim -s 1 -g "6,$y 1x1" -t ppm - | tail -c 3 | od -An -tu1; done | sort -u | wc -l)" = 1 ]; }
+until_ 4 strip && ok "the strip under it goes on in the page's colour once the keyboard has gone" || bad "the strip under it has another colour"
 fresh; tap "$at  "; asked "the next one, in its block, goes off" "v == {'t': 'on', 'id': 'p1', 'on': False}"; shot alarm-off
 fresh; tap "$at  "; asked "and stays there, so a second tap turns the same one on again" "v == {'t': 'on', 'id': 'p1', 'on': True}"
 tap "Change the alarm at 07:00 "; fresh; tap Delete; asked "the second one is deleted" "v == {'t': 'remove', 'id': 'p2'}"

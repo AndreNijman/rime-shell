@@ -32,6 +32,8 @@ Singleton {
 
     // The drawn keyboard's height while it is up, for whatever has to clear it.
     property real height: 0
+    // Any of it is still on the screen, on its way out too.
+    property bool drawn: false
 
     // How many words slid away on Backspace can come back.
     property int wiped: 0

@@ -10,14 +10,14 @@ Rectangle {
     property alias text: edit.text
     property alias input: edit
     property string hint: ""
-    readonly property int pad: Phone.theme.px(15)
+    readonly property int pad: Phone.theme.px(PhoneLook.pad)
 
-    height: Math.min(Math.max(edit.contentHeight, 0) + 2 * root.pad, Phone.theme.px(150))
-    radius: Phone.theme.px(PhoneLook.corner.control)
+    height: Math.min(Math.max(edit.contentHeight, 0) + 2 * root.pad, Phone.theme.px(160))
+    radius: Math.min(height / 2, Phone.theme.px(PhoneLook.corner.group))
     color: PhoneLook.pageRaised
     Flickable {
         id: view
-        anchors { fill: parent; topMargin: root.pad; bottomMargin: root.pad; leftMargin: Phone.theme.px(20); rightMargin: Phone.theme.px(20) }
+        anchors { fill: parent; topMargin: root.pad; bottomMargin: root.pad; leftMargin: Phone.theme.px(PhoneLook.corner.card - PhoneLook.gap); rightMargin: Phone.theme.px(PhoneLook.pad) }
         clip: true
         contentHeight: edit.contentHeight
         boundsBehavior: Flickable.StopAtBounds
@@ -32,9 +32,9 @@ Rectangle {
             width: view.width; height: Math.max(contentHeight, view.height)
             textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap
             color: PhoneLook.pageInk; selectionColor: PhoneLook.pageHigh; selectedTextColor: PhoneLook.pageInk
-            font.family: PhoneLook.font; font.pixelSize: Phone.theme.fs(PhoneLook.text.row); font.weight: 550
+            font.family: PhoneLook.font; font.pixelSize: Phone.theme.fs(PhoneLook.text.row); font.weight: 500
             // Still: a blinking one draws twice a second.
-            cursorDelegate: Rectangle { width: Phone.theme.px(2); color: PhoneLook.appAccent; visible: edit.activeFocus }
+            cursorDelegate: Rectangle { width: Phone.theme.px(2); color: PhoneLook.pageInk; visible: edit.activeFocus }
             Accessible.name: root.hint
             onCursorRectangleChanged: {
                 const c = cursorRectangle
