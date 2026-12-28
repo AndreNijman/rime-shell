@@ -160,17 +160,17 @@ echo "── ringing ──"
 fresh; echo "ring p2" > "$W/say"
 notify-send -u critical -t 0 -h string:x-rime-key:rime-clock "Timer" "5 min"
 sleep 1; shot ringing
-# The card is 8 above the bar of 28, with 18 inside; the buttons are 76 high and 10 apart.
+# The card is 8 above the bar of 28 (12 on the lock): under its foot of 10, "1 more min" is 66 high, and Stop over it 70.
 px() { python3 -c "print(2400 - $1 * 1080 / 411)"; }
-t tap 540 "$(px 178)"; asked "one more minute, over the app" "v == {'t': 'snooze'}"
+t tap 540 "$(px 79)"; asked "one more minute, over the app" "v == {'t': 'snooze'}"
 sleep 0.5; fresh; echo "ring p2" > "$W/say"; sleep 1
-t tap 540 "$(px 92)"; asked "Stop, over the app" "v == {'t': 'stop'}"
+t tap 540 "$(px 147)"; asked "Stop, over the app" "v == {'t': 'stop'}"
 phone lockscreen lock; until_ 5 shell "s['secure']" || bad "it did not lock"
 sleep 0.6; fresh; echo "ring p2" > "$W/say"; sleep 0.2
-t tap 540 "$(px 96)"; sleep 0.5
+t tap 540 "$(px 151)"; sleep 0.5
 if got "v['t'] == 'stop'"; then bad "a finger already on its way stopped it"; else ok "a finger already on its way does not stop it"; fi
 sleep 0.4; shot ringing-locked
-t tap 540 "$(px 96)"; asked "Stop, on the lock" "v == {'t': 'stop'}"
+t tap 540 "$(px 151)"; asked "Stop, on the lock" "v == {'t': 'stop'}"
 sleep 0.5; if shell "s['locked'] and s['secure']"; then ok "and the phone is still locked"; else bad "stopping an alarm unlocked the phone"; fi
 shot locked-after
 
