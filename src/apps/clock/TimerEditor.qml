@@ -16,7 +16,7 @@ Item {
     Heading { y: root.theme.px(root.app && root.app.wide ? 14 : 46); text: "New timer" }
 
     Column {
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: root.theme.px(12) }
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: root.theme.px(Phone.desk ? 12 : 16) }
         spacing: root.theme.px(18)
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -42,8 +42,8 @@ Item {
                 model: [1, 3, 5, 10, 15, 20, 30, 60]
                 TouchButton {
                     required property int modelData
-                    width: (usual.width - 3 * usual.spacing) / 4; height: root.theme.px(52); radius: root.theme.px(18)
-                    label: Fmt.length(modelData * 60000); name: "Start " + label; fill: Look.raised
+                    width: (usual.width - 3 * usual.spacing) / 4; height: root.theme.px(Phone.desk ? 52 : 48); radius: root.theme.px(Phone.desk ? 18 : 14)
+                    label: Fmt.length(modelData * 60000); name: "Start " + label; fill: Phone.desk ? Look.raised : "transparent"; ink: Phone.desk ? Look.ink : Look.accentText
                     onTapped: root.start(modelData * 60000)
                 }
             }
@@ -52,9 +52,8 @@ Item {
         Row {
             id: foot
             width: parent.width; spacing: root.theme.px(8)
-            TouchButton { width: (foot.width - foot.spacing) / 2; height: root.theme.px(52); label: "Cancel"; fill: Look.raised; onTapped: root.app.back() }
-            TouchButton { width: (foot.width - foot.spacing) / 2; height: root.theme.px(52); label: "Start"; enabled: root.length > 0
-                          fill: Look.accent; ink: Look.accentInk; onTapped: root.start(root.length) }
+            Press { width: (foot.width - foot.spacing) / 2; label: "Cancel"; onTapped: root.app.back() }
+            Press { width: (foot.width - foot.spacing) / 2; main: true; label: "Start"; enabled: root.length > 0; onTapped: root.start(root.length) }
         }
     }
 }

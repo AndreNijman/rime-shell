@@ -18,7 +18,7 @@ Flickable {
             title: "From"
             SetRow {
                 tappable: false
-                glyph: "󰢗"; label: WatchService.name || "Your watch"
+                label: WatchService.name || "Your watch"
                 detail: !WatchService.available ? "The watch service isn't running" : !WatchService.paired ? "No watch is joined. Settings, Devices joins one"
                       : !WatchService.connected ? "Not in reach" : "Connected" + (WatchService.battery < 0 ? "" : ", " + WatchService.battery + "%")
             }

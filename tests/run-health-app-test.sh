@@ -109,13 +109,13 @@ until_ 20 shell "s['ready']" || { bad "the shell is not ready"; tail -20 "$W/qs.
 sleep 1.5; start
 want "it opens on today, with a month to go back through" "s['day'] == '$today' and s['days'] == 30 and s['nights'] == 1"
 seen "Steps, 9,000, 6.0 km, 2,210 kcal" "the watch's steps, ahead of the Android phone's, and the repeated batch once"
-seen "Heart rate, 71 bpm on average, From 44 to 162" "one heart rate out of both"
+seen "Heart rate, 71 bpm, Average, from 44 to 162" "one heart rate out of both"
 shot today
 t swipe 540 1500 540 500 250; sleep 0.8; shot today-lower
 seen "Weight, 70.4 kg, 15.2% body fat" "the rest is a swipe away"
 for _ in 1 2; do t swipe 540 700 540 1900 250; sleep 0.6; done
 tap "Yesterday, 5,731 steps"; want "a tap shows another day" "s['day'] == '$(date -d "$today -1 day" +%F)'"; shot yesterday
-tap "$(name 3), no steps"; seen "Nothing recorded, No readings, Nothing has arrived for this day." "a day not worn says so"; shot nothing-that-day
+tap "$(name 3), no steps"; for n in Steps Sleep "Heart rate"; do there "$n, No readings" || bad "$n does not say it has no readings"; done; seen "Steps, No readings" "a day not worn says so"; shot nothing-that-day
 wtype -s 150 -M alt -k Left; want "back returns to today" "s['day'] == '$today'"
 tap Sharing; want "the other tab is who else gets them" "s['page'] == 'sharing'"
 seen "See readings on a computer, Pair one with this phone" "a computer can be added from there"; shot sharing

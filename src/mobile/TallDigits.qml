@@ -13,8 +13,10 @@ Item {
     property string text
     property color ink: PhoneLook.ink               // before the colon, and the colon
     property color after: PhoneLook.accent
-    readonly property real stroke: root.height * 19.5 / 236
-    readonly property var set: Numerals.set(root.text, root.height * 77 / 236, root.height, root.stroke, root.height * 12 / 236)
+    property real wide: root.height * 77 / 236      // one digit
+    property real stroke: root.height * 19.5 / 236
+    property real gap: root.height * 12 / 236
+    readonly property var set: Numerals.set(root.text, root.wide, root.height, root.stroke, root.gap)
     implicitWidth: root.set.width; implicitHeight: 236
     clip: true          // the foot of a 7 is cut off there
 

@@ -20,7 +20,7 @@ Column {
         SetSwitch {
             required property string modelData
             readonly property var computer: ComputersService.row(modelData)
-            glyph: "󰌢"; label: "Share readings with " + computer.name
+            label: "Share readings with " + computer.name
             detail: ComputersService.noteFor === modelData && !ComputersService.noteOk ? ComputersService.note : "Steps, heart rate and sleep, for its Health app"
             enabled: ComputersService.busyFor === ""
             on: computer.health === true
@@ -28,7 +28,7 @@ Column {
         }
     }
     SetRow {
-        glyph: "󰐕"; label: "See readings on a computer"; detail: "Pair one with this phone"
+        label: "See readings on a computer"; detail: "Pair one with this phone"
         onTapped: { root.adding = !root.adding; root.wrong = "" }
     }
     Column {

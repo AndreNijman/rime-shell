@@ -9,7 +9,7 @@ ListView {
     id: root
     property var app: null
     readonly property ThemeSet theme: Phone.theme
-    height: root.theme.px(142)
+    height: root.theme.px(136)
     orientation: ListView.Horizontal; layoutDirection: Qt.RightToLeft
     clip: true; boundsBehavior: Flickable.StopAtBounds; snapMode: ListView.SnapToItem
     // By number, so that a new reading changes the bars and does not scroll back.
@@ -25,8 +25,7 @@ ListView {
         Accessible.onPressAction: root.app.pick(of.day)
         Rectangle {
             anchors { bottom: letter.top; bottomMargin: root.theme.px(8); horizontalCenter: parent.horizontalCenter }
-            width: root.theme.px(20); height: Math.max(root.theme.px(3), (root.height - root.theme.px(34)) * (one.of.steps ?? 0) / root.app.most)
-            topLeftRadius: Math.min(root.theme.px(6), height); topRightRadius: topLeftRadius
+            width: root.theme.px(30); height: Math.max(root.theme.px(3), (root.height - root.theme.px(34)) * (one.of.steps ?? 0) / root.app.most)
             color: one.on ? Look.accent : press.pressed ? Look.second : Look.faint
         }
         Words {

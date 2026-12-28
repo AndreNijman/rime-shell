@@ -76,7 +76,7 @@ FocusScope {
     Words {
         id: title
         x: app.theme.px(app.wide ? 24 : 22); y: app.theme.px(app.wide ? 20 : 46); width: parent.width - 2 * x - (app.wide ? turn.width : 0)
-        text: app.sharing ? "Sharing" : app.day && !app.nothing ? app.title(app.day.day) : "Health"; size: app.wide ? 28 : 31; strong: true; font.family: Look.title
+        text: app.sharing ? "Sharing" : app.day && !app.nothing ? app.title(app.day.day) : "Health"; size: app.wide ? 28 : 31; strong: true; font.family: Look.title; font.letterSpacing: Phone.desk ? 0 : -0.02 * font.pixelSize
         Accessible.role: Accessible.Heading; Accessible.name: text
     }
 
@@ -114,18 +114,18 @@ FocusScope {
 
     Flickable {
         id: scroll
-        anchors { top: title.bottom; topMargin: app.theme.px(app.wide ? 24 : 18); bottom: app.wide ? caption.top : tabs.visible ? tabs.top : parent.bottom; bottomMargin: app.theme.px(app.wide ? 8 : 12); left: parent.left; right: parent.right; leftMargin: app.theme.px(app.wide ? 24 : 16); rightMargin: app.theme.px(app.wide ? 24 : 16) }
+        anchors { top: title.bottom; topMargin: app.wide ? app.theme.px(24) : 0; bottom: app.wide ? caption.top : tabs.visible ? tabs.top : parent.bottom; bottomMargin: app.wide ? app.theme.px(8) : 0; left: parent.left; right: parent.right; leftMargin: title.x; rightMargin: title.x }
         visible: !app.nothing && !app.sharing
         clip: true; boundsBehavior: Flickable.StopAtBounds
         contentHeight: cards.height
         Cards {
             id: cards
             width: scroll.width
-            gap: app.theme.px(app.wide ? 16 : 12)
+            flat: !app.wide; gap: app.wide ? app.theme.px(16) : 0
             columns: Math.max(1, Math.min(3, Math.floor(width / app.theme.px(400))))
             Card {
                 visible: app.day?.steps !== undefined || !app.wide
-                glyph: "󰄨"; name: "Steps"; value: app.day?.steps === undefined ? "None" : Read.grouped(app.day.steps)
+                glyph: "󰄨"; name: "Steps"; none: app.day?.steps === undefined; value: none ? "" : Read.grouped(app.day.steps)
                 more: [app.day?.metres ? Read.distance(app.day.metres) : "", app.day?.kcal ? Read.grouped(app.day.kcal) + " kcal" : ""].filter(t => t).join(", ")
                 Loader {
                     width: parent.width; height: active ? app.chart : 0; active: app.wide && app.day?.hours !== undefined
@@ -133,7 +133,8 @@ FocusScope {
                 }
                 Loader { width: parent.width; active: !app.wide; visible: active; sourceComponent: WeekChart { app: health } }
             }
-            Card { visible: Read.empty(app.day); name: "Nothing recorded"; value: "No readings"; more: "Nothing has arrived for this day." }
+            Card { visible: app.wide && Read.empty(app.day); name: "Nothing recorded"; value: "No readings"; more: "Nothing has arrived for this day." }
+            Card { visible: !app.wide && app.nights.length === 0; name: "Sleep"; none: true }
             Repeater {
                 model: app.nights
                 Card {
@@ -141,17 +142,19 @@ FocusScope {
                     required property var modelData
                     glyph: "󰋣"; name: modelData.slept < 3 * 3600000 ? "Nap" : "Sleep"
                     value: Read.length(modelData.slept)
-                    more: modelData.stages.length ? "" : app.when(modelData.start) + " to " + app.when(modelData.end)
+                    more: modelData.stages.length && !flat ? "" : app.when(modelData.start) + " to " + app.when(modelData.end)
                     Loader {
                         width: parent.width; active: slept.modelData.stages.length > 0
-                        sourceComponent: Night { night: slept.modelData; from: app.when(slept.modelData.start); until: app.when(slept.modelData.end) }
+                        sourceComponent: Night { flat: slept.flat; night: slept.modelData; from: app.when(slept.modelData.start); until: app.when(slept.modelData.end) }
                     }
                 }
             }
             Card {
-                visible: app.day?.heart !== undefined
-                glyph: "󰋕"; name: "Heart rate"; value: app.lately ? app.pulse[1] + " now" : (app.day?.heart?.[1] ?? 0) + " bpm on average"
-                more: "From " + (app.day?.heart?.[0] ?? 0) + " to " + (app.day?.heart?.[2] ?? 0)
+                readonly property var h: app.day?.heart ?? null
+                visible: h !== null || !app.wide
+                none: h === null
+                glyph: "󰋕"; name: "Heart rate"; value: none ? "" : app.lately ? app.pulse[1] + " now" : h[1] + (flat ? " bpm" : " bpm on average")
+                more: none ? "" : !flat ? "From " + h[0] + " to " + h[2] : app.lately ? h[0] + " to " + h[2] + " today" : "Average, from " + h[0] + " to " + h[2]
                 Loader {
                     width: parent.width; height: active ? app.chart : 0; active: (app.day?.pulse ?? []).length > 1
                     sourceComponent: DayChart { points: app.day?.pulse ?? []; unit: "bpm"; clock: app.minute }
@@ -160,7 +163,7 @@ FocusScope {
             Card {
                 readonly property var o: app.day?.oxygen ? Read.oxygen(app.day.oxygen) : null
                 visible: o !== null
-                name: "Blood oxygen"; value: (o?.mean ?? 0) + "% on average"; more: "Lowest " + (o?.low ?? 0) + "%"
+                name: "Blood oxygen"; value: (o?.mean ?? 0) + (flat ? "%" : "% on average"); more: (flat ? "Average, lowest " : "Lowest ") + (o?.low ?? 0) + "%"
             }
             Repeater {
                 model: app.day?.exercise ?? []
@@ -209,7 +212,7 @@ FocusScope {
     }
 
     Loader {
-        anchors { top: title.bottom; topMargin: app.theme.px(12); bottom: tabs.top; bottomMargin: app.theme.px(12); left: parent.left; right: parent.right }
+        anchors { top: title.bottom; topMargin: app.theme.px(12); bottom: tabs.top; left: parent.left; right: parent.right }
         active: app.sharing; source: "SharingPage.qml"
     }
     Tabs {

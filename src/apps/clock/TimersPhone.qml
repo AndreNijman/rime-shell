@@ -39,60 +39,47 @@ Item {
             BigTime {
                 visible: root.front !== null
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: root.front ? root.rest(root.front) : "0:00"; quiet: !root.running; size: text.length > 5 ? 92 : 132
+                text: root.front ? root.rest(root.front) : "0:00"; quiet: !root.running; size: text.length > 5 ? 104 : 138
             }
             Words {
                 visible: root.front !== null
                 topPadding: root.theme.px(14)
                 anchors.horizontalCenter: parent.horizontalCenter
                 quiet: true
-                text: root.front ? [root.front.label, Fmt.length(root.front.length), root.running ? "" : "Paused"].filter(t => t).join(", ") : ""
+                text: root.front ? [root.front.label, Fmt.length(root.front.length), root.running ? "" : "paused"].filter(t => t).join(", ") : ""
             }
             Item { visible: root.front !== null; width: 1; height: root.theme.px(20) }
             Row {
                 visible: root.front !== null
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: root.theme.px(10)
-                TouchButton { width: root.theme.px(124); height: root.theme.px(52); label: "Remove"; name: "Remove this timer"; fill: Look.raised; onTapped: ClockService.remove(root.front.id) }
-                TouchButton { width: root.theme.px(124); height: root.theme.px(52); label: root.running ? "Pause" : "Go on"; fill: Look.accent; ink: Look.accentInk; onTapped: ClockService.setOn(root.front.id, !root.running) }
+                Press { width: root.theme.px(125); label: "Remove"; name: "Remove this timer"; onTapped: ClockService.remove(root.front.id) }
+                Press { width: root.theme.px(125); main: true; label: root.running ? "Pause" : "Go on"; onTapped: ClockService.setOn(root.front.id, !root.running) }
             }
             Item { width: 1; height: root.theme.px(30) }
-            Rectangle {
-                x: root.theme.px(16); width: parent.width - 2 * x; height: rows.height
-                radius: root.theme.px(26); color: Look.group
-                Column {
-                    id: rows
-                    width: parent.width
-                    component Line: TouchButton {
-                        id: line
-                        property string end: ""
-                        property string words: ""
-                        property string sign: "󰔛"
-                        width: rows.width; height: root.theme.px(60); radius: root.theme.px(26)
-                        Rectangle {
-                            id: tile
-                            x: root.theme.px(14); anchors.verticalCenter: parent.verticalCenter
-                            width: root.theme.px(34); height: width; radius: root.theme.px(11); color: Look.iconGround
-                            Text { anchors.centerIn: parent; text: line.sign; color: Look.accentText; font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(20) }
-                        }
-                        Words { anchors { left: tile.right; leftMargin: root.theme.px(14); right: tail.left; verticalCenter: parent.verticalCenter } text: line.words; size: 16 }
-                        Words { id: tail; anchors { right: parent.right; rightMargin: root.theme.px(18); verticalCenter: parent.verticalCenter } text: line.end; quiet: true; numbers: true }
-                    }
-                    Repeater {
-                        // By id, so that a finger on one is not lost when another changes.
-                        model: ClockService.timers.map(t => t.id).filter(id => id !== root.front?.id)
-                        Line {
-                            required property string modelData
-                            readonly property var timer: ClockService.timers.find(t => t.id === modelData) ?? null
-                            words: timer ? timer.label || Fmt.length(timer.length) : ""; end: timer ? root.rest(timer) : ""
-                            name: "Show the timer " + words
-                            onTapped: root.chosen = modelData
-                            Rectangle { x: root.theme.px(62); anchors.bottom: parent.bottom; width: parent.width - x; height: 1; color: Look.divider }
-                        }
-                    }
-                    Line { sign: "󰐕"; words: "New timer"; name: "Add a timer"; enabled: ClockService.available; onTapped: root.app.add("timer") }
+            component Line: TouchButton {
+                id: line
+                property string end: ""
+                property bool counts: false
+                property string words: ""
+                width: column.width; height: root.theme.px(58); radius: 0
+                Words { anchors { left: parent.left; leftMargin: root.theme.px(22); right: tail.left; rightMargin: root.theme.px(12); verticalCenter: parent.verticalCenter } text: line.words; size: 16 }
+                Words { id: tail; anchors { right: parent.right; rightMargin: root.theme.px(22); verticalCenter: parent.verticalCenter } text: line.end; size: 16; numbers: true; color: line.counts ? Look.accentText : Look.second }
+            }
+            Repeater {
+                // By id, so that a finger on one is not lost when another changes.
+                model: ClockService.timers.map(t => t.id).filter(id => id !== root.front?.id)
+                Line {
+                    required property string modelData
+                    readonly property var timer: ClockService.timers.find(t => t.id === modelData) ?? null
+                    words: timer ? timer.label || Fmt.length(timer.length) : ""; end: timer ? root.rest(timer) + (counts ? "" : ", paused") : ""
+                    counts: timer !== null && timer.next !== 0
+                    name: "Show the timer " + words
+                    onTapped: root.chosen = modelData
+                    Rectangle { x: root.theme.px(22); anchors.bottom: parent.bottom; width: parent.width - 2 * x; height: 1; color: Look.divider }
                 }
             }
+            Line { words: "New timer"; name: "Add a timer"; enabled: ClockService.available; onTapped: root.app.add("timer") }
         }
     }
 }

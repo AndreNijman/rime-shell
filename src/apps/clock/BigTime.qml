@@ -6,13 +6,13 @@ import "../../mobile"
 Item {
     id: root
     property string text
-    property int size: 132              // how tall the digits are
+    property int size: 138              // how tall the digits are
     property bool quiet: false
     readonly property int split: root.text.indexOf(":") + 1
     readonly property color ink: root.quiet ? Look.second : Look.ink
     readonly property color after: root.quiet ? Look.second : Look.accentText
     implicitWidth: Phone.desk ? plain.width : tall.width; implicitHeight: Phone.desk ? plain.height : tall.height
-    TallDigits {
+    Digits {
         id: tall
         visible: !Phone.desk
         text: root.text; height: Phone.theme.px(root.size); ink: root.ink; after: root.after

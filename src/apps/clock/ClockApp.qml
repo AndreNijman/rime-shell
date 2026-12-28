@@ -71,7 +71,7 @@ FocusScope {
                         anchors { right: parent.right; rightMargin: app.theme.px(12); verticalCenter: heading.verticalCenter }
                         width: app.theme.px(44); height: width
                         enabled: ClockService.available
-                        glyph: "󰐕"; name: "Add " + (column.adds === "alarm" ? "an alarm" : "a timer"); fill: Look.accent; ink: Look.accentInk
+                        glyph: "󰐕"; name: "Add " + (column.adds === "alarm" ? "an alarm" : "a timer"); fill: Look.main; ink: Look.mainInk
                         onTapped: app.add(column.adds)
                     }
                     Loader {
@@ -94,13 +94,13 @@ FocusScope {
         Heading { id: title; text: app.names[app.page] }
         Loader {
             id: pageHolder
-            anchors { top: title.bottom; topMargin: app.theme.px(18); bottom: tabs.top; bottomMargin: app.theme.px(12); left: parent.left; right: parent.right }
+            anchors { top: title.bottom; topMargin: app.theme.px(14); bottom: tabs.top; left: parent.left; right: parent.right }
             source: app.wide ? "" : app.page === "timers" ? "TimersPhone.qml" : app.pages[app.page]
             onLoaded: item.app = app
         }
         Tabs {
             id: tabs
-            tabs: [{ id: "alarms", label: "Alarms", glyph: "󰂚" }, { id: "timers", label: "Timers", glyph: "󰔛" }, { id: "stopwatch", label: "Stopwatch", glyph: "󰐊" }]
+            tabs: [{ id: "alarms", label: "Alarms", glyph: "󰂜" }, { id: "timers", label: "Timers", glyph: "󰔛" }, { id: "stopwatch", label: "Stopwatch", glyph: "󰐊" }]
             at: app.page
             onChosen: id => app.go(id)
         }
@@ -131,7 +131,7 @@ FocusScope {
         id: notice
         anchors { top: parent.top; topMargin: app.theme.px(70); horizontalCenter: parent.horizontalCenter }
         width: Math.min(app.width - 2 * Phone.edge, words.implicitWidth + app.theme.px(40)); height: app.theme.px(48)
-        radius: height / 2; color: Look.chosen
+        radius: Phone.desk ? height / 2 : app.theme.px(14); color: Look.chosen
         visible: opacity > 0; opacity: 0
         Behavior on opacity { NumberAnimation { duration: Motion.fadeIn } }
         Words { id: words; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - app.theme.px(40)) }

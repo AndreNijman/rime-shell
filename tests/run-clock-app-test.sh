@@ -113,7 +113,7 @@ tap()   { until_ 5 there "$1" || { bad "\"$1\" is not on the screen"; return; }
           local x y; read -r x y < "$W/place"; t tap "$x" "$y"; sleep 0.25; }
 # turn <wheel> <by>: that many rows further, a row at a time
 turn()  { local x y i; until_ 5 there "$1" || { bad "no wheel \"$1\""; return; }; read -r x y < "$W/place"
-          for ((i = 0; i < $2; i++)); do t tap "$x" "$(python3 -c "print($y + 64 * 1080 / 411)")"; sleep 0.35; done; }
+          for ((i = 0; i < $2; i++)); do t tap "$x" "$(python3 -c "print($y + 88 * 1080 / 411)")"; sleep 0.35; done; }
 
 echo "── alarms ──"
 until_ 20 shell "s['ready']" || { bad "the shell is not ready"; tail -20 "$W/qs.log"; exit 1; }
