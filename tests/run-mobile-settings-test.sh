@@ -209,7 +209,8 @@ eq "one hypridle runs" "$(pgrep -cf "sleep 600" -P "$qs")" "$(( 1 ))"
 
 echo "── touch ──"
 call phonesettings open touch >/dev/null; page "touch" touch; shot touch
-left() { t swipe 8 1200 500 1220 180; sleep 0.6; }
+# Over the page's name: with the edge off, a swipe over a row would press the row.
+left() { t swipe 8 350 500 370 180; sleep 0.6; }
 press "Swipe in from the left edge"; kept "back from the left, off" backLeft false
 left; eq "and the edge does nothing" "$(call phonesettings current)" touch
 press "Swipe in from the left edge"; kept "on again" backLeft true

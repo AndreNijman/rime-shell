@@ -58,7 +58,23 @@ var BASE = {
     staggerCap:        200,
     // One swing of the "wrong password" shake. Spatial, so under Reduce Motion
     // the field does not move and its danger outline carries the message alone.
-    errorShake:         62
+    errorShake:         62,
+    // On the phone, all of them on the `soft` curve: what
+    // a tap starts moves at once and has a long, soft finish.
+    softPress:          70,     // down under a finger
+    softLift:          260,     // and back
+    softSwitch:        260,     // a switch: its knob and its ground together
+    softTab:           340,     // the pill going to another tab, or another choice
+    softPage:          300,     // a tab's page arriving
+    softPageOut:       110,     // the one before it, leaving
+    softPageWait:       80,     // how long the new one waits for that
+    softWordOut:        90,     // a button that changes its word: the old one
+    softWordIn:        220,     // and the button's new width
+    softLeave:         200,     // a row that leaves
+    softGap:           340,     // the others closing up behind it
+    softRoom:          300,     // and making room for a new one
+    softClear:         100,     // an app's opening card, off the app
+    softWipe:          500      // day over night, or back
 };
 
 // ── Springs ─────────────────────────────────────────────────────────────────
@@ -110,10 +126,6 @@ var SPRINGS = {
     // whisper of settle so it reads as a physical part.
     toggle:       { response: 0.30, damping: 0.82 }
 };
-
-// ── On the phone, by a tap ──────────────────────────────────────────────────
-// Off at once, as the finger is there already, with a long soft finish.
-var SOFT = { curve: [0.22, 0.9, 0.26, 1, 1, 1], press: 70, lift: 260, clear: 100, wipe: 500 };
 
 // ── Expressive springs ──────────────────────────────────────────────────────
 // Deliberately apart from SPRINGS, whose rule is "a whisper of overshoot at
@@ -182,6 +194,9 @@ var PAGE_TRAVEL = 12;
 //                   change has no hard edge at either end.
 var CURVES = {
     spring:          [0.25, 0.2, 0.15, 1, 1, 1],
+    // soft: what a tap starts in one of the phone's apps. It leaves at speed, for a
+    // finger has just asked for it, and lands long after.
+    soft:            [0.22, 0.9, 0.26, 1, 1, 1],
     standard:        [0.25, 0.1, 0.25, 1, 1, 1],
     standardDecel:   [0.15, 0.55, 0.25, 1, 1, 1],
     standardAccel:   [0.4, 0, 0.65, 1, 1, 1],
@@ -280,7 +295,6 @@ if (typeof module !== "undefined" && module.exports)
         SCALE_MIN: SCALE_MIN,
         SCALE_MAX: SCALE_MAX,
         REDUCED_EFFECT_CAP: REDUCED_EFFECT_CAP,
-        SOFT: SOFT,
         PRESS_SCALE: PRESS_SCALE,
         PAGE_TRAVEL: PAGE_TRAVEL,
         CURVES: CURVES,

@@ -10,7 +10,9 @@
 #    * getting, stopping, a failure in words, opening, removing (which asks)
 #    * search from the bottom, best match nearest the thumb
 #    * updates, one and all; the first list, on mobile data and without any
-#    * Android: setting it up, F-Droid only when asked, its warnings
+#    * Android: setting it up, its apps among the others, repositories on, off,
+#      added and removed
+#    * an app file: what it is, installed on a tap and not before, and why not
 #    * in the phone's own shell: its icon, its keyboard, the swipe back, and
 #      nothing drawn while nothing changes
 #
@@ -28,7 +30,7 @@ app=rime-apps target=store suite=run-store-app-test
 . "$here/lib/phone-app.sh"
 phone_app_begin
 
-headless_rime_palette dark
+headless_rime_palette ${PALETTE:-dark}
 export LC_ALL=C.UTF-8 RIME_SHELL_DIR="$root"
 export FAKE_STORE_LOG="$W/asked" FAKE_STORE_SAY="$W/say"
 # A week in which Foliate is on the cover.
@@ -57,9 +59,9 @@ want "and the apps are there" "s['state']['catalog'] == 'ready'"; until_ 4 place
 
 under() { read -r _ y <<<"$(place "$1")"; [ "${y:-0}" -gt "$2" ]; }
 until_ 4 under "Foliate" 250 && ok "one of them under its own picture" || bad "no cover"
-fresh; swipe 216 640 216 400 150; sleep 0.8; press "Get Shortwave"; asked "a small one is got from the list" "v['do'] == 'install' and v['id'] == 'de.haeckerfelix.Shortwave'"
+fresh; swipe 216 600 216 400 900; sleep 0.8; press "Get Shortwave"; asked "a small one is got from the list" "v['do'] == 'install' and v['id'] == 'de.haeckerfelix.Shortwave'"
 want "and there it stays" "'de.haeckerfelix.Shortwave' in s['state']['installed'] and not s['state']['jobs'] and s['pages'] == ['HomePage']"
-swipe 216 400 216 660 150; sleep 0.8; fresh; press "Get LocalSend"; page "a big one opens its page first" AppInfoPage; never "and is not got" "v['do'] == 'install'"
+swipe 216 200 216 600 150; sleep 0.8; fresh; press "Get LocalSend"; page "a big one opens its page first" AppInfoPage; never "and is not got" "v['do'] == 'install'"
 until_ 4 place "Get, 182 MB" >/dev/null && ok "where it says how big" || bad "no size on the button"; press "Back"; page "back" HomePage
 
 echo "── an app ──"
@@ -119,17 +121,42 @@ wtype -s 120 -M alt -k Left -m alt; page "a swipe back from there goes to Find" 
 
 echo "── Android ──"
 say_ '{"android":{"there":"setup"}}'
-for _ in 1 2 3; do swipe 216 640 216 160 150; sleep 0.5; done
+for _ in 1 2 3; do swipe 216 500 216 100 150; sleep 0.5; done
 press "Android apps, Not set up yet"; page "it says it is not there" AndroidPage; sleep 0.3; shot android-setup
 fresh; press "Set up Android"; asked "and sets it up" "v['do'] == 'android_setup'"
-say_ '{"android":{"there":"ready"}}'; until_ 4 place "Use F-Droid" >/dev/null; sleep 0.2; shot android
-never "F-Droid's list is not fetched unasked" "v['do'] == 'fdroid'"
-press "Use F-Droid"; asked "a tap turns it on" "v['do'] == 'fdroid' and v['on']"; until_ 4 place "Writing" >/dev/null; shot android-fdroid
-press "Writing"; asked "and its apps have lists" "v['do'] == 'list' and v['source'] == 'android' and v['category'] == 'Writing'"
-fresh; press "Plain Notes, Android app"; sleep 0.4; shot android-app
+say_ '{"android":{"there":"ready"}}'; until_ 4 place "F-Droid, 5,129 apps" >/dev/null && ok "then F-Droid is on" || bad "no F-Droid"; sleep 0.2; shot android
+fresh; press "IzzyOnDroid, More open-source apps, as their makers built them"; asked "another is a tap" "v['do'] == 'repo' and v['id'] == 'izzy' and v['on']"
+until_ 4 place "IzzyOnDroid, 1,312 apps" >/dev/null && ok "and its apps are there" || bad "it is not on"
+press "Add a repository"; page "one more has a page" AddRepoPage; sleep 0.5; press "Address or link"; until_ 4 is "s['typing']"; typed "apps.example.org"; fresh; press "Add"
+asked "which asks for it" "v['do'] == 'repo_add' and v['address'] == 'apps.example.org'"; until_ 4 place "It needs the fingerprint of its key too. The page you have the address from should show it." >/dev/null && ok "and says what is missing" || bad "it does not say"; shot android-add
+press "Fingerprint of its key"; until_ 4 is "s['typing']"; typed "ab12"; press "Add"; page "with it, it is added" AndroidPage; asked "both given" "v['do'] == 'repo_add' and v['fingerprint'] == 'ab12'"
+sleep 0.5; shot android-repos; press "Example Repo, 12 apps"; page "it can be gone into" RepoPage; sleep 0.4; shot android-repo
+fresh; press "Remove"; asked "and removed" "v['do'] == 'repo_remove' and v['id'] == 'mine'"; page "which closes its page" AndroidPage; press "Back"; page "back" HomePage
+press "Tools"; page "a kind has Android's apps too" ListPage; sleep 0.4; for _ in 1 2; do swipe 216 640 216 160 150; sleep 0.4; done; shot list-android
+press "Plain Notes, Android app"; page "each says so" AppInfoPage; sleep 0.4; shot android-app
+until_ 4 place "The camera" >/dev/null && ok "what it can use is there before it is got" || bad "it does not say what it can use"
 press "Get"; asked "and are got the same way" "v['do'] == 'install' and v['kind'] == 'android' and v['id'] == 'org.example.notes'"
 want "and are there" "'org.example.notes' in s['state']['android']['installed']"
-press "Back"; press "Back"; press "Back"; page "back" HomePage
+press "Back"; press "Back"; page "back" HomePage
+
+echo "── an app file ──"
+file() { : > "$W/$1"; fresh; "$root/bin/rime-apps" file "$W/$1"; page "$2" FilePage; asked "and is read" "v['do'] == 'open' and v['path'] == '$W/$1'"; }
+file reader.apk "a file opens its own page"; until_ 4 place "Install" >/dev/null; sleep 0.4; shot file
+place "Signed by Pocket Reader Makers, The same signature as in F-Droid" >/dev/null && ok "it says who signed it, and who else says so" || bad "no signer"
+never "and nothing is installed by itself" "v['do'] == 'install'"
+press "Install"; asked "a tap installs that file" "v['do'] == 'install' and v['kind'] == 'android' and v['id'] == 'org.example.reader' and v['file'] == 'opened-1'"
+want "and it is there" "'org.example.reader' in s['state']['android']['installed']"; until_ 4 place "Open" >/dev/null && ok "ready to open" || bad "no Open"; sleep 0.3; shot file-done
+fresh; press "Back"; asked "leaving lets go of the file" "v['do'] == 'close'"
+file reader.apk "the same again"; until_ 4 place "Install again" >/dev/null && ok "is known to be" || bad "it does not say"
+file other-signer.apk "one by somebody else"; until_ 4 place "Remove the one that is here" >/dev/null; sleep 0.4; shot file-clash
+[ -z "$(place "Update")$(place "Install")" ] && ok "cannot go over it" || bad "it can be installed"
+fresh; press "Remove the one that is here"; never "removing asks first" "v['do'] == 'remove'"; sleep 0.3; shot file-remove
+press "Remove"; asked "then does" "v['do'] == 'remove' and v['id'] == 'org.example.reader'"
+until_ 4 place "Install" >/dev/null && ok "and the other can go on" || bad "no Install"
+file newer-android.apk "one that cannot run here"; until_ 4 place "It can’t go on this phone" >/dev/null; sleep 0.3; shot file-problem
+[ -z "$(place "Install")" ] && ok "cannot be installed" || bad "it can be"
+file damaged.apk "one that is no app"; until_ 4 place "This file can’t be installed" >/dev/null && ok "says so" || bad "it says nothing"; sleep 0.3; shot file-damaged
+press "Back"; page "back" HomePage
 
 echo "── from outside ──"
 "$root/bin/rime-apps" show flathub org.gnome.Fractal; page "another program can show an app" AppInfoPage

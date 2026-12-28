@@ -75,7 +75,8 @@ check("spring(): motion off snaps", M.spring("page", 0, false).response === 0);
 check("spring(): an unknown role is the surface spring", M.spring("warp", 1, false).response === M.SPRINGS.surfaceOpen.response);
 // No curve may leave at full speed: the first 5 % of the time covers under 20 %
 // of the travel. The old (0, 0, 0.2, 1) family covered ~30 % there — the snap.
-for (const name of Object.keys(M.CURVES))
+// Except soft: a finger has just asked for what it moves, and it answers at once.
+for (const name of Object.keys(M.CURVES).filter(n => n !== "soft"))
     check(name + " eases out of rest (under 20 % at 5 % of its time)", M.ease(M.CURVES[name], 0.05) < 0.2,
           M.ease(M.CURVES[name], 0.05).toFixed(3));
 

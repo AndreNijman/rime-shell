@@ -30,6 +30,7 @@ ShellRoot {
             Component.onCompleted: {
                 const what = (Quickshell.env("RIME_APPS_OPEN") || "").split(" ")
                 if (what[0] === "search") app.search(what.slice(1).join(" "))
+                else if (what[0] === "file") app.file(what.slice(1).join(" "))
                 else if (what.length === 2) app.show(what[0], what[1])
             }
         }
@@ -40,6 +41,7 @@ ShellRoot {
         function status(): string { return JSON.stringify(app.status()) }
         function where(name: string): string { return JSON.stringify(app.where(name)) }
         function openApp(kind: string, id: string): void { app.show(kind, id) }
+        function openFile(path: string): void { app.file(path) }
         function search(text: string): void { app.search(text) }
     }
 }
