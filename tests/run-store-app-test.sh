@@ -134,6 +134,7 @@ sleep 0.5; shot android-repos; press "Example Repo, 12 apps"; page "it can be go
 fresh; press "Remove"; asked "and removed" "v['do'] == 'repo_remove' and v['id'] == 'mine'"; page "which closes its page" AndroidPage; press "Back"; page "back" HomePage
 press "Tools"; page "a kind has Android's apps too" ListPage; sleep 0.4; for _ in 1 2; do swipe 216 640 216 160 150; sleep 0.4; done; shot list-android
 press "Plain Notes, Android app"; page "each says so" AppInfoPage; sleep 0.4; shot android-app
+until_ 4 place "The camera" >/dev/null && ok "what it can use is there before it is got" || bad "it does not say what it can use"
 press "Get"; asked "and are got the same way" "v['do'] == 'install' and v['kind'] == 'android' and v['id'] == 'org.example.notes'"
 want "and are there" "'org.example.notes' in s['state']['android']['installed']"
 press "Back"; press "Back"; page "back" HomePage
