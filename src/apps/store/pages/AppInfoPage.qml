@@ -60,7 +60,7 @@ AppPage {
     }
     ListView {
         id: pictures
-        x: -Phone.edge; width: root.width; height: root.theme.px(300)
+        x: -Phone.edge; width: root.width; height: root.theme.px((root.info.shots || []).some(s => s.width === 0 || s.height > s.width) ? 300 : 210)
         visible: count > 0
         orientation: ListView.Horizontal; spacing: root.theme.px(10); leftMargin: Phone.edge; rightMargin: Phone.edge
         model: root.info.shots || []
