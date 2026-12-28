@@ -48,7 +48,7 @@ Singleton {
     // A film: nothing of the shell's covers it but the pill, faintly.
     readonly property bool film: root.view === "app" && root.current !== null && root.current.fullscreen
 
-    readonly property bool moving: root._going || _reveal.running
+    readonly property bool moving: root._going || _reveal.running || _arrive.running
     readonly property bool stageUp: root.view !== "app" || root.gesturing || root.touching || root.moving
                                     || root.shade > 0 || root.sheet !== "" || root.launching !== null || root.pressing
     property bool pressing: false   // one of the buttons at the bottom is, on the stage: it stays for that
@@ -490,7 +490,17 @@ Singleton {
             root.setShade(false)
             OskService.hide()
         }
+        // Only once the lock is what is seen, so that nobody sees it go.
+        function onLockSecureChanged() {
+            if (LockState.lockSecure) { if (root.view === "home") root._arrive.hold(1) }
+            else if (root.view === "home") root._arrive.run(0)
+            else root._arrive.hold(0)
+        }
     }
+    // Home, out of the lock: 1 as the PIN pad looked, 0 home. Home takes touches
+    // all the while.
+    readonly property real arriving: Math.max(0, Math.min(1, root._arrive.value))
+    readonly property Glide _arrive: Glide { role: "release"; epsilon: 0.002 }
 
     // What a boot test asks for (MobileIpc).
     property bool ready: false

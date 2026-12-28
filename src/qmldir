@@ -1,4 +1,6 @@
 singleton Theme      theme/Theme.qml
+# The phone shell's colours and typeface (src/mobile).
+singleton PhoneLook  theme/PhoneLook.qml
 # The motion system. Registered here ONLY — not in theme/qmldir as well — so
 # there is one instance: every consumer imports this module, and nothing inside
 # theme/ needs it.

@@ -26,7 +26,7 @@ Item {
                 width: Math.min(implicitWidth, parent.width - root.theme.px(12)); elide: Text.ElideMiddle
                 text: cell.says; textFormat: Text.PlainText
                 color: cell.index === 1 ? Theme.textPrimary : Theme.textSecondary
-                font.family: Theme.fontUi; font.pixelSize: root.theme.fs(16); font.weight: cell.index === 1 ? Font.DemiBold : Font.Normal
+                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(16); font.weight: cell.index === 1 ? Font.DemiBold : Font.Normal
             }
             Rectangle {
                 visible: cell.index > 0 && Suggest.list.length > 1

@@ -10,5 +10,5 @@ Text {
     topPadding: Phone.theme.px(6); bottomPadding: Phone.theme.px(8)
     wrapMode: Text.Wrap; textFormat: Text.PlainText
     color: wrong ? Theme.danger : Theme.textSecondary
-    font.family: Theme.fontUi; font.pixelSize: Phone.theme.fs(14); lineHeight: 1.15
+    font.family: PhoneLook.font; font.pixelSize: Phone.theme.fs(14); lineHeight: 1.15
 }

@@ -21,8 +21,7 @@ Rectangle {
     visible: root.shown
     height: body.implicitHeight + 2 * root.theme.px(18)
     radius: root.theme.px(28)
-    color: Theme.surfaceRaised
-    border.width: root.theme.px(2); border.color: Theme.active
+    color: PhoneLook.surface
 
     Accessible.role: Accessible.AlertMessage
     Accessible.name: title.text + ", " + about.text
@@ -37,8 +36,8 @@ Rectangle {
             id: title
             width: parent.width; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
             text: !root.first ? "" : root.first.label || (root.first.kind === "alarm" ? "Alarm" : "Timer")
-            textFormat: Text.PlainText; color: Theme.textPrimary
-            font.family: Theme.fontUi; font.pixelSize: root.theme.fs(26); font.weight: Font.DemiBold
+            textFormat: Text.PlainText; color: PhoneLook.ink
+            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(26); font.weight: Font.DemiBold
         }
         Text {
             id: about
@@ -50,19 +49,19 @@ Rectangle {
                     : Words.time(i.hour, i.minute, Time.use24h) + " " + Words.meridiem(i.hour, Time.use24h)
                 return what.trim() + (root.items.length > 1 ? ", and " + (root.items.length - 1) + " more" : "")
             }
-            color: Theme.textSecondary
-            font.family: Theme.fontUi; font.pixelSize: root.theme.fs(15)
+            color: PhoneLook.second
+            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(15)
         }
         Item { width: 1; height: root.theme.px(2) }
         TouchButton {
             width: parent.width; height: root.theme.px(76); radius: root.theme.px(24)
-            fill: Theme.active; ink: Theme.onAccent
+            fill: PhoneLook.lit; ink: PhoneLook.litInk
             label: root.alarm ? "Snooze 10 minutes" : "One more minute"
             onTapped: if (root.ready) ClockService.snooze()
         }
         TouchButton {
             width: parent.width; height: root.theme.px(76); radius: root.theme.px(24)
-            fill: Theme.surfaceHigh
+            fill: PhoneLook.raised; ink: PhoneLook.ink
             label: "Stop"
             onTapped: if (root.ready) ClockService.stop()
         }

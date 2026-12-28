@@ -53,13 +53,13 @@ Item {
         Text {
             width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
             text: root.label; textFormat: Text.PlainText; color: root.strong ? Theme.accentText : Theme.textPrimary
-            font.family: Theme.fontUi; font.pixelSize: root.theme.fs(root.tile ? 17 : 16); font.weight: root.tile || root.strong ? Font.DemiBold : Font.Normal
+            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(root.tile ? 17 : 16); font.weight: root.tile || root.strong ? Font.DemiBold : Font.Normal
         }
         Text {
             visible: root.detail !== ""
             width: parent.width; wrapMode: Text.Wrap
             text: root.detail; textFormat: Text.PlainText; color: root.detailInk
-            font.family: Theme.fontUi; font.pixelSize: root.theme.fs(13)
+            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(13)
         }
     }
     MouseArea {

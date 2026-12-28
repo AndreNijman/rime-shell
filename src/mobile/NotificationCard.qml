@@ -95,14 +95,14 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.min(implicitWidth, body.width - more.width - when.width - root.theme.px(34)); elide: Text.ElideRight
                     text: root.name; textFormat: Text.PlainText; color: Theme.textSecondary
-                    font.family: Theme.fontUi; font.pixelSize: root.theme.fs(13)
+                    font.family: PhoneLook.font; font.pixelSize: root.theme.fs(13)
                 }
             }
             Text {
                 width: parent.width - (more.visible ? root.theme.px(44) : 0); elide: Text.ElideRight
                 text: !root.n ? "" : root.summed ? Lists.sumUp(root.notes.map(n => n.summary)) : root.n.summary; color: Theme.textPrimary
                 textFormat: Text.PlainText
-                font.family: Theme.fontUi; font.pixelSize: root.theme.fs(15); font.weight: Font.DemiBold
+                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(15); font.weight: Font.DemiBold
             }
             Text {
                 id: said
@@ -111,7 +111,7 @@ Item {
                 maximumLineCount: !root.open ? 1 : root.many > 1 ? 2 : 6
                 text: !root.n ? "" : (root.summed && root.n.summary !== root.notes[1].summary ? root.n.summary + "  " : "") + MobileNotes.plain(root.n.body); color: Theme.textSecondary
                 textFormat: Text.PlainText
-                font.family: Theme.fontUi; font.pixelSize: root.theme.fs(14)
+                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14)
             }
             // The older ones, a line each and a finger high.
             Repeater {
@@ -125,7 +125,7 @@ Item {
                         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
                         elide: Text.ElideRight; textFormat: Text.PlainText
                         text: older.modelData.summary + (older.modelData.body !== "" ? "  " + MobileNotes.plain(older.modelData.body) : "")
-                        color: Theme.textPrimary; font.family: Theme.fontUi; font.pixelSize: root.theme.fs(14)
+                        color: Theme.textPrimary; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14)
                     }
                     MouseArea { anchors.fill: parent; onClicked: root.act(older.modelData) }
                 }
@@ -133,7 +133,7 @@ Item {
             Text {
                 visible: root.open && root.many > root.most
                 text: "and " + (root.many - root.most) + " more"; color: Theme.textSecondary
-                font.family: Theme.fontUi; font.pixelSize: root.theme.fs(13)
+                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(13)
             }
             TouchButton {
                 visible: SettingsService.navButtons && root.open
@@ -164,7 +164,7 @@ Item {
                       top: parent.top; topMargin: root.theme.px(12) }
             height: root.theme.px(20); verticalAlignment: Text.AlignVCenter
             text: root.n ? MobileNotes.timeOf(root.n) : ""; color: Theme.textSecondary
-            font.family: Theme.fontUi; font.pixelSize: root.theme.fs(13); font.features: { "tnum": 1 }
+            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(13); font.features: { "tnum": 1 }
         }
         // How many, and the way to see them.
         TouchButton {
