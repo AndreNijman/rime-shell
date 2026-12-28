@@ -84,7 +84,7 @@ FocusScope {
                 Text {
                     x: Phone.edge; topPadding: root.theme.px(28); bottomPadding: root.theme.px(16)
                     text: "Settings"; color: Theme.textPrimary
-                    font.family: Theme.fontUi; font.pixelSize: root.theme.fs(32); font.weight: Font.DemiBold
+                    font.family: PhoneLook.font; font.pixelSize: root.theme.fs(32); font.weight: Font.DemiBold
                 }
                 Repeater {
                     model: Pages.PAGES
@@ -117,7 +117,7 @@ FocusScope {
                 anchors { bottom: parent.bottom; bottomMargin: root.theme.px(24); horizontalCenter: parent.horizontalCenter }
                 visible: found.hits.length === 0
                 text: "Nothing called that"; color: Theme.textSecondary
-                font.family: Theme.fontUi; font.pixelSize: root.theme.fs(15)
+                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(15)
             }
         }
     }
@@ -145,7 +145,7 @@ FocusScope {
                     x: Phone.edge; width: parent.width - 2 * Phone.edge; wrapMode: Text.Wrap
                     topPadding: root.theme.px(28); bottomPadding: root.theme.px(12)
                     text: Pages.page(root.showing)?.title ?? ""; color: Theme.textPrimary
-                    font.family: Theme.fontUi; font.pixelSize: root.theme.fs(28); font.weight: Font.DemiBold
+                    font.family: PhoneLook.font; font.pixelSize: root.theme.fs(28); font.weight: Font.DemiBold
                 }
                 // A short page ends at the thumb, under its title at the top. One
                 // that fills in later (`grows`) starts at the top, or its rows

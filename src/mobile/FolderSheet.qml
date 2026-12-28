@@ -17,7 +17,7 @@ Column {
         width: parent.width; height: Phone.touch
         verticalAlignment: TextInput.AlignVCenter; clip: true; maximumLength: 24
         color: Theme.textPrimary; selectionColor: Theme.active; selectedTextColor: Theme.onAccent
-        font.family: Theme.fontUi; font.pixelSize: root.theme.fs(20); font.weight: Font.DemiBold
+        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(20); font.weight: Font.DemiBold
         inputMethodHints: Qt.ImhNoPredictiveText
         cursorDelegate: Rectangle { width: root.theme.px(2); color: Theme.active; visible: name.activeFocus }
         Accessible.role: Accessible.EditableText

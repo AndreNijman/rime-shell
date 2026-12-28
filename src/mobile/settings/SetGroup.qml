@@ -15,7 +15,7 @@ Column {
         x: Phone.edge; visible: root.title !== ""
         topPadding: root.theme.px(8); bottomPadding: root.theme.px(8)
         text: root.title; color: Theme.textSecondary
-        font.family: Theme.fontUi; font.pixelSize: root.theme.fs(14); font.weight: Font.DemiBold
+        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14); font.weight: Font.DemiBold
     }
     Rectangle {
         x: root.theme.px(12); width: root.width - 2 * x

@@ -45,7 +45,7 @@ Column {
                         readonly property string tone: one.part ? one.part.tone : ""
                         text: ({ good: "Works", bad: "Broken", found: "Found", off: "No driver", unknown: "Not known" })[tone] ?? ""
                         color: tone === "good" ? Theme.success : tone === "bad" ? Theme.danger : tone === "found" ? Theme.textPrimary : Theme.textSecondary
-                        font.family: Theme.fontUi; font.pixelSize: root.theme.fs(13); font.weight: Font.DemiBold
+                        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(13); font.weight: Font.DemiBold
                     }
                 }
                 Column {
