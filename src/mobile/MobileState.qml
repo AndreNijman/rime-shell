@@ -45,6 +45,12 @@ Singleton {
     property string sheet: ""       // "" | "wifi" | "bluetooth" | "power" | "app"
     property var sheetApp: null     // the desktop entry the "app" sheet is about
 
+    // The app id of what the person is using, from the moment it starts to open;
+    // "" at home, in the switcher, while locked and while the screen is off.
+    readonly property string using: LockState.locked || IdleDimService.idleState === "off" ? ""
+                                    : root.launching !== null ? root.launching.entry.id
+                                    : root.view === "app" && root.current !== null ? root.current.appId : ""
+
     // A film: nothing of the shell's covers it but the pill, faintly.
     readonly property bool film: root.view === "app" && root.current !== null && root.current.fullscreen
 

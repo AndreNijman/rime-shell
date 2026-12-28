@@ -177,6 +177,8 @@ shot() { [ -n "${SHOTS:-}" ] && command -v grim >/dev/null && { mkdir -p "$SHOTS
 # In pixels of the panel; the shell rounds them in the compositor's.
 u() { python3 -c 'import sys
 s = float(sys.argv[1]); print(*(round(round(float(v) * 1080 / s / 411) * s) for v in sys.argv[2:]))' "$SCALE" "$@"; }
+# front <label> <app id>: what the shell writes down for the programs that pause the others
+front() { if until_ 2 eval '[ "$(cat "$XDG_RUNTIME_DIR/rime-mobile/front")" = "'"$2"'" ]'; then ok "$1"; else bad "$1 (front: $(cat "$XDG_RUNTIME_DIR/rime-mobile/front"))"; fi; }
 # room <heights in units...>: "width,height" an app is left with, in its own pixels
 room() { python3 -c 'import sys
 s = float(sys.argv[1]); print("%d,%d" % (1080 / s, 2400 / s - sum(round(float(v) * 1080 / s / 411) for v in sys.argv[2:])))' "$SCALE" 40 28 "$@"; }
@@ -271,7 +273,7 @@ sleep 0.7; shot home
 if part apps; then
 echo "── an app ──"
 mark Alpha; tile 0
-want "a tap on its icon opens the app" "s['view'] == 'app' and s['apps'] == ['Alpha']"
+want "a tap on its icon opens the app" "s['view'] == 'app' and s['apps'] == ['Alpha']"; front "and it is named as the one in front" Alpha
 heard "it is given the space between the strips" Alpha "{\"size\":[$(room)]}"
 want "the full-screen layer is unmapped behind it" "not s['stage']"
 t tap 500 1000
@@ -453,7 +455,7 @@ tile 3; sleep 0.8; t drag 540 $EDGE 540 $((EDGE - 300)) 150; want "the pill take
 t on 540 $((EDGE - 300)) 540 $EDGE 200 "then" up; sleep 0.4; want "back down, it still opens" "s['launching'] and s['view'] == 'home'"
 back_; want "back gives it up" "not s['launching'] and s['view'] == 'home' and s['drawer'] == 0"
 is "'Gamma' not in s['apps']" || bad "the third app is still there"
-: > "$W/slow"; tile 2; want "an app that is slow to start" "s['launching']"
+: > "$W/slow"; tile 2; want "an app that is slow to start" "s['launching']"; front "is in front from the start" Gamma
 until_ 17 is "not s['launching'] and s['notice'] == 'Gamma has not opened yet'" && ok "is said to be late" || bad "after 15 s (state: $(state))"
 until_ 8 is "s['view'] == 'app' and s['front'] == 'Gamma' and not s['notice']" && ok "and opens when it comes" || bad "its late window (state: $(state))"
 rm "$W/slow"; switcher_; t swipe 540 1100 540 300 150; want "closed again" "'Gamma' not in s['apps']"; home_; want "home" "s['view'] == 'home'"
@@ -524,6 +526,9 @@ if command -v gdbus >/dev/null; then
     want "and the keyboard goes, the shade stays" "not s['keyboard'] and s['shade'] == 1"; shot reply4
     kill "$said_"
     back_; want "home" "s['view'] == 'home' and s['shade'] == 0"
+    tile 1; want "an app" "s['view'] == 'app'"; front "in front" Beta
+    call idle screenOff; want "the screen off" "s['screen'] == 'off'"; front "and none is, with nobody to see it" ""
+    call idle wake; want "on" "s['screen'] == 'awake'"; front "in front once more" Beta; home_; want "home" "s['view'] == 'home'"
     call idle screenOff; want "the screen off" "s['screen'] == 'off'"
     tell Gamma News 1; sleep 0.4; is "s['screen'] == 'off'" && ok "an ordinary notification leaves it off" || bad "an ordinary notification lit the screen"
     tell Gamma Call 2 0; want "one that rings turns it on" "s['screen'] == 'awake'"
@@ -536,12 +541,13 @@ if command -v gdbus >/dev/null; then
     # Installed now, and of a fixed size, which labwc takes for a dialog.
     sed 's/Gamma/Delta/g; s/exec/PROBE_FIXED=1 exec/' "$W/bin/Gamma" > "$W/bin/Delta"; chmod +x "$W/bin/Delta"; : > "$W/Delta.log"; at[Delta]=0
     sed 's/Gamma/Delta/g' "$apps/Gamma.desktop" > "$apps/Delta.desktop"
+    front "at home none is in front" ""
     until_ 5 eval '[ "$(call mobile open Delta)" = true ]' && ok "an app installed while the shell runs is there" || bad "the new app is not known"
     want "and opened by a command that asks the shell, it is in front" "s['view'] == 'app' and s['front'] == 'Delta'"
     heard "a window of a fixed size fills the screen" Delta "{\"size\":[$(room)]}"; shot fixed
     closed_() { local p; for p in $(pgrep -f mobile-probe-app.qml); do if grep -qz "^PROBE_NAME=Delta$" "/proc/$p/environ" 2>/dev/null && grep -qzF "$W" "/proc/$p/environ"; then kill "$p"; fi; done; }
     closed_; want "closed, home" "s['view'] == 'home' and 'Delta' not in s['apps']"
-    Delta & until_ 8 is "'Delta' in s['apps']"; sleep 0.8; want "one that starts by itself waits behind home" "s['view'] == 'home' and 'Delta' in s['apps']"
+    Delta & until_ 8 is "'Delta' in s['apps']"; sleep 0.8; want "one that starts by itself waits behind home" "s['view'] == 'home' and 'Delta' in s['apps']"; front "and is not in front" ""
     closed_; want "closed" "'Delta' not in s['apps']"
     # The app behind the notification opens it when its button is tapped.
     gdbus monitor --session --dest org.freedesktop.Notifications 2>/dev/null | { grep -m1 -q "ActionInvoked.*'go'" && exec Delta; } & said_=$!
@@ -572,7 +578,8 @@ pin "2599<<80>"; want "the right one, corrected on the way, unlocks" "not s['loc
 want "back in the app that was open" "s['view'] == 'app' and s['apps'][0] == 'Beta'"
 if tail -c +$(( ${at[Beta]} + 1 )) "$W/Beta.log" | grep -q 'PROBE Beta {"text"'; then bad "what was typed on the lock reached an app"; else ok "nothing typed on the lock reached the app"; fi
 
-call mobile power; want "the power key locks" "s['locked'] and s['secure']"
+front "it is in front again" Beta
+call mobile power; want "the power key locks" "s['locked'] and s['secure']"; front "and none is in front" ""
 until_ 3 grep -q 'SetIdleHint b true$' "$W/busctl.log" && ok "and logind hears that the phone is idle" || bad "SetIdleHint: $(cat "$W/busctl.log")"
 sleep 0.9; ask_; t tap 540 $((2400 - $(u 62))); sleep 0.4
 kl() { local p; p="$(node -e '

@@ -24,6 +24,20 @@ Singleton {
         function wake(): void { IdleDimService.wake() }
         function state(): string { return IdleDimService.idleState }
     }
+    // $XDG_RUNTIME_DIR/rime-mobile/front: the app in front, for what pauses the
+    // others. The compositor calls an app active behind home and the lock too.
+    // The launcher makes the folder and the file. Blocking, so that two changes
+    // in a row are written in their order.
+    FileView {
+        id: front
+        path: Quickshell.env("XDG_RUNTIME_DIR") + "/rime-mobile/front"
+        preload: false
+        atomicWrites: true
+        blockWrites: true
+        printErrors: false
+        readonly property string app: MobileState.using
+        onAppChanged: front.setText(front.app)
+    }
     IpcHandler {
         target: "mobile"
         function status(): string { return MobileState.status() }

@@ -27,6 +27,11 @@ if [ $# -eq 0 ]; then
     # Where apps put themselves (Android's, web apps). The shell watches the
     # folders there are as it starts: made later, this one would not be seen.
     mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/applications" 2>/dev/null || :
+    # Which app is in front (src/mobile/MobileIpc.qml): none yet, whatever the
+    # shell before this one left.
+    if [ -n "$XDG_RUNTIME_DIR" ]; then
+        mkdir -p "$XDG_RUNTIME_DIR/rime-mobile" 2>/dev/null && : > "$XDG_RUNTIME_DIR/rime-mobile/front" || :
+    fi
     # With no GPU, Qt's own painter: it draws only what changed, where OpenGL by
     # the processor (llvmpipe) fills the whole screen every frame. Set, even to
     # nothing, the variable stays as it is.
