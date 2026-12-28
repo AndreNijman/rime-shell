@@ -330,7 +330,7 @@ home_; want "home again" "s['view'] == 'home'"
 t hold 887 2077 700; want "a held icon offers more" "s['sheet'] == 'app'"; shot appsheet
 t tap 400 600; want "a tap outside puts that away" "s['sheet'] == ''"
 tile 3; want "an app with no window shows its card" "s['launching']"
-sleep 4.2; t tap 540 $((2400 - NAV - $(u 28) - $(u 24))); want "which can be cancelled" "not s['launching'] and s['view'] == 'home'"
+sleep 5; t tap 540 $((2400 - NAV - $(u 28) - $(u 24))); want "which can be cancelled" "not s['launching'] and s['view'] == 'home'"
 
 echo "── a film ──"
 call mobile turn landscape >/dev/null; is "not s['turned']" && ok "the home screen is not turned" || bad "home turned"
@@ -546,6 +546,9 @@ t tap 126 $((2400 - NAV - $(u 52))); want "the arrow goes to an older card" "s['
 nav 2; want "and Apps opens the one in the middle" "s['view'] == 'app' and s['front'] != 'Gamma'"
 nav 1; want "home again" "s['view'] == 'home'"; sleep 0.4
 t tap 928 $((2400 - NAV - $(u 30))); want "all the apps" "s['drawer'] == 1"; t tap 408 $((BAR + $(u 60))); want "the second of them" "s['front'] == 'Beta'"; sleep 0.5
+# With the keyboard up the buttons stay, over a film too, and its field may have
+# been left in use by an earlier part.
+t tap 500 $FIELD; until_ 3 is "s['keyboard']"; nav 4; want "Keys, before the film" "not s['keyboard']"; sleep 0.3
 mark Beta; t tap 950 1080; heard "a film has the whole screen" Beta '{"size":[432,960]}'; want "as the shell sees" "s['film']"; sleep 0.3; shot buttonsfilm
 nav 1; sleep 0.4; want "where the buttons were, a touch is the film's" "s['film']"
 t tap 540 $EDGE; sleep 0.4; shot buttonspeek; nav 1; want "a tap on the pill brings them, and Home leaves it" "s['view'] == 'home'"
