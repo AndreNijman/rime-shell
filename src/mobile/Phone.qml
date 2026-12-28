@@ -45,6 +45,12 @@ Singleton {
     readonly property real width:  { if (root.screen) root._was.w = root.screen.width; return root._was.w }
     readonly property real height: { if (root.screen) root._was.h = root.screen.height; return root._was.h }
 
+    // Panel pixels in one of the shell's units: a picture is read at that many times
+    // the size it is laid out at, or it is enlarged and soft. The compositor tells
+    // the screen only a whole number.
+    readonly property real fine: !root.screen || root.screen.devicePixelRatio <= 1 ? 1 : root.desk ? root.screen.devicePixelRatio : SettingsService.appScale
+    function pixels(w, h) { return Qt.size(Math.max(1, Math.round(w * root.fine)), Math.max(1, Math.round(h * root.fine))) }
+
     readonly property ThemeSet theme: ThemeSet { scale: root.desk ? Theme.factorForScreen(root.screen) : Math.min(root.width, root.height) / 411 }
 
     // No GPU: the processor draws, with Qt's own painter (bin/rime-shell-mobile).

@@ -76,7 +76,7 @@ WlSessionLock {
 
     // Its pictures, ready before it is: the surface is made anew for each lock,
     // and would show its plain colour until they were read.
-    readonly property Image _photo: Image { source: PhoneLook.layer(""); sourceSize: Qt.size(Phone.width, Phone.height); fillMode: Image.PreserveAspectCrop; asynchronous: true }
+    readonly property Image _photo: Image { source: PhoneLook.layer(""); sourceSize: Phone.pixels(Phone.width, Phone.height); fillMode: Image.PreserveAspectCrop; asynchronous: true }
     readonly property Image _tower: Image { source: PhoneLook.own ? PhoneLook.layer("front", ".png") : ""; asynchronous: true }
 
     // PIN pad or letters, as last used.
