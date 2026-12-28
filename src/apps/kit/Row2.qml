@@ -19,6 +19,9 @@ Item {
     property int badge: 0
     property bool dim: false
     property bool leads: true           // false: nothing happens on a tap
+    property bool opens: root.leads     // a page; false for what is done on the spot
+    property string mark: ""            // a symbol at the end, in the accent: the one chosen
+    property color endInk: PhoneLook.pageSecond
     signal tapped()
 
     readonly property real _start: root.glyph !== "" ? root.theme.px(40) : 0
@@ -39,9 +42,10 @@ Item {
         id: tail
         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
         spacing: root.theme.px(8)
-        Line { visible: root.end !== ""; text: root.end; size: 15; quiet: true; anchors.verticalCenter: parent.verticalCenter }
+        Line { visible: root.end !== ""; text: root.end; size: 15; quiet: true; color: root.endInk; anchors.verticalCenter: parent.verticalCenter }
         Line { visible: root.badge > 0; text: root.badge; weight: 700; color: PhoneLook.appAccent; anchors.verticalCenter: parent.verticalCenter }
-        Chevron { visible: root.leads; anchors.verticalCenter: parent.verticalCenter }
+        Symbol { visible: root.mark !== ""; glyph: root.mark; color: PhoneLook.appAccent; anchors.verticalCenter: parent.verticalCenter }
+        Chevron { visible: root.opens; anchors.verticalCenter: parent.verticalCenter }
     }
     MouseArea { id: area; x: -root.theme.px(22); width: parent.width - 2 * x; height: parent.height; enabled: root.leads; onClicked: root.tapped() }
 }

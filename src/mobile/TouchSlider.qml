@@ -14,6 +14,8 @@ Item {
     property string says: ""            // the value, at the right end
     property color fill: Theme.active
     property color ink: Theme.onAccent
+    property color track: Theme.surfaceHigh
+    property real corner: root.height / 2
     height: root.theme.px(52)
 
     signal moved(real value)
@@ -29,10 +31,10 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: height / 2; color: Theme.surfaceHigh
+        radius: root.corner; color: root.track
         Rectangle {
             width: parent.height + (parent.width - parent.height) * root.shown; height: parent.height
-            radius: height / 2; color: root.fill
+            radius: root.corner; color: root.fill
             Behavior on width { enabled: root._held < 0; NumberAnimation { duration: Motion.valueFollow } }
         }
         Text {

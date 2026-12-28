@@ -9,7 +9,6 @@ import "../format.js" as Format
 // is worked out by the helper; this hands over where they are.
 AppPage {
     id: root
-    gap: root.theme.px(13)
     property var app: null
     property string computer: ""
     readonly property var c: Link.computer(root.computer) || ({ name: "" })
@@ -32,34 +31,32 @@ AppPage {
         off: "Someone at " + root.c.name + " has to allow this phone first. Run this there:"
     })[root.pad.phase] || root.pad.message || "Not available right now."
 
-    component Hold: TouchButton {
+    component Hold: PillButton {
         id: hold
         property string button: "left"
-        height: root.theme.px(64); radius: root.theme.px(20)
-        fill: PhoneLook.pageRaised
         enabled: root.ready
         onPressedChanged: Link.ask("pad_button", { button: hold.button, down: hold.pressed })
     }
-    component Mod: TouchButton {
+    component Mod: PillButton {
         id: mod
         property string mod: ""
         property string key: ""
         readonly property bool armed: mod.mod !== "" && root.pad.armed.indexOf(mod.mod) >= 0
         readonly property bool stuck: mod.mod !== "" && root.pad.locked.indexOf(mod.mod) >= 0
-        width: (keys.width - 5 * keys.spacing) / 6; height: Phone.touch; radius: root.theme.px(16)
-        fill: stuck ? Theme.active : armed ? Theme.surfaceSelected : PhoneLook.group
-        ink: stuck ? Theme.onAccent : Theme.textPrimary
+        width: (keys.width - 5 * keys.spacing) / 6; height: Phone.touch
+        fill: mod.stuck ? PhoneLook.pageButton : mod.armed ? PhoneLook.pageHigh : PhoneLook.pageRaised
+        ink: mod.stuck ? PhoneLook.pageButtonInk : mod.armed ? PhoneLook.appAccent : PhoneLook.pageInk
         enabled: root.ready
-        Line { anchors.centerIn: parent; size: 13; strong: true; text: mod.name; color: mod.ink }
+        Line { anchors.centerIn: parent; size: 14; weight: 700; wrapMode: Text.NoWrap; text: mod.name; color: mod.ink }
         onTapped: mod.mod !== "" ? Link.ask("pad_mod", { mod: mod.mod }) : Link.ask("pad_key", { key: mod.key })
     }
 
     middle: [
         Rectangle {
             id: surface
-            anchors { top: parent.top; bottom: keys.top; bottomMargin: root.theme.px(10); left: parent.left; right: parent.right; leftMargin: root.theme.px(12); rightMargin: root.theme.px(12) }
-            radius: root.theme.px(28); color: PhoneLook.group
-            border.width: root.theme.px(2); border.color: root.pad.dragging ? Theme.active : "transparent"
+            anchors { top: parent.top; bottom: buttons.top; bottomMargin: root.theme.px(10); left: parent.left; right: parent.right; leftMargin: root.theme.px(16); rightMargin: root.theme.px(16) }
+            radius: root.theme.px(14); color: PhoneLook.pageRaised
+            border.width: root.theme.px(2); border.color: root.pad.dragging ? PhoneLook.appAccent : "transparent"
             MultiPointTouchArea {
                 anchors.fill: parent
                 enabled: root.ready
@@ -77,19 +74,15 @@ AppPage {
             Column {
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: root.theme.px(24) }
                 spacing: root.theme.px(14)
-                Text { anchors.horizontalCenter: parent.horizontalCenter; text: "󰟸"; color: Theme.textTertiary; font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(56); opacity: root.ready ? 0.5 : 1 }
-                Line { width: parent.width; horizontalAlignment: Text.AlignHCenter; quiet: true; visible: !root.ready; text: root.why }
-                Rectangle {
-                    visible: root.pad.command !== ""; width: parent.width; height: cmd.height + root.theme.px(24); radius: root.theme.px(14); color: PhoneLook.pageRaised
-                    Line { id: cmd; x: root.theme.px(14); y: root.theme.px(12); width: parent.width - 2 * x; mono: true; size: 13; text: root.pad.command; wrapMode: Text.Wrap }
-                }
+                Line { width: parent.width; horizontalAlignment: Text.AlignHCenter; quiet: true; text: root.ready ? "Slide to move, tap to click" : root.why }
+                Line { visible: text !== ""; width: parent.width; horizontalAlignment: Text.AlignHCenter; mono: true; size: 14.5; weight: 550; text: root.pad.command; wrapMode: Text.Wrap }
                 PillButton { anchors.horizontalCenter: parent.horizontalCenter; visible: !root.ready && ["connecting", "paused", "lost", "unsupported"].indexOf(root.pad.phase) < 0
                              strong: true; label: "Try again"; onTapped: Link.ask("pad_retry") }
             }
         },
         Row {
             id: keys
-            anchors { bottom: buttons.top; bottomMargin: root.theme.px(10); left: parent.left; right: parent.right; leftMargin: root.theme.px(12); rightMargin: root.theme.px(12) }
+            anchors { bottom: parent.bottom; left: parent.left; right: parent.right; leftMargin: root.theme.px(16); rightMargin: root.theme.px(16) }
             spacing: root.theme.px(6)
             Mod { name: "Esc"; key: "escape" }
             Mod { name: "Apps"; key: "super" }
@@ -100,10 +93,10 @@ AppPage {
         },
         Row {
             id: buttons
-            anchors { bottom: parent.bottom; bottomMargin: root.theme.px(10); left: parent.left; right: parent.right; leftMargin: root.theme.px(12); rightMargin: root.theme.px(12) }
-            spacing: root.theme.px(8)
-            Hold { width: (parent.width - parent.spacing) * 0.6; button: "left"; name: "Left button" }
-            Hold { width: (parent.width - parent.spacing) * 0.4; button: "right"; name: "Right button" }
+            anchors { bottom: keys.top; bottomMargin: root.theme.px(10); left: parent.left; right: parent.right; leftMargin: root.theme.px(16); rightMargin: root.theme.px(16) }
+            spacing: root.theme.px(10)
+            Hold { width: (parent.width - parent.spacing) / 2; button: "left"; label: "Left"; name: "Left button" }
+            Hold { width: (parent.width - parent.spacing) / 2; button: "right"; label: "Right"; name: "Right button" }
         },
         TextInput {
             id: typing
@@ -126,6 +119,6 @@ AppPage {
         }
     ]
     bar: [
-        PillButton { width: parent.width; label: "Keyboard"; glyph: "󰌌"; enabled: root.ready; onTapped: { typing.forceActiveFocus(); Qt.inputMethod.show() } }
+        PillButton { width: parent.width; label: "Keyboard"; glyph: "keyboard"; fill: PhoneLook.pageRaised; enabled: root.ready; onTapped: { typing.forceActiveFocus(); Qt.inputMethod.show() } }
     ]
 }

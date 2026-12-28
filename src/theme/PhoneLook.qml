@@ -55,6 +55,7 @@ QtObject {
     readonly property color pageWaiting: root.dark ? "#ffb02e" : "#a86400"      // something waits for an answer
     readonly property color pageInk:    !root.own ? Theme.textPrimary : root.dark ? "#ffffff" : "#17191d"
     readonly property color pageSecond: !root.own ? Theme.textSecondary : root.dark ? "#b4bbdd" : "#5c636f"
+    readonly property color night:       "#0c0f22"      // a terminal by day: programs pick their colours for the dark
     readonly property color appAccent:    !root.own ? Theme.active : root.dark ? "#ffb48f" : "#1c4a87"
     readonly property color appAccentInk: !root.own ? Theme.onAccent : root.dark ? "#0c0f22" : "#ffffff"
     readonly property color iconGround:   !root.own ? Theme.surfaceHigh : root.dark ? "#212c42" : "#dfe9f5"
