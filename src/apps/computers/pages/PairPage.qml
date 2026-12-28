@@ -11,7 +11,7 @@ AppPage {
     title: "Pair a computer"
     function pair() {
         Link.ask("pair", { code: code.text.trim() }, (ok, m, e) => {
-            if (!ok) return root.say(m, true)
+            if (!ok) return wrong.say(m)
             code.text = ""
             // The other half of having it: a second code, which can wait.
             if (e.computer) root.app.swap("JoinPage", { computer: e.computer })
@@ -26,6 +26,7 @@ AppPage {
         input.inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText | Qt.ImhSensitiveData
         onAccepted: root.pair()
     }
+    Wrong { id: wrong; of: code }
     bar: [
         PillButton { id: paste; label: "Paste"; onTapped: { code.input.selectAll(); code.input.paste() } },
         PillButton {

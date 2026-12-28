@@ -70,6 +70,12 @@ function latest(list) {
     return (list || []).filter(s => s.live).reduce((a, b) => a === null || b.last > a.last ? b : a, null)
 }
 
+// Why the second pairing did not happen. The computer's own words, but for the
+// one a person meets: a digit mistyped, which uses the code up.
+function joinRefused(message, machine) {
+    return /^the code did not match/i.test(message) ? "That code didn’t match. Show a new one on " + machine + "." : message
+}
+
 // Everything waiting for an answer, on every computer.
 function waiting(computers, asks) {
     const out = []
@@ -106,4 +112,4 @@ function keyLetter(key, shift) {
 }
 
 if (typeof module !== "undefined")
-    module.exports = { ago, question, condition, latest, count, computerLine, sorted, sessionLine, waiting, keyName, modBits, keyLetter }
+    module.exports = { ago, question, condition, latest, count, computerLine, sorted, sessionLine, joinRefused, waiting, keyName, modBits, keyLetter }

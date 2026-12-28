@@ -21,14 +21,14 @@ AppPage {
 
     function go() {
         if (root.busy) return
-        if (root.first && code.text.length < 8) return root.say("Use at least 8 characters.", true)
-        if (root.first && code.text !== again.text) return root.say(again.text === "" ? "Type it a second time." : "The two are not the same.", true)
+        if (root.first && code.text.length < 8) return wrong.say("Use at least 8 characters.")
+        if (root.first && code.text !== again.text) return wrong.say(again.text === "" ? "Type it a second time." : "The two are not the same.")
         if (code.text === "") return
         root.busy = true
         const secret = code.text
         Link.ask(root.first ? "create" : "unlock", { passcode: secret }, (ok, message) => {
             root.busy = false; code.text = ""; again.text = ""
-            root.told(ok, message)
+            if (!ok) wrong.say(message)
         })
     }
 
@@ -41,11 +41,13 @@ AppPage {
     }
     Field {
         id: code
+        onTextChanged: if (text !== "") wrong.why = ""
         width: parent.width; visible: !root.gone; secret: true
         hint: root.first ? "Passcode, 8 or more characters" : "Passcode"
         onAccepted: root.first ? again.input.forceActiveFocus() : root.go()
     }
     Field { id: again; width: parent.width; visible: root.first; secret: true; hint: "The same again"; onAccepted: root.go() }
+    Wrong { id: wrong; topPadding: 0; visible: why !== "" && !root.gone; of: again }
     Card {
         width: parent.width; visible: root.erasing && !root.first && !root.gone
         Line { width: parent.width; size: 21; weight: 700; text: "Start again without the passcode?" }

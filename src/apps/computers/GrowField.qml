@@ -24,7 +24,8 @@ Rectangle {
         interactive: contentHeight > height
         Line {
             visible: edit.text === "" && edit.preeditText === ""
-            width: view.width; text: root.hint; quiet: true; elide: Text.ElideRight; wrapMode: Text.NoWrap
+            x: Phone.theme.px(3); width: view.width - x         // clear of the cursor
+            text: root.hint; quiet: true; elide: Text.ElideRight; wrapMode: Text.NoWrap
         }
         TextEdit {
             id: edit

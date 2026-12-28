@@ -9,7 +9,7 @@ Item {
     property real size: 13
     // Dark by day as well: the sixteen colours a program picks from come from
     // the computer, and they are made for a dark ground.
-    readonly property color ground: PhoneLook.dark ? PhoneLook.page : Theme.fixedDark
+    readonly property color ground: PhoneLook.dark ? PhoneLook.page : PhoneLook.night
     readonly property color ink: PhoneLook.dark ? PhoneLook.pageInk : Theme.fixedLight
     readonly property real cellWidth: hundred.advanceWidth / 100
     readonly property real cellHeight: Math.ceil(metrics.height)

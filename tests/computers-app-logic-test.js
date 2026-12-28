@@ -54,6 +54,10 @@ is("one that failed a while ago", F.sessionLine({ live: false, label: "failed", 
 is("one still going that has not said is not called ended", F.sessionLine({ live: true, label: "unknown", last: 0 }, now), "Running");
 is("a paused one", F.sessionLine({ live: true, paused: true, label: "working" }, now), "Paused");
 
+is("a mistyped code says what to do, anything else is passed on",
+   ["The code did not match, so the two computers did not pair; that code is now used up", "It is not on this network."].map(m => F.joinRefused(m, "desk")),
+   ["That code didn’t match. Show a new one on desk.", "It is not on this network."]);
+
 const up = { id: "a", name: "desk", phase: "up" }, down = { id: "b", name: "lap", phase: "waiting" };
 const asks = { a: { approvals: [{ id: 7, fingerprint: "f1" }] }, b: { approvals: [{ id: 7, fingerprint: "f2" }] } };
 is("what waits, on every computer, each under its own key", F.waiting([up, down], asks).map(w => [w.machine, w.up, w.key]),

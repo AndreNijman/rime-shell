@@ -9,11 +9,11 @@ AppPage {
     property var app: null
     title: "Settings"
     function change() {
-        if (fresh.text !== again.text) return root.say("The two new ones are not the same.", true)
+        if (fresh.text !== again.text) return wrong.say("The two new ones are not the same.")
         Link.ask("passcode", { old: old.text, "new": fresh.text }, (ok, m) => {
-            root.told(ok, m)
             old.text = ""; fresh.text = ""; again.text = ""
-            if (ok) root.changing = false
+            if (!ok) return wrong.say(m)
+            root.changing = false; root.say(m)
         })
     }
     property bool changing: false
@@ -36,9 +36,10 @@ AppPage {
     }
     Column {
         width: parent.width; visible: root.changing; spacing: root.theme.px(12); topPadding: root.theme.px(10)
-        Field { id: old; width: parent.width; secret: true; hint: "The passcode now" }
+        Field { id: old; onTextChanged: if (text !== "") wrong.why = ""; width: parent.width; secret: true; hint: "The passcode now" }
         Field { id: fresh; width: parent.width; secret: true; hint: "The new one, 8 or more characters" }
         Field { id: again; width: parent.width; secret: true; hint: "The new one again"; onAccepted: root.change() }
+        Wrong { id: wrong; topPadding: 0; of: again }
         Row {
             width: parent.width; spacing: root.theme.px(10)
             PillButton { width: (parent.width - parent.spacing) / 2; label: "Keep it"; onTapped: root.changing = false }

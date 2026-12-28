@@ -91,18 +91,21 @@ Item {
     }
 
     // What the last thing pressed came to, when it needs saying: a block across
-    // the top, in the place of the page's name.
+    // the top, over the whole of the page's name.
     Rectangle {
         id: notice
         property bool bad: false
-        width: parent.width; height: Math.max(root.strip, words.height + root.theme.px(32))
+        readonly property real over: root.fixed || root.bare ? 0 : name.height - Math.max(0, root._gone)
+        readonly property bool tall: over > root.strip
+        width: parent.width
+        height: Math.max(root.strip, over, (tall && backButton.visible ? root.theme.px(48) : root.theme.px(16)) + words.height + root.theme.px(16))
         color: PhoneLook.pageRaised
         visible: opacity > 0; opacity: 0
         Behavior on opacity { NumberAnimation { duration: Motion.fadeIn } }
         Line {
             id: words
-            anchors.verticalCenter: parent.verticalCenter
-            x: backButton.visible ? backButton.x + backButton.width + root.theme.px(6) : root.side; width: parent.width - x - root.side
+            y: notice.tall ? parent.height - height - root.theme.px(16) : (parent.height - height) / 2
+            x: backButton.visible && !notice.tall ? backButton.x + backButton.width + root.theme.px(6) : root.side; width: parent.width - x - root.side
             color: notice.bad ? PhoneLook.appAccent : PhoneLook.pageInk
         }
         Timer { id: hide; onTriggered: notice.opacity = 0 }

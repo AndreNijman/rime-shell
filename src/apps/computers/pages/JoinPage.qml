@@ -3,6 +3,7 @@ import "../../kit"
 import "../"
 import "../../../"
 import "../../../mobile"
+import "../format.js" as Format
 
 // This phone as one of the Rime computers: six digits the computer shows. The
 // phone's own Rime Remote does the pairing and keeps it.
@@ -18,7 +19,7 @@ AppPage {
         if (root.digits.length !== 6 || Link.joining) return
         Link.ask("join", { computer: root.computer, code: root.digits }, (ok, m) => {
             code.text = ""
-            if (!ok) return root.say(m, true)
+            if (!ok) return wrong.say(Format.joinRefused(m, root.c.name))
             root.app.back()
         })
     }
@@ -31,6 +32,7 @@ AppPage {
         input.maximumLength: 7
         onAccepted: root.join()
     }
+    Wrong { id: wrong; of: code }
     bar: [
         PillButton { id: later; label: "Not now"; onTapped: root.app.back() },
         PillButton {
