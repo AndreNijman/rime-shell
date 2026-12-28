@@ -10,7 +10,8 @@ import "../services"
 // pixels. The shell sizes itself from the width, so it looks the same at each.
 //
 // And how often the panel draws: as often as it can at its own size, for a
-// finger's sake, and as seldom with the battery saver on.
+// finger's sake, and as seldom with the battery saver on. The launcher has set the
+// highest already: Qt times animations by the rate it finds as it starts.
 Singleton {
     id: root
     property string problem: ""
@@ -22,27 +23,10 @@ Singleton {
     readonly property string _all: root.wanted + (root.calm ? " calm" : " quick")
     onDueChanged: root._apply()
     on_AllChanged: root._apply()
-    // The panel starts at the rate its driver likes best, not at its highest. A
-    // mode is asked for only where it is another one: setting it can blank it.
-    readonly property string _script: `
-        rate=$(wlr-randr | awk -v out="$1" -v calm="$3" '
-            /^[^ ]/ { mine = $1 == out }
-            mine && / px, .* Hz/ {
-                hz = $3 + 0; n++; size[n] = $1; at[n] = hz; text[n] = $3
-                if (/current/) now = n
-            }
-            END {
-                if (!now) exit
-                best = now
-                for (i = 1; i <= n; i++)
-                    if (size[i] == size[now] && at[i] >= 59 && (calm ? at[i] < at[best] : at[i] > at[best])) best = i
-                if (best != now) print size[best] "@" text[best] "Hz"
-            }')
-        exec wlr-randr --output "$1" --scale "$2" $\{rate:+--mode "$rate"}`
     function _apply() {
         if (!root.due || root._set === root._all || _proc.running) return
         _proc.asked = root._all
-        _proc.command = ["sh", "-c", root._script, "sh", root.output, String(root.wanted), root.calm ? "1" : "0"]
+        _proc.command = ["sh", Quickshell.shellPath("src/scripts/phone-panel.sh"), root.output, root.calm ? "calm" : "quick", String(root.wanted)]
         _proc.running = true
     }
     readonly property Process _proc: Process {
