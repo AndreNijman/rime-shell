@@ -1,0 +1,4 @@
+# The phone's Health app (app-health.qml).
+HealthApp 1.0 HealthApp.qml
+Card 1.0 Card.qml
+Night 1.0 Night.qml

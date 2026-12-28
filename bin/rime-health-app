@@ -1,0 +1,16 @@
+#!/bin/sh
+# ─────────────────────────────────────────────────────────────────────────────
+#  rime-health-app: the phone's Health app (app-health.qml).
+#
+#  With arguments, they go to the running one:
+#
+#      rime-health-app ipc call health status
+#
+#  QS_APP_ID makes the window's app id org.rimeos.Health, which
+#  org.rimeos.Health.desktop names, and -n refuses a second instance.
+# ─────────────────────────────────────────────────────────────────────────────
+shellDir="${RIME_SHELL_DIR:-/usr/share/rime-shell}"
+qs="${RIME_HEALTH_QUICKSHELL:-quickshell}"
+app="$shellDir/app-health.qml"
+if [ $# -gt 0 ]; then exec "$qs" -p "$app" "$@"; fi
+QS_APP_ID=org.rimeos.Health exec "$qs" -n -p "$app"
