@@ -532,6 +532,25 @@ if command -v gdbus >/dev/null; then
     t tap $clear; want "both cleared" "s['notifications'] == 0"
     until_ 2 eval '! pgrep -f "sh $W/bin/systemd-inhibit|why=Something is ringing" >/dev/null' && ok "and once it is gone nothing holds the screen" || bad "the screen is still held on"
     back_; want "home" "s['view'] == 'home' and s['shade'] == 0"
+    echo "── an app that is not opened from here ──"
+    # Installed now, and of a fixed size, which labwc takes for a dialog.
+    sed 's/Gamma/Delta/g; s/exec/PROBE_FIXED=1 exec/' "$W/bin/Gamma" > "$W/bin/Delta"; chmod +x "$W/bin/Delta"; : > "$W/Delta.log"; at[Delta]=0
+    sed 's/Gamma/Delta/g' "$apps/Gamma.desktop" > "$apps/Delta.desktop"
+    until_ 5 eval '[ "$(call mobile open Delta)" = true ]' && ok "an app installed while the shell runs is there" || bad "the new app is not known"
+    want "and opened by a command that asks the shell, it is in front" "s['view'] == 'app' and s['front'] == 'Delta'"
+    heard "a window of a fixed size fills the screen" Delta "{\"size\":[$(room)]}"; shot fixed
+    closed_() { local p; for p in $(pgrep -f mobile-probe-app.qml); do if grep -qz "^PROBE_NAME=Delta$" "/proc/$p/environ" 2>/dev/null && grep -qzF "$W" "/proc/$p/environ"; then kill "$p"; fi; done; }
+    closed_; want "closed, home" "s['view'] == 'home' and 'Delta' not in s['apps']"
+    Delta & until_ 8 is "'Delta' in s['apps']"; sleep 0.8; want "one that starts by itself waits behind home" "s['view'] == 'home' and 'Delta' in s['apps']"
+    closed_; want "closed" "'Delta' not in s['apps']"
+    # The app behind the notification opens it when its button is tapped.
+    gdbus monitor --session --dest org.freedesktop.Notifications 2>/dev/null | { grep -m1 -q "ActionInvoked.*'go'" && exec Delta; } & said_=$!
+    gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+        --method org.freedesktop.Notifications.Notify "Alpha" 0 "" "A link" "Its text" "['go', 'Open link']" "{}" 8000 >/dev/null 2>&1
+    want "a notification with a link" "s['notifications'] == 1"
+    t swipe 540 900 540 1700 200; want "the shade" "s['shade'] == 1"; sleep 0.3; shot link
+    t tap 300 "$(u 203)"; want "the app its button opens comes to the front" "s['view'] == 'app' and s['front'] == 'Delta' and s['shade'] == 0"
+    closed_; kill "$said_" 2>/dev/null; want "closed, home" "s['view'] == 'home' and 'Delta' not in s['apps']"; rm "$apps/Delta.desktop"
 else echo "  SKIP  notifications: no gdbus"; fi
 
 echo "── the lock ──"

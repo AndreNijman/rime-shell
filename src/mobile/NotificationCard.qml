@@ -177,7 +177,7 @@ Item {
                         required property int index
                         says: modelData.text; main: index === root.main
                         // The card goes with its answer.
-                        onTapped: { const a = modelData; root.gone(); a.invoke() }
+                        onTapped: { const a = modelData; root.gone(); MobileNotes.answer(a) }
                     }
                 }
                 Choice {

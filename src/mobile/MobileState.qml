@@ -117,6 +117,12 @@ Singleton {
         // switcher instead of taking the screen.
         root._commit()
         if (root._due !== null && root.entryFor(top) === root._due.entry) root._due = null
+        const asked = root._askedFor()
+        if (asked) {
+            if (root.view === "home") root._late = { entry: root.entryFor(top), from: root._middle, until: root._asked.until }
+            root._asked = null
+            root.setShade(false)
+        }
         if (root._late !== null && root.entryFor(top) === root._late.entry) root._arrivedLate()
         const taking = root.launching !== null || root.view === "app"
         root.recents = taking || root.recents.length === 0
@@ -124,7 +130,14 @@ Singleton {
             : [root.recents[0], top].concat(root.recents.slice(1))
         if (root.launching !== null) root._launched(top)
         else if (root.view === "app") top.activate()
+        else if (asked && !LockState.locked) root.openApp(top)
     }
+    // An answer to a notification may open an app, or raise one that is open:
+    // that is the person's doing, so it comes to the front from home as well. It
+    // holds until it has, or the person has gone on to something else.
+    property var _asked: null       // { until }
+    function expect() { root._asked = { until: Date.now() + 8000 } }
+    function _askedFor() { return root._asked !== null && Date.now() < root._asked.until }
     function _closed(top) {
         const at = root.recents.indexOf(top)
         const front = root.view === "app" && at === root.index
@@ -141,16 +154,21 @@ Singleton {
     }
     readonly property Connections _active: Connections {
         target: ToplevelManager
-        function onActiveToplevelChanged() {
-            // An app raised another one (a link opened in the browser).
-            const t = ToplevelManager.activeToplevel
-            if (t && t !== root.current && root.view === "app" && Date.now() - root._landedAt < 500) { root._insist(); return }
-            if (t && root.view === "app" && !root.moving && !root.gesturing && t !== root.current
-                    && root.recents.indexOf(t) >= 0) {
-                _order.stop()
-                root._raise(t)
-                root.index = 0
-            }
+        // An app that closes gives the focus to the one under it before it is
+        // gone. Asked after both: that is home then, not the app under it.
+        function onActiveToplevelChanged() { Qt.callLater(root._activated) }
+    }
+    function _activated() {
+        const t = ToplevelManager.activeToplevel
+        if (!t || root.recents.indexOf(t) < 0) return
+        if (root._askedFor() && root.launching === null && (root.view !== "app" || t !== root.current)) { root._asked = null; root.openApp(t); return }
+        if (root.view !== "app" || t === root.current) return
+        if (Date.now() - root._landedAt < 500) { root._insist(); return }
+        // An app raised another one (a link opened in the browser).
+        if (!root.moving && !root.gesturing) {
+            _order.stop()
+            root._raise(t)
+            root.index = 0
         }
     }
 
@@ -298,6 +316,7 @@ Singleton {
         root.closeSheet()
         if (top) { Quickshell.execDetached(command); root.openApp(top) } else root.launch(root.store, undefined, command)
     }
+    readonly property rect _middle: Qt.rect(Phone.width / 2, Phone.height / 2, 0, 0)
     // `command` in the place of the entry's own.
     function launch(entry, from, command) {
         if (!entry || root.launching !== null) return
@@ -313,7 +332,7 @@ Singleton {
         root._drawn = false
         if (!back) _grow.hold(0)
         root.closing = null
-        root.launching = back ?? { entry: entry, from: from ?? Qt.rect(Phone.width / 2, Phone.height / 2, 0, 0), fades: false }
+        root.launching = back ?? { entry: entry, from: from ?? root._middle, fades: false }
         _grow.run(1, back ? undefined : 4)
         _launchCap.restart()
         if (due) return
@@ -323,6 +342,14 @@ Singleton {
         // In this very process: its program would only find that out, in three starts.
         else if (entry.id === "org.rimeos.Settings") root.settingsAsked("")
         else if (!DesktopExec.launch(entry)) root._launchFailed()
+    }
+    function openById(id) {
+        const e = DesktopEntries.byId(id)
+        if (!e || LockState.locked) return false
+        root.closeSheet()
+        root.setShade(false)
+        root.launch(e)
+        return true
     }
     function say(text) { root.notice = text; _notice.restart() }
     function _launchFailed() {
@@ -353,7 +380,7 @@ Singleton {
     }
     // The person has gone on to something else.
     readonly property bool _elsewhere: root.touching || root.gesturing || root.drawer > 0 || root.shade > 0 || root.sheet !== "" || root.view !== "home"
-    on_ElsewhereChanged: if (root._elsewhere) root._late = null
+    on_ElsewhereChanged: if (root._elsewhere) { root._late = null; root._asked = null }
     // Given up: tapped again, it is started again.
     function cancelLaunch() { root._due = null; root._putBack(); root.goHome() }
     function _putBack(up) {

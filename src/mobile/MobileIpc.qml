@@ -28,6 +28,9 @@ Singleton {
         target: "mobile"
         function status(): string { return MobileState.status() }
         function home(): void { MobileState.goHome() }
+        // As a tap on its icon, for a command that is to be seen: what is only
+        // started opens behind home. By its desktop entry's id.
+        function open(id: string): bool { return MobileState.openById(id) }
         function volume(way: string): void { MobileVolume.step(way === "up" ? 0.05 : -0.05) }
         // For the app in front (PhoneTurn.qml): "landscape" or "portrait".
         function turn(way: string): bool { return PhoneTurn.turn(way) }

@@ -74,14 +74,23 @@ Singleton {
 
     // What the app meant by a tap on it; without that, the app itself.
     function open(n) {
-        for (const a of n.actions)
-            if (a.identifier === "default") { a.invoke(); MobileState.setShade(false); return }
         const e = root.entryFor(n)
+        for (const a of n.actions)
+            if (a.identifier === "default") {
+                a.invoke()
+                MobileState.setShade(false)
+                // One that is open cannot raise itself without the compositor's
+                // word for it, which few ask for.
+                const top = e ? MobileState.runningFor(e) : null
+                if (top) MobileState.openApp(top); else MobileState.expect()
+                return
+            }
         if (!e) return
         MobileState.setShade(false)
         MobileState.launch(e)
         n.dismiss()
     }
+    function answer(a) { a.invoke(); MobileState.expect() }
     // As text: a tag is not a way to draw on the phone.
     function plain(body) { return body.replace(/<[^>]*>/g, "").trim() }
 }
