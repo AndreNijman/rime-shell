@@ -1,7 +1,4 @@
 import QtQuick
-import Quickshell.Networking
-import Quickshell.Bluetooth
-import Quickshell.Services.UPower
 import "../"
 import "../services"
 
@@ -15,18 +12,9 @@ Item {
     property bool showClock: true
     height: Phone.statusHeight
 
-    readonly property var wifi: {
-        for (const d of Networking.devices.values)
-            if (d.type === DeviceType.Wifi)
-                for (const n of d.networks.values)
-                    if (n.connected) return n
-        return null
-    }
-    readonly property var battery: UPower.displayDevice
-    readonly property bool hasBattery: root.battery !== null && root.battery.ready && root.battery.isLaptopBattery
-    readonly property int percent: root.hasBattery ? Math.round(root.battery.percentage * 100) : 0
-    readonly property bool charging: root.hasBattery && (root.battery.state === UPowerDeviceState.Charging
-                                                         || root.battery.state === UPowerDeviceState.FullyCharged)
+    readonly property bool hasBattery: PhoneBattery.present
+    readonly property int percent: PhoneBattery.percent
+    readonly property bool charging: PhoneBattery.charging
 
     function wifiGlyph(s) { return s > 0.75 ? "󰤨" : s > 0.5 ? "󰤥" : s > 0.25 ? "󰤢" : "󰤟" }
     function batteryGlyph(p) {
@@ -56,12 +44,13 @@ Item {
         Glyph { visible: ShellState.dnd; text: "󰂛" }
         Glyph { visible: ShellState.airplane; text: "󰀝" }
         Glyph {
-            visible: !ShellState.airplane && Bluetooth.defaultAdapter !== null && Bluetooth.defaultAdapter.enabled
+            visible: Radios.headset !== null        // something is connected
             text: "󰂯"
         }
         Glyph {
-            visible: root.wifi !== null || (Networking.wifiEnabled && !ShellState.airplane)
-            text: root.wifi ? root.wifiGlyph(root.wifi.signalStrength) : "󰤭"
+            // On, and on no network: struck through. With no Wi-Fi hardware, nothing.
+            visible: Radios.wifiOn && !ShellState.airplane
+            text: Radios.network ? root.wifiGlyph(Radios.network.signalStrength) : "󰤭"
         }
         Glyph {
             visible: root.hasBattery

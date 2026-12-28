@@ -286,5 +286,8 @@ WlSessionLock {
                 }
             }
         }
+        // Off is black as well: where the output cannot be switched off (a screen
+        // the bootloader set up), an OLED panel is dark all the same.
+        Rectangle { anchors.fill: parent; color: "black"; visible: IdleDimService.screenIsOff }
     }
 }

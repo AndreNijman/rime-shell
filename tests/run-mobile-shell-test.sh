@@ -113,6 +113,9 @@ printf '#!/bin/sh\necho "$*" >> "%s/inhibit.log"\nexec sleep 45\n' "$W" > "$W/bi
 printf '#!/bin/sh\n' > "$W/bin/wlopm"; chmod +x "$W/bin/wlopm"      # the panel's power: always works
 # logind is told when the screen goes off; never this machine's.
 printf '#!/bin/sh\necho "$*" >> "%s/busctl.log"\n' "$W" > "$W/bin/busctl"; chmod +x "$W/bin/busctl"; : > "$W/busctl.log"
+# A phone whose only light the kernel lists is the torch: brightnessctl answers with that.
+rm -f "$W/bin/brightnessctl"; printf '#!/bin/sh\n[ "$*" = -m ] && echo "white:torch,leds,0,0%%,255" || echo "$*" >> "%s/light.log"\n' "$W" > "$W/bin/brightnessctl"; chmod +x "$W/bin/brightnessctl"; : > "$W/light.log"
+mkdir -p "$W/leds/white:torch"; echo 0 > "$W/leds/white:torch/brightness"; echo 255 > "$W/leds/white:torch/max_brightness"
 printf '[Desktop Entry]\nType=Application\nName=Never\nExec=true\n' > "$apps/Never.desktop"
 # As many as a phone in use has. None is one the dock is made for, so its four are the first four.
 for a in Oak Pine Quince Rowan Spruce Teak Umbra Vine Willow Xylem Yew Zinnia; do
@@ -218,6 +221,7 @@ grep -q "\"$tree/src/mobile/wallpaper.jpg\"" "$wall" && grep -q '#9ecaff' "$HOME
 grim -c -t ppm "$W/with.ppm"; grim -t ppm "$W/without.ppm"
 if [ -s "$W/with.ppm" ] && cmp -s "$W/with.ppm" "$W/without.ppm"; then ok "and no pointer"; else bad "a pointer on the screen"; fi
 wtype -k XF86PowerOff; want "the power key turns the screen off, locked as it is" "s['screen'] == 'off'"; sleep 0.8
+[ -z "$(grim -s 0.2 -t ppm - | tail -c +16 | tr -d '\000' | head -c 1)" ] && ok "and black, where the panel stays lit" || bad "a lit panel while it is off"
 t tap 540 1200; want "and a touch wakes it" "s['screen'] == 'awake' and s['locked']"
 (
     export HOME="$W/other"; u="$HOME/.config/rime-shell/src/user_data/wallpaper.json"; mkdir -p "${u%/*}"
@@ -501,7 +505,7 @@ json.dump({"columns": 4, "rows": 5, "dock": ["Alpha", "beta", "Nowhere", "Never"
           open(os.path.join(os.path.dirname(p), "mobile-home.json"), "w"))
 PY
 # A shell killed while it held the lock locks again when it starts.
-WAYLAND_DEBUG=client rime-shell-mobile > "$W/qs2.log" 2>&1 & qs=$!
+RIME_LEDS_DIR="$W/leds" WAYLAND_DEBUG=client rime-shell-mobile > "$W/qs2.log" 2>&1 & qs=$!
 until_ 20 is "s['ready'] and s['secure']" && ok "a shell killed on the lock comes back locked" || bad "restart while locked (state: $(state))"
 "$rr" --output HEADLESS-1 --scale 1; sleep 1; SCALE=1; read -r BAR NAV <<<"$(u 40 28)"; ask_
 pin "2580>"; want "unlocked, at scale 1" "not s['locked']"
@@ -533,6 +537,10 @@ still() { local a b
 still "home"
 tile 0; want "an app" "s['view'] == 'app'"; still "an app in front"
 t swipe 300 20 300 1200 200; want "the shade" "s['shade'] == 1"; still "the shade"
+is "not s['brightness']" && ok "the torch is not the screen's brightness" || bad "a brightness slider that drives the torch"
+[ ! -s "$W/light.log" ] && ok "and nothing has lit it" || bad "the torch was written: $(cat "$W/light.log")"
+t tap "$(u 47)" $((2400 - $(u 97))); until_ 3 grep -qxF -- "-q -c leds -d white:torch set 50%" "$W/light.log" && ok "its own tile does" || bad "the torch's tile: $(cat "$W/light.log")"
+sleep 0.3; t tap "$(u 47)" $((2400 - $(u 97))); until_ 3 grep -qxF -- "-q -c leds -d white:torch set 0" "$W/light.log" && ok "and puts it out" || bad "the torch stays on"
 back_; want "closed" "s['shade'] == 0"; home_; want "home" "s['view'] == 'home'"
 t tap 540 $((2400 - NAV - $(u 30))); want "Search" "s['drawer'] == 1 and s['keyboard']"; still "the drawer, with its cursor in Search"
 call mobile power; want "locked" "s['locked'] and s['secure']"; still "the lock's clock"

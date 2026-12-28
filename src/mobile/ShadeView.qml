@@ -19,6 +19,7 @@ Item {
     readonly property string batteryLine: {
         const b = root.battery
         if (!b || !b.ready || !b.isLaptopBattery) return ""
+        if (PhoneBattery.plugged && !PhoneBattery.charging) return PhoneBattery.percent + "%, plugged in but running down"
         const s = b.timeToFull > 0 ? b.timeToFull : b.timeToEmpty, m = Math.round(s / 60)
         const span = m <= 0 ? "" : ", about " + (m < 60 ? m + " min" : Math.round(m / 60) + " h") + (b.timeToFull > 0 ? " to full" : " left")
         return Math.round(b.percentage * 100) + "%" + span
@@ -173,7 +174,9 @@ Item {
                 id: minis
                 width: parent.width
                 spacing: root.theme.px(8)
-                readonly property real w: (width - 4 * spacing) / 5
+                readonly property int many: Torch.available ? 6 : 5
+                readonly property real w: (width - (many - 1) * spacing) / many
+                MiniTile { visible: Torch.available; width: minis.w; glyph: "󰉄"; name: "Torch"; on: Torch.on; onTapped: Torch.toggle() }
                 MiniTile { width: minis.w; glyph: "󰀝"; name: "Flight mode"; on: ShellState.airplane; onTapped: Radios.toggleAirplane() }
                 MiniTile { width: minis.w; glyph: "󰌪"; name: "Battery saver"; on: PowerProfileService.current === "power-saver"
                            onTapped: PowerProfileService.setProfile(on ? "balanced" : "power-saver") }
@@ -193,9 +196,9 @@ Item {
                     width: bars.w
                     visible: BrightnessService.available
                     glyph: "󰃠"; name: "Brightness"
-                    value: BrightnessService.value
-                    floor: 0.02             // a black screen cannot be turned back up
-                    onMoved: v => BrightnessService.set(v)
+                    value: Math.sqrt(BrightnessService.value)      // the panel is linear, the eye is not
+                    floor: 0.05             // a black screen cannot be turned back up
+                    onMoved: v => BrightnessService.set(v * v)
                 }
                 TouchSlider {
                     width: bars.w
