@@ -384,7 +384,10 @@ Singleton {
         else if (root.drawer > 0 && !root.drawerLeaving) root.setDrawer(false)
         else if (root.view === "switcher") root.goHome()
         else if (root.view === "app" && root.current) {
-            const k = Gestures.backKey(root.current.appId)
+            // What has the keyboard: a question or a file picker lies over its app
+            // and is a window of its own.
+            const top = ToplevelManager.activeToplevel ?? root.current
+            const k = BackKeys.keyFor(top.appId)
             OskService.key(k[0], k.slice(1))
         }
     }

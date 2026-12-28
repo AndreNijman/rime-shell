@@ -48,8 +48,27 @@ function backRelease(inward, speed) {
 
 // The key that means "back" to an app, then its modifiers. GTK 4, Qt and the
 // browsers all take Alt+Left; Android apps (Waydroid) want the phone's own key.
-function backKey(appId) {
+// `listed` is what the apps' packages say (BackKeys.qml): a name itself before
+// the longest beginning, "waydroid.*".
+function backKey(appId, listed) {
+    var id = appId || "", all = listed || {}, best = "";
+    if (Object.prototype.hasOwnProperty.call(all, id)) return all[id];
+    Object.keys(all).forEach(function (k) {
+        if (k.slice(-1) === "*" && id.indexOf(k.slice(0, -1)) === 0 && k.length > best.length) best = k;
+    });
+    if (best !== "") return all[best];
     return /^waydroid/i.test(appId || "") ? ["XF86Back"] : ["Left", "alt"];
+}
+
+// { app: "Alt+Left" } as { app: ["Left", "alt"] }, without what is no key.
+function readBackKeys(o) {
+    var out = {};
+    if (o === null || typeof o !== "object" || Array.isArray(o)) throw new Error("not a list of apps and keys");
+    Object.keys(o).forEach(function (id) {
+        var m = /^((?:(?:Ctrl|Alt|Shift|Super)\+)*)(Escape|BackSpace|Left|Right|Up|Down|Home|End|Prior|Next|Tab|Return|Delete|XF86Back|[a-z])$/.exec(o[id]);
+        if (m) out[id] = [m[2]].concat(m[1].toLowerCase().split("+").filter(function (x) { return x; }));
+    });
+    return out;
 }
 
 // A panel that follows the finger (the shade, the app drawer), let go at
@@ -67,4 +86,4 @@ function lockoutSeconds(fails) {
 }
 
 if (typeof module !== "undefined")
-    module.exports = { navRelease: navRelease, backRelease: backRelease, backKey: backKey, panelRelease: panelRelease, lockoutSeconds: lockoutSeconds };
+    module.exports = { navRelease: navRelease, backRelease: backRelease, backKey: backKey, readBackKeys: readBackKeys, panelRelease: panelRelease, lockoutSeconds: lockoutSeconds };
