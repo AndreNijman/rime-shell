@@ -55,8 +55,13 @@ is("56 dp in is back, 55 is not", [G.backRelease(56, 0), G.backRelease(55, 0)], 
 is("a flick is back sooner, but not a touch", [G.backRelease(20, 2), G.backRelease(8, 2)], [true, false]);
 is("thrown back out, it is not", G.backRelease(80, -2), false);
 is("the key: Alt+Left, and an Android app's own",
-   ["org.gnome.Nautilus", "firefox", "", "waydroid.com.example"].map(G.backKey),
+   ["org.gnome.Nautilus", "firefox", "", "waydroid.com.example"].map(a => G.backKey(a)),
    [["Left", "alt"], ["Left", "alt"], ["Left", "alt"], ["XF86Back"]]);
+const listed = G.readBackKeys({ "org.gnome.Calendar": "Escape", "waydroid.*": "Escape", "waydroid.com.*": "Ctrl+Shift+w", "waydroid.com.a": "XF86Back", "x": "Rubbish", "y": 3 });
+is("a listed app has its own; its name goes before a beginning, the longest first",
+   ["org.gnome.Calendar", "org.gnome.Maps", "waydroid.org.b", "waydroid.com.b", "waydroid.com.a", "x", "y", "constructor"].map(a => G.backKey(a, listed)),
+   [["Escape"], ["Left", "alt"], ["Escape"], ["w", "ctrl", "shift"], ["XF86Back"], ["Left", "alt"], ["Left", "alt"], ["Left", "alt"]]);
+is("a list that is none is refused", [null, [], "x"].map(o => { try { G.readBackKeys(o); return false } catch (e) { return true } }), [true, true, true]);
 
 console.log("── a panel that follows the finger ──");
 is("a flick opens it, however short", G.panelRelease(0.05, 1, false), true);
