@@ -65,6 +65,6 @@ Item {
     Rectangle {
         visible: root.frame.cursor === true
         x: root.frame.col * root.cellWidth; y: root.frame.row * root.cellHeight
-        width: root.cellWidth; height: root.cellHeight; radius: 1; color: PhoneLook.dark ? PhoneLook.appAccent : root.ink; opacity: 0.6
+        width: root.cellWidth; height: root.cellHeight; radius: 1; color: root.ink; opacity: 0.6
     }
 }

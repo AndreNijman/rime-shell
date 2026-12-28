@@ -118,7 +118,7 @@ for line in sys.stdin:
             "● The lid switch fires twice on this laptop.", "", "  I have moved the check behind the first event and",
             "  added a test for it.", "", "● Running the suite…", "  82 passed"])
     elif do in ("approve", "deny"):
-        approvals.clear()
+        approvals[:] = [a for a in approvals if a["id"] != v["approval"]]
         done(True, "Allowed." if do == "approve" else "Denied."); state()
     elif do == "pair":
         done(True, "Paired with katana.", computer="k")

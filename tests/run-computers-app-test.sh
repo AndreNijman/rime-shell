@@ -79,6 +79,16 @@ never "one that changed under the finger is not answered" "v['do'] == 'approve'"
 sleep 0.4; t tap "$x" "$y"
 asked "then it is, as it reads now" "v['do'] == 'approve' and v['computer'] == 'k' and v['approval'] == 'a1' and v['fingerprint'] == 'f2'"
 want "and it is gone" "s['waiting'] == 0"
+two() { python3 -c 'import json
+print(json.dumps({"ev": "asks", "computer": "k", "requests": [], "grants": {}, "system": [], "approvals": [
+    {"id": i, "fingerprint": "f" + i, "tool": "run_command", "args": "command: make " + i, "summary": None, "scopes": [], "reasons": [], "deciding": None} for i in ("b1", "b2")]}))'; }
+say_ "$(two)"; want "two wait" "s['waiting'] == 2"; sleep 1.2; shot approval-two
+read -r x y <<<"$(place "Allow once")"
+fresh; t tap "$x" "$y"; asked "the first is answered" "v['do'] == 'approve' and v['approval'] == 'b1'"
+for _ in 1 2 3 4; do t tap "$x" "$y"; sleep 0.08; done
+never "and a finger still tapping does not answer the one that moves up under it" "v['do'] == 'approve' and v['approval'] == 'b2'"
+sleep 1; t tap "$x" "$y"; asked "until it has stood still" "v['do'] == 'approve' and v['approval'] == 'b2' and v['fingerprint'] == 'fb2'"
+want "and both are gone" "s['waiting'] == 0"
 fresh; say_ "$(asks a2 f3 "$(python3 -c 'print("\\n".join("line %d of a long script" % i for i in range(60)), end="")')")"; sleep 0.8; shot approval-long
 [ -z "$(place "Allow once")" ] && ok "a long one cannot be allowed from its card" || bad "a long one offers Allow on its card"
 press "Read all of it"; page "it opens on its own page" ApprovalPage; shot approval-page
@@ -139,7 +149,7 @@ fresh; press "Back"; page "back" ComputerPage; asked "lets go of the computer" "
 
 echo "── the rest ──"
 press "Manage katana"; page "what its agents may always do" AccessPage; sleep 0.3; shot access
-fresh; press "Bash(git status), /home/rime/rime-shell"; asked "can be taken back" "v['do'] == 'revoke' and v['key'] == 'Bash(git status)'"
+fresh; press "Take back Bash(git status)"; asked "can be taken back" "v['do'] == 'revoke' and v['key'] == 'Bash(git status)'"
 fresh; press "Remove from this phone"; never "removing it asks first" "v['do'] == 'forget'"
 press "Back"; press "Back"; page "the first page" ListPage
 press "Settings"; page "settings" SettingsPage; sleep 0.3; shot settings
@@ -147,7 +157,7 @@ fresh; press "Lock now"; asked "locks" "v['do'] == 'lock'"; page "and only the p
 press "Passcode"; typed "not this one"; press "Unlock"; sleep 0.4; shot wrong; want "a wrong one opens nothing" "s['vault'] == 'locked'"
 press "Passcode"; typed "correct horse"; press "Unlock"; page "the right one does" ListPage
 press "Pair a computer"; page "pairing" PairPage; sleep 0.3; shot pair
-press "Pairing code"; typed "apex-remote:x"; press "Pair"; asked "the line goes to the helper" "v['do'] == 'pair' and v['code'] == 'apex-remote:x'"
+press "Pairing code"; typed "apex-remote:x"; sleep 0.5; shot pair-code; press "Pair"; asked "the line goes to the helper" "v['do'] == 'pair' and v['code'] == 'apex-remote:x'"
 page "paired, it offers the second code" JoinPage; want "in the place of the first" "s['pages'] == ['ListPage', 'JoinPage']"
 fresh; press "Six digits"; typed "12345"; wtype -s 120 -k Return; never "five digits are not sent" "v['do'] == 'join'"
 typed "7"; sleep 0.2; shot join; press "Pair"; asked "six are" "v['do'] == 'join' and v['computer'] == 'k' and v['code'] == '123457'"

@@ -89,6 +89,8 @@ print(round(w["x"]), round(w["y"]))'; }
 press() {
     local at
     until_ 4 place "$1" >/dev/null || { bad "there is nothing to press called \"$1\" (state: $(state))"; echo "$suite: stopped, passed=$pass failed=$fail"; exit 1; }
+    # A page on its way in or out: what is on it is not yet where it will be.
+    until_ 3 is "not s.get('moving')"
     at="$(place "$1")"
     # shellcheck disable=SC2086  # two words
     t tap $at; sleep 0.1; }

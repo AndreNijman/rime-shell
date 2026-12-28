@@ -34,7 +34,7 @@ AppPage {
     component Hold: PillButton {
         id: hold
         property string button: "left"
-        enabled: root.ready
+        enabled: root.ready; fill: PhoneLook.pageRaised
         onPressedChanged: Link.ask("pad_button", { button: hold.button, down: hold.pressed })
     }
     component Mod: PillButton {
@@ -45,18 +45,19 @@ AppPage {
         readonly property bool stuck: mod.mod !== "" && root.pad.locked.indexOf(mod.mod) >= 0
         width: (keys.width - 5 * keys.spacing) / 6; height: Phone.touch
         fill: mod.stuck ? PhoneLook.pageButton : mod.armed ? PhoneLook.pageHigh : PhoneLook.pageRaised
-        ink: mod.stuck ? PhoneLook.pageButtonInk : mod.armed ? PhoneLook.appAccent : PhoneLook.pageInk
+        outlined: mod.armed && !mod.stuck
+        ink: mod.stuck ? PhoneLook.pageButtonInk : PhoneLook.pageInk
         enabled: root.ready
-        Line { anchors.centerIn: parent; size: PhoneLook.text.small; weight: 700; wrapMode: Text.NoWrap; text: mod.name; color: mod.ink }
+        Line { anchors.centerIn: parent; size: PhoneLook.text.label; wrapMode: Text.NoWrap; text: mod.name; color: mod.ink }
         onTapped: mod.mod !== "" ? Link.ask("pad_mod", { mod: mod.mod }) : Link.ask("pad_key", { key: mod.key })
     }
 
     middle: [
         Rectangle {
             id: surface
-            anchors { top: parent.top; bottom: buttons.top; bottomMargin: root.theme.px(10); left: parent.left; right: parent.right; leftMargin: root.theme.px(16); rightMargin: root.theme.px(16) }
-            radius: root.theme.px(PhoneLook.corner.control); color: PhoneLook.pageRaised
-            border.width: root.theme.px(2); border.color: root.pad.dragging ? PhoneLook.appAccent : "transparent"
+            anchors { top: parent.top; bottom: buttons.top; bottomMargin: root.theme.px(PhoneLook.gap); left: parent.left; right: parent.right; leftMargin: root.theme.px(PhoneLook.edge); rightMargin: root.theme.px(PhoneLook.edge) }
+            radius: root.theme.px(PhoneLook.corner.group); color: PhoneLook.pageRaised
+            border.width: root.theme.px(2); border.color: root.pad.dragging ? PhoneLook.pageInk : "transparent"
             MultiPointTouchArea {
                 anchors.fill: parent
                 enabled: root.ready
@@ -75,14 +76,14 @@ AppPage {
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: root.theme.px(24) }
                 spacing: root.theme.px(14)
                 Line { width: parent.width; horizontalAlignment: Text.AlignHCenter; quiet: true; text: root.ready ? "Slide to move, tap to click" : root.why }
-                Line { visible: text !== ""; width: parent.width; horizontalAlignment: Text.AlignHCenter; mono: true; size: PhoneLook.text.detail; weight: 550; text: root.pad.command; wrapMode: Text.Wrap }
+                Line { visible: text !== ""; width: parent.width; horizontalAlignment: Text.AlignHCenter; mono: true; size: PhoneLook.text.small; text: root.pad.command; wrapMode: Text.Wrap }
                 PillButton { anchors.horizontalCenter: parent.horizontalCenter; visible: !root.ready && ["connecting", "paused", "lost", "unsupported"].indexOf(root.pad.phase) < 0
                              strong: true; label: "Try again"; onTapped: Link.ask("pad_retry") }
             }
         },
         Row {
             id: keys
-            anchors { bottom: parent.bottom; left: parent.left; right: parent.right; leftMargin: root.theme.px(16); rightMargin: root.theme.px(16) }
+            anchors { bottom: parent.bottom; left: parent.left; right: parent.right; leftMargin: root.theme.px(PhoneLook.edge); rightMargin: root.theme.px(PhoneLook.edge) }
             spacing: root.theme.px(6)
             Mod { name: "Esc"; key: "escape" }
             Mod { name: "Apps"; key: "super" }
@@ -93,8 +94,8 @@ AppPage {
         },
         Row {
             id: buttons
-            anchors { bottom: keys.top; bottomMargin: root.theme.px(10); left: parent.left; right: parent.right; leftMargin: root.theme.px(16); rightMargin: root.theme.px(16) }
-            spacing: root.theme.px(10)
+            anchors { bottom: keys.top; bottomMargin: root.theme.px(PhoneLook.gap); left: parent.left; right: parent.right; leftMargin: root.theme.px(PhoneLook.edge); rightMargin: root.theme.px(PhoneLook.edge) }
+            spacing: root.theme.px(PhoneLook.gap)
             Hold { width: (parent.width - parent.spacing) / 2; button: "left"; label: "Left"; name: "Left button" }
             Hold { width: (parent.width - parent.spacing) / 2; button: "right"; label: "Right"; name: "Right button" }
         },

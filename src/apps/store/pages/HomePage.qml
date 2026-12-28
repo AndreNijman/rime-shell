@@ -11,8 +11,8 @@ import "../words.js" as Words
 AppPage {
     id: root
     property var app: null
-    readonly property bool searching: field.text.trim() !== ""
-    readonly property bool typing: field.input.activeFocus
+    property Field field: null          // the search field, which is over this page and not in it
+    readonly property bool searching: root.field.text.trim() !== ""
     readonly property string catalog: Store.state.catalog
     property var home: ({ shelves: [], categories: [] })
     property var found: []
@@ -36,28 +36,27 @@ AppPage {
             else Store.ask("app", { kind: app.kind, id: app.id }, (ok, m, e) => { root.cover = ok && (e.app.shots || []).length > 0 ? { app: app, shot: e.app.shots[0] } : null })
         })
     }
-    // From another page's search field.
-    function begin() { field.input.forceActiveFocus() }
-    function end() { field.text = ""; root.app.rest() }
-    readonly property string filled: root.catalog + Store.state.count
+    function end() { root.field.text = ""; root.app.rest() }
+    readonly property string filled: root.catalog + Store.state.count + " " + (Store.android.count || 0)
     onFilledChanged: root.fill()
     Component.onCompleted: root.fill()
-    Connections { target: root.app; function onSearched(text) { field.text = text } }
+    Connections { target: root.app; function onSearched(text) { root.field.text = text } }
+    Connections { target: root.field; function onTextChanged() { root.look() } }
 
     // `searching` may not have caught up with the text yet.
-    function look() { const t = field.text; if (t.trim() !== "") Store.ask("search", { text: t }, (ok, m, e) => { if (ok && t === field.text) { root.found = e.apps; root.foundFor = t; hits.positionViewAtBeginning() } }) }
+    function look() { const t = root.field.text; if (t.trim() !== "") Store.ask("search", { text: t }, (ok, m, e) => { if (ok && t === root.field.text) { root.found = e.apps; root.foundFor = t; hits.positionViewAtBeginning() } }) }
     onSearchingChanged: if (!root.searching) { root.found = []; root.foundFor = "" }
     function show(card) { root.app.rest(); root.app.go("AppInfoPage", { card: card }) }
 
     // Nothing to show yet, and why.
     Column {
-        width: parent.width; visible: !root.ready; topPadding: root.theme.px(10); spacing: root.theme.px(6)
+        width: parent.width; visible: !root.ready; spacing: root.theme.px(PhoneLook.tight)
         Line {
-            width: parent.width; size: 17; weight: 700
+            width: parent.width; size: PhoneLook.text.heading
             text: Store.gone ? "Apps stopped working" : ({ loading: "Getting the list of apps", ask: "Get the list of apps?", offline: "Can’t reach Flathub" })[root.catalog] || ""
         }
         Line {
-            width: parent.width; quiet: true; size: 16; visible: text !== ""
+            width: parent.width; quiet: true; size: PhoneLook.text.small; visible: text !== ""
             text: Store.gone ? "" : ({ loading: "The first time, this takes a minute.", ask: "You’re on mobile data, and the list is about 60 MB.",
                                        offline: "The list of apps comes from there. Check the connection and try again." })[root.catalog] || ""
         }
@@ -65,7 +64,7 @@ AppPage {
 
     Cover {
         id: front
-        width: parent.width; side: root.side; visible: root.bleed > 0
+        width: parent.width; side: root.side; visible: root.bleed > 0; gone: root.view.contentY
         app: root.cover ? root.cover.app : null; shot: root.cover ? root.cover.shot : null
         onTapped: root.show(root.cover.app); onLost: root.cover = null
     }
@@ -76,14 +75,14 @@ AppPage {
             required property var modelData
             required property int index
             width: parent.width
-            Section { width: parent.width; text: shelf.modelData.title; above: shelf.index === 0 && root.cover === null ? 20 : 34 }
+            Section { width: parent.width; text: shelf.modelData.title; above: shelf.index === 0 && root.cover === null ? 0 : root.cover !== null && shelf.index === 0 ? PhoneLook.gap : PhoneLook.section }
             Group {
                 width: parent.width
                 Repeater { model: shelf.modelData.apps; AppRow { required property var modelData; width: shelf.width; app: modelData; onTapped: root.show(modelData) } }
             }
         }
     }
-    Section { width: parent.width; visible: root.ready; text: "Everything on Flathub" }
+    Section { width: parent.width; visible: root.ready; text: "All apps" }
     Group {
         id: kinds
         width: parent.width; visible: root.ready
@@ -96,14 +95,14 @@ AppPage {
             }
         }
     }
-    // One row on its own needs no heading, only room.
-    Item { width: 1; height: root.theme.px(26); visible: android.visible }
+    // One row on its own needs no heading.
+    Item { width: 1; height: root.theme.px(PhoneLook.gap); visible: android.visible }
     Group {
         id: android
         width: parent.width; visible: Store.android.there !== "absent"
         Row2 {
             width: parent.width; label: "Android apps"
-            detail: Store.android.there === "setup" ? "Not set up yet" : Store.android.fdroid === "ready" ? Store.android.count + " from F-Droid" : ""
+            detail: Store.android.there === "setup" ? "Not set up yet" : Words.sources(Store.android)
             onTapped: root.app.go("AndroidPage")
         }
     }
@@ -113,14 +112,14 @@ AppPage {
             id: hits
             // Only as tall as what was found, against the field.
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-            height: Math.min(contentHeight, parent.height - root.theme.px(10))
+            height: Math.min(contentHeight, parent.height - root.theme.px(PhoneLook.gap))
             verticalLayoutDirection: ListView.BottomToTop
             model: root.found
             onPicked: app => root.show(app)
         },
         Note {
             anchors { bottom: parent.bottom; bottomMargin: root.theme.px(24); horizontalCenter: parent.horizontalCenter }
-            visible: root.found.length === 0 && root.foundFor !== "" && root.foundFor === field.text
+            visible: root.found.length === 0 && root.foundFor !== "" && root.foundFor === root.field.text
             text: "No app matches that"
         }
     ]
@@ -130,14 +129,6 @@ AppPage {
             label: Store.gone ? "Start again" : root.catalog === "ask" ? "Get it now" : "Try again"
             onTapped: if (Store.gone) Store.restart(); else Store.ask("refresh", {}, (ok, m) => { if (!ok) root.say(m, true) })
         },
-        Field {
-            id: field
-            visible: root.ready
-            width: parent.width; hint: "Search apps"; glyph: "search"; spare: root.theme.px(52)
-            input.inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
-            onTextChanged: root.look()
-            onAccepted: if (root.found.length > 0) root.show(root.found[0])
-            PillButton { anchors { right: parent.right; rightMargin: root.theme.px(2); verticalCenter: parent.verticalCenter } width: height; visible: field.text !== ""; plain: true; ink: PhoneLook.pageSecond; glyph: "x"; name: "Clear"; onTapped: field.text = "" }
-        }
+        Item { visible: root.ready; width: parent.width; height: root.field.height }
     ]
 }

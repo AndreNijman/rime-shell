@@ -30,6 +30,7 @@ ShellRoot {
         LockKeeper.start()
         // Out of the pocket it is the power key that wakes it.
         IdleDimService.patience = 4000
+        WallpaperService.drawn = true
 
         const c = Qt.createComponent("./src/i18n/I18nBootstrap.qml")
         if (c.status === Component.Error)

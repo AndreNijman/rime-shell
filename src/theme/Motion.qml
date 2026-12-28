@@ -84,11 +84,6 @@ QtObject {
     // ── Spatial tokens (travel, size, scale, morph) ─────────────────────────
     readonly property int pressIn:  spatial(M.BASE.pressIn)   // pointer-down compression
     readonly property int pressOut: spatial(M.BASE.pressOut)  // release back to rest
-    // The phone's, under a finger: down at once, back slowly, both on `soft`.
-    readonly property int softPress: spatial(M.SOFT.press)
-    readonly property int softLift:  spatial(M.SOFT.lift)
-    readonly property int softClear: effect(M.SOFT.clear)      // an app's opening card, off the app
-    readonly property int softWipe:  spatial(M.SOFT.wipe)      // day over night, or back
     readonly property int selection: spatial(M.BASE.selection) // a selection pill travelling
     readonly property int page:     spatial(M.BASE.page)      // directional page change
     readonly property int surfaceEnterSmall: spatial(M.BASE.surfaceEnterSmall)
@@ -98,6 +93,21 @@ QtObject {
     readonly property int notificationShift: spatial(M.BASE.notificationShift)
     readonly property int hero:     spatial(M.BASE.hero)      // the one signature transition; also the ceiling
     readonly property int valueFollow: spatial(M.BASE.valueFollow) // an indicator catching up with its value
+    // What a tap starts on the phone, on the `soft` curve (motion.js).
+    readonly property int softPress:   spatial(M.BASE.softPress)
+    readonly property int softLift:    spatial(M.BASE.softLift)
+    readonly property int softSwitch:  spatial(M.BASE.softSwitch)
+    readonly property int softTab:     spatial(M.BASE.softTab)
+    readonly property int softPage:    spatial(M.BASE.softPage)
+    readonly property int softPageOut: effect(M.BASE.softPageOut)
+    readonly property int softPageWait: spatial(M.BASE.softPageWait)
+    readonly property int softWordOut: effect(M.BASE.softWordOut)
+    readonly property int softWordIn:  spatial(M.BASE.softWordIn)
+    readonly property int softLeave:   spatial(M.BASE.softLeave)
+    readonly property int softGap:     spatial(M.BASE.softGap)
+    readonly property int softRoom:    spatial(M.BASE.softRoom)
+    readonly property int softClear:   effect(M.BASE.softClear)
+    readonly property int softWipe:    spatial(M.BASE.softWipe)
     readonly property int errorShake:  spatial(M.BASE.errorShake)  // one swing of a rejected-input shake
     readonly property int staggerStep: spatial(M.BASE.staggerStep) // one step of a group arriving/leaving
     readonly property int staggerCap:  spatial(M.BASE.staggerCap)  // the most a group's stagger may add
@@ -129,6 +139,7 @@ QtObject {
     readonly property int pageTravel: motion.reduced ? 0 : M.PAGE_TRAVEL
 
     // ── Curves ──────────────────────────────────────────────────────────────
+    readonly property var soft:            M.CURVES.soft
     readonly property var standard:        M.CURVES.standard
     readonly property var standardDecel:   M.CURVES.standardDecel
     readonly property var standardAccel:   M.CURVES.standardAccel
@@ -138,7 +149,6 @@ QtObject {
     readonly property var fastDecel:       M.CURVES.fastDecel
     readonly property var fastSpatial:     M.CURVES.fastSpatial
     readonly property var linear:          M.CURVES.linear
-    readonly property var soft:            M.SOFT.curve             // whatever a tap starts on the phone
     readonly property var defaultSpatial:  M.CURVES.defaultSpatial
     readonly property var slowSpatial:     M.CURVES.slowSpatial
     readonly property var effects:         M.CURVES.effects
