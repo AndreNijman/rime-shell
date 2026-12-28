@@ -32,9 +32,9 @@ FocusScope {
     function step(by) { const to = app.days[app.days.indexOf(app.day) + by]; if (to) app.pick(to.day) }
     function pick(day) { app.chosen = day; scroll.contentY = 0 }
     function date(day) { const [y, m, d] = day.split("-").map(Number); return new Date(y, m - 1, d) }
-    function title(day) {
+    function title(day, brief) {
         const back = app.days.length - 1 - app.days.findIndex(d => d.day === day)
-        return back === 0 ? "Today" : back === 1 ? "Yesterday" : app.date(day).toLocaleDateString(Qt.locale(), "dddd d MMMM")
+        return back === 0 ? "Today" : back === 1 ? "Yesterday" : app.date(day).toLocaleDateString(Qt.locale(), brief ? "ddd d MMMM" : "dddd d MMMM")
     }
 
     onInFrontChanged: if (inFront) app.look()
@@ -73,13 +73,6 @@ FocusScope {
     Keys.onRightPressed: app.step(1)
     Rectangle { anchors.fill: parent; color: Look.page }
 
-    Words {
-        id: title
-        x: app.theme.px(app.wide ? 24 : 22); y: app.theme.px(app.wide ? 20 : 46); width: parent.width - 2 * x - (app.wide ? turn.width : 0)
-        text: app.sharing ? "Sharing" : app.day && !app.nothing ? app.title(app.day.day) : "Health"; size: app.wide ? 28 : 31; strong: true; font.family: Look.title; font.letterSpacing: Phone.desk ? 0 : -0.02 * font.pixelSize
-        Accessible.role: Accessible.Heading; Accessible.name: text
-    }
-
     Row {
         id: turn
         visible: app.wide
@@ -114,12 +107,13 @@ FocusScope {
 
     Flickable {
         id: scroll
-        anchors { top: title.bottom; topMargin: app.wide ? app.theme.px(24) : 0; bottom: app.wide ? caption.top : tabs.visible ? tabs.top : parent.bottom; bottomMargin: app.wide ? app.theme.px(8) : 0; left: parent.left; right: parent.right; leftMargin: title.x; rightMargin: title.x }
+        anchors { top: app.wide ? title.bottom : parent.top; topMargin: app.wide ? app.theme.px(24) : 0; bottom: app.wide ? caption.top : tabs.visible ? tabs.top : parent.bottom; bottomMargin: app.wide ? app.theme.px(8) : 0; left: parent.left; right: parent.right; leftMargin: title.x; rightMargin: title.x }
         visible: !app.nothing && !app.sharing
         clip: true; boundsBehavior: Flickable.StopAtBounds
-        contentHeight: cards.height
+        contentHeight: cards.y + cards.height
         Cards {
             id: cards
+            y: app.wide ? 0 : app.theme.px(46) + title.height
             width: scroll.width
             flat: !app.wide; gap: app.wide ? app.theme.px(16) : 0
             columns: Math.max(1, Math.min(3, Math.floor(width / app.theme.px(400))))
@@ -178,6 +172,25 @@ FocusScope {
                 more: app.day?.fat ? Read.last(app.day.fat)[1] + "% body fat" : ""
             }
         }
+    }
+
+    Words {
+        id: title
+        readonly property string full: app.sharing ? "Sharing" : app.day && !app.nothing ? app.title(app.day.day) : "Health"
+        x: app.theme.px(app.wide ? 24 : 22); width: parent.width - 2 * x - (app.wide ? turn.width : 0)
+        // On a phone it goes with the page, and a small one stays.
+        y: app.wide ? app.theme.px(20) : app.theme.px(46) - (scroll.visible ? scroll.contentY : 0)
+        // "Wednesday 30 September" has no room there.
+        text: app.wide || letters.advanceWidth(full) <= width || !app.day ? full : app.title(app.day.day, true)
+        size: app.wide ? 28 : 31; strong: true; font.family: Look.title; font.letterSpacing: Phone.desk ? 0 : -0.02 * font.pixelSize
+        Accessible.role: Accessible.Heading; Accessible.name: text
+        FontMetrics { id: letters; font: title.font }
+    }
+    Rectangle {
+        width: parent.width; height: app.theme.px(48); color: Look.page
+        visible: !app.wide && scroll.visible && scroll.contentY > app.theme.px(46)
+        Words { anchors.centerIn: parent; text: title.text; size: 17; strong: true; Accessible.ignored: true }
+        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Look.divider }
     }
 
     Words { id: caption; visible: strip.visible; x: title.x; anchors { bottom: strip.top; bottomMargin: app.theme.px(2) } text: "Steps"; size: 12; quiet: true }

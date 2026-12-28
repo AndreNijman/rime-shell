@@ -54,7 +54,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: root.theme.px(10)
                 Press { width: root.theme.px(125); label: "Remove"; name: "Remove this timer"; onTapped: ClockService.remove(root.front.id) }
-                Press { width: root.theme.px(125); main: true; label: root.running ? "Pause" : "Go on"; onTapped: ClockService.setOn(root.front.id, !root.running) }
+                Press { width: root.theme.px(125); main: true; label: root.running ? "Pause" : "Resume"; onTapped: ClockService.setOn(root.front.id, !root.running) }
             }
             Item { width: 1; height: root.theme.px(30) }
             component Line: TouchButton {

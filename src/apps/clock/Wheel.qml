@@ -33,11 +33,11 @@ PathView {
         PathLine { x: root.width / 2; y: 0 }
         PathAttribute { name: "seen"; value: 0 }
         PathLine { x: root.width / 2; y: root.row / 2 }
-        PathAttribute { name: "seen"; value: 0.35 }
+        PathAttribute { name: "seen"; value: 0.4 }
         PathLine { x: root.width / 2; y: root.row * 1.5 }
         PathAttribute { name: "seen"; value: 1 }
         PathLine { x: root.width / 2; y: root.row * 2.5 }
-        PathAttribute { name: "seen"; value: 0.35 }
+        PathAttribute { name: "seen"; value: 0.4 }
         PathLine { x: root.width / 2; y: root.row * 3 }
         PathAttribute { name: "seen"; value: 0 }
         PathLine { x: root.width / 2; y: root.row * 4 }
@@ -91,7 +91,7 @@ PathView {
             anchors.centerIn: parent
             text: root.words(one.index); numbers: true; size: root.size
         }
-        Digits { visible: !Phone.desk; anchors.centerIn: parent; height: root.theme.px(62); text: root.words(one.index) }
+        Digits { visible: !Phone.desk; anchors.centerIn: parent; height: root.theme.px(62); text: root.words(one.index); ink: one.PathView.isCurrentItem ? Look.ink : Look.second }
         MouseArea { anchors.fill: parent; onClicked: root.currentIndex = one.index }
     }
 }

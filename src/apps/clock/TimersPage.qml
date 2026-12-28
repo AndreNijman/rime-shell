@@ -37,7 +37,7 @@ Item {
             Words {
                 anchors { left: count.left; right: hold.left; bottom: bar.top; bottomMargin: root.theme.px(10) }
                 quiet: true; size: 14
-                text: [row.modelData.label, Fmt.length(row.modelData.length), row.running ? "" : "Paused"].filter(t => t).join(" · ")
+                text: [row.modelData.label, Fmt.length(row.modelData.length), row.running ? "" : "paused"].filter(t => t).join(" · ")
             }
             Rectangle {
                 id: bar
@@ -49,7 +49,7 @@ Item {
                 id: hold
                 anchors { right: gone.left; rightMargin: root.theme.px(4); top: parent.top; topMargin: root.theme.px(16) }
                 width: root.theme.px(56); height: width
-                glyph: row.running ? "󰏤" : "󰐊"; name: row.running ? "Pause" : "Go on"; fill: Look.raised
+                glyph: row.running ? "󰏤" : "󰐊"; name: row.running ? "Pause" : "Resume"; fill: Look.raised
                 onTapped: ClockService.setOn(row.modelData.id, !row.running)
             }
             TouchButton {
