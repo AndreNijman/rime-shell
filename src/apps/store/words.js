@@ -10,8 +10,33 @@ function size(bytes) {
 }
 
 function fit(kind) {
-    return ({ phone: "Made for phones", unknown: "May not fit a phone’s screen", wide: "Made for a bigger screen" })[kind] || ""
+    return ({ unknown: "May not fit a phone’s screen", wide: "Made for a bigger screen" })[kind] || ""
 }
+
+// Little enough to get without saying how much: the first app brings a
+// gigabyte of shared parts with it.
+function small(cost, state) { return cost.download <= 1e8 && cost.space <= state.free }
+
+// The app on the cover: one of the shelves' that is not on the phone yet,
+// another each Monday. And the shelves without it.
+function pick(shelves, state, seconds) {
+    const all = [].concat(...(shelves || []).map(s => s.apps)).filter(a => standing(a, state) === "")
+    return all.length > 0 ? all[Math.floor((seconds / 86400 + 3) / 7) % all.length] : null
+}
+function without(shelves, app) {
+    return (shelves || []).map(s => ({ title: s.title, apps: s.apps.filter(a => !app || a.id !== app.id) })).filter(s => s.apps.length > 0)
+}
+
+// What an app may use, by the helper's words for it, as one line of its table,
+// or "" when there is too much for a line and it gets a list.
+function uses(reach) {
+    if (!reach) return ""
+    if (reach.length === 0) return "Its own files only"
+    if (reach.length > 3) return ""
+    return reach.map((r, i) => i === 0 ? r.what : r.what[0].toLowerCase() + r.what.slice(1)).join(", ")
+}
+// What a link is called: where it goes.
+function host(url) { const m = /^https?:\/\/(?:www\.)?([^\/:?#]+)/.exec(url || ""); return m ? m[1] : "" }
 
 const STEPS = { waiting: "Waiting", starting: "Getting ready", downloading: "Downloading", installing: "Installing", removing: "Removing" }
 function step(job) {
@@ -46,6 +71,9 @@ function mark(app, state) {
     return ""
 }
 
+// Whether an app on the phone is waiting for an update, or getting one.
+function waits(app, state) { const j = jobOf(app, state); return standing(app, state) === "update" || (j !== null && j.act === "update") }
+
 function updates(state) { return (state.updates || []).concat((state.android || {}).updates || []) }
 
 function date(seconds) {
@@ -59,9 +87,6 @@ const WARNINGS = { Ads: "Shows ads", Tracking: "Tracks you", NonFreeNet: "Depend
                    NonFreeAdd: "Promotes software that isn’t free", KnownVuln: "Has a known security hole", NSFW: "Has adult content", UpstreamNonFree: "Its original isn’t all free software",
                    NonFreeAssets: "Has artwork that isn’t free to reuse", DisabledAlgorithm: "Is signed in an old, weak way", NoSourceSince: "Its source code is no longer published", TetheredNet: "Is tied to one online service" }
 function warnings(list) { return (list || []).map(w => WARNINGS[w] || w) }
-
-// Licence names for people: SPDX is for lawyers and machines.
-function licence(app) { return app.free === false ? "Not open source" : app.licence ? "Open source" : "" }
 
 // The Flatpak app an entry of the drawer starts, or the Android one, or null for what came with Rime.
 function removable(id, command) {

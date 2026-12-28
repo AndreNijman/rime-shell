@@ -63,6 +63,8 @@ QtObject {
     readonly property color pageButton:  root.dark ? "#ffffff" : !root.own ? Theme.active : "#1c4a87"      // the page's one filled button, a switch that is on
     readonly property color pageButtonInk: root.dark ? root.page : !root.own ? Theme.onAccent : "#ffffff"
     readonly property color appAccent:   !root.own ? Theme.active         : root.dark ? "#ffb48f" : "#1c4a87"
+    readonly property color group:       !root.own ? Theme.surfaceRaised : root.dark ? "#171b37" : "#eceef1"
+    readonly property color pageWaiting: root.dark ? "#ffb02e" : "#a86400"      // something waits for an answer
 
     // Letters on a colour taken from a picture, always a dark one, and what dims
     // the screen behind a sheet.

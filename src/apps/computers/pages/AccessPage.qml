@@ -8,6 +8,7 @@ import "../../../mobile"
 // were given for good, and remove it.
 AppPage {
     id: root
+    gap: root.theme.px(13)
     property var app: null
     property string computer: ""
     readonly property var c: Link.computer(root.computer) || ({ name: "", can: {}, phase: "off" })

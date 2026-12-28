@@ -9,6 +9,7 @@ import "../format.js" as Format
 // fingers apart or together set the size of the text.
 AppPage {
     id: root
+    gap: root.theme.px(13)
     property var app: null
     property string computer: ""
     property var session: 0
@@ -115,11 +116,11 @@ AppPage {
         }
     ]
     bar: [
-        TouchButton { width: root.theme.px(52); height: width; glyph: "󰌌"; name: "Keyboard"; fill: Theme.surfaceHigh; onTapped: { typing.forceActiveFocus(); Qt.inputMethod.show() } },
-        TouchButton { width: root.theme.px(52); height: width; glyph: "󰆒"; name: "Paste"; fill: Theme.surfaceHigh; enabled: root.phase === "live"
+        TouchButton { width: root.theme.px(52); height: width; glyph: "󰌌"; name: "Keyboard"; fill: PhoneLook.pageRaised; onTapped: { typing.forceActiveFocus(); Qt.inputMethod.show() } },
+        TouchButton { width: root.theme.px(52); height: width; glyph: "󰆒"; name: "Paste"; fill: PhoneLook.pageRaised; enabled: root.phase === "live"
                       onTapped: { clip.text = ""; clip.paste(); const t = clip.text; clip.text = ""; if (t !== "") Link.ask("term_paste", { text: t }) } },
-        TouchButton { width: root.theme.px(52); height: width; glyph: "󰆏"; name: "Copy the screen"; fill: Theme.surfaceHigh; onTapped: Link.ask("term_copy") },
-        TouchButton { width: root.theme.px(52); height: width; label: "A−"; name: "Smaller text"; fill: Theme.surfaceHigh; onTapped: Prefs.termSize = Math.max(7, Prefs.termSize - 1) },
-        TouchButton { width: root.theme.px(52); height: width; label: "A+"; name: "Larger text"; fill: Theme.surfaceHigh; onTapped: Prefs.termSize = Math.min(24, Prefs.termSize + 1) }
+        TouchButton { width: root.theme.px(52); height: width; glyph: "󰆏"; name: "Copy the screen"; fill: PhoneLook.pageRaised; onTapped: Link.ask("term_copy") },
+        TouchButton { width: root.theme.px(52); height: width; label: "A−"; name: "Smaller text"; fill: PhoneLook.pageRaised; onTapped: Prefs.termSize = Math.max(7, Prefs.termSize - 1) },
+        TouchButton { width: root.theme.px(52); height: width; label: "A+"; name: "Larger text"; fill: PhoneLook.pageRaised; onTapped: Prefs.termSize = Math.min(24, Prefs.termSize + 1) }
     ]
 }

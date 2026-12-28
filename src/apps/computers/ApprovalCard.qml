@@ -37,7 +37,7 @@ Card {
     Rectangle {
         width: parent.width; height: args.height + Phone.theme.px(20)
         visible: args.text !== ""
-        radius: Phone.theme.px(14); color: Theme.background
+        radius: Phone.theme.px(14); color: PhoneLook.pageRaised
         Line {
             id: args
             x: Phone.theme.px(12); y: Phone.theme.px(10); width: parent.width - 2 * x
