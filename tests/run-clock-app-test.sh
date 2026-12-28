@@ -64,7 +64,7 @@ chmod +x "$W/bin/"*
 headless_rime_palette dark
 printf '{"currentWall":"%s","mode":"dark"}' "$HEADLESS_WALLPAPER" > "$HOME/.config/rime-shell/src/user_data/wallpaper.json"
 export LC_ALL=C.UTF-8 RIME_SHELL_DIR="$root" XDG_DATA_DIRS="$W/none"
-# Home puts Clock on its grid by itself.
+# Home puts Clock in its dock by itself.
 mkdir -p "$XDG_DATA_HOME/applications" "$XDG_DATA_HOME/icons/hicolor/scalable/apps"
 cp "$root/dots-extra/clock-app/org.rimeos.Clock.svg" "$XDG_DATA_HOME/icons/hicolor/scalable/apps/"
 cp "$root/dots-extra/clock-app/org.rimeos.Clock.desktop" "$XDG_DATA_HOME/applications/"
@@ -116,7 +116,7 @@ turn()  { local x y i; until_ 5 there "$1" || { bad "no wheel \"$1\""; return; }
 
 echo "── alarms ──"
 until_ 20 shell "s['ready']" || { bad "the shell is not ready"; tail -20 "$W/qs.log"; exit 1; }
-start() { t tap 908 1766; until_ 10 app "s['available']" && until_ 5 shell "s['front'] == 'org.rimeos.Clock' and not s['moving']" || { bad "the app did not open: $(phone mobile status)"; exit 1; }; sleep 0.5; }
+start() { t tap 195 2076; until_ 10 app "s['available']" && until_ 5 shell "s['front'] == 'org.rimeos.Clock' and not s['moving']" || { bad "the app did not open: $(phone mobile status)"; exit 1; }; sleep 0.5; }
 sleep 1.5; shot home; start
 want "it opens on the alarms, in the space the shell gives it" "s['page'] == 'alarms' and s['size'] == [432, 960 - 42 - 29]"
 shot empty
