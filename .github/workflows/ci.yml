@@ -161,6 +161,9 @@ jobs:
       - name: The phone shell's gestures and keys
         run: node tests/mobile-logic-test.js
 
+      - name: What Rime Computers says and the keys it names
+        run: node tests/computers-app-logic-test.js
+
       - name: Rime Search decision logic
         run: |
           # §15 turned the launcher into a command surface with system reach,
@@ -3392,7 +3395,7 @@ jobs:
             wl=$(pkg-config --list-all | sed -n "s/^\(wlroots-0[^ ]*\).*/\1/p" | head -n 1)
             $CC -shared -fPIC -O1 -DWLR_USE_UNSTABLE -o "$RUNNER_TEMP/touch-shim.so" \
               tests/mobile-touch-shim.c $(pkg-config --cflags --libs "$wl" wayland-server pixman-1) -ldl'
-          pkgs="quickshell labwc wlr-randr grim nodejs dbus glib gawk coreutils findutils python3 mesa"
+          pkgs="quickshell labwc wlr-randr grim nodejs dbus glib gawk coreutils findutils python3 mesa wtype"
           args=(); for p in $pkgs; do args+=("nixpkgs#$p"); done
           mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
           # A notification needs a session bus, and nixpkgs' dbus-daemon looks for
@@ -3405,11 +3408,24 @@ jobs:
             RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/mobile" RIME_CAPTURE_BUS=private \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
             ./tests/run-mobile-shell-test.sh 2>&1 | tee mobile.log
+          # Rime Computers, the phone's way to paired computers, on the same rig.
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+            RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/computers" RIME_CAPTURE_BUS=private \
+            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
+            ./tests/run-computers-app-test.sh 2>&1 | tee computers.log
           grep -Eq '^run-mobile-shell-test: passed=[0-9]+ failed=0$' mobile.log
           if grep -E '^ *SKIP' mobile.log; then exit 1; fi
           # 105 passed when this was pinned. Raise it with the suite.
           passed=$(sed -n 's/^run-mobile-shell-test: passed=\([0-9]*\) failed=0$/\1/p' mobile.log)
           [ "${passed:-0}" -ge 105 ] || { echo "only ${passed:-0} touch checks passed; at least 105 must"; exit 1; }
+          grep -Eq '^run-computers-app-test: passed=[0-9]+ failed=0$' computers.log
+          if grep -E '^ *SKIP' computers.log; then exit 1; fi
+          # 82 passed when this was pinned. Raise it with the suite.
+          passed=$(sed -n 's/^run-computers-app-test: passed=\([0-9]*\) failed=0$/\1/p' computers.log)
+          [ "${passed:-0}" -ge 82 ] || { echo "only ${passed:-0} Rime Computers checks passed; at least 82 must"; exit 1; }
 
   # ─────────────────────────────────────────────
   #  Structure Sanity Check (both runners agree)
@@ -3428,6 +3444,8 @@ jobs:
             "shell.qml"
             "shell-mobile.qml"
             "bin/rime-shell-mobile"
+            "app-computers.qml"
+            "bin/rime-computers"
             "install.sh"
             "dots-extra/install-arch.sh"
             "dots-extra/validate-install.sh"
