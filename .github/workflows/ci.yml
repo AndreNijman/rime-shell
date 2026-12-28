@@ -164,6 +164,9 @@ jobs:
       - name: What Rime Computers says and the keys it names
         run: node tests/computers-app-logic-test.js
 
+      - name: The phone's Settings, its search and what it reads from tools
+        run: node tests/mobile-settings-test.js
+
       - name: Rime Search decision logic
         run: |
           # §15 turned the launcher into a command surface with system reach,
@@ -3407,15 +3410,7 @@ jobs:
             LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
             RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/mobile" RIME_CAPTURE_BUS=private \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
-            ./tests/run-mobile-shell-test.sh 2>&1 | tee mobile.log
-          # Rime Computers, the phone's way to paired computers, on the same rig.
-          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
-            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
-            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
-            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
-            RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/computers" RIME_CAPTURE_BUS=private \
-            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
-            ./tests/run-computers-app-test.sh 2>&1 | tee computers.log
+            sh -c './tests/run-mobile-shell-test.sh 2>&1 | tee mobile.log; ./tests/run-mobile-settings-test.sh 2>&1 | tee mobile-settings.log; ./tests/run-computers-app-test.sh 2>&1 | tee computers.log'
           grep -Eq '^run-mobile-shell-test: passed=[0-9]+ failed=0$' mobile.log
           if grep -E '^ *SKIP' mobile.log; then exit 1; fi
           # 177 passed when this was pinned. Raise it with the suite.
@@ -3426,6 +3421,24 @@ jobs:
           # 82 passed when this was pinned. Raise it with the suite.
           passed=$(sed -n 's/^run-computers-app-test: passed=\([0-9]*\) failed=0$/\1/p' computers.log)
           [ "${passed:-0}" -ge 82 ] || { echo "only ${passed:-0} Rime Computers checks passed; at least 82 must"; exit 1; }
+          # The same for Rime Settings on the phone: 73 when pinned.
+          grep -Eq '^run-mobile-settings-test: passed=[0-9]+ failed=0$' mobile-settings.log
+          if grep -E '^ *SKIP' mobile-settings.log; then exit 1; fi
+          passed=$(sed -n 's/^run-mobile-settings-test: passed=\([0-9]*\) failed=0$/\1/p' mobile-settings.log)
+          [ "${passed:-0}" -ge 73 ] || { echo "only ${passed:-0} settings checks passed; at least 73 must"; exit 1; }
+
+      # A watch joined to a phone running Rime (WatchService, WatchNotes),
+      # against a stand-in for rime-watch's socket. The Arch job has no
+      # quickshell, so it runs here, and a SKIP fails.
+      - name: A watch and the phone shell
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          nix shell --inputs-from "$RIME_OS_FLAKE" nixpkgs#{quickshell,dbus,glib,libnotify,python3,coreutils} --command env \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
+            ./tests/run-watch-test.sh 2>&1 | tee watch.log
+          grep -qx 'RESULT: watch: passed=29 failed=0' watch.log
 
   # ─────────────────────────────────────────────
   #  Structure Sanity Check (both runners agree)
