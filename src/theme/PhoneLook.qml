@@ -49,6 +49,7 @@ QtObject {
     readonly property color pageRaised: !root.own ? Theme.surfaceHigh : root.dark ? "#232a3b" : "#e3e8f2"      // a second button, a field, the chosen tab
     readonly property color pageDivider: root.dark ? Qt.alpha(Theme.fixedLight, 0.07) : Qt.alpha(Theme.fixedDark, 0.08)
     readonly property color pageGood:   !root.own ? Theme.success : root.dark ? "#3ccf7d" : "#11874a"
+    readonly property color pageWaiting: root.dark ? "#ffb02e" : "#a86400"      // something waits for an answer
     readonly property color pageInk:    !root.own ? Theme.textPrimary : root.dark ? "#f1f4fb" : "#131722"
     readonly property color pageSecond: !root.own ? Theme.textSecondary : root.dark ? "#97a2bb" : "#657089"
     readonly property color appAccent:    !root.own ? Theme.active : root.dark ? "#9ecaff" : "#1f5f9e"
