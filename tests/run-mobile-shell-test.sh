@@ -244,6 +244,10 @@ t tap 540 1200; want "and a touch wakes it" "s['screen'] == 'awake' and s['locke
     echo '{"currentWall":"/mine.jpg"}' > "$u"; start; grep -q /mine.jpg "$u"
 ) && ok "the old default gives way to it, a chosen one stays; no GPU is Qt's own painter" || bad "which wallpaper gives way, or what draws"
 sleep 0.7; ask_; pin "2580>"; want "the PIN lets it in" "not s['locked'] and not s['secure']"; : > "$tree/pam.d/received"
+# Before any app has had the keyboard.
+sleep 0.7; t swipe 540 1300 540 600 180; want "every app, first thing" "s['drawer'] == 1"
+t tap 540 $((2400 - NAV - $(u 30))); want "and Search has the keyboard at once" "s['keyboard']"
+back_; want "put away" "not s['keyboard']"; back_; want "home" "s['drawer'] == 0 and s['view'] == 'home'"
 sleep 0.7; shot home
 
 if part apps; then
