@@ -4,3 +4,5 @@ ComputersApp 1.0 ComputersApp.qml
 GrowField 1.0 GrowField.qml
 ApprovalCard 1.0 ApprovalCard.qml
 TermView 1.0 TermView.qml
+ToRun 1.0 ToRun.qml
+SwitchRow 1.0 SwitchRow.qml

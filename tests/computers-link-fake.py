@@ -124,7 +124,7 @@ for line in sys.stdin:
         done(True, "Paired with katana.", computer="k")
     elif do == "join":
         joined = v["code"] == "123456"
-        done(joined, "This phone and katana are paired as Rime computers." if joined else "The code did not match; that code is now used up, so show a new one.")
+        done(joined, "This phone and katana are paired as Rime computers." if joined else "The code did not match, so the two computers did not pair; that code is now used up, so show a new one and try again")
         state()
     elif do == "reply":
         done(True, "Sent.")

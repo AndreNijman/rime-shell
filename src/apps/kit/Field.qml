@@ -17,7 +17,8 @@ Rectangle {
     color: PhoneLook.pageRaised
     Symbol { id: sign; visible: root.glyph !== ""; x: Phone.theme.px(18); anchors.verticalCenter: parent.verticalCenter; glyph: root.glyph; color: PhoneLook.pageSecond }
     Line {
-        anchors { left: input.left; right: input.right; verticalCenter: parent.verticalCenter }
+        // Clear of the cursor.
+        anchors { left: input.left; leftMargin: Phone.theme.px(3); right: input.right; verticalCenter: parent.verticalCenter }
         visible: input.text === "" && input.preeditText === ""
         text: root.hint; quiet: true; weight: 550; elide: Text.ElideRight; wrapMode: Text.NoWrap
     }

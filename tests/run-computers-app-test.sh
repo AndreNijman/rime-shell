@@ -21,7 +21,7 @@
 #      side, and nothing drawn while nothing changes
 #
 #  `alone` or `phone` runs the first part or the last by itself.
-#  SHOTS=<dir> keeps a picture of every screen. RIME_TOUCH_SHIM as in
+#  PALETTE=light is the phone by day. SHOTS=<dir> keeps a picture of every screen. RIME_TOUCH_SHIM as in
 #  run-mobile-shell-test.sh.
 # ─────────────────────────────────────────────────────────────────────────────
 set -uo pipefail
@@ -35,7 +35,10 @@ app=rime-computers target=computers suite=run-computers-app-test
 . "$here/lib/phone-app.sh"
 phone_app_begin
 
-headless_rime_palette dark
+headless_rime_palette "${PALETTE:-dark}"
+# The phone's own picture, and with it the colours a new phone has.
+mkdir -p "$HOME/.config/rime-shell/src/user_data"
+printf '{"currentWall":"%s"}\n' "$root/src/mobile/wallpaper.jpg" > "$HOME/.config/rime-shell/src/user_data/wallpaper.json"
 export LC_ALL=C.UTF-8 RIME_SHELL_DIR="$root"
 export FAKE_LINK_LOG="$W/asked" FAKE_LINK_SAY="$W/say"
 FAKE_LINK_NOW="$(date +%s%3N)"; export FAKE_LINK_NOW
@@ -56,6 +59,16 @@ never "two that differ set nothing" "v['do'] == 'create'"
 typed "e"; press "Set passcode"
 asked "the same twice sets it" "v['do'] == 'create' and v['passcode'] == 'correct horse'"
 page "and the computers are there" ListPage; shot list
+
+echo "── none, and one that is away ──"
+computers() { printf '{"ev":"state","vault":"open","computers":[%s],"pairing":false,"joining":false}' "$1"; }
+away='{"id":"k","name":"katana","phase":"waiting","detail":"It did not answer on the home network or through the relay.","relay":false,"known":true,"live":2,"needs":0,"can":{"approve":true,"touchpad":true,"rename":true,"tail":true,"lock":true},"status":{},"joined":null}'
+say_ "$(computers "")"; sleep 0.3; shot list-none
+press "Pair a computer"; page "with no computer there is one thing to do" PairPage; press "Back"
+say_ "$(computers "$away")"; press "katana, Can’t reach it. Trying again"; page "one out of reach still opens" ComputerPage; sleep 0.3; shot computer-away
+[ -z "$(place "Terminal")$(place "Touchpad")$(place "Allow once")" ] && ok "and offers nothing it cannot do" || bad "it offers what it cannot do"
+fresh; press "Try now"; asked "it can be tried at once" "v['do'] == 'retry' and v['computer'] == 'k'"
+press "Back"; page "back" ListPage; say_ "$(computers "${away/waiting/up}")"
 
 echo "── an approval ──"
 asks() { printf '{"ev":"asks","computer":"k","approvals":[{"id":"%s","fingerprint":"%s","tool":"run_command","args":"%s","summary":"Tidy up","scopes":["process.exec"],"reasons":["Asks before it runs a command"],"deciding":null}],"requests":[],"grants":{},"system":[]}' "$@"; }
@@ -78,11 +91,12 @@ echo "── a computer ──"
 fresh; press "katana, 2 agents, 1 waiting for you"
 page "tapped, it opens" ComputerPage; shot computer
 asked "and the helper knows which one is looked at" "v['do'] == 'near' and v['computer'] == 'k'"
-press "Fix the lid sleep bug, working · Claude · rime-shell · 3 min"
+press "Fix the lid sleep bug, Working, quiet for 3 min"
 page "an agent opens" SessionPage
 asked "and its output is asked for" "v['do'] == 'watch' and v['id'] == 3 and v['started'] == 103"; sleep 0.3; shot session
-fresh; press "Reply"; typed "yes, go on"; shot reply; press "Send"
+fresh; press "Reply"; typed "yes, go on"; sleep 0.2; shot reply; press "Send"
 asked "a reply goes to that session and no other" "v['do'] == 'reply' and v['id'] == 3 and v['started'] == 103 and v['text'] == 'yes, go on'"
+want "and is on the page as it was sent" "s['sent'] == 1"; shot sent
 press "What can be done to it"; sleep 0.3; shot session-menu; fresh; press "Stop this agent"
 never "stopping it asks first" "v['do'] == 'signal'"
 press "Tap again to stop it"; asked "and then does" "v['do'] == 'signal' and v['signal'] == 'term' and v['id'] == 3"
@@ -99,6 +113,9 @@ sleep 0.5; shot terminal-back; fresh; press "Larger text"; asked "larger text is
 fresh; press "Back"; page "back" SessionPage; asked "closes it" "v['do'] == 'term_close'"
 press "Back"; page "and back" ComputerPage
 
+fresh; press "Terminal, Fix the lid sleep bug"; page "the computer's own row opens it as well" TermPage; asked "the agent that did something last" "v['do'] == 'term_open' and v['id'] == 3"
+press "Back"; page "back" ComputerPage
+
 echo "── start an agent ──"
 fresh; press "Start an agent"; page "it asks what, where and who" StartPage; press "notes, /home/rime/notes"; press "Codex"
 press "What should it do?"; typed "Sort them"; sleep 0.2; shot start; press "Start"
@@ -108,7 +125,7 @@ want "with the computer beneath" "s['pages'] == ['ListPage', 'ComputerPage', 'Se
 press "Back"; page "back" ComputerPage
 
 echo "── the touchpad ──"
-fresh; press "Use this phone as its touchpad"; page "it opens" PadPage; sleep 0.3; shot pad-off
+fresh; press "Touchpad"; page "it opens" PadPage; sleep 0.3; shot pad-off
 press "Try again"; asked "off, it says how to turn it on, and tries again" "v['do'] == 'pad_retry'"; sleep 0.3; shot pad
 fresh; swipe 150 250 250 330 200
 asked "a finger lands" "v['do'] == 'pad_down' and 140 < v['x'] < 150 or v['do'] == 'pad_down'"
@@ -121,7 +138,7 @@ press "Ctrl"; asked "Ctrl waits for the next key" "v['do'] == 'pad_mod' and v['m
 fresh; press "Back"; page "back" ComputerPage; asked "lets go of the computer" "v['do'] == 'pad_close'"
 
 echo "── the rest ──"
-press "More about this computer"; page "what its agents may always do" AccessPage; sleep 0.3; shot access
+press "Manage katana"; page "what its agents may always do" AccessPage; sleep 0.3; shot access
 fresh; press "Bash(git status), /home/rime/rime-shell"; asked "can be taken back" "v['do'] == 'revoke' and v['key'] == 'Bash(git status)'"
 fresh; press "Remove from this phone"; never "removing it asks first" "v['do'] == 'forget'"
 press "Back"; press "Back"; page "the first page" ListPage
@@ -136,7 +153,7 @@ fresh; press "Six digits"; typed "12345"; wtype -s 120 -k Return; never "five di
 typed "7"; sleep 0.2; shot join; press "Pair"; asked "six are" "v['do'] == 'join' and v['computer'] == 'k' and v['code'] == '123457'"
 sleep 0.4; shot join-wrong; page "a wrong one stays, to try a new one" JoinPage
 press "Not now"; page "and can wait" ListPage; share="Share with katana, Earbuds, copies and files between the two"
-press "katana, 2 agents, 1 waiting for you"; press "More about this computer"; asked "its page asks if it is one already" "v['do'] == 'look_here'"
+press "katana, 2 agents, 1 waiting for you"; press "Manage katana"; asked "its page asks if it is one already" "v['do'] == 'look_here'"
 press "$share"; page "and offers it again" JoinPage
 press "Six digits"; typed "123 456"; press "Pair"; page "the right one is done" AccessPage
 sleep 0.4; [ -z "$(place "$share")" ] && ok "and is not offered any more" || bad "still offered once paired"
@@ -168,7 +185,8 @@ fresh; p swipe 5 1200 400 1200 150; sleep 0.4; want "back from the side, on the 
 press "katana, 2 agents, 2 waiting for you"; page "a computer" ComputerPage
 p swipe 5 1200 400 1200 150; page "and back with a swipe from the side" ListPage
 press "katana, 2 agents, 2 waiting for you"; page "the computer" ComputerPage
-press "Fix the lid sleep bug, working · Claude · rime-shell · 3 min"; page "an agent" SessionPage
+p swipe 540 1800 540 700 150; sleep 0.6
+press "Fix the lid sleep bug, Working, quiet for 3 min"; page "an agent" SessionPage
 press "Open its terminal"; page "a terminal" TermPage
 p tap 540 900; until_ 4 phone "s['keyboard']" && ok "a tap on it brings the keyboard" || bad "no keyboard for the terminal"; sleep 0.5
 asked "and it is resized to what is left" "v['do'] == 'term_size' and v['rows'] < 32"
