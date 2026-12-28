@@ -137,6 +137,8 @@ Item {
                         clip: interactive
                         spacing: root.theme.px(PhoneLook.gap)
                         model: ScriptModel { values: MobileNotes.keys }
+                        property real dealt: 0
+                        Connections { target: MobileNotes; function onKeysChanged() { stack.dealt = Date.now(); if (MobileState.shade === 1) clears.restart() } }
                         delegate: NotificationCard {
                             required property string modelData
                             readonly property var group: MobileNotes.group(modelData)
@@ -144,9 +146,30 @@ Item {
                             notes: group ? group.notes : []; name: group ? group.name : ""
                             open: MobileNotes.isOpen(modelData)
                             onFolded: MobileNotes.toggle(modelData)
+                            // Where one leaves the others close up, and they make room for one that
+                            // comes. Only then: a card that opens grows by itself, step by step.
+                            property real _y: 0
+                            property bool _laid: false
+                            onYChanged: {
+                                if (_laid && MobileState.shade === 1 && Date.now() - stack.dealt < 100 && y !== _y) { settle.stop(); shift.y += _y - y; settle.start() }
+                                _y = y
+                            }
+                            Component.onCompleted: Qt.callLater(() => { _y = y; _laid = true })
+                            transform: Translate { id: shift }
+                            NumberAnimation { id: settle; target: shift; property: "y"; to: 0; duration: Motion.notificationShift; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.soft }
                         }
-                        // Under them all, what can wait.
+                        // Under them all, what can wait. It is in its place at once, and takes its
+                        // taps there although a card may still be on its way out of it (a list's cards are at 1).
+                        // It is seen once that card has gone.
+                        property real clear: 1
+                        SequentialAnimation {
+                            id: clears
+                            PropertyAction { target: stack; property: "clear"; value: 0 }
+                            PauseAnimation { duration: Motion.notificationShift / 2 }
+                            NumberAnimation { target: stack; property: "clear"; to: 1; duration: Motion.notificationShift / 2 }
+                        }
                         footer: Column {
+                            z: 2; opacity: stack.clear
                             width: stack.width
                             visible: MobileNotes.clearable.length > 0 && NotificationService.count > 1 || MobileNotes.quiet.length > 0
                             height: visible ? implicitHeight : 0
