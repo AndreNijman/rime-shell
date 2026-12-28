@@ -32,7 +32,7 @@ Rectangle {
         echoMode: root.secret ? TextInput.Password : TextInput.Normal
         inputMethodHints: root.secret ? Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase : Qt.ImhNone
         color: Theme.textPrimary; selectionColor: Theme.active; selectedTextColor: Theme.onAccent
-        font.family: Theme.fontUi; font.pixelSize: root.theme.fs(16)
+        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(16)
         Accessible.role: Accessible.EditableText
         Accessible.name: root.placeholder
         Accessible.passwordEdit: root.secret

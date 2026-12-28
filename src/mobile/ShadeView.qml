@@ -46,12 +46,12 @@ Item {
                 anchors { left: parent.left; right: clear.left; verticalCenter: parent.verticalCenter }
                 Text {
                     text: Time.format("ddd, d MMMM"); color: Theme.textPrimary
-                    font.family: Theme.fontUi; font.pixelSize: root.theme.fs(18); font.weight: Font.DemiBold
+                    font.family: PhoneLook.font; font.pixelSize: root.theme.fs(18); font.weight: Font.DemiBold
                 }
                 Text {
                     visible: text !== ""
                     text: root.batteryLine; color: Theme.textSecondary
-                    font.family: Theme.fontUi; font.pixelSize: root.theme.fs(13)
+                    font.family: PhoneLook.font; font.pixelSize: root.theme.fs(13)
                 }
             }
             TouchButton {
@@ -107,7 +107,7 @@ Item {
                             anchors { left: parent.left; right: parent.right; margins: root.theme.px(18); verticalCenter: parent.verticalCenter }
                             elide: Text.ElideRight; textFormat: Text.PlainText
                             text: MobileNotes.nameFor(line.modelData) + ": " + line.modelData.summary; color: Theme.textSecondary
-                            font.family: Theme.fontUi; font.pixelSize: root.theme.fs(14)
+                            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14)
                         }
                         MouseArea { anchors.fill: parent; onClicked: MobileNotes.open(line.modelData) }
                     }
@@ -130,7 +130,7 @@ Item {
             visible: NotificationService.count === 0
             anchors { horizontalCenter: stack.horizontalCenter; bottom: stack.bottom; bottomMargin: root.theme.px(16) }
             text: "No notifications"; color: Theme.textTertiary
-            font.family: Theme.fontUi; font.pixelSize: root.theme.fs(14)
+            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14)
         }
 
         Column {

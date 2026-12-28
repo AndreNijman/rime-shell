@@ -18,6 +18,7 @@ const K = require(path.join(SRC, "mobile", "osklayout.js"));
 const L = require(path.join(SRC, "mobile", "lists.js"));
 const P = require(path.join(SRC, "mobile", "homelayout.js"));
 const S = require(path.join(SRC, "mobile", "strips.js"));
+const N = require(path.join(SRC, "mobile", "numerals.js"));
 
 let passed = 0, failed = 0;
 function is(name, got, want) {
@@ -25,6 +26,26 @@ function is(name, got, want) {
     if (a === b) { passed++; console.log("  PASS  " + name); }
     else { failed++; console.log("  FAIL  " + name + "  [got " + a + ", wanted " + b + "]"); }
 }
+
+console.log("── the big clock ──");
+{
+    const at = N.set("10:42", 77, 236, 19.5, 12);
+    is("as wide as its numerals and the gaps between them", Math.round(at.width * 100) / 100, 352.92);
+    is("the colon is two dots over each other", at.dots.map(d => [Math.round(d.x), Math.round(d.y)]), [[162, 85], [162, 151]]);
+    const drawn = c => { const n = N.set(c, 77, 236, 19.5, 12).hours; return n.lines + n.solids; };
+    is("every digit has a line of its own", new Set("0123456789".split("").map(drawn)).size, 10);
+    is("of numbers", "0123456789".split("").filter(c => /NaN|undefined|^$/.test(drawn(c))), []);
+    is("the minutes are what follows the colon", [N.set("20:35", 77, 236, 19.5, 12).hours.lines.match(/M/g).length, N.set("7:35", 77, 236, 19.5, 12).minutes.solids], [2, ""]);
+    is("no time yet is nothing at all", N.set("", 77, 236, 19.5, 12), { width: 0, dots: [], hours: { lines: "", solids: "" }, minutes: { lines: "", solids: "" } });
+}
+
+console.log("── Shift with a key that is no character ──");
+is("Shift and Tab, as Claude Code's modes want", K.mods("Tab", [], "once", true), ["shift"]);
+is("an arrow selects", K.mods("Left", ["ctrl"], "lock", false), ["ctrl", "shift"]);
+is("Enter in a terminal", K.mods("Return", [], "once", true), ["shift"]);
+is("but sends a message elsewhere, capital up or not", K.mods("Return", [], "once", false), []);
+is("backspace is itself", K.mods("BackSpace", [], "once", true), []);
+is("and no Shift is none", K.mods("Tab", ["alt"], "", true), ["alt"]);
 
 console.log("── the pill ──");
 //                                                        up    side  upV  sideV view     older newer paused

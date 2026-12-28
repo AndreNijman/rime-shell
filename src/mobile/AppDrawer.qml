@@ -53,7 +53,7 @@ Item {
             verticalAlignment: TextInput.AlignVCenter
             clip: true
             color: Theme.textPrimary; selectionColor: Theme.active; selectedTextColor: Theme.onAccent
-            font.family: Theme.fontUi; font.pixelSize: root.theme.fs(16)
+            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(16)
             inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
             Accessible.role: Accessible.EditableText
             Accessible.name: "Search apps"
@@ -109,7 +109,7 @@ Item {
                 width: strip.width; y: (index + 0.5) * strip.height / MobileApps.letters.length - height / 2
                 horizontalAlignment: Text.AlignHCenter
                 text: modelData.letter; color: strip.on === index ? Theme.accentText : Theme.textSecondary
-                font.family: Theme.fontUi; font.pixelSize: root.theme.fs(12); font.weight: strip.on === index ? Font.Bold : Font.DemiBold
+                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(12); font.weight: strip.on === index ? Font.Bold : Font.DemiBold
             }
         }
         MouseArea {
@@ -134,7 +134,7 @@ Item {
             y: Math.max(0, (strip.on + 0.5) * strip.height / Math.max(1, MobileApps.letters.length) - height / 2)
             width: root.theme.px(64); height: width; radius: width / 2; color: Theme.active
             Text { anchors.centerIn: parent; text: strip.on >= 0 && MobileApps.letters[strip.on] ? MobileApps.letters[strip.on].letter : ""; color: Theme.onAccent
-                   font.family: Theme.fontUi; font.pixelSize: root.theme.fs(30); font.weight: Font.DemiBold }
+                   font.family: PhoneLook.font; font.pixelSize: root.theme.fs(30); font.weight: Font.DemiBold }
         }
     }
 
@@ -164,6 +164,6 @@ Item {
         visible: grid.count === 0
         anchors { bottom: elsewhere.visible ? elsewhere.top : box.top; bottomMargin: root.theme.px(elsewhere.visible ? 16 : 40); horizontalCenter: parent.horizontalCenter }
         text: "No app is called that"; color: Theme.textSecondary
-        font.family: Theme.fontUi; font.pixelSize: root.theme.fs(15)
+        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(15)
     }
 }

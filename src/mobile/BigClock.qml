@@ -2,23 +2,27 @@ import QtQuick
 import "../"
 import "../services"
 
-// The time and the date, at the same place on home and on the lock: unlocking
-// does not move them.
-Column {
+// The time, tall, the minutes in the accent as on the desktop. There is one of
+// it: it stands across the lock, goes to half its size over the PIN pad, and from
+// there to its corner on home. Between them it is only moved and scaled.
+Item {
     id: root
-    readonly property ThemeSet theme: Phone.theme
-    anchors { top: parent.top; topMargin: root.theme.px(56); left: parent.left; leftMargin: root.theme.px(26) }
-    Text {
-        text: Time.clock(false, false)
-        color: Theme.textPrimary
-        font.family: "Noto Sans"; font.pixelSize: root.theme.fs(92); font.weight: Font.Light
-        font.letterSpacing: -root.theme.fs(92) * 0.03; font.features: { "tnum": 1 }
-        renderType: Text.CurveRendering     // the default is lumpy at this size
-    }
-    Text {
-        x: root.theme.px(3)
-        text: Time.format("dddd, d MMMM")
-        color: Theme.textPrimary
-        font.family: "Noto Sans"; font.pixelSize: root.theme.fs(18); font.weight: Font.Medium
+    readonly property real u: Phone.theme.scale
+    property real pin: 0        // 0 across the lock, 1 over the PIN pad
+    property real home: 0       // 1 on home, wherever it was
+
+    function mix(a, b, t) { return a + (b - a) * t }
+    readonly property real lockSize: Math.min(1, 372 * root.u / Math.max(1, digits.width))
+    readonly property real homeSize: 158 * root.u / Math.max(digits.width, 300 * root.u)
+    readonly property real away: root.mix(root.lockSize, 0.5, root.pin)
+    readonly property real size: root.mix(root.away, root.homeSize, root.home)
+    x: root.mix((Phone.width - digits.width * root.away) / 2, 24 * root.u, root.home)
+    y: root.mix(root.mix(112, 104, root.pin), 62, root.home) * root.u
+    width: digits.width * root.size; height: digits.height * root.size
+
+    TallDigits {
+        id: digits
+        text: Time.clock(false, false); height: 236 * root.u
+        transformOrigin: Item.TopLeft; scale: root.size
     }
 }

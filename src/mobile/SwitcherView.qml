@@ -116,7 +116,7 @@ Item {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: MobileState.nameFor(card.modelData); color: Theme.textPrimary
-                    font.family: Theme.fontUi; font.pixelSize: root.theme.fs(21); font.weight: Font.DemiBold
+                    font.family: PhoneLook.font; font.pixelSize: root.theme.fs(21); font.weight: Font.DemiBold
                 }
             }
 

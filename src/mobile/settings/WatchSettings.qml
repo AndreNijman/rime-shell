@@ -29,7 +29,7 @@ SetGroup {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: root.watch.pairingCode; textFormat: Text.PlainText; color: Theme.textPrimary
-            font.family: Theme.fontUi; font.pixelSize: root.theme.fs(34); font.weight: Font.DemiBold; font.letterSpacing: root.theme.px(4)
+            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(34); font.weight: Font.DemiBold; font.letterSpacing: root.theme.px(4)
         }
         Row {
             anchors { right: parent.right; rightMargin: root.theme.px(18) }

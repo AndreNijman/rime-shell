@@ -53,7 +53,7 @@ Column {
         width: parent.width; wrapMode: Text.Wrap
         text: root.problem !== "" ? root.problem : !Radios.wifiOn ? "Wi-Fi is off" : root.networks.length === 0 ? "Looking for networks" : ""
         color: root.problem !== "" ? Theme.danger : Theme.textSecondary
-        font.family: Theme.fontUi; font.pixelSize: root.theme.fs(14)
+        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14)
     }
 
     Column {
@@ -62,7 +62,7 @@ Column {
         spacing: root.theme.px(10)
         Text {
             text: root.asking ? "Password for " + root.asking.name : ""; textFormat: Text.PlainText
-            color: Theme.textPrimary; font.family: Theme.fontUi; font.pixelSize: root.theme.fs(15)
+            color: Theme.textPrimary; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(15)
         }
         Rectangle {
             width: parent.width; height: root.theme.px(52); radius: root.theme.px(16); color: Theme.surfaceRaised
@@ -74,7 +74,7 @@ Column {
                 echoMode: TextInput.Password
                 inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
                 color: Theme.textPrimary; selectionColor: Theme.active; selectedTextColor: Theme.onAccent
-                font.family: Theme.fontUi; font.pixelSize: root.theme.fs(16)
+                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(16)
                 Accessible.role: Accessible.EditableText
                 Accessible.name: "Wi-Fi password"
                 Accessible.passwordEdit: true

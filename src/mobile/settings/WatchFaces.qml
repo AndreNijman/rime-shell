@@ -15,7 +15,7 @@ Column {
     Text {
         x: root.theme.px(18); bottomPadding: root.theme.px(10)
         text: "Watch face"; color: Theme.textPrimary
-        font.family: Theme.fontUi; font.pixelSize: root.theme.fs(16)
+        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(16)
     }
     Grid {
         id: grid
@@ -53,7 +53,7 @@ Column {
                     horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
                     text: face.label; textFormat: Text.PlainText
                     color: face.picked ? Theme.textPrimary : Theme.textSecondary
-                    font.family: Theme.fontUi; font.pixelSize: root.theme.fs(13)
+                    font.family: PhoneLook.font; font.pixelSize: root.theme.fs(13)
                 }
                 MouseArea { id: area; anchors.fill: parent; onClicked: root.watch.setFace(face.modelData.id) }
             }

@@ -37,7 +37,7 @@ Item {
             visible: root.lettered
             text: root.title.charAt(0).toUpperCase()
             color: root.tinted ? Theme.textOnAccentContainer : Theme.fixedLight
-            font.family: Theme.fontUi; font.pixelSize: Math.max(7, Math.round(root.height * 0.46)); font.weight: Font.DemiBold
+            font.family: PhoneLook.font; font.pixelSize: Math.max(7, Math.round(root.height * 0.46)); font.weight: Font.DemiBold
         }
     }
     Image {

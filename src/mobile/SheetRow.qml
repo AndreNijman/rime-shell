@@ -28,9 +28,9 @@ Item {
     Column {
         anchors { left: parent.left; leftMargin: root.theme.px(48); right: parent.right; rightMargin: root.theme.px(8) + root.spare; verticalCenter: parent.verticalCenter }
         Text { width: parent.width; elide: Text.ElideRight; text: root.label; color: root.ink; textFormat: Text.PlainText
-               font.family: Theme.fontUi; font.pixelSize: root.theme.fs(16); font.weight: root.strong ? Font.DemiBold : Font.Normal }
+               font.family: PhoneLook.font; font.pixelSize: root.theme.fs(16); font.weight: root.strong ? Font.DemiBold : Font.Normal }
         Text { visible: text !== ""; width: parent.width; elide: Text.ElideRight; text: root.detail; color: Theme.textSecondary
-               font.family: Theme.fontUi; font.pixelSize: root.theme.fs(13) }
+               font.family: PhoneLook.font; font.pixelSize: root.theme.fs(13) }
     }
     MouseArea { id: area; anchors.fill: parent; onClicked: root.tapped(); pressAndHoldInterval: 450; onPressAndHold: root.held() }
 }

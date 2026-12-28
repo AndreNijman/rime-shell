@@ -46,13 +46,13 @@ Item {
         Text {
             width: parent.width; elide: Text.ElideRight
             text: root.label; color: root.ink
-            font.family: Theme.fontUi; font.pixelSize: root.theme.fs(15); font.weight: Font.DemiBold
+            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(15); font.weight: Font.DemiBold
         }
         Text {
             visible: root.detail !== ""
             width: parent.width; elide: Text.ElideRight
             text: root.detail; color: root.ink; opacity: 0.8
-            font.family: Theme.fontUi; font.pixelSize: root.theme.fs(12)
+            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(12)
         }
     }
     MouseArea {

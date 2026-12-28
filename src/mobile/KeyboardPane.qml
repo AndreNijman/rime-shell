@@ -12,6 +12,14 @@ Item {
     readonly property ThemeSet theme: Phone.theme
     property string purpose: "text"
     property bool control: false
+    // On the lock's flat colour, not on the keyboard's own.
+    property bool onFlat: false
+    readonly property color _key:   root.onFlat ? PhoneLook.surface : Theme.surfaceHigh
+    readonly property color _other: root.onFlat ? PhoneLook.raised : Theme.surfaceRaised
+    readonly property color _ink:   root.onFlat ? PhoneLook.ink : Theme.textPrimary
+    readonly property color _small: root.onFlat ? PhoneLook.second : Theme.textSecondary
+    readonly property color _lit:   root.onFlat ? PhoneLook.lit : Theme.active
+    readonly property color _litInk: root.onFlat ? PhoneLook.litInk : Theme.onAccent
     property string page: Layout.startPage(root.purpose)
     property string shift: ""           // "" | "once" | "lock"
     property var sticky: []             // ctrl and alt, for the next key
@@ -57,7 +65,12 @@ Item {
         }
     }
     property real _shiftAt: 0
-    function special(name) { root.key(name, root.sticky); root.sticky = [] }
+    function special(name) {
+        const mods = Layout.mods(name, root.sticky, root.shift, root.control)
+        root.key(name, mods)
+        root.sticky = []
+        if (mods.indexOf("shift") >= 0 && root.shift === "once") root.shift = ""
+    }
 
     // The keys under fingers, by index, for drawing.
     property var down: []
@@ -173,22 +186,22 @@ Item {
                 anchors { fill: parent; leftMargin: root.theme.px(2.5); rightMargin: root.theme.px(2.5)
                           topMargin: root.theme.px(4); bottomMargin: root.theme.px(4) }
                 radius: cap.kind === "enter" || cap.kind === "space" ? height / 2 : root.theme.px(10)
-                color: cap.pressed || cap.on || cap.kind === "enter" ? Theme.active
-                     : cap.char || cap.kind === "space" ? Theme.surfaceHigh : Theme.surfaceRaised
+                color: cap.pressed || cap.on || cap.kind === "enter" ? root._lit
+                     : cap.char || cap.kind === "space" ? root._key : root._other
                 Text {
                     anchors.centerIn: parent
                     readonly property string glyph: ({ backspace: "󰁮", enter: "󰌑",
                         shift: root.shift === "lock" ? "󰘲" : "󰘶" })[cap.kind] ?? ""
                     text: glyph !== "" ? glyph : cap.char ? root.out(cap.modelData) : cap.modelData.label
-                    color: cap.pressed || cap.on || cap.kind === "enter" ? Theme.onAccent : Theme.textPrimary
-                    font.family: glyph !== "" ? Theme.fontIcon : Theme.fontUi
+                    color: cap.pressed || cap.on || cap.kind === "enter" ? root._litInk : root._ink
+                    font.family: glyph !== "" ? Theme.fontIcon : PhoneLook.font
                     font.pixelSize: cap.char || glyph !== "" ? root.theme.fs(22) : root.theme.fs(14)
                 }
                 Text {
                     visible: text !== ""
                     anchors { right: parent.right; top: parent.top; rightMargin: root.theme.px(4); topMargin: root.theme.px(1) }
-                    text: cap.modelData.digit; color: cap.pressed ? Theme.onAccent : Theme.textSecondary
-                    font.family: Theme.fontUi; font.pixelSize: root.theme.fs(11)
+                    text: cap.modelData.digit; color: cap.pressed ? root._litInk : root._small
+                    font.family: PhoneLook.font; font.pixelSize: root.theme.fs(11)
                 }
             }
         }
@@ -197,7 +210,7 @@ Item {
         visible: root.alts !== null
         x: root.alts ? root.alts.x : 0; y: root.alts ? root.alts.y : 0
         width: root.alts ? root.alts.w * root.alts.chars.length : 0; height: root.rowHeight
-        radius: root.theme.px(14); color: Theme.surfaceSelected
+        radius: root.theme.px(14); color: root.onFlat ? PhoneLook.raised : Theme.surfaceSelected
         border.width: 1; border.color: Theme.outlineStrong
         Row {
             Repeater {
@@ -207,10 +220,10 @@ Item {
                     required property int index
                     width: root.alts ? root.alts.w : 0; height: root.rowHeight
                     radius: root.theme.px(14)
-                    color: root.alts && index === root.alts.at ? Theme.active : "transparent"
+                    color: root.alts && index === root.alts.at ? root._lit : "transparent"
                     Text { anchors.centerIn: parent; text: parent.modelData
-                           color: root.alts && parent.index === root.alts.at ? Theme.onAccent : Theme.textPrimary
-                           font.family: Theme.fontUi; font.pixelSize: root.theme.fs(22) }
+                           color: root.alts && parent.index === root.alts.at ? root._litInk : root._ink
+                           font.family: PhoneLook.font; font.pixelSize: root.theme.fs(22) }
                 }
             }
         }

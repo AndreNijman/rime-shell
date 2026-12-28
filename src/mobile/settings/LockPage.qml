@@ -32,7 +32,7 @@ Column {
             SetField { id: again; width: parent.width; secret: true; placeholder: "New one again"; onAccepted: root.change() }
             Text {
                 visible: root.problem !== ""; width: parent.width; wrapMode: Text.Wrap; text: root.problem
-                color: Theme.danger; font.family: Theme.fontUi; font.pixelSize: root.theme.fs(14)
+                color: Theme.danger; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14)
             }
             Row {
                 anchors.right: parent.right; spacing: root.theme.px(8); bottomPadding: root.theme.px(8)

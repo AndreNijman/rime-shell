@@ -20,9 +20,9 @@ Item {
         id: col
         anchors { left: parent.left; right: parent.right; leftMargin: root.theme.px(18); rightMargin: root.theme.px(18); verticalCenter: parent.verticalCenter }
         spacing: root.theme.px(8)
-        Text { width: parent.width; visible: root.label !== ""; text: root.label; color: Theme.textPrimary; font.family: Theme.fontUi; font.pixelSize: root.theme.fs(16) }
+        Text { width: parent.width; visible: root.label !== ""; text: root.label; color: Theme.textPrimary; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(16) }
         Text { width: parent.width; visible: root.detail !== ""; wrapMode: Text.Wrap; text: root.detail; color: Theme.textSecondary
-               font.family: Theme.fontUi; font.pixelSize: root.theme.fs(13) }
+               font.family: PhoneLook.font; font.pixelSize: root.theme.fs(13) }
         Grid {
             id: grid
             width: parent.width; columns: Math.max(1, root.columns); spacing: root.theme.px(6)
