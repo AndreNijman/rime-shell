@@ -12,6 +12,10 @@ Item {
     property int current: 0
     property var counts: []             // what waits in each, if anything
     signal chosen(int index)
+    property color ground: PhoneLook.nav
+    property color ink: PhoneLook.navInk
+    property color lit: PhoneLook.navLit
+    property color litInk: PhoneLook.navLitInk
 
     readonly property real _around: root.theme.px(8)
     readonly property real _one: (width - 2 * root._around) / Math.max(1, root.tabs.length + 0.7)
@@ -20,12 +24,12 @@ Item {
 
     height: root.theme.px(72)
     Accessible.role: Accessible.PageTabList
-    Rectangle { anchors.fill: parent; radius: height / 2; color: PhoneLook.nav }
+    Rectangle { anchors.fill: parent; radius: height / 2; color: root.ground }
     Rectangle {
         id: pill
         x: root._at(root.current); y: root._around
         width: root._one * 1.7; height: parent.height - 2 * y; radius: height / 2
-        color: PhoneLook.navLit
+        color: root.lit
         Behavior on x { Soft { duration: Motion.softTab } }
     }
     Repeater {
@@ -42,7 +46,7 @@ Item {
             // Light or dark by how much of the pill is behind it, so it can be read all the way.
             function ink(it) {
                 const at = tab.x + inside.x + it.x, over = Math.min(at + it.width, pill.x + pill.width) - Math.max(at, pill.x)
-                const on = it.width > 0 ? Math.max(0, Math.min(1, over / it.width)) : 0, a = PhoneLook.navInk, b = PhoneLook.navLitInk
+                const on = it.width > 0 ? Math.max(0, Math.min(1, over / it.width)) : 0, a = root.ink, b = root.litInk
                 return Qt.rgba(a.r + (b.r - a.r) * on, a.g + (b.g - a.g) * on, a.b + (b.b - a.b) * on, 1)
             }
             x: root._at(tab.index); y: root._around
@@ -50,6 +54,7 @@ Item {
             Behavior on x { Soft { duration: Motion.softTab } }
             Accessible.role: Accessible.PageTab
             Accessible.name: tab.modelData.label + (tab.count > 0 ? ", " + tab.count + " to update" : "")
+            Accessible.selected: tab.on
             Accessible.onPressAction: root.chosen(tab.index)
             Item {
                 id: inside

@@ -37,7 +37,7 @@ ShellRoot {
     IpcHandler {
         target: "clock"
         function status(): string {
-            return JSON.stringify({ page: app.page, wide: app.wide, editing: app.editing, ticking: Time.secondsEnabled, available: ClockService.available,
+            return JSON.stringify({ page: app.page, wide: app.wide, editing: app.editing, moving: app.moving, ticking: Time.secondsEnabled, available: ClockService.available,
                                     alarms: ClockService.alarms, timers: ClockService.timers, size: [win.width, win.height] })
         }
         function where(name: string): string {

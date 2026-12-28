@@ -10,13 +10,13 @@ Item {
     readonly property ThemeSet theme: Phone.theme
     readonly property int length: ((hour.value * 60 + minute.value) * 60 + second.value) * 1000
 
-    onAppChanged: { minute.set(5); if (Phone.desk) minute.take() }
+    onAppChanged: { minute.set(5); minute.take() }
     function start(ms) { ClockService.startTimer(ms, label.text.trim()); root.app.back() }
 
     Heading { y: root.theme.px(root.app && root.app.wide ? 14 : 46); text: "New timer" }
 
     Column {
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: root.theme.px(Phone.desk ? 12 : 16) }
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: root.theme.px(12) }
         spacing: root.theme.px(18)
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -42,8 +42,8 @@ Item {
                 model: [1, 3, 5, 10, 15, 20, 30, 60]
                 TouchButton {
                     required property int modelData
-                    width: (usual.width - 3 * usual.spacing) / 4; height: root.theme.px(Phone.desk ? 52 : 48); radius: root.theme.px(Phone.desk ? 18 : PhoneLook.corner.control)
-                    label: Fmt.length(modelData * 60000); name: "Start " + label; fill: Phone.desk ? Look.raised : "transparent"; ink: Phone.desk ? Look.ink : Look.accentText
+                    width: (usual.width - 3 * usual.spacing) / 4; height: root.theme.px(52); radius: root.theme.px(18)
+                    label: Fmt.length(modelData * 60000); name: "Start " + label; fill: Look.raised; ink: Look.ink
                     onTapped: root.start(modelData * 60000)
                 }
             }

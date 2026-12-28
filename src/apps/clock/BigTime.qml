@@ -1,12 +1,12 @@
 import QtQuick
 import "../../mobile"
 
-// A time to read from across a room, what is before the first colon in the colour of words and the rest in the accent:
-// Rime's tall digits on a phone, plain ones in a window on a desktop.
+// A time to read from across a room: Rime's tall digits on a phone, plain ones in a window on a desktop, where what is
+// after the first colon has the accent.
 Item {
     id: root
     property string text
-    property int size: 138              // how tall the digits are
+    property int size: 132              // how tall the digits are
     property bool quiet: false
     readonly property int split: root.text.indexOf(":") + 1
     readonly property color ink: root.quiet ? Look.second : Look.ink

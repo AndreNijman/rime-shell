@@ -19,6 +19,10 @@ FocusScope {
     property bool inFront: true
     // Back was asked for on the first page.
     signal bottomed()
+    // How many there are, with one on its way out.
+    readonly property int depth: pages.count
+    // Whether the first page is open to be read: what covers it has all but gone.
+    readonly property bool bare: app.topIndex === 0 && (stack.count < 2 || stack.itemAt(1) === null || stack.itemAt(1).off > 0.96)
     // The names of the pages, the one in front last.
     function names() { const out = []; for (let i = 0; i < pages.count; i++) if (!pages.get(i).leaving) out.push(pages.get(i).name); return out }
     function moving() { for (let i = 0; i < stack.count; i++) { const o = stack.itemAt(i); if (o && o.off > 0) return true } return false }

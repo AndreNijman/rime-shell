@@ -8,7 +8,8 @@
 #  tests/clock-fake.py stands in for rime-clock and writes down every request,
 #  which is what this asserts. rime-os tests rime-clock itself.
 #
-#    * an alarm made with the wheels, on chosen days; changed; off; deleted
+#    * an alarm made by turning its digits, on chosen days; named; changed; off;
+#      deleted
 #    * a timer from one tap, paused and removed; its seconds stop being counted
 #      when nobody can see them
 #    * the stopwatch goes on with the app closed
@@ -109,10 +110,12 @@ p = json.load(sys.stdin)
 if not p: sys.exit(1)
 print(p[0] * 2.5, p[1] * 2.5 + float(sys.argv[1]))' "$BAR"; }
 there() { place "$1" > "$W/place" 2>/dev/null; }
-tap()   { until_ 5 there "$1" || { bad "\"$1\" is not on the screen"; return; }
+# Nothing is tapped while its page slides, or while it still makes its way to its place.
+rests() { app "not s['moving']" && there "$1" && cp "$W/place" "$W/place.was" && sleep 0.05 && there "$1" && cmp -s "$W/place" "$W/place.was"; }
+tap()   { until_ 5 rests "$1" || { bad "\"$1\" is not on the screen"; return; }
           local x y; read -r x y < "$W/place"; t tap "$x" "$y"; sleep 0.25; }
 # turn <wheel> <by>: that many rows further, a row at a time
-turn()  { local x y i; until_ 5 there "$1" || { bad "no wheel \"$1\""; return; }; read -r x y < "$W/place"
+turn()  { local x y i; until_ 5 rests "$1" || { bad "no wheel \"$1\""; return; }; read -r x y < "$W/place"
           for ((i = 0; i < $2; i++)); do t tap "$x" "$(python3 -c "print($y + 88 * 1080 / 411)")"; sleep 0.35; done; }
 
 echo "── alarms ──"
@@ -125,7 +128,8 @@ tap "Add an alarm"; want "a new alarm" "s['editing'] == 'alarm'"; shot new-alarm
 wtype -s 150 -M alt -k Left; want "back leaves it, and nothing is made" "s['editing'] == '' and s['alarms'] == []"
 tap "Add an alarm"; turn "Hour, 07" 1
 x=$(place "Minute, 00") && read -r x y <<<"$x" && t swipe "$x" "$y" "$x" "$(python3 -c "print($y - 350)")" 300 150; sleep 0.8
-for d in Mon Tue; do tap "$d, off"; done
+there "Mon, off" && bad "the days are there for an alarm that rings once"
+tap Repeat; for d in Wed Thu Fri; do tap "$d, on"; done
 shot alarm-set
 fresh; tap Save
 asked "the wheels and the days make an alarm" "v['t'] == 'alarm' and v['id'] == '' and v['hour'] == 8 and v['minute'] > 0 and v['days'] == 3"
@@ -136,6 +140,11 @@ fresh; tap "$at  "; asked "its switch turns it off" "v == {'t': 'on', 'id': 'p1'
 tap "Change the alarm at $at "; want "a tap opens it" "s['editing'] == 'alarm'"
 shot change
 fresh; tap "Mon, on"; tap Save; asked "a change keeps the alarm it is" "v['t'] == 'alarm' and v['id'] == 'p1' and v['days'] == 2 and v['hour'] == 8"
+tap "Add an alarm"; tap Name; sleep 0.8; wtype -s 150 Bins; shot naming; fresh; tap Save; asked "a name, with the keyboard up" "v['label'] == 'Bins' and v['hour'] == 7"
+want "a second alarm" "len(s['alarms']) == 2"; shot alarms-two
+fresh; tap "$at  "; asked "the next one, in its block, goes off" "v == {'t': 'on', 'id': 'p1', 'on': False}"; shot alarm-off
+fresh; tap "$at  "; asked "and stays there, so a second tap turns the same one on again" "v == {'t': 'on', 'id': 'p1', 'on': True}"
+tap "Change the alarm at 07:00 "; fresh; tap Delete; asked "the second one is deleted" "v == {'t': 'remove', 'id': 'p2'}"
 tap "Change the alarm at $at "; fresh; tap Delete; asked "deleted" "v == {'t': 'remove', 'id': 'p1'}"
 want "and gone" "s['alarms'] == []"
 app "not s['ticking']" && ok "no seconds are counted for alarms" || bad "seconds counted for alarms"
@@ -145,12 +154,12 @@ tap Timers; tap "Add a timer"; shot new-timer
 fresh; tap "Start 5 min"; asked "one tap starts a timer" "v == {'t': 'timer', 'length': 300000, 'label': ''}"
 want "it counts down" "s['ticking'] and len(s['timers']) == 1"; sleep 1.2; shot timers
 tap Alarms; want "but not where nobody sees it" "not s['ticking']"
-tap Timers; fresh; tap Pause; asked "paused" "v == {'t': 'on', 'id': 'p2', 'on': False}"
+tap Timers; fresh; tap Pause; asked "paused" "v == {'t': 'on', 'id': 'p3', 'on': False}"
 want "a paused timer counts nothing" "not s['ticking']"; shot timer-paused
 fresh; tap "Resume"; asked "and on again" "v['t'] == 'on' and v['on']"
 tap "Add a timer"; tap "Start 10 min"; want "two at once" "len(s['timers']) == 2"; there "Show the timer 10 min" && ok "the one that ends first is the large one" || bad "the wrong timer is large"; shot timers-two
 tap "Show the timer 10 min"; if until_ 4 there "Show the timer 5 min"; then ok "a tap makes the other one large"; else bad "the other timer did not come up"; fi
-fresh; tap "Remove this timer"; asked "and its button takes that one away" "v == {'t': 'remove', 'id': 'p3'}"
+fresh; tap "Remove this timer"; asked "and its button takes that one away" "v == {'t': 'remove', 'id': 'p4'}"
 
 echo "── the stopwatch ──"
 tap Stopwatch; tap Start; want "it counts" "s['ticking']"
@@ -161,16 +170,16 @@ tap Stop; want "stopped" "not s['ticking']"; shot stopwatch-stopped
 tap Reset; tap Timers
 
 echo "── ringing ──"
-fresh; echo "ring p2" > "$W/say"
+fresh; echo "ring p3" > "$W/say"
 notify-send -u critical -t 0 -h string:x-rime-key:rime-clock "Timer" "5 min"
 sleep 1; shot ringing
 # The card is 8 above the bar of 28 (12 on the lock): under its foot of 10, "1 more min" is 66 high, and Stop over it 70.
 px() { python3 -c "print(2400 - $1 * 1080 / 411)"; }
 t tap 540 "$(px 79)"; asked "one more minute, over the app" "v == {'t': 'snooze'}"
-sleep 0.5; fresh; echo "ring p2" > "$W/say"; sleep 1
+sleep 0.5; fresh; echo "ring p3" > "$W/say"; sleep 1
 t tap 540 "$(px 147)"; asked "Stop, over the app" "v == {'t': 'stop'}"
 phone lockscreen lock; until_ 5 shell "s['secure']" || bad "it did not lock"
-sleep 0.6; fresh; echo "ring p2" > "$W/say"; sleep 0.2
+sleep 0.6; fresh; echo "ring p3" > "$W/say"; sleep 0.2
 t tap 540 "$(px 151)"; sleep 0.5
 if got "v['t'] == 'stop'"; then bad "a finger already on its way stopped it"; else ok "a finger already on its way does not stop it"; fi
 sleep 0.4; shot ringing-locked
