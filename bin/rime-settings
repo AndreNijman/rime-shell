@@ -7,8 +7,9 @@
 #    1. Rime Shell runs in this session (it answers `qs -c <shellDir> ipc`):
 #       open the Shell's own Nexus at the page. Rime Settings, the app, is for
 #       sessions without the Shell.
-#    2. Rime Settings already runs: switch it to the page (one window, ever).
-#    3. Otherwise start it: QS_APP_ID makes the xdg app id org.rimeos.Settings,
+#    2. The phone shell runs (shell-mobile.qml): its own Settings window.
+#    3. Rime Settings already runs: switch it to the page (one window, ever).
+#    4. Otherwise start it: QS_APP_ID makes the xdg app id org.rimeos.Settings,
 #       which org.rimeos.Settings.desktop names as StartupWMClass, and -n
 #       (--no-duplicate) refuses a second instance should two starts race.
 #
@@ -26,6 +27,10 @@ esac
 
 if "$qs" -c "$shellDir" ipc show >/dev/null 2>&1; then
     exec "$qs" -c "$shellDir" ipc call nexus open "$page"
+fi
+
+if "$qs" -p "$shellDir/shell-mobile.qml" ipc show >/dev/null 2>&1; then
+    exec "$qs" -p "$shellDir/shell-mobile.qml" ipc call phonesettings open "$page"
 fi
 
 if "$qs" -p "$app" ipc show >/dev/null 2>&1; then
