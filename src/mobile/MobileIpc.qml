@@ -45,20 +45,28 @@ Singleton {
         // As a tap on its icon, for a command that is to be seen: what is only
         // started opens behind home. By its desktop entry's id.
         function open(id: string): bool { return MobileState.openById(id) }
-        function volume(way: string): void { MobileVolume.step(way === "up" ? 0.05 : -0.05) }
+        function volume(way: string): void { root.notTheKey(); MobileVolume.step(way === "up" ? 0.05 : -0.05) }
         // For the app in front (PhoneTurn.qml): "landscape" or "portrait".
         function turn(way: string): bool { return PhoneTurn.turn(way) }
         function power(): void { root.powerKey() }
     }
 
-    // The power key locks and turns the screen off, or only wakes it. Any input
-    // wakes the screen, this key's own press included, so by the time it comes
-    // up the screen may just have come on: that is a wake, not another press.
+    // The power key locks and turns the screen off, or only wakes it. It acts as
+    // it comes up, and its press alone has woken the screen by then. So the first
+    // time it comes up after the screen came on belongs to that press, however
+    // long it was held, unless something else is known to have woken it.
     property real _wokeAt: 0
+    property bool _pressWoke: false
+    function notTheKey() { root._pressWoke = false }
+    Connections {
+        target: RingLight
+        function onRingingChanged() { if (RingLight.ringing) root.notTheKey() }
+    }
     Connections {
         target: IdleDimService
         function onScreenIsOffChanged() {
-            if (!IdleDimService.screenIsOff) root._wokeAt = Date.now()
+            if (IdleDimService.screenIsOff) root._pressWoke = true
+            else root._wokeAt = Date.now()
             // logind puts the phone to sleep once its session is idle, and this
             // is where every way of turning the screen off or on comes past.
             Quickshell.execDetached(["busctl", "--system", "call", "org.freedesktop.login1",
@@ -67,8 +75,10 @@ Singleton {
         }
     }
     function powerKey() {
+        const woke = root._pressWoke
+        root._pressWoke = false
         if (IdleDimService.screenIsOff) { IdleDimService.wake(); return }
-        if (Date.now() - root._wokeAt < 700) return
+        if (woke && Date.now() - root._wokeAt < 5000) return
         LockState.lock()
         IdleDimService.screenOff()
         _off.running = true

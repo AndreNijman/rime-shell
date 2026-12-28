@@ -391,5 +391,7 @@ WlSessionLock {
         // Off is black as well: where the output cannot be switched off (a screen
         // the bootloader set up), an OLED panel is dark all the same.
         Rectangle { anchors.fill: parent; color: "black"; visible: IdleDimService.screenIsOff || surface.black > 0; opacity: IdleDimService.screenIsOff ? 1 : surface.black }
+        // Over everything and in nobody's way: a finger woke it, not the power key.
+        Item { anchors.fill: parent; PointHandler { onActiveChanged: if (active) MobileIpc.notTheKey() } }
     }
 }

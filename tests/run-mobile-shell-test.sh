@@ -241,6 +241,14 @@ if until_ 5 same_; then ok "and no pointer"; else bad "a pointer on the screen";
 wtype -k XF86PowerOff; want "the power key turns the screen off, locked as it is" "s['screen'] == 'off'"; sleep 2.5
 [ -z "$(grim -s 0.2 -t ppm - | tail -c +16 | tr -d '\000' | head -c 1)" ] && ok "and black, where the panel stays lit" || bad "a lit panel while it is off"
 t tap 540 1200; want "and a touch wakes it" "s['screen'] == 'awake' and s['locked']"
+wtype -k XF86PowerOff; want "after which the power key turns it off at once" "s['screen'] == 'off'"; sleep 2.5
+wtype -P XF86PowerOff -s 2500 -p XF86PowerOff & held=$!
+want "its press wakes the screen" "s['screen'] == 'awake'"; wait "$held"; sleep 0.8
+is "s['screen'] == 'awake'" && ok "and letting go, however late, leaves it on" || bad "letting go of the power key turned the screen off again"
+wtype -k XF86PowerOff; want "the next press turns it off" "s['screen'] == 'off'"; sleep 2.5
+wtype -k XF86PowerOff; want "and a short one wakes it" "s['screen'] == 'awake'"; sleep 0.5
+is "s['screen'] == 'awake'" && ok "for good" || bad "a short press woke the screen and turned it off again"
+grep -q after_sleep "$root/dots-extra/mobile/hypridle.conf" && bad "hypridle lights the screen after every sleep" || ok "and a sleep's end does not"
 (
     export HOME="$W/other"; u="$HOME/.config/rime-shell/src/user_data/wallpaper.json"; mkdir -p "${u%/*}"
     start() { RIME_SHELL_QUICKSHELL=true rime-shell-mobile; }
