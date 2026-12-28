@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// What the phone makes of `rime-buds watch`, and what it asks rime-buds for.
+// What Rime makes of `rime-buds watch`, and what it asks rime-buds for.
 "use strict";
 const assert = require("assert"), fs = require("fs"), path = require("path");
-const B = require(path.join(__dirname, "../src/mobile/earbuds.js"));
+const B = require(path.join(__dirname, "../src/services/earbuds/earbuds.js"));
 const line = fs.readFileSync(path.join(__dirname, "fixtures/rime-buds-state.json"), "utf8");
 let n = 0;
 const eq = (got, want, what) => { assert.deepStrictEqual(got, want, what); n++; };
@@ -24,6 +24,10 @@ eq(B.batteries(but(s => { s.battery.left = null; })).length, 2, "one not known i
 eq(B.batteries(but(s => { s.battery = { left: null, right: null, case: null }; })).map(b => b.text), ["Earbuds 80%"], "BlueZ's own number is the last resort");
 eq(B.batteries(but(s => { s.battery = { left: null, right: null, case: null }; s.device.bluez_battery = null; })), []);
 eq(B.batteries(null), []);
+
+eq(B.brief(s), "18%, quiet", "the emptier one, and what they do about noise");
+eq(B.brief(but(s => { s.battery = {}; s.noise.mode = "off"; })), "");
+eq(B.brief(null), "");
 
 eq(B.brief(s), "18%, quiet", "the emptier one, and what they do about noise");
 eq(B.brief(but(s => { s.battery = {}; s.noise.mode = "off"; })), "");
@@ -58,4 +62,18 @@ eq(B.problem(""), "The earbuds did not make the change");
 eq(B.presets(s).length, 9); eq(B.presets(null), []);
 eq(B.editable("user-1"), true); eq(B.editable("heavy"), false); eq(B.editable(null), false);
 eq(B.BANDS.length, 10); eq(B.gain(3), "+3"); eq(B.gain(-3), "-3"); eq(B.gain(0), "0");
-console.log("mobile-earbuds-test: " + n + " checks passed");
+
+// Your other computers, as `rime remote earbuds --json` prints them.
+const at = (computers, more) => B.across(JSON.stringify(Object.assign({ address: "00:11:22:33:44:55", name: "WF-1000XM6", connected: false, error: null, computers }, more)));
+const desk = { id: "AAAA", name: "desk", connected: true, battery: { left: 80, right: 75, case: 50 } };
+eq(B.known(s), true); eq(B.known(but(s => { s.device.connected = false; })), true); eq(B.known(but(s => { s.device = null; })), false); eq(B.known(null), false);
+eq(B.across(""), null); eq(B.across('{"error":"no computers"}'), null, "a refusal is no answer"); eq(B.across('{"connected":"yes","computers":[]}'), null);
+eq(B.elsewhere(null), ""); eq(B.elsewhere(at([])), "");
+eq(B.elsewhere(at([{ id: "B", name: "lap", connected: false, why: "offline" }, desk])), "Connected to desk. Left 80%, right 75%");
+eq(B.elsewhere(at([{ id: "A", name: "desk", connected: true }])), "Connected to desk", "a battery nobody read is not shown");
+eq(B.elsewhere(at([{ id: "A", name: "desk", connected: true, battery: { right: 0 } }])), "Connected to desk. Right 0%");
+eq(B.elsewhere(at([desk, { id: "B", name: "lap", connected: true }])), "Connected to desk and lap. Left 80%, right 75%");
+eq(B.elsewhere(at([{ id: "A", name: "a\n\u202eb" + "x".repeat(200), connected: true }])).length, "Connected to ".length + 80, "a name is one short line");
+eq(B.refused(at([], { connected: true })), ""); eq(B.refused(at([], { error: "the earbuds did not answer" })), "The earbuds did not answer");
+eq(B.refused(at([])) !== "", true); eq(B.refused(null), "");
+console.log("earbuds-test: " + n + " checks passed");

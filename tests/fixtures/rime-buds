@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A stand-in for rime-buds (rime-os nix/mobile/earbuds): the state is a file, a
+"""A stand-in for rime-buds (rime-os nix/earbuds): the state is a file, a
 change is logged and made in it. RIME_BUDS_DIR holds buds.json and buds.log. A
 `refuse` file there makes the next change fail with what is in it."""
 import json
@@ -35,6 +35,8 @@ with open(path) as f:
     state = json.load(f)
 if words == ["refresh"]:
     state["link"] = "open"
+elif words == ["connect"]:
+    state["device"]["connected"] = True
 elif words[0] == "set" and words[2] == "--":
     name, value = words[1], words[3:]
     v = {"on": True, "off": False}.get(value[0], value[0]) if name not in ("noise", "equaliser") else value[0]

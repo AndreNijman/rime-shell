@@ -1,9 +1,11 @@
 import QtQuick
 import "../"
-import "earbuds.js" as Buds
+import "../components"
+import "../services/earbuds/earbuds.js" as Buds
 
 // The earbuds in use: what is left in each, and noise control. Put it in any
-// column; it takes no room while none are connected.
+// column; it takes no room while none are connected here or to another computer
+// of yours.
 Column {
     id: root
     property var tones: PhoneLook.paper      // or PhoneLook.panel
@@ -13,13 +15,15 @@ Column {
     readonly property bool worn: !Buds.notWorn(Earbuds.state)
     readonly property bool usable: Earbuds.trouble === "" && root.worn
     readonly property var range: Earbuds.state?.caps?.ambient_level ?? null
-    visible: Earbuds.connected
+    visible: Earbuds.shown
     spacing: root.theme.px(10)
 
     component Words: Text {
         width: root.width; wrapMode: Text.Wrap; textFormat: Text.PlainText
         color: root.tones.second; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.small)
     }
+
+    ServiceRef { service: Earbuds }
 
     Item {
         width: root.width; height: Phone.touch; visible: root.named
@@ -33,7 +37,15 @@ Column {
             onTapped: Earbuds.device.disconnect()
         }
     }
+    Words { readonly property string label: text; visible: text !== ""; text: Earbuds.moving ? "Connecting" : Earbuds.elsewhere }
+    TouchButton {
+        visible: !Earbuds.connected
+        enabled: !Earbuds.moving
+        label: "Use here"; name: "Use " + Earbuds.name + " here"; fill: root.tones.on; ink: root.tones.inkOn
+        onTapped: Earbuds.useHere()
+    }
     Flow {
+        visible: Earbuds.connected
         width: root.width; spacing: root.theme.px(14)
         Repeater {
             model: Buds.batteries(Earbuds.state)
@@ -56,7 +68,7 @@ Column {
     Row {
         id: modes
         width: root.width; spacing: root.theme.px(6)
-        visible: Earbuds.has("noise")
+        visible: Earbuds.connected && Earbuds.has("noise")
         enabled: root.usable
         Repeater {
             model: [{ value: "nc", label: "Cancel noise" }, { value: "ambient", label: "Ambient" }, { value: "off", label: "Off" }]
@@ -114,7 +126,7 @@ Column {
     }
 
     Words { visible: text !== ""; color: root.tones.ink; text: Earbuds.problem }
-    Words { visible: text !== "" && Earbuds.problem === ""; text: Earbuds.trouble !== "" ? Earbuds.trouble : modes.visible && !root.worn ? "Put one in to change noise control" : !modes.visible ? "Reading the earbuds" : "" }
+    Words { visible: Earbuds.connected && text !== "" && Earbuds.problem === ""; text: Earbuds.trouble !== "" ? Earbuds.trouble : modes.visible && !root.worn ? "Put one in to change noise control" : !modes.visible ? "Reading the earbuds" : "" }
     TouchButton {
         visible: Earbuds.trouble !== ""
         label: Earbuds.state?.disabled ? "Turn on" : "Try again"; fill: root.tones.off
