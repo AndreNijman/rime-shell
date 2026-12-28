@@ -111,6 +111,8 @@ Singleton {
     function _opened(top) {
         // A dialog belongs to its app's card.
         if (top.parent) return
+        // labwc takes a window of a fixed size for a dialog, and leaves it small.
+        if (!top.maximized && !top.fullscreen) top.maximized = true
         // An app that opens itself while the person is elsewhere waits in the
         // switcher instead of taking the screen.
         root._commit()

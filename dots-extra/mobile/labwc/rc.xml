@@ -30,7 +30,9 @@
     </context>
   </mouse>
   <windowRules>
-    <windowRule identifier="*" type="normal" serverDecoration="no">
+    <windowRule identifier="*" serverDecoration="no"/>
+    <!-- One of a fixed size is a dialog to labwc: the shell maximizes those. -->
+    <windowRule identifier="*" type="normal">
       <action name="Maximize"/>
     </windowRule>
   </windowRules>
