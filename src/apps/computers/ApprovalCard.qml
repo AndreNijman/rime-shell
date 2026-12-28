@@ -21,8 +21,12 @@ Card {
     signal opened()
     signal told(bool ok, string message)
 
+    // It is not where it was, or not what it was.
+    function unsettle() { root.settled = false; wait.restart() }
+    Behavior on color { ColorAnimation { duration: Motion.softLeave } }
+
     readonly property string _key: root.item ? root.item.key : ""
-    on_KeyChanged: { root.settled = false; wait.restart() }
+    on_KeyChanged: root.unsettle()
     Component.onCompleted: wait.restart()
     Timer { id: wait; interval: 700; onTriggered: root.settled = true }
 
@@ -31,29 +35,37 @@ Card {
         Link.ask(verb, { computer: root.item.computer, approval: root.ask.id, fingerprint: root.ask.fingerprint }, (ok, m) => root.told(ok, m))
     }
 
-    Line { width: parent.width; visible: !root.whole && root.named; text: root.item ? root.item.machine : ""; size: PhoneLook.text.detail; quiet: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
-    Line { width: parent.width; visible: !root.whole; text: Format.question(root.ask.tool); size: PhoneLook.text.title; weight: 700; wrapMode: Text.Wrap }
+    Line { width: parent.width; visible: !root.whole && root.named; text: root.item ? root.item.machine : ""; size: PhoneLook.text.small; quiet: true; on: root.inks; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+    Line { width: parent.width; visible: !root.whole; text: Format.question(root.ask.tool); size: PhoneLook.text.card; on: root.inks; wrapMode: Text.Wrap }
     Line {
         id: args
         width: parent.width; visible: text !== ""
-        text: root.ask.args || ""; size: 14.5; mono: true; wrapMode: Text.WrapAnywhere
+        text: root.ask.args || ""; size: PhoneLook.text.small; mono: true; on: root.inks; wrapMode: Text.WrapAnywhere
         maximumLineCount: root.whole ? 100000 : 7; elide: root.whole ? Text.ElideNone : Text.ElideRight
     }
-    Note { width: parent.width; visible: text !== ""; text: root.ask.summary ? "The agent says: " + root.ask.summary : ""; maximumLineCount: root.whole ? 1000 : 3; elide: Text.ElideRight }
-    Note { width: parent.width; visible: root.whole; text: "Tool: " + (root.ask.tool || "") }
-    Note { width: parent.width; visible: root.whole && text !== ""; text: (root.ask.scopes || []).length ? "Needs: " + root.ask.scopes.join(", ") : "" }
-    Note { width: parent.width; visible: root.whole && text !== ""; text: (root.ask.reasons || []).join("\n") }
-    Item { width: 1; height: Phone.theme.px(2) }
+    Note { width: parent.width; on: root.inks; visible: text !== ""; text: root.ask.summary ? "The agent says: " + root.ask.summary : ""; maximumLineCount: root.whole ? 1000 : 3; elide: Text.ElideRight }
+    Note { width: parent.width; on: root.inks; visible: root.whole; text: "Tool: " + (root.ask.tool || "") }
+    Note { width: parent.width; on: root.inks; visible: root.whole && text !== ""; text: (root.ask.scopes || []).length ? "Needs: " + root.ask.scopes.join(", ") : "" }
+    Note { width: parent.width; on: root.inks; visible: root.whole && text !== ""; text: (root.ask.reasons || []).join("\n") }
+    Item { width: 1; height: Phone.theme.px(PhoneLook.tight) }
+    // It comes back softly, and goes at once.
+    component Answer: PillButton {
+        id: one
+        width: (parent.width - parent.spacing) / 2
+        Behavior on opacity { enabled: one.enabled; NumberAnimation { duration: Motion.softLeave } }
+        Behavior on fill { enabled: one.enabled; ColorAnimation { duration: Motion.softLeave } }
+        Behavior on ink { enabled: one.enabled; ColorAnimation { duration: Motion.softLeave } }
+    }
     Row {
-        width: parent.width; spacing: Phone.theme.px(10)
+        width: parent.width; spacing: Phone.theme.px(PhoneLook.gap)
         enabled: root.settled && !root.ask.deciding && root.item !== null && root.item.up
-        PillButton {
-            width: (parent.width - parent.spacing) / 2
+        Answer {
+            on: root.inks
             label: root.ask.deciding === "deny" ? "Denying…" : "Don’t allow"
             onTapped: root.answer("deny")
         }
-        PillButton {
-            width: (parent.width - parent.spacing) / 2; strong: true
+        Answer {
+            on: root.inks; strong: true
             label: root.cut ? "Read all of it" : root.ask.deciding === "allow" ? "Allowing…" : "Allow once"
             onTapped: root.cut ? root.opened() : root.answer("approve")
         }

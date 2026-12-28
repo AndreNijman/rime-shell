@@ -39,7 +39,7 @@ AppPage {
     middle: [
         Rectangle {
             id: ground
-            anchors { fill: parent; bottomMargin: root.theme.px(8) }
+            anchors { fill: parent; bottomMargin: root.theme.px(PhoneLook.tight) }
             color: term.ground
             TermView {
                 id: term
@@ -104,9 +104,9 @@ AppPage {
             Rectangle {
                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: root.theme.px(10) }
                 visible: root.phase !== "live" || term.frame.back > 0
-                width: where.implicitWidth + root.theme.px(32); height: Phone.touch; radius: root.theme.px(PhoneLook.corner.control); color: PhoneLook.pageHigh
+                width: where.implicitWidth + root.theme.px(2 * PhoneLook.pad); height: Phone.touch; radius: height / 2; color: PhoneLook.pageHigh
                 Line {
-                    id: where; anchors.centerIn: parent; size: 14; wrapMode: Text.NoWrap
+                    id: where; anchors.centerIn: parent; size: PhoneLook.text.small; weight: 500; wrapMode: Text.NoWrap
                     text: root.phase === "live" ? "Back to the newest line" : root.phase === "ended" ? (term.frame.message || "It has ended.") : root.phase === "lost" ? "Connection dropped. It opens again by itself" : "Opening…"
                     width: Math.min(implicitWidth, ground.width - root.theme.px(60)); elide: Text.ElideRight
                 }
