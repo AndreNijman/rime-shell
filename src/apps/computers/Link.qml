@@ -17,6 +17,7 @@ Singleton {
     property string vault: "starting"
     property var computers: []
     property bool pairing: false
+    property bool joining: false    // this phone, as one of the Rime computers
     property var sessions: ({})     // by computer: a list, or null before the first
     property var asks: ({})         // by computer: approvals, requests, grants, system
     property var start: ({})        // by computer: projects, agents
@@ -57,7 +58,7 @@ Singleton {
         try { e = JSON.parse(line) } catch (x) { return }
         switch (e.ev) {
         case "state":
-            root.vault = e.vault; root.computers = e.computers; root.pairing = e.pairing
+            root.vault = e.vault; root.computers = e.computers; root.pairing = e.pairing; root.joining = e.joining === true
             break
         case "sessions": root.sessions = root._with(root.sessions, e.computer, e.list); break
         case "asks": root.asks = root._with(root.asks, e.computer, e); break

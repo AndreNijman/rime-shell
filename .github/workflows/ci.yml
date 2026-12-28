@@ -3418,9 +3418,9 @@ jobs:
           [ "${passed:-0}" -ge 177 ] || { echo "only ${passed:-0} touch checks passed; at least 177 must"; exit 1; }
           grep -Eq '^run-computers-app-test: passed=[0-9]+ failed=0$' computers.log
           if grep -E '^ *SKIP' computers.log; then exit 1; fi
-          # 82 passed when this was pinned. Raise it with the suite.
+          # 93 passed when this was pinned. Raise it with the suite.
           passed=$(sed -n 's/^run-computers-app-test: passed=\([0-9]*\) failed=0$/\1/p' computers.log)
-          [ "${passed:-0}" -ge 82 ] || { echo "only ${passed:-0} Rime Computers checks passed; at least 82 must"; exit 1; }
+          [ "${passed:-0}" -ge 93 ] || { echo "only ${passed:-0} Rime Computers checks passed; at least 93 must"; exit 1; }
           # The same for Rime Settings on the phone: 73 when pinned.
           grep -Eq '^run-mobile-settings-test: passed=[0-9]+ failed=0$' mobile-settings.log
           if grep -E '^ *SKIP' mobile-settings.log; then exit 1; fi

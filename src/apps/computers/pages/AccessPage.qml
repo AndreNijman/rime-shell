@@ -21,7 +21,7 @@ AppPage {
     property bool sure: false
     title: root.c.name
     subtitle: root.up ? (root.c.relay ? "Connected through the relay" : "Connected directly") : "Not connected"
-    onShownChanged: { root.sure = false; Link.ask("near", { computer: root.shown ? root.computer : "" }) }
+    onShownChanged: { root.sure = false; if (root.shown) Link.ask("look_here"); Link.ask("near", { computer: root.shown ? root.computer : "" }) }
 
     Line { width: parent.width; quiet: true; size: 14; visible: root.grants.length + (root.asks.system || []).length > 0; text: "Its agents may always do these. Tap one to take it back." }
     Repeater {
@@ -43,6 +43,9 @@ AppPage {
             onTapped: Link.ask("revoke_system", { computer: root.computer, grant: g.id }, root.told)
         }
     }
+    // Only once this phone's Rime Remote has said that it is not paired.
+    SheetRow { width: parent.width; visible: root.c.joined === false; glyph: "󰒗"; label: "Share with " + root.c.name; detail: "Earbuds, copies and files between the two"
+               onTapped: root.app.go("JoinPage", { computer: root.computer }) }
     SheetRow { width: parent.width; visible: root.c.can.lock === true; enabled: root.up; opacity: enabled ? 1 : 0.4; glyph: "󰌾"; label: "Lock " + root.c.name; detail: "It can only be unlocked at its keyboard"
                onTapped: Link.ask("lock_computer", { computer: root.computer }, root.told) }
     SheetRow {
