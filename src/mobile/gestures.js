@@ -85,5 +85,10 @@ function lockoutSeconds(fails) {
     return Math.min(3600, 30 * Math.pow(2, Math.floor((fails - 5) / 2)));
 }
 
+// The middle one of a few numbers: a wild one among them does not count.
+function middle(list) {
+    return list.slice().sort(function (a, b) { return a - b })[list.length >> 1];
+}
+
 if (typeof module !== "undefined")
-    module.exports = { navRelease: navRelease, backRelease: backRelease, backKey: backKey, readBackKeys: readBackKeys, panelRelease: panelRelease, lockoutSeconds: lockoutSeconds };
+    module.exports = { navRelease: navRelease, backRelease: backRelease, backKey: backKey, readBackKeys: readBackKeys, panelRelease: panelRelease, lockoutSeconds: lockoutSeconds, middle: middle };

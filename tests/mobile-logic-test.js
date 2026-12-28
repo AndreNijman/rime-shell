@@ -76,6 +76,9 @@ is("seconds after 0 to 9 wrong ones", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(G.locko
    [0, 0, 0, 0, 0, 30, 30, 60, 60, 120]);
 is("never more than an hour", [30, 1000, 5000].map(G.lockoutSeconds), [3600, 3600, 3600]);
 
+console.log("── how fast the finger was ──");
+is("one wild reading of three does not count", [[1046, 6144, 990], [-526, -500, -2393], [7]].map(G.middle), [1046, -526, 7]);
+
 console.log("── the keys ──");
 const W = 1080, H = 720;
 for (const page of ["letters", "symbols", "more", "pad"]) for (const control of [false, true]) {
