@@ -33,6 +33,7 @@ Column {
         lined: true
         label: "See readings on a computer"; detail: "Pair one with this phone"
         onTapped: { root.adding = !root.adding; root.wrong = "" }
+        LineSign { name: root.adding ? "up" : "down"; ink: PhoneLook.pageSecond; width: root.theme.px(20); height: width }
     }
     Column {
         visible: root.adding

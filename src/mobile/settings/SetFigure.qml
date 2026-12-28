@@ -11,12 +11,12 @@ Item {
     property string of: ""
     property string detail: ""
     property bool low: false
-    width: parent ? parent.width : 0; height: digits.height + root.theme.px(28)
+    width: parent ? parent.width : 0; height: digits.height + root.theme.px(46)
     Accessible.role: Accessible.StaticText
     Accessible.name: root.value + " " + root.of + ", " + root.detail
     TallDigits {
         id: digits
-        y: root.theme.px(6)
+        y: root.theme.px(24)
         text: String(root.value); height: root.theme.px(168); wide: root.theme.px(74); stroke: root.theme.px(16); gap: root.theme.px(12)
         ink: root.low ? PhoneLook.unread : PhoneLook.pageInk
     }

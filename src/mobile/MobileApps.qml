@@ -16,7 +16,10 @@ Singleton {
     function find(term) {
         const t = term.trim().toLowerCase()
         if (t === "") return root.all
-        return root.all.map(e => ({ e: e, s: Search.scoreFields(e.name, [e.genericName, e.comment].concat(e.keywords ?? []).join(" "), t) }))
+        // As typed, at the start of a word or inside one; letters here and there
+        // only where that finds nothing.
+        const near = root.all.filter(e => Lists.holds([e.name, e.genericName, e.comment].concat(e.keywords ?? []), t))
+        return (near.length > 0 ? near : root.all).map(e => ({ e: e, s: Search.scoreFields(e.name, [e.genericName, e.comment].concat(e.keywords ?? []).join(" "), t) }))
                        .filter(x => x.s > 0)
                        .sort((a, b) => b.s - a.s || LauncherState.score(b.e.id) - LauncherState.score(a.e.id))
                        .map(x => x.e)

@@ -69,7 +69,7 @@ Column {
                         }
                         PillButton { visible: one.part !== null && one.part.state !== "missing"; label: "Works"; onTapped: HardwareState.say(one.part.id, true) }
                         PillButton { visible: one.part !== null && one.part.state !== "missing"; label: "Doesn't"; onTapped: HardwareState.say(one.part.id, false) }
-                        PillButton { visible: one.part !== null && one.part.said !== ""; label: "Clear"; plain: true; onTapped: HardwareState.say(one.part.id, null) }
+                        PillButton { visible: one.part !== null && one.part.said !== ""; label: "Clear"; plain: true; height: root.theme.px(54); onTapped: HardwareState.say(one.part.id, null) }
                     }
                     SetNote { wrong: true; text: one.more && one.part.test === "speaker" ? root.toneProblem : "" }
                 }

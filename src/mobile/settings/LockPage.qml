@@ -22,16 +22,22 @@ Column {
         title: "Screen lock"
         SetRow {
             label: "Change PIN or password"; arrow: !root.changing
-            detail: root.done ? "Changed" : "One secret for the lock screen and for admin changes"
+            detail: root.done ? "Changed" : "Also used for admin changes"
             onTapped: { if (root.changing) root.stop(); else root.changing = true; root.done = false }
         }
         Column {
             visible: root.changing
             width: parent.width; spacing: root.theme.px(8); topPadding: root.theme.px(4); bottomPadding: root.theme.px(14)
+            // Filled, three rows of dots: each keeps its name over it.
+            component Named: Line { size: 14; quiet: true; weight: 600; topPadding: root.theme.px(4) }
+            Named { text: "Current" }
             SetField { id: current; width: parent.width; secret: true; placeholder: "Current PIN or password"; onAccepted: wanted.take() }
+            SetNote { wrong: true; text: root.atCurrent ? root.problem : "" }
+            Named { text: "New" }
             SetField { id: wanted; width: parent.width; secret: true; placeholder: "New one, 6 or more"; onAccepted: again.take() }
+            Named { text: "New again" }
             SetField { id: again; width: parent.width; secret: true; placeholder: "New one again"; onAccepted: root.change() }
-            SetNote { wrong: true; text: root.problem }
+            SetNote { wrong: true; text: root.atCurrent ? "" : root.problem }
             Row {
                 width: parent.width; spacing: root.theme.px(8)
                 PillButton { width: (parent.width - parent.spacing) / 2; label: "Cancel"; onTapped: root.stop() }
@@ -42,7 +48,7 @@ Column {
             label: "Lock after"; end: Pages.seconds(SettingsService.screenTimeout); arrow: true
             onTapped: PhoneSettings.page = "display"
         }
-        SetRow { label: "Lock now"; onTapped: LockState.lock() }
+        SetRow { label: "Lock now"; acts: true; onTapped: LockState.lock() }
     }
     SetGroup {
         title: "Notifications while locked"
@@ -61,6 +67,7 @@ Column {
     property bool changing: false
     property bool done: false
     property string problem: ""
+    readonly property bool atCurrent: /current PIN/.test(root.problem)
     function stop() { current.text = ""; wanted.text = ""; again.text = ""; root.changing = false; root.problem = ""; PhoneSettings.view?.settle() }
     function change() {
         if (passwd.running) return
@@ -98,15 +105,19 @@ Column {
             on: root.micReady && !root.mic.audio.muted
             onToggled: root.mic.audio.muted = on
         }
-        SetRow { visible: !root.micReady; tappable: false; label: "Microphone"; end: "Not working"; detail: "Rime found no microphone in this phone" }
+        SetRow { visible: !root.micReady; tappable: false; label: "Microphone"; fault: true; detail: "Rime found no microphone in this phone" }
     }
 
     SetGroup {
         title: "App access"
         SetNote {
             text: !PermissionsService.checked ? "Reading what each app may use"
-                : !PermissionsService.available ? "Rime can't read what apps may use here. That doesn't mean they can use nothing."
+                : !PermissionsService.available ? "Rime couldn't check what apps can use."
                 : PermissionsService.apps.length === 0 ? "No app has asked for anything." : ""
+        }
+        PillButton {
+            visible: PermissionsService.checked && !PermissionsService.available
+            plain: true; label: "Try again"; onTapped: PermissionsService.refresh()
         }
         SetNote { wrong: true; text: PermissionsService.lastError }
         Repeater {

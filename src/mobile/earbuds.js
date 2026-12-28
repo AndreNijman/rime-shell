@@ -26,7 +26,7 @@ function batteries(s) {
     var b = s.battery || {}, out = [];
     if (b.left) out.push(one("Left", b.left));
     if (b.right) out.push(one("Right", b.right));
-    if (b.case) out.push(s.wearing && s.wearing.left && s.wearing.right ? one("Case was", { level: b.case.level, charging: false }) : one("Case", b.case));
+    if (b.case) out.push(s.wearing && s.wearing.left && s.wearing.right ? one("Case, last seen", { level: b.case.level, charging: false }) : one("Case", b.case));
     if (out.length === 0 && typeof s.device.bluez_battery === "number")
         out.push(one("Earbuds", { level: s.device.bluez_battery, charging: false }));
     return out;

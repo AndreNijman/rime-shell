@@ -80,7 +80,7 @@ PanelWindow {
                 id: card
                 width: parent.width
                 active: root.shown === "note" && root.note !== null
-                sourceComponent: NotificationCard { arriving: true; notes: [root.note]; name: MobileNotes.nameFor(root.note); width: card.width; onGone: root.notification = null }
+                sourceComponent: NotificationCard { arriving: true; room: root.grown < 0.998 ? shape.deep + root.theme.px(12) * (1 - root.grown) : Infinity; notes: [root.note]; name: MobileNotes.nameFor(root.note); width: card.width; onGone: root.notification = null }
             }
             Text {
                 id: words

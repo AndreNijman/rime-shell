@@ -17,9 +17,11 @@ Column {
     SetNote { visible: !root.watch.available; text: "This system has nothing that talks to a watch." }
 
     // ── None yet ────────────────────────────────────────────────────────────
-    SetRow {
+    SetNote { visible: pair.visible; text: "Open Rime on the watch and tap Pair, then tap here." }
+    PillButton {
+        id: pair
         visible: root.watch.available && !root.watch.paired && !root.joining
-        label: "Pair a watch"; detail: "Open Rime on the watch and tap Pair, then tap here"
+        width: parent.width; strong: true; label: "Pair a watch"
         onTapped: root.watch.pair()
     }
     SetNote { wrong: true; text: !root.watch.paired && root.watch.pairing === "failed" ? root.watch.pairingError || "The watch did not pair" : "" }
@@ -40,7 +42,7 @@ Column {
             }
         }
         Row {
-            width: parent.width; spacing: root.theme.px(8); topPadding: root.theme.px(8)
+            width: parent.width; spacing: root.theme.px(8); topPadding: root.theme.px(16)
             PillButton { width: (parent.width - parent.spacing) / 2; label: "No"; name: "The numbers differ"; onTapped: root.watch.confirm(false) }
             PillButton { width: (parent.width - parent.spacing) / 2; strong: true; label: "Yes, pair"; onTapped: root.watch.confirm(true) }
         }
@@ -69,6 +71,7 @@ Column {
     }
     SetRow {
         visible: root.watch.paired; enabled: root.watch.connected
+        acts: true
         label: root.watch.finding ? "Stop ringing the watch" : "Ring the watch"
         detail: root.watch.finding ? "It is ringing" : "To find it"
         onTapped: root.watch.find(!root.watch.finding)
@@ -120,7 +123,7 @@ Column {
     }
     SetRow {
         visible: root.watch.paired
-        label: "Forget this watch"
+        label: "Forget this watch"; acts: true
         detail: "To pair it again, first remove this phone in the watch's Bluetooth settings"
         onTapped: root.forgetting = !root.forgetting
     }

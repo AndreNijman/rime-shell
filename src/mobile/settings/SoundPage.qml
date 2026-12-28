@@ -22,7 +22,7 @@ Column {
             onMoved: v => MobileVolume.set(v)
             onGlyphTapped: MobileVolume.toggleMute()
         }
-        SetRow { visible: !MobileVolume.ready; tappable: false; label: "Volume"; end: "Not working"; detail: "Rime found no speaker in this phone" }
+        SetRow { visible: !MobileVolume.ready; tappable: false; label: "Volume"; fault: true; detail: "Rime found no speaker in this phone" }
         SetSwitch {
             label: "Do not disturb"; detail: "Notifications arrive quietly"
             on: ShellState.dnd

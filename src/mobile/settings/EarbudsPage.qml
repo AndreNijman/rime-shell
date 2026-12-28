@@ -58,7 +58,7 @@ Column {
                 id: level
                 visible: root.range !== null && Earbuds.value("auto-ambient") !== true
                 enabled: root.usable && root.worn
-                label: "Ambient level"
+                label: "Ambient level"; sign: "vol"
                 says: visible ? Buds.barToLevel(shown, root.range) : ""
                 value: visible ? Buds.levelToBar(Earbuds.value("ambient-level") ?? root.range[0], root.range) : 0
                 // Not one change for every pixel: where the finger rests.
@@ -79,7 +79,7 @@ Column {
     }
     SetGroup {
         visible: Earbuds.device !== null
-        SetRow { label: "Disconnect"; onTapped: Earbuds.device.disconnect() }
+        SetRow { label: "Disconnect"; acts: true; onTapped: Earbuds.device.disconnect() }
     }
 
     Column {

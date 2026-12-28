@@ -42,6 +42,10 @@ Item {
     onReplyingChanged: if (replying) Qt.callLater(root.follow)
     onLiftedChanged: if (replying) Qt.callLater(root.follow)
 
+    // What a held switch is called, in the line under the date.
+    property string hint: ""
+    Timer { id: hinted; interval: 2500; onTriggered: root.hint = "" }
+
     // Measured only while it is looked at.
     ServiceRef { service: PowerProfileService; active: root.open > 0 }
 
@@ -68,7 +72,8 @@ Item {
         id: window
         readonly property bool whole: root.open > 0.998
         // Short of the rounded corners by as much as they take from what stands 16 in.
-        readonly property real tall: whole ? root.height : Math.max(1, shape.deep - root.theme.px(12))
+        // From below what comes first is round itself and clear of them.
+        readonly property real tall: whole ? root.height : Math.max(1, shape.deep - (root.low ? 0 : root.theme.px(12)))
         width: root.across || !whole ? Math.max(1, Math.min(root.width, shape.wide)) : root.width
         x: (root.width - width) / 2; height: tall
         y: root.low ? root.height - height : 0
@@ -107,7 +112,7 @@ Item {
                             }
                             Text {
                                 visible: text !== ""
-                                text: root.batteryLine; color: PhoneLook.second
+                                text: root.hint !== "" ? root.hint : root.batteryLine; color: PhoneLook.second
                                 font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14.5); font.weight: Font.Medium
                             }
                         }
@@ -293,6 +298,7 @@ Item {
                                 sign: controls.signs[modelData][0]; name: controls.signs[modelData][1]; on: controls.isOn(modelData)
                                 enabled: modelData !== "night" || CompositorService.nightLightError === ""
                                 onTapped: { Haptics.play("tick"); controls.flip(modelData, on) }
+                                onHeld: { root.hint = name + (on ? " is on" : " is off"); hinted.restart() }
                             }
                         }
                     }

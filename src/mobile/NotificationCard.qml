@@ -16,6 +16,7 @@ Item {
     readonly property ThemeSet theme: Phone.theme
     property bool open: false
     property bool arriving: false       // in the notch: only what it says, on the notch's own colour
+    property real room: Infinity        // how much of its height there is yet: a line waits for its own
     signal folded()
     signal gone()
 
@@ -129,6 +130,8 @@ Item {
             Text {
                 id: said
                 visible: text !== ""
+                opacity: body.y + y + height <= root.room ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Motion.fadeIn } }
                 width: parent.width; elide: Text.ElideRight; wrapMode: Text.Wrap
                 maximumLineCount: root.open ? 8 : 2
                 text: !root.n ? "" : (root.summed && root.n.summary !== root.notes[1]?.summary ? root.n.summary + "  " : "") + MobileNotes.plain(root.n.body); color: PhoneLook.second

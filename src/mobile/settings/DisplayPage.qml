@@ -15,7 +15,7 @@ Column {
             value: Math.sqrt(BrightnessService.value); floor: 0.05     // the panel is linear, the eye is not
             onMoved: v => BrightnessService.set(v * v)
         }
-        SetRow { visible: !BrightnessService.available; tappable: false; label: "Brightness"; end: "Not working"; detail: "Rime found no backlight in this phone" }
+        SetRow { visible: !BrightnessService.available; tappable: false; label: "Brightness"; fault: true; detail: "Rime found no backlight in this phone" }
     }
     SetGroup {
         title: "Colour"

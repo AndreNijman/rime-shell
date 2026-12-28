@@ -35,6 +35,13 @@ function mainOf(labels) {
     return yes.length === 1 ? yes[0] : -1;
 }
 
+// Whether each word typed is in one of these, its letters in a row.
+function holds(texts, typed) {
+    var plain = function (t) { return (t || "").toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ""); };       // wifi finds Wi-Fi
+    var all = texts.map(plain);
+    return plain(typed).split(/\s+/).every(function (w) { return all.some(function (t) { return t.indexOf(w) >= 0; }); });
+}
+
 // The letter an app is found under: Élan under E, 2048 and the like under #.
 function letterOf(name) {
     var c = (name || "").trim().normalize("NFD").charAt(0).toUpperCase();
@@ -64,4 +71,4 @@ function onPhone(e) {
 }
 
 if (typeof module !== "undefined")
-    module.exports = { byApp: byApp, sumUp: sumUp, mainOf: mainOf, letterOf: letterOf, letters: letters, under: under, onPhone: onPhone };
+    module.exports = { byApp: byApp, sumUp: sumUp, mainOf: mainOf, letterOf: letterOf, letters: letters, under: under, holds: holds, onPhone: onPhone };

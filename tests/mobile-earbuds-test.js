@@ -18,7 +18,7 @@ eq(B.connected(but(s => { s.device = null; })), false);
 eq(B.connected(but(s => { s.daemon = false; })), false);
 eq(B.connected(but(s => { s.device.connected = false; })), false);
 
-eq(B.batteries(s).map(b => [b.text, b.low]), [["Left 84%", false], ["Right 18%", true], ["Case was 48%", false]]);
+eq(B.batteries(s).map(b => [b.text, b.low]), [["Left 84%", false], ["Right 18%", true], ["Case, last seen 48%", false]]);
 eq(B.batteries(but(s => { s.wearing.right = false; }))[2].text, "Case 48%, charging", "live while an earbud may be in it");
 eq(B.batteries(but(s => { s.battery.left = null; })).length, 2, "one not known is left out, not 0%");
 eq(B.batteries(but(s => { s.battery = { left: null, right: null, case: null }; })).map(b => b.text), ["Earbuds 80%"], "BlueZ's own number is the last resort");

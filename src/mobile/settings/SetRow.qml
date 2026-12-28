@@ -13,6 +13,9 @@ Item {
     property string label: ""
     property string detail: ""
     property string end: ""
+    property bool fault: false          // the phone has no such thing that works
+    property bool acts: false           // it does what it says at once, and opens nothing
+    readonly property string _end: root.fault ? "Not working" : root.end
     property bool tappable: true
     property bool arrow: false
     property bool strong: false         // the one in use
@@ -30,7 +33,7 @@ Item {
     opacity: root.enabled ? 1 : 0.4
 
     Accessible.role: root.tappable ? Accessible.Button : Accessible.StaticText
-    Accessible.name: root.label + (root.detail !== "" ? ", " + root.detail : "") + (root.end !== "" ? ", " + root.end : "")
+    Accessible.name: root.label + (root.detail !== "" ? ", " + root.detail : "") + (root._end !== "" ? ", " + root._end : "")
     Accessible.onPressAction: if (root.tappable) root.tapped()
 
     RowGround { pressed: root.tappable && area.pressed && area.containsMouse; first: !root.lined; inset: root.whole ? 0 : root._start }
@@ -41,7 +44,7 @@ Item {
     Column {
         id: words
         anchors { left: parent.left; leftMargin: root._start; right: slot.left; rightMargin: slot.width > 0 ? root.theme.px(12) : 0; verticalCenter: parent.verticalCenter }
-        Line { width: parent.width; maximumLineCount: 2; elide: Text.ElideRight; text: root.label; strong: root.strong }
+        Line { width: parent.width; maximumLineCount: 2; elide: Text.ElideRight; text: root.label; strong: root.strong; color: root.acts ? PhoneLook.appAccent : PhoneLook.pageInk }
         Line { width: parent.width; visible: text !== ""; text: root.detail; size: 14.5; quiet: true; color: root.detailInk }
     }
     MouseArea {
@@ -55,7 +58,7 @@ Item {
         id: slot
         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
         spacing: root.theme.px(10)
-        Line { visible: root.end !== ""; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, root.width * 0.5); text: root.end; size: 15; quiet: true; wrapMode: Text.NoWrap; elide: Text.ElideRight }
+        Line { visible: root._end !== ""; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, root.width * 0.5); text: root._end; size: 15; quiet: true; color: root.fault ? PhoneLook.appAccent : PhoneLook.pageSecond; wrapMode: Text.NoWrap; elide: Text.ElideRight }
         LineSign { visible: root.strong; anchors.verticalCenter: parent.verticalCenter; name: "check"; ink: PhoneLook.appAccent; width: root.theme.px(22); height: width }
         Chevron { visible: root.arrow; anchors.verticalCenter: parent.verticalCenter }
     }

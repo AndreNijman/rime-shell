@@ -28,7 +28,7 @@ Column {
     SetMeter { visible: PhoneBattery.present; value: PhoneBattery.percent / 100 }
     SetGroup {
         SetSwitch {
-            label: "Battery saver"; detail: "A calmer screen and a slower processor"
+            label: "Battery saver"; detail: "60 Hz screen, slower processor"
             on: PowerProfileService.current === "power-saver"
             onToggled: PowerProfileService.setProfile(on ? "balanced" : "power-saver")
         }

@@ -14,7 +14,7 @@ Column {
         label: "Bluetooth"; on: Radios.bluetoothOn
         onToggled: Radios.toggleBluetooth()
     }
-    SetRow { visible: Radios.bluetooth === null; tappable: false; label: "Bluetooth"; end: "Not working"; detail: "Rime found no Bluetooth in this phone" }
+    SetRow { visible: Radios.bluetooth === null; tappable: false; label: "Bluetooth"; fault: true; detail: "Rime found no Bluetooth in this phone" }
     SetSwitch {
         visible: Radios.bluetoothOn
         label: "Visible to other devices"

@@ -14,6 +14,8 @@ Item {
     height: Phone.navHeight
     property bool faint: false
     property bool inApp: false
+    // In an app of Rime's own every field asks for the keyboard itself.
+    readonly property bool ours: (MobileState.current?.appId ?? "").startsWith("org.rimeos.")
     property color ink: Theme.textPrimary
     // Buttons instead (Settings). Over a film they would be in its way: there
     // the pill stays, and a tap on it brings them for a moment.
@@ -127,7 +129,7 @@ Item {
     // Where nothing asked for a keyboard, it is one tap away; up, the same
     // place puts it away.
     TouchButton {
-        visible: !SettingsService.navButtons && OskService.ready && !root.faint && (root.inApp || OskService.open)
+        visible: !SettingsService.navButtons && OskService.ready && !root.faint && (OskService.open || root.inApp && !root.ours)
         anchors { right: parent.right; rightMargin: root.theme.px(14); verticalCenter: parent.verticalCenter }
         width: Phone.touch; height: parent.height
         glyph: OskService.open ? "󰅀" : "󰌌"

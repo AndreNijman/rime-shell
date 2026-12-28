@@ -10,7 +10,7 @@ Row {
     readonly property ThemeSet theme: Phone.theme
     property var levels: []
     spacing: root.theme.px(38)
-    topPadding: root.theme.px(6); bottomPadding: root.theme.px(6)
+    topPadding: root.theme.px(24); bottomPadding: root.theme.px(24)
     Repeater {
         model: root.levels
         Column {

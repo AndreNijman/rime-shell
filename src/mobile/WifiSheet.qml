@@ -106,7 +106,7 @@ Column {
             glyph: strip.wifiGlyph(modelData.signalStrength)
             label: modelData.name
             detail: modelData.connected ? "Connected" : modelData.stateChanging ? "Connecting"
-                  : modelData.known ? "Saved, hold to forget" : root.locked(modelData) ? "Locked" : "Open"
+                  : modelData.known ? "Saved, hold to forget" : root.locked(modelData) ? "Needs a password" : "Open"
             onTapped: root.pick(modelData)
             onHeld: if (modelData.known) modelData.forget()
         }
