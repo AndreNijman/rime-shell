@@ -1877,6 +1877,10 @@ jobs:
           node tests/motion-test.js
           node tests/spring-test.js
 
+      # The phone's own app icons: each app's sign has its picture and colour.
+      - name: The phone's app icons
+        run: node tests/app-icons-test.js
+
       # The transient-surface state machine (Phase 6): a surface stays mapped
       # until its close has actually finished, reverses from wherever it is,
       # survives open/close spam, and opens by itself when a LazyPopup builds it

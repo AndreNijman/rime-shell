@@ -139,7 +139,8 @@ PanelWindow {
                 color: Theme.surfaceBase
                 AppIcon {
                     anchors.centerIn: parent
-                    width: root.theme.px(56) + root.theme.px(40) * splash.g; height: width
+                    // Its largest size once, and scaled: a new size is a new picture to read.
+                    width: root.theme.px(96); height: width; scale: (56 + 40 * splash.g) / 96
                     entry: splash.of ? splash.of.entry : null
                 }
                 MouseArea { anchors.fill: parent }
