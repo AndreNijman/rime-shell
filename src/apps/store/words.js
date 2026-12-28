@@ -27,14 +27,6 @@ function without(shelves, app) {
     return (shelves || []).map(s => ({ title: s.title, apps: s.apps.filter(a => !app || a.id !== app.id) })).filter(s => s.apps.length > 0)
 }
 
-// What an app may use, by the helper's words for it, as one line of its table,
-// or "" when there is too much for a line and it gets a list.
-function uses(reach) {
-    if (!reach) return ""
-    if (reach.length === 0) return "Its own files only"
-    if (reach.length > 3) return ""
-    return reach.map((r, i) => i === 0 ? r.what : r.what[0].toLowerCase() + r.what.slice(1)).join(", ")
-}
 // What a link is called: where it goes.
 function host(url) { const m = /^https?:\/\/(?:www\.)?([^\/:?#]+)/.exec(url || ""); return m ? m[1] : "" }
 
@@ -75,6 +67,24 @@ function mark(app, state) {
 function waits(app, state) { const j = jobOf(app, state); return standing(app, state) === "update" || (j !== null && j.act === "update") }
 
 function updates(state) { return (state.updates || []).concat((state.android || {}).updates || []) }
+
+// How a repository of Android apps stands.
+function repo(r) {
+    if (!r.on) return r.about || ""
+    if (r.why) return r.why
+    return ({ loading: "Getting its list", ask: "Its list isn’t here yet" + (r.size > 0 ? ". It is about " + size(r.size) : ""), ready: count(r.count) + " apps" })[r.list] || ""
+}
+function count(n) { return String(n || 0).replace(/(\d)(?=(\d{3})+$)/g, "$1,") }
+// The repositories in use, by name.
+function sources(android) {
+    const names = (android.repos || []).filter(r => r.on && r.list === "ready").map(r => r.name)
+    return names.length === 0 ? "" : count(android.count) + " from " + (names.length > 2 ? names.length + " repositories" : names.join(" and "))
+}
+// What a file's signature is worth: somebody else vouching for it, or its fingerprint to compare.
+function signed(app) {
+    return app.listed ? "The same signature as in " + app.listed : app.clash ? "Not who signed the one on this phone" : app.here ? "The same signature as the one on this phone"
+        : "Rime doesn’t know who this is. Trust it as much as the place the file came from"
+}
 
 function date(seconds) {
     if (!(seconds > 0)) return ""

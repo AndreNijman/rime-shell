@@ -2,7 +2,9 @@ import QtQuick
 import "../../"
 import "../../mobile"
 
-// An app's pages, one sliding over the other. Back is a button on every page
+// An app's pages, one sliding over the other, which gives way a little. On a
+// spring: going back while a page still comes turns it round where it is. Back
+// is a button on every page
 // and the shell's side swipe, which arrives as Alt+Left.
 FocusScope {
     id: app
@@ -78,6 +80,8 @@ FocusScope {
     Repeater {
         id: stack
         model: pages
+        // A page is not drawn once the one in front has arrived over it.
+        function cover() { for (let i = 0; i < app.topIndex; i++) if (stack.itemAt(i)) stack.itemAt(i).covered = stack.itemAt(app.topIndex).off === 0 }
         delegate: Item {
             id: holder
             required property int index
@@ -87,29 +91,36 @@ FocusScope {
             readonly property bool front: holder.index === app.topIndex
             width: app.width; height: app.height
             // 0 in place, 1 off to the right.
-            property real off: holder.index > 0 ? 1 : 0
-            x: Motion.reduced ? 0 : Math.round(holder.off * app.width)
+            readonly property alias off: glide.value
+            // How far the page above has come over this one.
+            readonly property real under: { const over = holder.index + 1 < stack.count ? stack.itemAt(holder.index + 1) : null; return over ? 1 - over.off : 0 }
+            x: Motion.reduced ? 0 : Math.round((holder.off - 0.24 * holder.under * (1 - holder.off)) * app.width)
             opacity: Motion.reduced ? 1 - holder.off : 1
+            Behavior on opacity { enabled: Motion.reduced; NumberAnimation { duration: Motion.softPageOut } }
             // A covered page is not drawn once the one above has arrived.
             property bool covered: false
             visible: !holder.covered
-            Component.onCompleted: { holder.off = 0; if (!holder.front && !holder.leaving) cover.restart() }
-            onLeavingChanged: if (leaving) holder.off = 1
-            onFrontChanged: { if (holder.front) holder.covered = false; else if (!holder.leaving) cover.restart() }
-            Timer { id: cover; interval: Motion.page + 60; onTriggered: if (!holder.front && !holder.leaving) holder.covered = true }
-            Behavior on off {
-                NumberAnimation {
-                    duration: Motion.page; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.emphasizedDecel
-                    onRunningChanged: if (!running && holder.leaving) Qt.callLater(app._gone)
-                }
+            Glide {
+                id: glide
+                Component.onCompleted: hold(holder.index > 0 ? 1 : 0)
+                onSettled: { if (holder.leaving) Qt.callLater(app._gone); else stack.cover() }
             }
+            onLeavingChanged: if (leaving) glide.run(1)
+            onFrontChanged: if (holder.front) holder.covered = false
             Rectangle { anchors.fill: parent; color: PhoneLook.page }
-            MouseArea { anchors.fill: parent }          // nothing falls through to the page beneath
+            // Nothing falls through to the page beneath. The way back is still
+            // one while its page goes: two quick taps are two pages.
+            MouseArea {
+                anchors.fill: parent
+                onClicked: event => { if (holder.leaving && loader.item && loader.item.onBack && loader.item.onBack(event.x + holder.x, event.y)) app.back() }
+            }
             Loader {
                 id: loader
                 anchors.fill: parent
                 enabled: holder.front
                 Component.onCompleted: setSource(app.folder + "/" + holder.name + ".qml", JSON.parse(holder.args))
+                // Built first, then moved.
+                onStatusChanged: if (status !== Loader.Loading && status !== Loader.Null && holder.index > 0) Qt.callLater(() => { if (!holder.leaving) glide.run(0) })
                 onLoaded: {
                     item.app = app.owner
                     item.shown = Qt.binding(() => holder.front && app.inFront)

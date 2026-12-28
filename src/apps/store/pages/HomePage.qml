@@ -39,7 +39,7 @@ AppPage {
     // From another page's search field.
     function begin() { field.input.forceActiveFocus() }
     function end() { field.text = ""; root.app.rest() }
-    readonly property string filled: root.catalog + Store.state.count
+    readonly property string filled: root.catalog + Store.state.count + " " + (Store.android.count || 0)
     onFilledChanged: root.fill()
     Component.onCompleted: root.fill()
     Connections { target: root.app; function onSearched(text) { field.text = text } }
@@ -51,13 +51,13 @@ AppPage {
 
     // Nothing to show yet, and why.
     Column {
-        width: parent.width; visible: !root.ready; topPadding: root.theme.px(10); spacing: root.theme.px(6)
+        width: parent.width; visible: !root.ready; spacing: root.theme.px(PhoneLook.tight)
         Line {
-            width: parent.width; size: 17; weight: 700
+            width: parent.width; size: PhoneLook.text.heading
             text: Store.gone ? "Apps stopped working" : ({ loading: "Getting the list of apps", ask: "Get the list of apps?", offline: "Can’t reach Flathub" })[root.catalog] || ""
         }
         Line {
-            width: parent.width; quiet: true; size: 16; visible: text !== ""
+            width: parent.width; quiet: true; size: PhoneLook.text.small; visible: text !== ""
             text: Store.gone ? "" : ({ loading: "The first time, this takes a minute.", ask: "You’re on mobile data, and the list is about 60 MB.",
                                        offline: "The list of apps comes from there. Check the connection and try again." })[root.catalog] || ""
         }
@@ -65,7 +65,7 @@ AppPage {
 
     Cover {
         id: front
-        width: parent.width; side: root.side; visible: root.bleed > 0
+        width: parent.width; side: root.side; visible: root.bleed > 0; gone: root.view.contentY
         app: root.cover ? root.cover.app : null; shot: root.cover ? root.cover.shot : null
         onTapped: root.show(root.cover.app); onLost: root.cover = null
     }
@@ -76,14 +76,14 @@ AppPage {
             required property var modelData
             required property int index
             width: parent.width
-            Section { width: parent.width; text: shelf.modelData.title; above: shelf.index === 0 && root.cover === null ? 20 : 34 }
+            Section { width: parent.width; text: shelf.modelData.title; above: shelf.index === 0 && root.cover === null ? 0 : root.cover !== null && shelf.index === 0 ? PhoneLook.gap : PhoneLook.section }
             Group {
                 width: parent.width
                 Repeater { model: shelf.modelData.apps; AppRow { required property var modelData; width: shelf.width; app: modelData; onTapped: root.show(modelData) } }
             }
         }
     }
-    Section { width: parent.width; visible: root.ready; text: "Everything on Flathub" }
+    Section { width: parent.width; visible: root.ready; text: "All apps" }
     Group {
         id: kinds
         width: parent.width; visible: root.ready
@@ -96,14 +96,14 @@ AppPage {
             }
         }
     }
-    // One row on its own needs no heading, only room.
-    Item { width: 1; height: root.theme.px(26); visible: android.visible }
+    // One row on its own needs no heading.
+    Item { width: 1; height: root.theme.px(PhoneLook.gap); visible: android.visible }
     Group {
         id: android
         width: parent.width; visible: Store.android.there !== "absent"
         Row2 {
             width: parent.width; label: "Android apps"
-            detail: Store.android.there === "setup" ? "Not set up yet" : Store.android.fdroid === "ready" ? Store.android.count + " from F-Droid" : ""
+            detail: Store.android.there === "setup" ? "Not set up yet" : Words.sources(Store.android)
             onTapped: root.app.go("AndroidPage")
         }
     }
@@ -113,7 +113,7 @@ AppPage {
             id: hits
             // Only as tall as what was found, against the field.
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-            height: Math.min(contentHeight, parent.height - root.theme.px(10))
+            height: Math.min(contentHeight, parent.height - root.theme.px(PhoneLook.gap))
             verticalLayoutDirection: ListView.BottomToTop
             model: root.found
             onPicked: app => root.show(app)
@@ -133,11 +133,10 @@ AppPage {
         Field {
             id: field
             visible: root.ready
-            width: parent.width; hint: "Search apps"; glyph: "search"; spare: root.theme.px(52)
+            width: parent.width; hint: "Search apps"; search: true
             input.inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
             onTextChanged: root.look()
             onAccepted: if (root.found.length > 0) root.show(root.found[0])
-            PillButton { anchors { right: parent.right; rightMargin: root.theme.px(2); verticalCenter: parent.verticalCenter } width: height; visible: field.text !== ""; plain: true; ink: PhoneLook.pageSecond; glyph: "x"; name: "Clear"; onTapped: field.text = "" }
         }
     ]
 }

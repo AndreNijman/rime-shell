@@ -19,17 +19,23 @@ Item {
     Connections { target: root.app; function onBottomed() { if (root.busy) find.end(); else root.app.tab = 0 } }
     onBusyChanged: if (!root.busy) root.seeking = false
 
-    HomePage { id: find; anchors.fill: parent; app: root.app; shown: root.shown && !root.yours; visible: !root.yours; spare: tabs.visible ? tabs.height + root.theme.px(12) : 0 }
-    Loader {
-        id: mine
-        anchors.fill: parent; visible: root.yours; active: root.yours || item !== null
-        sourceComponent: YoursPage { app: root.app; shown: root.shown && root.yours; spare: tabs.height + root.theme.px(12); onSeek: { root.seeking = true; find.begin() } }
+    TabView {
+        id: pages
+        anchors.fill: parent; current: root.yours ? 1 : 0
+        HomePage { id: find; width: pages.width; height: pages.height; app: root.app; shown: root.shown && !root.yours; spare: root.spare }
+        Loader {
+            id: mine
+            width: pages.width; height: pages.height; active: root.yours || item !== null
+            sourceComponent: YoursPage { app: root.app; shown: root.shown && root.yours; spare: root.spare; onSeek: { root.seeking = true; find.begin() } }
+        }
     }
+    readonly property real spare: tabs.visible ? root.height - tabs.y + root.theme.px(PhoneLook.gap) : 0
     readonly property ThemeSet theme: Phone.theme
     TabBar {
         id: tabs
         visible: !root.busy
-        width: parent.width; anchors.bottom: parent.bottom
+        x: root.theme.px(PhoneLook.edge); width: parent.width - 2 * x
+        anchors { bottom: parent.bottom; bottomMargin: root.theme.px(PhoneLook.tight) }
         tabs: [{ label: "Find", glyph: "compass" }, { label: "Yours", glyph: "grid" }]
         counts: [0, Store.updates.length]
         current: root.yours ? 1 : 0
