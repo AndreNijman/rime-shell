@@ -2106,17 +2106,6 @@ jobs:
       - name: Send my clipboard to my phone
         run: ./tests/run-phone-clipboard-test.sh
 
-      # A watch joined to a phone running Rime (WatchService, WatchNotes),
-      # against a stand-in for rime-watch's socket: notifications go to it and
-      # its answers reach the app as ActionInvoked and NotificationReplied, Do
-      # Not Disturb both ways, a phone being looked for, pairing, rime-watch
-      # late or restarted. SKIPS without quickshell, gdbus or notify-send, so
-      # the count is asserted.
-      - name: A watch and the phone shell
-        run: |
-          ./tests/run-watch-test.sh | tee watch.log
-          grep -qx 'RESULT: watch: passed=26 failed=0' watch.log
-
       # Rime Settings, the app for GNOME, KDE Plasma and COSMIC: one window
       # with app id org.rimeos.Settings, a second launch reuses it, no
       # Shell-only page and no hyprctl call; inside a Rime session the
@@ -3421,6 +3410,19 @@ jobs:
           # 177 passed when this was pinned. Raise it with the suite.
           passed=$(sed -n 's/^run-mobile-shell-test: passed=\([0-9]*\) failed=0$/\1/p' mobile.log)
           [ "${passed:-0}" -ge 177 ] || { echo "only ${passed:-0} touch checks passed; at least 177 must"; exit 1; }
+
+      # A watch joined to a phone running Rime (WatchService, WatchNotes),
+      # against a stand-in for rime-watch's socket. The Arch job has no
+      # quickshell, so it runs here, and a SKIP fails.
+      - name: A watch and the phone shell
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          nix shell --inputs-from "$RIME_OS_FLAKE" nixpkgs#{quickshell,dbus,glib,libnotify,python3,coreutils} --command env \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
+            ./tests/run-watch-test.sh 2>&1 | tee watch.log
+          grep -qx 'RESULT: watch: passed=29 failed=0' watch.log
 
   # ─────────────────────────────────────────────
   #  Structure Sanity Check (both runners agree)
