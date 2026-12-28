@@ -19,6 +19,26 @@ var NOT_FIRST = /gammastep|redshift|n?vim|h?top\b|btop|qt[56]ct|kvantum|blueman|
 var CELLS_FIRST = [/whatsapp|whatsie|zapzap/i, /rime.*settings|settings|control/i, /computers/i, /console|terminal|foot/i, /photo|gallery|loupe|image/i,
                    /maps|comaps/i, /calendar/i, /clocks?\b/i, /music|gapless|spotify/i, /files|nautilus/i, /mail|geary/i, /weather/i];
 
+// One job, several apps that do it, Rime's own first. A layout that asks for one by its
+// job, or for one that has since been replaced, gets the first of these that is installed.
+var JOBS = [
+    { called: /^(clocks?|alarms?)$/,             ids: ["org.rimeos.Clock", "org.gnome.clocks"] },
+    { called: /^(phone|calls|dialler|dialer)$/,  ids: ["org.rimeos.Phone", "org.gnome.Calls"] },
+    { called: /^(messages|messaging|sms)$/,      ids: ["org.rimeos.Messages", "sm.puri.Chatty"] },
+    { called: /^(browser|web|internet)$/,        ids: ["firefox", "org.mozilla.firefox", "org.gnome.Epiphany"] },
+    { called: /^camera$/,                        ids: ["org.rimeos.Camera", "org.gnome.Snapshot"] },
+    { called: /^calendar$/,                      ids: ["org.rimeos.Calendar", "org.gnome.Calendar"] },
+];
+// The id of what `text` (a name or an id) asks for, among the installed ids; null: not here.
+function known(text, installed) {
+    var t = text.toLowerCase(), job = JOBS.filter(function (j) { return j.called.test(t) || j.ids.indexOf(text) >= 0; })[0];
+    if (job) return job.ids.filter(function (id) { return installed.indexOf(id) >= 0; })[0] || null;
+    // By the last part of its id: "Some Bank" is rime-web-some-bank. Only if one alone fits.
+    var bare = t.replace(/[^a-z0-9]/g, "");
+    var fit = bare.length < 3 ? [] : installed.filter(function (id) { return id.toLowerCase().replace(/^rime-web-|^.*\./, "").replace(/[^a-z0-9]/g, "") === bare; });
+    return fit.length === 1 ? fit[0] : null;
+}
+
 function copy(l) { return JSON.parse(JSON.stringify(l)); }
 
 // Row by row from the bottom, each from the thumb's side.
@@ -155,4 +175,4 @@ function rename(l, at, name) {
 }
 
 if (typeof module !== "undefined")
-    module.exports = { COLUMNS: COLUMNS, ROWS: ROWS, stackAt: stackAt, bare: bare, defaults: defaults, fromFile: fromFile, toFile: toFile, resolve: resolve, get: get, move: move, add: add, has: has, remove: remove, rename: rename };
+    module.exports = { known: known, COLUMNS: COLUMNS, ROWS: ROWS, stackAt: stackAt, bare: bare, defaults: defaults, fromFile: fromFile, toFile: toFile, resolve: resolve, get: get, move: move, add: add, has: has, remove: remove, rename: rename };

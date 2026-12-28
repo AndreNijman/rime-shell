@@ -4,6 +4,7 @@ import Quickshell
 import "../services"
 import "../services/search.js" as Search
 import "lists.js" as Lists
+import "homelayout.js" as Layout
 
 // The installed apps as the phone lists them: by name, and by what was typed.
 Singleton {
@@ -27,7 +28,7 @@ Singleton {
     readonly property var _byId: new Map(root.all.map(e => [e.id, e]))
     readonly property var _byName: new Map(root.all.map(e => [e.name.toLowerCase(), e.id]))
     function byId(id) { return root._byId.get(id) ?? null }
-    function idOf(text) { return root._byId.has(text) ? text : root._byName.get(text.toLowerCase()) ?? null }
+    function idOf(text) { return root._byId.has(text) ? text : root._byName.get(text.toLowerCase()) ?? Layout.known(text, Array.from(root._byId.keys())) }
 
     // Where each letter starts, for the strip beside the list.
     readonly property var letters: Lists.letters(root.all.map(e => e.name))
