@@ -10,10 +10,11 @@ PanelWindow {
     screen: Phone.screen
     anchors { top: true; left: true; right: true }
     implicitHeight: Phone.statusHeight
-    color: Theme.surfaceBase
+    color: Strips.top
+    Behavior on color { ColorAnimation { duration: Motion.state } }
     WlrLayershell.namespace: "rime-mobile-status"
     WlrLayershell.layer: WlrLayer.Top
 
-    StatusRow { anchors.fill: parent }
+    StatusRow { anchors.fill: parent; ink: Strips.topInk }
     ShadePull { anchors.fill: parent }
 }

@@ -113,6 +113,7 @@ Singleton {
         // An app that opens itself while the person is elsewhere waits in the
         // switcher instead of taking the screen.
         root._commit()
+        if (root._due !== null && root.entryFor(top) === root._due.entry) root._due = null
         const taking = root.launching !== null || root.view === "app"
         root.recents = taking || root.recents.length === 0
             ? [top].concat(root.recents)
@@ -246,12 +247,14 @@ Singleton {
         const top = root.recents[root.index + by]
         if (!top) { root.stay(up, side); return }
         _order.restart()
+        Haptics.play("tick")
         root._open(top, up, side)
     }
     function _open(top, up, side) {
         const i = root.recents.indexOf(top)
         if (i < 0) return
         const out = root.view === "home"
+        root.closing = null
         if (out) root._aim(top)
         root.setDrawer(false)
         root.setShade(false)
@@ -267,52 +270,70 @@ Singleton {
 
     // ── Starting an app ─────────────────────────────────────────────────────
     // A card with its icon covers the wait, from the tile that was touched to
-    // the app's first window.
+    // the app's first window. It is a spring like the rest: the pill can take
+    // hold of it on its way, and it goes back into the tile it came from.
     property var launching: null    // { entry, from: rect }
-    property real grow: 0           // the card, 0 at the tile, 1 full screen
+    property var closing: null      // the same, given up and on its way back; fades: its tile is gone
+    readonly property real grow: Math.max(0, Math.min(1, _grow.value))      // 0 at the tile, 1 full screen
     property real cover: 1          // its opacity, once the app is behind it
     property string notice: ""
+    property bool _drawn: false     // the app's window is there, and has had time to draw
+    property real _held: 1          // how far it was as the pill took it
+    // Started and not seen yet: tapped again, the same one is waited for.
+    property var _due: null         // { entry, until }
 
     function launch(entry, from) {
         if (!entry || root.launching !== null) return
         const top = root.runningFor(entry)
         if (top) { root.openApp(top); return }
-        LauncherState.recordLaunch(entry.id)
+        const due = root._due !== null && root._due.entry === entry && Date.now() < root._due.until
+        const back = root.closing !== null && root.closing.entry === entry && !root.closing.fades ? root.closing : null
         OskService.hide()
         root.notice = ""
+        _reveal.stop()
         root.cover = 1
-        root.grow = 0
-        root.launching = { entry: entry, from: from ?? Qt.rect(Phone.width / 2, Phone.height / 2, 0, 0) }
-        _grow.restart()
+        root._drawn = false
+        if (!back) _grow.hold(0)
+        root.closing = null
+        root.launching = back ?? { entry: entry, from: from ?? Qt.rect(Phone.width / 2, Phone.height / 2, 0, 0), fades: false }
+        _grow.run(1, back ? undefined : 4)
         _launchCap.restart()
+        if (due) return
+        LauncherState.recordLaunch(entry.id)
+        root._due = { entry: entry, until: Date.now() + _launchCap.interval }
         if (!DesktopExec.launch(entry)) root._launchFailed()
     }
     function say(text) { root.notice = text; _notice.restart() }
     function _launchFailed() {
         if (root.launching === null) return
         root.say(root.launching.entry.name + " did not open")
-        _launchCap.stop()
-        root.launching = null
-        root.goHome()
+        root.cancelLaunch()
     }
-    function cancelLaunch() {
+    // Given up: tapped again, it is started again.
+    function cancelLaunch() { root._due = null; root._putBack(); root.goHome() }
+    function _putBack(up) {
         _launchCap.stop()
+        _drawnSoon.stop()
+        root.closing = { entry: root.launching.entry, from: root.launching.from, fades: root.drawer > 0 }
         root.launching = null
-        root.goHome()
+        _grow.run(0, up === undefined ? undefined : -Math.max(0, up))
+        root._grown()
     }
     function _launched(top) {
         _launchCap.stop()
         top.activate()
         root.index = 0
-        _reveal.restart()
+        _drawnSoon.restart()
     }
-    readonly property NumberAnimation _grow: NumberAnimation {
-        target: root; property: "grow"; to: 1; duration: Motion.morphEnter
-        easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.emphasizedDecel
+    readonly property Timer _drawnSoon: Timer { interval: 80; onTriggered: { root._drawn = true; root._grown() } }
+    readonly property Glide _grow: Glide { epsilon: 0.002; onValueChanged: root._grown(); onSettled: root._grown() }
+    // The card fills the screen, but for a tail nobody sees, and the app is behind it.
+    function _grown() {
+        if (root.closing !== null && root.grow < 0.01) { root.closing = null; return }
+        if (root.launching !== null && root._drawn && root.grow > 0.98 && root.view !== "app" && !root.gesturing && !_reveal.running)
+            _reveal.restart()
     }
     readonly property SequentialAnimation _reveal: SequentialAnimation {
-        // The card finishes growing, and the app gets time to draw.
-        PauseAnimation { duration: Math.max(Motion.morphEnter, Motion.settle) }
         ScriptAction { script: {
             root.view = "app"
             _lift.hold(0)
@@ -358,7 +379,15 @@ Singleton {
     // out of home, or "" for nothing until it is let go.
     property string _navOf: ""
     function navBegin() {
-        if (root.launching !== null) return
+        if (root.launching !== null && root.view !== "app") {
+            // The card of an app that is opening shrinks under the finger.
+            root._navOf = "launch"
+            root._held = root.grow
+            _grow.hold(root.grow)
+            root.gesturing = true
+            return
+        }
+        if (_reveal.running) { _reveal.stop(); root.launching = null }      // it is there, only not quite clear
         root._navOf = root.sheet !== "" ? "" : root.shade > 0 && !root.shadeLeaving ? "shade" : root.view === "app" ? "app"
                     : root.view === "home" && root.drawer < 1 && !root.drawerOpen ? "drawer" : ""
         _lift.hold(root.lift)
@@ -372,6 +401,7 @@ Singleton {
         // Never quite shut under a finger: the window would let go of it.
         if (root._navOf === "shade") root.dragShade(Math.max(0.01, 1 - up / root.shadeReach))
         else if (root._navOf === "drawer") root.dragDrawer(up / root.drawerReach)
+        else if (root._navOf === "launch") _grow.hold(root._held * (1 - 0.6 * Math.max(0, Math.min(1.15, up / root.liftReach))))
         if (root._navOf !== "app") return
         _lift.hold(Math.max(0, Math.min(1.15, up / root.liftReach)))
         // With no app on that side it only gives a little.
@@ -387,6 +417,17 @@ Singleton {
     readonly property real liftReach: 0.3
     function navEnd(verdict, up, side) {
         if (!root.gesturing) return
+        if (root._navOf === "launch" && root.launching !== null) {
+            root.gesturing = false
+            if (verdict === "home" || verdict === "switcher") {
+                root._putBack(up)
+                if (verdict === "home") root.goHome(up); else root.openSwitcher(up)
+            } else {
+                _grow.run(1, up === undefined ? undefined : -up)
+                root._grown()
+            }
+            return
+        }
         if (root.sheet !== "")    { root.gesturing = false; if (verdict !== "stay") root.closeSheet(); return }
         // The last of its way out is not it being open: the finger means what is under it.
         if (root.shade > 0 && !root.shadeLeaving) { root.gesturing = false; root.setShade(verdict === "stay", -up); return }

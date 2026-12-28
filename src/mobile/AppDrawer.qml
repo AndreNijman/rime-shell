@@ -116,6 +116,7 @@ Item {
                 const i = Lists.under(y / height, MobileApps.letters.length)
                 if (i === strip.on) return
                 strip.on = i
+                Haptics.play("tick")
                 grid.positionViewAtIndex(MobileApps.letters[i].at, GridView.Beginning)
             }
             onPressed: m => go(m.y)

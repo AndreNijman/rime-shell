@@ -114,6 +114,7 @@ WlSessionLock {
                     sessionLock.release()
                 } else {
                     sessionLock.failed()
+                    Haptics.play("wrong")
                     surface.fail(result === PamResult.MaxTries ? "Too many attempts" : sessionLock.letters ? "Wrong password" : "Wrong PIN")
                 }
             }
