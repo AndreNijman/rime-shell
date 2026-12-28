@@ -594,6 +594,14 @@ if command -v gdbus >/dev/null; then
     # Out of another app as well, which it covers.
     tile 1; want "an app in front" "s['front'] == 'Beta'"
     call mobile open Delta >/dev/null; want "and one opened by a command over it" "s['view'] == 'app' and s['front'] == 'Delta' and not s['launching'] and not s['stage']"
+    if [ -n "$frames" ]; then
+        # The compositor can't fit a window to an output that is off.
+        closed_; want "closed" "'Delta' not in s['apps']"; mark Delta
+        call mobile open Delta >/dev/null; wlr-randr --output HEADLESS-1 --off; call idle screenOff
+        until_ 8 is "'Delta' in s['apps']"; sleep 1; wlr-randr --output HEADLESS-1 --on --scale 2.5; sleep 0.5; call idle wake
+        heard "one that opened while the screen was off fills it afterwards" Delta "{\"size\":[$(room)]}"
+        want "and is in front" "s['view'] == 'app' and s['front'] == 'Delta' and s['screen'] == 'awake'"
+    fi
     closed_; want "closed, home again" "s['view'] == 'home' and 'Delta' not in s['apps']"
     Delta & until_ 8 is "'Delta' in s['apps']"; sleep 0.8; want "one that starts by itself waits behind home" "s['view'] == 'home' and 'Delta' in s['apps']"; front "and is not in front" ""
     closed_; want "closed" "'Delta' not in s['apps']"

@@ -60,7 +60,7 @@ Singleton {
     function _hold(x, y, w) { _x.hold(x); _y.hold(y); _w.hold(w) }
     // The screen turned, or everything on it got another size.
     readonly property string _screen: Phone.width + "x" + Phone.height
-    on_ScreenChanged: if (root.launching !== null) root._fill()
+    on_ScreenChanged: if (root.launching !== null) root._whole()
                       else if (root.view === "switcher") root._hold(Phone.width / 2, Phone.height / 2 - 12 * Phone.theme.scale, 0.7 * Phone.width)
                       else root._hold(Phone.width / 2, Phone.height / 2, Phone.width)
     property bool gesturing: false
@@ -140,11 +140,21 @@ Singleton {
         onObjectAdded: (i, o) => root._opened(o.modelData)
         onObjectRemoved: (i, o) => root._closed(o.modelData)
     }
+    // One that opens while the output is off is maximized to labwc, and keeps the size
+    // it came with: there was nothing to fill. So it is asked again once there is.
+    property var _small: []
+    function fillAll() {
+        const all = root._small
+        root._small = []
+        for (const top of all)
+            if (ToplevelManager.toplevels.values.indexOf(top) >= 0 && !top.fullscreen) { top.maximized = false; top.maximized = true }
+    }
     function _opened(top) {
         // A dialog belongs to its app's card.
         if (top.parent) return
         // labwc takes a window of a fixed size for a dialog, and leaves it small.
         if (!top.maximized && !top.fullscreen) top.maximized = true
+        if (IdleDimService.screenIsOff || !Phone.here) root._small.push(top)
         // An app that opens itself while the person is elsewhere waits in the
         // switcher instead of taking the screen.
         root._commit()
@@ -447,9 +457,9 @@ Singleton {
         root.launching = { entry: entry, listed: root.drawer > 0 }
         // Out of an app it grows over that one, and home is not seen.
         root.homeStays = root.view === "home"
-        root._fill()
+        root._whole()
     }
-    function _fill(up, side) {
+    function _whole(up, side) {
         root._carry("app")
         _x.run(Phone.width / 2, side === undefined ? undefined : side * Phone.width)
         _y.run(Phone.height / 2, up === undefined ? undefined : -up * Phone.height * 0.56)
@@ -645,7 +655,7 @@ Singleton {
                 root.view = "app"
                 root.openSwitcher(up, side)
             } else if (verdict === "home" || verdict === "switcher") { root._putBack(); root.goHome(up, side) }
-            else root._fill(up, side)
+            else root._whole(up, side)
             return
         }
         if (root.sheet !== "")    { root.gesturing = false; if (verdict !== "stay") root.closeSheet(); return }

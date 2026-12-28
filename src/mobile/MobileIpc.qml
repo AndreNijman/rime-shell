@@ -71,7 +71,7 @@ Singleton {
         target: IdleDimService
         function onScreenIsOffChanged() {
             if (IdleDimService.screenIsOff) root._pressWoke = true
-            else { root._wokeAt = Date.now(); Time.refresh() }      // before it is drawn: the lock is black until now
+            else { root._wokeAt = Date.now(); MobileState.fillAll(); Time.refresh() }      // before it is drawn: the lock is black until now
             // logind puts the phone to sleep once its session is idle, and this
             // is where every way of turning the screen off or on comes past.
             Quickshell.execDetached(["busctl", "--system", "call", "org.freedesktop.login1",
@@ -104,6 +104,7 @@ Singleton {
     }
     Process { id: _on; command: ["bash", Quickshell.shellDir + "/src/scripts/DpmsControl.sh", "on"] }
 
+    Connections { target: Phone; function onSettledChanged() { if (Phone.settled) MobileState.fillAll() } }
     // The compositor makes the output anew when it had lost the seat (a sleep that
     // changes the console), and a new one is lit. Nobody asked for that.
     Connections {
