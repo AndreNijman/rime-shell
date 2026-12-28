@@ -113,14 +113,14 @@ Item {
                 readonly property real u: root.theme.scale
                 strokeWidth: -1; fillColor: Theme.surfaceBase
                 startX: 0; startY: dock.height
-                PathLine { x: 0; y: dock.foot - 16 * root.theme.scale }
-                PathArc { x: 18 * root.theme.scale; y: dock.foot - 36 * root.theme.scale; radiusX: 20 * root.theme.scale; radiusY: radiusX; direction: PathArc.Counterclockwise }
+                PathLine { x: 0; y: dock.foot }
+                PathArc { x: 18 * root.theme.scale; y: dock.foot - 20 * root.theme.scale; radiusX: 20 * root.theme.scale; radiusY: radiusX; direction: PathArc.Counterclockwise }
                 PathLine { x: 18 * root.theme.scale; y: 32 * root.theme.scale }
                 PathArc { x: 50 * root.theme.scale; y: 0; radiusX: 32 * root.theme.scale; radiusY: radiusX }
                 PathLine { x: dock.width - 50 * root.theme.scale; y: 0 }
                 PathArc { x: dock.width - 18 * root.theme.scale; y: 32 * root.theme.scale; radiusX: 32 * root.theme.scale; radiusY: radiusX }
-                PathLine { x: dock.width - 18 * root.theme.scale; y: dock.foot - 36 * root.theme.scale }
-                PathArc { x: dock.width; y: dock.foot - 16 * root.theme.scale; radiusX: 20 * root.theme.scale; radiusY: radiusX; direction: PathArc.Counterclockwise }
+                PathLine { x: dock.width - 18 * root.theme.scale; y: dock.foot - 20 * root.theme.scale }
+                PathArc { x: dock.width; y: dock.foot; radiusX: 20 * root.theme.scale; radiusY: radiusX; direction: PathArc.Counterclockwise }
                 PathLine { x: dock.width; y: dock.height }
             }
         }

@@ -36,6 +36,7 @@ Item {
     Text {
         id: icon
         anchors { left: parent.left; leftMargin: root.theme.px(14); verticalCenter: parent.verticalCenter }
+        width: root.theme.px(26); horizontalAlignment: Text.AlignHCenter    // icons differ in width, the names line up
         text: root.glyph; color: root.ink
         font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(22)
     }

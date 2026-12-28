@@ -13,6 +13,7 @@ Column {
         color: Theme.textPrimary
         font.family: "Noto Sans"; font.pixelSize: root.theme.fs(92); font.weight: Font.Light
         font.letterSpacing: -root.theme.fs(92) * 0.03; font.features: { "tnum": 1 }
+        renderType: Text.CurveRendering     // the default is lumpy at this size
     }
     Text {
         x: root.theme.px(3)
