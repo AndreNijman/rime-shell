@@ -39,7 +39,7 @@ Column {
             SetField { id: again; width: parent.width; secret: true; placeholder: "New one again"; onAccepted: root.change() }
             SetNote { wrong: true; text: root.atCurrent ? "" : root.problem }
             Row {
-                width: parent.width; spacing: root.theme.px(8)
+                width: parent.width; spacing: root.theme.px(8); topPadding: root.theme.px(8)
                 PillButton { width: (parent.width - parent.spacing) / 2; label: "Cancel"; onTapped: root.stop() }
                 PillButton { width: (parent.width - parent.spacing) / 2; strong: true; label: passwd.running ? "Changing" : "Change"; enabled: !passwd.running; onTapped: root.change() }
             }
