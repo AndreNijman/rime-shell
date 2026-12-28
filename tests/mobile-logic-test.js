@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // ─────────────────────────────────────────────────────────────────────────────
 //  What the phone shell decides without a screen: what a lifted finger meant
-//  (src/mobile/gestures.js) and which key it hit (src/mobile/osklayout.js).
+//  (src/mobile/gestures.js) which key it hit (src/mobile/osklayout.js), and how lists
+//  (lists.js) and the home screen (homelayout.js) are arranged.
 //
 //      node tests/mobile-logic-test.js
 //
@@ -14,6 +15,8 @@ const path = require("path");
 const SRC = process.env.RIME_SHELL_SRC || path.join(__dirname, "..", "src");
 const G = require(path.join(SRC, "mobile", "gestures.js"));
 const K = require(path.join(SRC, "mobile", "osklayout.js"));
+const L = require(path.join(SRC, "mobile", "lists.js"));
+const P = require(path.join(SRC, "mobile", "homelayout.js"));
 
 let passed = 0, failed = 0;
 function is(name, got, want) {
@@ -103,6 +106,36 @@ is("digits and phone numbers open on the number pad",
 is("a password, a PIN, hidden or sensitive text is secret; other text is not",
    [[0, 8], [0, 9], [0x40, 0], [0x80, 0], [0, 0], [0x3, 6]].map(a => K.isSecret(a[0], a[1])),
    [true, true, true, true, false, false]);
+
+console.log("── long lists ──");
+is("one group an app, the newest first, the quiet ones apart",
+   L.byApp([{ app: "b", name: "B" }, { app: "a", name: "A" }, { app: "B", name: "B" }, { app: "c", name: "C", quiet: true }]),
+   { groups: [{ key: "app:b", name: "B", at: [0, 2] }, { key: "app:a", name: "A", at: [1] }], quiet: [3] });
+is("an app called like a property of every object is an app", L.byApp([{ app: "constructor", name: "x" }]).groups.length, 1);
+is("letters", ["Élan", "alpha", "2048", "", "Ωmega"].map(L.letterOf), ["E", "A", "#", "#", "Ω"]);
+is("each letter once, where it starts", L.letters(["2048", "Alpha", "Amp", "Beta"]),
+   [{ letter: "#", at: 0 }, { letter: "A", at: 1 }, { letter: "B", at: 3 }]);
+is("past the strip's ends is its ends", [-0.2, 0, 0.5, 1, 1.4].map(d => L.under(d, 4)), [0, 0, 2, 3, 3]);
+
+console.log("── the home screen ──");
+const some = n => ({ id: n }), home = { dock: [some("p"), null, null, null], cells: [{ c: 3, r: 0, item: some("a") }, { c: 2, r: 0, item: some("b") }] };
+const d = P.defaults(["Zed", "Firefox", "Camera", "Phone", "Chatty", "WhatsApp"].map(n => ({ id: n, name: n })));
+is("a new phone's dock", d.dock.map(x => x.id), ["Phone", "Chatty", "Firefox", "Camera"]);
+is("and its first places are down the thumb's side", d.cells, [{ c: 3, r: 0, item: some("WhatsApp") }, { c: 3, r: 1, item: some("Zed") }]);
+is("moved to a free place", P.move(home, { c: 3, r: 0 }, { c: 0, r: 4 }).cells, [{ c: 2, r: 0, item: some("b") }, { c: 0, r: 4, item: some("a") }]);
+is("on another app: a folder", P.move(home, { c: 3, r: 0 }, { c: 2, r: 0 }).cells, [{ c: 2, r: 0, item: { name: "", apps: ["b", "a"] } }]);
+is("on one in the dock: they change places", P.move(home, { c: 3, r: 0 }, { dock: 0 }), { dock: [some("a"), null, null, null], cells: [{ c: 2, r: 0, item: some("b") }, { c: 3, r: 0, item: some("p") }] });
+is("back on itself, nothing", P.move(home, { dock: 0 }, { dock: 0 }), home);
+const fold = P.move(home, { c: 3, r: 0 }, { c: 2, r: 0 });
+is("a folder with one app left is that app", P.remove(fold, "a").cells, [{ c: 2, r: 0, item: some("b") }]);
+is("a folder is not put in a folder", P.move(P.add(fold, "x"), { c: 2, r: 0 }, { c: 3, r: 0 }).cells.map(x => [x.c, x.item.apps || x.item.id]), [[3, ["b", "a"]], [2, "x"]]);
+is("added nearest the thumb, once", [P.add(home, "n").cells[2], P.add(home, "a") === home], [{ c: 3, r: 1, item: some("n") }, true]);
+is("the file and back", P.fromFile(P.toFile(fold)), fold);
+is("rows count from the top in the file", P.toFile(home).items[0], { row: 5, col: 3, app: "b" });
+is("what is not a layout is left out", P.fromFile({ dock: "x", items: [null, 3, { row: 9, col: 1, app: "a" }, { row: 1, col: 1 }, { row: 1.5, col: 1, app: "a" }, { row: 1, col: 1, app: "a" }, { row: 1, col: 1, app: "b" }] }),
+   { dock: [null, null, null, null], cells: [{ c: 0, r: 4, item: some("a") }] });
+is("and what is not a file at all is none", [null, 3, {}, []].map(P.fromFile), [null, null, null, null]);
+is("names become ids where they are known", P.resolve(home, n => n === "a" ? "org.a" : null).cells[0].item, some("org.a"));
 
 console.log("mobile-logic-test: passed=" + passed + " failed=" + failed);
 process.exit(failed ? 1 : 0);

@@ -261,12 +261,12 @@ Singleton {
         _launchCap.restart()
         if (!DesktopExec.launch(entry)) root._launchFailed()
     }
+    function say(text) { root.notice = text; _notice.restart() }
     function _launchFailed() {
         if (root.launching === null) return
-        root.notice = root.launching.entry.name + " did not open"
+        root.say(root.launching.entry.name + " did not open")
         _launchCap.stop()
         root.launching = null
-        _notice.restart()
         root.goHome()
     }
     function cancelLaunch() {
@@ -292,6 +292,7 @@ Singleton {
             _lift.hold(0)
             _home.hold(0)
             _drawer.hold(0)
+            root.drawerClosed()
         } }
         NumberAnimation { target: root; property: "cover"; to: 0; duration: Motion.fadeOut }
         ScriptAction { script: root.launching = null }
@@ -392,7 +393,8 @@ Singleton {
             sheet: root.sheet, apps: root.recents.map(t => t.appId), index: root.index,
             front: root.view === "app" && root.current ? root.current.appId : "",
             launching: root.launching !== null, keyboard: OskService.open, keyboardReady: OskService.ready,
-            notifications: NotificationService.count, dnd: ShellState.dnd,
+            notifications: NotificationService.count, cards: MobileNotes.keys.length, quiet: MobileNotes.quiet.length,
+            screen: IdleDimService.idleState, dnd: ShellState.dnd,
             locked: LockState.locked, secure: LockState.lockSecure, notice: root.notice
         })
     }
