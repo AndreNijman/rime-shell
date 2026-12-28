@@ -1,4 +1,5 @@
 import QtQuick
+import "../kit"
 import "../../"
 import "../../mobile"
 
