@@ -63,12 +63,14 @@ PanelWindow {
         Backdrop {
             anchors.fill: parent
             visible: MobileState.view !== "app" || MobileState.cards || MobileState.launching !== null && MobileState.cover === 1
-            deep: 1 - MobileState.home
+            soft: true
+            flat: Math.max(1 - MobileState.home, MobileState.arriving)
         }
 
         HomeView {
             anchors.fill: parent
             opacity: MobileState.home * (1 - MobileState.drawer)
+            arriving: MobileState.arriving
             // There from the moment it is chosen: the first frame has it at 0, and
             // a quick thumb is on an icon by then.
             visible: opacity > 0 || enabled && MobileState.drawer === 0
@@ -83,6 +85,7 @@ PanelWindow {
             width: parent.width
             visible: MobileState.view !== "app" || MobileState.cards
             showClock: MobileState.home < 1 || MobileState.drawer > 0
+            ink: MobileState.drawer > 0.5 || MobileState.shade > 0.5 ? Theme.textPrimary : PhoneLook.ink
         }
         ShadePull { width: parent.width; height: Phone.statusHeight; enabled: MobileState.view !== "app" }
 
@@ -140,7 +143,7 @@ PanelWindow {
                 anchors.centerIn: parent
                 width: Math.min(implicitWidth, Phone.width - 2 * Phone.edge - root.theme.px(40)); elide: Text.ElideRight
                 text: MobileState.notice; color: Theme.textPrimary
-                font.family: Theme.fontUi; font.pixelSize: root.theme.fs(14)
+                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14)
             }
         }
 

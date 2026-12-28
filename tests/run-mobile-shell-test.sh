@@ -199,10 +199,10 @@ words="$HOME/.config/rime-shell/src/user_data/mobile-words.json"
 key() { local x y; read -r x y <<<"$(k "$@")"; t tap "$x" "$y"; sleep 0.04; }
 typed() { local i; for ((i = 0; i < ${#1}; i++)); do key "${1:i:1}"; done; }
 # pin <digits>: on the lock's pad ("<" backspace, ">" enter)
-pin() { local i args=() c n x y w=205 g=53 r=237
+pin() { local i args=() c n x y x0 y0 dx dy; read -r x0 y0 dx dy <<<"$(u 91 419 114.5 101)"
     for ((i = 0; i < ${#1}; i++)); do
         c="${1:i:1}"; case "$c" in 0) n=10 ;; "<") n=9 ;; ">") n=11 ;; *) n=$((c - 1)) ;; esac
-        x=$(( 180 + w / 2 + (n % 3) * (w + g) )); y=$(( 1247 + w / 2 + (n / 3) * r ))
+        x=$(( x0 + (n % 3) * dx )); y=$(( y0 + (n / 3) * dy ))
         args+=(tap "$x" "$y" "then" wait 60 "then")
     done
     t "${args[@]}" wait 1; }
@@ -230,8 +230,9 @@ until_ 20 is "s['ready']"; is "s['locked'] and s['secure']" && ok "it starts loc
 if until_ 20 is "s['ready'] and s['keyboardReady']"; then ok "the shell says it is ready, with its keyboard"; else bad "not ready after 20 s"; tail -20 "$W/qs.log"; exit 1; fi
 until_ 5 grep -q "touchscreen added" "$W/comp.log" || { bad "the compositor has no touchscreen"; exit 1; }
 grep -q "\"$tree/src/mobile/wallpaper.jpg\"" "$wall" && grep -q '#9ecaff' "$HOME/.cache/rime-shell/colors.json" && ok "with Rime's wallpaper and its colours" || bad "the wallpaper: $(cat "$wall")"
-grim -c -t ppm "$W/with.ppm"; grim -t ppm "$W/without.ppm"
-if [ -s "$W/with.ppm" ] && cmp -s "$W/with.ppm" "$W/without.ppm"; then ok "and no pointer"; else bad "a pointer on the screen"; fi
+# Asked again while the picture is still coming in.
+same_() { grim -c -t ppm "$W/with.ppm"; grim -t ppm "$W/without.ppm"; [ -s "$W/with.ppm" ] && cmp -s "$W/with.ppm" "$W/without.ppm"; }
+if until_ 5 same_; then ok "and no pointer"; else bad "a pointer on the screen"; fi
 wtype -k XF86PowerOff; want "the power key turns the screen off, locked as it is" "s['screen'] == 'off'"; sleep 0.8
 [ -z "$(grim -s 0.2 -t ppm - | tail -c +16 | tr -d '\000' | head -c 1)" ] && ok "and black, where the panel stays lit" || bad "a lit panel while it is off"
 t tap 540 1200; want "and a touch wakes it" "s['screen'] == 'awake' and s['locked']"
@@ -496,12 +497,12 @@ if tail -c +$(( ${at[Beta]} + 1 )) "$W/Beta.log" | grep -q 'PROBE Beta {"text"';
 
 call mobile power; want "the power key locks" "s['locked'] and s['secure']"
 until_ 3 grep -q 'SetIdleHint b true$' "$W/busctl.log" && ok "and logind hears that the phone is idle" || bad "SetIdleHint: $(cat "$W/busctl.log")"
-sleep 0.9; ask_; t tap 540 $((2400 - NAV - $(u 24))); sleep 0.4
+sleep 0.9; ask_; t tap 540 $((2400 - $(u 62))); sleep 0.4
 kl() { local p; p="$(node -e '
 const L = require(process.argv[1] + "/src/mobile/osklayout.js"), S = Number(process.argv[2]), px = v => Math.round(v * 1080 / S / 411) * S;
 const [want, page = "letters"] = process.argv.slice(3), h = 4 * px(52);
 const keys = L.place(page, "text", false, 1080, h), key = keys.find(k => k.label === want) || keys.find(k => k.kind === want);
-const top = 2400 - px(28) - px(48) - px(6) - (h + px(8));
+const top = 2400 - px(38) - px(48) - px(6) - (h + px(8));
 console.log(Math.round(key.x + key.width / 2), Math.round(top + key.y + key.height / 2));' "$root" "$SCALE" "$@")"
     # shellcheck disable=SC2086
     t tap $p; sleep 0.04; }
@@ -510,7 +511,7 @@ want "a password on the letters unlocks" "not s['locked']"
 [ "$(received | tail -1)" = "pass Word1" ] && ok "with its space and its capital" || bad "PAM got: $(received | tail -1)"
 call lockscreen lock; want "locked again, by logind's way in" "s['secure']"
 call lockscreen unlock; sleep 0.3; want "IPC cannot unlock" "s['locked'] and s['secure']"
-ask_; t tap 540 $((2400 - NAV - $(u 24))); sleep 0.4          # back to the PIN pad
+ask_; t tap 540 $((2400 - $(u 62))); sleep 0.4          # back to the PIN pad
 n="$(received | wc -l)"
 for _ in 1 2 3 4 5; do pin "0000>"; sleep 0.45; done
 [ "$(received | wc -l)" -eq $((n + 5)) ] && ok "five wrong PINs are all asked about" || bad "PAM was asked $(( $(received | wc -l) - n )) times"
@@ -543,7 +544,10 @@ PY
 RIME_LEDS_DIR="$W/leds" WAYLAND_DEBUG=client rime-shell-mobile > "$W/qs2.log" 2>&1 & qs=$!
 until_ 20 is "s['ready'] and s['secure']" && ok "a shell killed on the lock comes back locked" || bad "restart while locked (state: $(state))"
 until_ 5 eval '[ "$(pgrep -fc "^/bin/sh $W/bin/hypridle")" = 1 ]' && ok "with one idle timer, not the killed shell's as well" || bad "idle timers: $(pgrep -fa "$W/bin/hypridle" | tr '\n' ' ')"
-"$rr" --output HEADLESS-1 --scale 1; sleep 1; SCALE=1; read -r BAR NAV <<<"$(u 40 28)"; ask_
+"$rr" --output HEADLESS-1 --scale 1; sleep 1; SCALE=1; read -r BAR NAV <<<"$(u 40 28)"
+lit() { t tap "$(u 58)" $((2400 - $(u 62))); until_ 3 grep -qxF -- "-q -c leds -d white:torch set $1" "$W/light.log"; sleep 0.3; }
+lit 50% && shot locktorch && lit 0 && is "s['locked']" && ok "the torch goes on and off on the lock" || bad "the lock's torch: $(cat "$W/light.log")"
+: > "$W/light.log"; ask_
 pin "2580>"; want "unlocked, at scale 1" "not s['locked']"
 sleep 0.5; shot scale1
 mark Gamma; t tap "$(cx 0)" "$(cy 4)"; want "an app is where the layout's file puts it, the top row" "s['view'] == 'app' and s['apps'][0] == 'Gamma'"
