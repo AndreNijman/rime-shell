@@ -425,6 +425,8 @@ Singleton {
         if (due) return
         LauncherState.recordLaunch(entry.id)
         root._due = { entry: entry, until: Date.now() + _launchCap.interval }
+        // The processor's clock up for as long as an app takes to start (rimed).
+        Quickshell.execDetached(["rime", "ui", "boost", "1200"])
         if (command) Quickshell.execDetached(command)
         // In this very process: its program would only find that out, in three starts.
         else if (entry.id === "org.rimeos.Settings") root.settingsAsked("")

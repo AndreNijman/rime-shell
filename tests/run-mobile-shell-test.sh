@@ -122,6 +122,7 @@ mkdir -p "$W/leds/white:torch"; echo 0 > "$W/leds/white:torch/brightness"; echo 
 # The motor: it writes down what would be felt.
 printf '#!/bin/sh\necho ready\nexec cat >> "%s/felt.log"\n' "$W" > "$W/bin/motor"; chmod +x "$W/bin/motor"; : > "$W/felt.log"
 export RIME_HAPTICS="$W/bin/motor"
+printf '#!/bin/sh\necho "$*" >> "%s/rime.log"\n' "$W" > "$W/bin/rime"; chmod +x "$W/bin/rime"; : > "$W/rime.log"
 printf '[Desktop Entry]\nType=Application\nName=Never\nExec=true\n' > "$apps/Never.desktop"
 # As many as a phone in use has. None is one the dock is made for, so its four are the first four.
 for a in Oak Pine Quince Rowan Spruce Teak Umbra Vine Willow Xylem Yew Zinnia; do
@@ -276,6 +277,7 @@ if part apps; then
 echo "── an app ──"
 mark Alpha; tile 0
 want "a tap on its icon opens the app" "s['view'] == 'app' and s['apps'] == ['Alpha']"; front "and it is named as the one in front" Alpha
+if [ "$(grep -cx "ui boost 1200" "$W/rime.log")" = 1 ]; then ok "the processor is asked to hurry for it, once"; else bad "asked of rime: $(cat "$W/rime.log")"; fi
 heard "it is given the space between the strips" Alpha "{\"size\":[$(room)]}"
 want "the full-screen layer is unmapped behind it" "not s['stage']"
 t tap 500 1000
