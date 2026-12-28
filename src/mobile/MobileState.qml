@@ -135,20 +135,30 @@ Singleton {
             id: one
             required property var modelData
             // The compositor may say a moment later whose dialog it is.
-            readonly property Connections _joined: Connections { target: one.modelData; function onParentChanged() { root._joined(one.modelData) } }
+            readonly property Connections _joined: Connections { target: one.modelData; function onParentChanged() { root._joined(one.modelData) } function onScreensChanged() { root._fit(one.modelData) } }
         }
         onObjectAdded: (i, o) => root._opened(o.modelData)
         onObjectRemoved: (i, o) => root._closed(o.modelData)
     }
     // One that opens while the output is off is maximized to labwc, and keeps the size
     // it came with: there was nothing to fill. So it is asked again once there is.
+    // One that opened with no output at all belongs to none, and labwc gives it one only
+    // when the app has answered to being let go of: asked sooner, nothing happens.
     property var _small: []
+    property var _refit: []
+    function _fit(top) {
+        const at = root._refit.indexOf(top)
+        if (at < 0 || top.screens.length === 0) return
+        root._refit.splice(at, 1)
+        top.maximized = true
+    }
     function fillAll() {
         if (IdleDimService.screenIsOff || !Phone.settled) return
         const all = root._small
         root._small = []
+        root._refit = root._refit.filter(top => ToplevelManager.toplevels.values.indexOf(top) >= 0)
         for (const top of all)
-            if (ToplevelManager.toplevels.values.indexOf(top) >= 0 && !top.fullscreen) { top.maximized = false; top.maximized = true }
+            if (ToplevelManager.toplevels.values.indexOf(top) >= 0 && !top.fullscreen) { top.maximized = false; root._refit.push(top); root._fit(top) }
     }
     function _opened(top) {
         // A dialog belongs to its app's card.
