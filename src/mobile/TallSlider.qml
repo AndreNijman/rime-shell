@@ -16,7 +16,7 @@ Item {
 
     property real _held: -1
     readonly property real shown: root._held >= 0 ? root._held : Math.max(0, Math.min(1, root.value))
-    readonly property real _corner: Math.min(root.theme.px(32), root.width / 2)
+    readonly property real _corner: Math.min(root.theme.px(PhoneLook.corner.card), root.width / 2)
 
     Accessible.role: Accessible.Slider
     Accessible.name: root.name + " " + Math.round(root.shown * 100) + "%"

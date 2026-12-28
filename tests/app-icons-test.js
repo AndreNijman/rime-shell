@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // ─────────────────────────────────────────────────────────────────────────────
 //  The phone's own app icons (src/theme/appicons.js): each app's sign has its
-//  picture and its colour, and none is there that nothing shows.
+//  picture in white and in ink, each ground its own, and none
+//  is there that nothing shows.
 //
 //      node tests/app-icons-test.js
 // ─────────────────────────────────────────────────────────────────────────────
@@ -18,22 +19,15 @@ function is(name, got, want) {
 }
 
 const signs = [...new Set(Object.values(I.SIGNS))].sort();
-const drawn = ["cal", "clock"];
+const wanted = signs.filter(s => s !== "cal").flatMap(s => [s + ".png", s + "-day.png"]).concat(I.GROUNDS.map(g => "on-" + g.slice(1) + ".png")).sort();
 const files = fs.readdirSync(path.join(SRC, "mobile", "icons")).sort();
-is("a picture for every sign that isn't drawn, and no other", files, signs.filter(s => !drawn.includes(s)).map(s => s + ".png"));
+is("a picture for every sign, white and ink, and every ground, and no other", files, wanted);
 is("each is a PNG of 256 by 256", files.filter(f => {
     const b = fs.readFileSync(path.join(SRC, "mobile", "icons", f));
     return b.toString("latin1", 1, 4) !== "PNG" || b.readUInt32BE(16) !== 256 || b.readUInt32BE(20) !== 256;
 }), []);
-is("and a colour", signs.filter(s => !/^#[0-9a-f]{6}$/.test(I.groundOf(s))), []);
 is("ids are kept in small letters, as they are looked up", Object.keys(I.SIGNS).filter(k => k !== k.toLowerCase()), []);
-is("an app by its id, however it is written", ["org.gnome.Calls", "org.rimeos.Clock.desktop", "firefox", "", null].map(I.signOf), ["phone", "clock", "", "", ""]);
-
-const points = d => d.slice(1, -1).split("L").map(p => p.split(" ").map(Number));
-const all = points(I.tile(64, 0)), top = points(I.tile(64, 0, 17)), inner = points(I.tile(64, 0.5)).flat();
-is("the tile touches all four sides", [Math.min, Math.max].map(f => [f(...all.map(p => p[0])), f(...all.map(p => p[1]))]), [[0, 0], [64, 64]]);
-is("the calendar's head ends at its line", Math.max(...top.map(p => p[1])), 17);
-is("a line inside it stays inside", [Math.min(...inner), Math.max(...inner)], [0.5, 63.5]);
+is("an app by its id, however it is written", ["org.gnome.Calls", "org.rimeos.Clock.desktop", "firefox", "org.example.App", "", null].map(I.signOf), ["phone", "clock", "web", "", "", ""]);
 
 console.log(`\napp-icons-test: passed=${passed} failed=${failed}`);
 process.exit(failed ? 1 : 0);

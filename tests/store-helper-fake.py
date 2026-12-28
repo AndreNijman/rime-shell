@@ -177,7 +177,7 @@ for line in sys.stdin:
         more = {"apps": [a for a in APPS.values() if not a["with"]] + (list(DROID.values()) if state["android"]["there"] == "ready" else [])}
     elif do == "app":
         if q["id"] in everything:
-            more = {"app": {**everything[q["id"]], **ABOUT, "shots": SHOTS.get(q["id"], []), **({"download": 4_200_000, "warnings": ["NonFreeNet"], "developer": "", "verified": False} if q["kind"] == "android" else {})}}
+            more = {"app": {**everything[q["id"]], **ABOUT, "shots": SHOTS.get(q["id"], []), **({"download": 4_200_000, "warnings": ["NonFreeNet"], "reach": [{"what": "The camera"}], "developer": "", "verified": False} if q["kind"] == "android" else {})}}
         else:
             ok, message = False, "That app isn’t on Flathub for this phone."
     elif do == "cost":

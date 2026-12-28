@@ -30,7 +30,7 @@ Item {
         anchors { left: parent.left; leftMargin: root.theme.px(26); verticalCenter: parent.verticalCenter }
         text: Time.clock(false, false)
         color: root.ink
-        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.plain); font.weight: Font.DemiBold
+        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.small); font.weight: Font.DemiBold
         font.features: { "tnum": 1 }
     }
     Row {
@@ -49,6 +49,7 @@ Item {
             visible: Radios.wifiOn && !ShellState.airplane
             text: Radios.network ? root.wifiGlyph(Radios.network.signalStrength) : "󰤭"
         }
+        Glyph { visible: root.hasBattery && root.charging; text: "󱐋"; font.pixelSize: root.theme.fs(13) }
         // Its fill is the charge; the number is in it, not beside it.
         Rectangle {
             visible: root.hasBattery
@@ -57,16 +58,15 @@ Item {
             color: Qt.alpha(root.ink, 0.45)
             Accessible.role: Accessible.StaticText
             Accessible.name: "Battery " + root.percent + "%" + (root.charging ? ", charging" : "")
-            readonly property color full: root.charging ? Theme.success : root.percent <= 15 ? Theme.danger : root.ink
             Item {
                 width: Math.round(parent.width * root.percent / 100); height: parent.height; clip: true
-                Rectangle { width: root.theme.px(29); height: parent.height; radius: root.theme.px(5); color: parent.parent.full }
+                Rectangle { width: root.theme.px(29); height: parent.height; radius: root.theme.px(5); color: root.ink }
             }
             Text {
                 anchors.centerIn: parent
                 text: root.percent
-                color: parent.full.hslLightness > 0.5 ? Theme.fixedDark : Theme.fixedLight
-                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.mark); font.weight: Font.ExtraBold; font.features: { "tnum": 1 }
+                color: root.ink.hslLightness > 0.5 ? Theme.fixedDark : Theme.fixedLight
+                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.caption - 1); font.weight: Font.DemiBold; font.features: { "tnum": 1 }
             }
         }
     }

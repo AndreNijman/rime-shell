@@ -8,7 +8,7 @@ Rectangle {
     property bool on: false
     property color lit: PhoneLook.pageButton
     property color litInk: PhoneLook.pageButtonInk
-    property color off: PhoneLook.pageHigh
+    property color off: PhoneLook.switchOff
     width: Phone.theme.px(54); height: Phone.theme.px(32); radius: height / 2
     color: root.on ? root.lit : root.off
     Behavior on color { ColorAnimation { duration: Motion.softSwitch; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.soft } }

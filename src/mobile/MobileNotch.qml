@@ -66,6 +66,7 @@ PanelWindow {
         id: shape
         anchors.fill: parent
         visible: root.grown > 0
+        color: PhoneLook.notice
         wide: root.theme.scale * Gestures.notchWidth(root.grown, root.fullWide / root.theme.scale, 1.7)
         deep: root.theme.px(Gestures.CAMERA.deep) + (root.fullDeep - root.theme.px(Gestures.CAMERA.deep)) * root.grown
     }
@@ -89,14 +90,14 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: Math.min(implicitWidth, root.theme.px(379 - 52)); horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
-                text: root.line; textFormat: Text.PlainText; color: PhoneLook.ink
-                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.entry); font.weight: Font.DemiBold
+                text: root.line; textFormat: Text.PlainText; color: PhoneLook.dusk.ink
+                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.row); font.weight: Font.DemiBold
             }
             TouchSlider {
                 visible: root.shown === "volume"
                 x: root.theme.px(18); y: root.theme.px(46); width: parent.width - 2 * x
                 glyph: MobileVolume.glyph; name: "Volume"; value: MobileVolume.value
-                track: PhoneLook.raised; fill: PhoneLook.lit; ink: PhoneLook.litInk
+                track: PhoneLook.noticeHigh; fill: PhoneLook.dusk.on; ink: PhoneLook.dusk.inkOn
                 onMoved: v => { MobileVolume.set(v); MobileVolume.stay() }
                 onGlyphTapped: MobileVolume.toggleMute()
             }

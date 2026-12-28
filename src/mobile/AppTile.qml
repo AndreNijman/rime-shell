@@ -11,15 +11,19 @@ Item {
     property var entry: null
     property var apps: []               // a folder's, instead of an entry
     property string folderName: ""
-    property color ink: PhoneLook.ink
+    property color ink: root.onPicture ? PhoneLook.overPicture : PhoneLook.ink
     property bool named: true
     property bool onPicture: false      // its name is over the wallpaper
+    property bool docked: false         // in the dock: no ground under it
     property bool movable: false
+    // It is drawn this much lower while home comes up. What takes the finger is
+    // at its place already: a quick thumb aims at that.
+    property real low: 0
     readonly property ThemeSet theme: Phone.theme
     readonly property bool folder: root.apps.length > 0
     readonly property bool waiting: root.folder ? root.apps.some(e => MobileNotes.waitingFor(e)) : MobileNotes.waitingFor(root.entry)
     readonly property string title: root.folder ? root.folderName || "Folder" : root.entry ? root.entry.name : ""
-    height: root.theme.px(root.named ? 92 : 70)
+    height: root.theme.px(root.named ? 96 : 70)
 
     signal opened()
     signal lifted(real x, real y)       // held; from here on it is carried
@@ -39,35 +43,38 @@ Item {
     }
     function menu() { if (!root.folder) MobileState.openSheet("app", root.entry); else root.opened() }
 
-    scale: root.held ? 1.1 : area.pressed ? 0.94 : 1
-    Behavior on scale { NumberAnimation { duration: area.pressed ? Motion.pressIn : Motion.pressOut } }
+    scale: root.held ? 1.1 : area.pressed && Motion.pressScale < 1 ? 0.96 : 1
+    Behavior on scale { NumberAnimation { duration: area.pressed ? Motion.softPress : Motion.softLift; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.soft } }
 
     Item {
         id: icon
+        transform: Translate { y: root.low }
         anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: root.theme.px(4) }
         width: root.theme.px(62); height: width
         // Its app is on the way here, as this icon.
-        AppIcon { anchors.fill: parent; entry: root.entry
-                  visible: !root.folder && !(root.movable && MobileState.cards && MobileState.home < 1 && MobileState.landing !== null && MobileState.landing.entry === root.entry) }
+        AppIcon { anchors.fill: parent; entry: root.entry; bare: root.docked
+                  visible: !root.folder && !(root.movable ? MobileState.flying !== null && MobileState.flying === root.entry
+                                                         : MobileState.launching !== null && MobileState.launching.listed && MobileState.launching.entry === root.entry) }
         Rectangle {
-            anchors.fill: parent; radius: width * 0.33
-            visible: root.folder; color: PhoneLook.surface
+            anchors.fill: parent; radius: width * 0.3
+            visible: root.folder; color: root.docked ? PhoneLook.dusk.off : PhoneLook.iconGround
             Grid {
                 anchors.centerIn: parent
                 columns: 2; spacing: root.theme.px(4)
-                Repeater { model: root.apps.slice(0, 4); AppIcon { required property var modelData; entry: modelData; width: root.theme.px(21); height: width } }
+                Repeater { model: root.apps.slice(0, 4); AppIcon { required property var modelData; entry: modelData; width: root.theme.px(22); height: width; ground: PhoneLook.raised } }
             }
         }
         // Something in there is waiting to be read.
         Rectangle {
             visible: root.waiting
-            anchors { right: parent.right; top: parent.top; margins: -root.theme.px(3) }
-            width: root.theme.px(15); height: width; radius: width / 2
-            color: PhoneLook.unread; border.width: root.theme.px(2); border.color: PhoneLook.backdrop
+            anchors { right: parent.right; top: parent.top; margins: root.theme.px(root.docked ? 4 : -5) }
+            width: root.theme.px(19); height: width; radius: width / 2
+            color: PhoneLook.block; border.width: root.theme.px(3); border.color: root.docked ? PhoneLook.nav : root.onPicture ? PhoneLook.lockNote : PhoneLook.page
         }
     }
     Text {
         visible: root.named
+        transform: Translate { y: root.low }
         anchors { top: icon.bottom; topMargin: root.theme.px(6); left: parent.left; right: parent.right
                   leftMargin: root.theme.px(2); rightMargin: root.theme.px(2) }
         horizontalAlignment: Text.AlignHCenter
@@ -76,7 +83,7 @@ Item {
         fontSizeMode: Text.HorizontalFit; minimumPixelSize: root.theme.fs(11)
         elide: Text.ElideRight; color: root.ink
         font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.label); font.weight: Font.Medium
-        style: root.onPicture ? Text.Raised : Text.Normal; styleColor: Qt.alpha(PhoneLook.own ? PhoneLook.backdrop : Theme.background, 0.65)
+        style: root.onPicture ? Text.Outline : Text.Normal; styleColor: PhoneLook.wordEdge
     }
     MouseArea {
         id: area

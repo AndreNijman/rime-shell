@@ -27,6 +27,7 @@ Singleton {
     }
     readonly property var dock: root.layout.dock.map((it, i) => root._seen({ dock: i }, it)).filter(x => x)
     readonly property var cells: root.layout.cells.map(x => root._seen({ c: x.c, r: x.r }, x.item)).filter(x => x)
+    readonly property var stackAt: Layout.stackAt(root.cells.map(x => x.place))
     function at(place) { return root._seen(place, Layout.get(root.layout, place)) }
 
     function has(id) { return Layout.has(root.layout, id) }
