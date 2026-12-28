@@ -41,7 +41,7 @@ Item {
                 visible: !root.h24
                 anchors.verticalCenter: parent.verticalCenter
                 width: root.theme.px(68); height: root.theme.px(60); radius: root.theme.px(20)
-                label: Fmt.meridiem(hour.value, false); fill: Theme.surfaceHigh
+                label: Fmt.meridiem(hour.value, false); fill: Look.raised
                 onTapped: hour.set((hour.value + 12) % 24)
             }
         }
@@ -57,7 +57,7 @@ Item {
                     width: (week.width - 6 * week.spacing) / 7; height: root.theme.px(52)
                     radius: root.theme.px(18)
                     label: modelData.slice(0, 1); name: modelData + (on ? ", on" : ", off")
-                    fill: on ? Theme.active : Theme.surfaceHigh; ink: on ? Theme.onAccent : Theme.textPrimary
+                    fill: on ? Look.accent : Look.raised; ink: on ? Look.accentInk : Look.ink
                     onTapped: root.days ^= 1 << index
                 }
             }
@@ -71,15 +71,15 @@ Item {
             id: foot
             width: parent.width; spacing: root.theme.px(8)
             readonly property int each: (width - spacing * (gone.visible ? 2 : 1)) / (gone.visible ? 3 : 2)
-            TouchButton { width: foot.each; height: root.theme.px(52); label: "Cancel"; fill: Theme.surfaceHigh; onTapped: root.app.back() }
+            TouchButton { width: foot.each; height: root.theme.px(52); label: "Cancel"; fill: Look.raised; onTapped: root.app.back() }
             TouchButton {
                 id: gone
                 visible: root.alarm !== null
                 width: foot.each; height: root.theme.px(52)
-                label: "Delete"; fill: Theme.surfaceHigh; ink: Theme.danger
+                label: "Delete"; fill: Look.raised; ink: Theme.danger
                 onTapped: { ClockService.remove(root.alarm.id); root.app.back() }
             }
-            TouchButton { width: foot.each; height: root.theme.px(52); label: "Save"; fill: Theme.active; ink: Theme.onAccent; onTapped: root.save() }
+            TouchButton { width: foot.each; height: root.theme.px(52); label: "Save"; fill: Look.accent; ink: Look.accentInk; onTapped: root.save() }
         }
     }
 }

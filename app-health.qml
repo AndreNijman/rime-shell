@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "./src"
 import "./src/mobile"
+import "./src/apps/clock"
 import "./src/apps/health"
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -20,7 +21,7 @@ ShellRoot {
         title: "Health"
         implicitWidth: Phone.desk ? Phone.theme.px(1120) : Phone.width; implicitHeight: Phone.desk ? Phone.theme.px(760) : Phone.height
         minimumSize: Phone.desk ? Qt.size(Phone.theme.px(400), Phone.theme.px(560)) : Qt.size(0, 0)
-        color: Theme.background
+        color: Look.page
         HealthApp {
             id: app
             anchors.fill: parent

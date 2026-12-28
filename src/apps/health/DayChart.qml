@@ -43,7 +43,7 @@ Item {
         Item {
             required property real modelData
             y: root.up(modelData); width: root.width
-            Rectangle { x: root.side; width: root.room; height: 1; color: Theme.hairline }
+            Rectangle { x: root.side; width: root.room; height: 1; color: Look.divider }
             Words { anchors { right: parent.left; rightMargin: -root.side + root.theme.px(8); verticalCenter: parent.top } text: Read.grouped(modelData); size: 12; quiet: true }
         }
     }
@@ -64,7 +64,7 @@ Item {
             width: Math.min(root.theme.px(24), slot - 2); x: root.across(modelData[0]) + (slot - width) / 2
             y: root.up(modelData[1]); height: root.floor - y
             topLeftRadius: Math.min(4, height); topRightRadius: topLeftRadius
-            color: root.at === index ? Theme.accentText : Theme.active
+            color: root.at === index ? Look.accentText : Look.accent
         }
     }
     Repeater {
@@ -74,7 +74,7 @@ Item {
             required property var modelData
             preferredRendererType: Shape.CurveRenderer
             ShapePath {
-                strokeColor: Theme.active; strokeWidth: 2; fillColor: "transparent"
+                strokeColor: Look.accent; strokeWidth: 2; fillColor: "transparent"
                 capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin
                 // One reading alone is a dot.
                 PathPolyline { path: (run.modelData.length > 1 ? run.modelData : [run.modelData[0], run.modelData[0]]).map((p, i) => Qt.point(root.across(p[0]) + (run.modelData.length > 1 ? 0 : i * 0.1), root.up(p[1]))) }
@@ -83,19 +83,19 @@ Item {
     }
 
     readonly property var here: root.points[root.at] ?? null
-    Rectangle { visible: root.here !== null && !root.columns; x: root.here ? root.across(root.here[0]) : 0; width: 1; height: root.floor; color: Theme.outlineStrong }
+    Rectangle { visible: root.here !== null && !root.columns; x: root.here ? root.across(root.here[0]) : 0; width: 1; height: root.floor; color: Look.second }
     Rectangle {
         visible: root.here !== null && !root.columns
         width: root.theme.px(12); height: width; radius: width / 2
         x: root.here ? root.across(root.here[0]) - width / 2 : 0; y: root.here ? root.up(root.here[1]) - height / 2 : 0
-        color: Theme.active; border.width: 2; border.color: Theme.surfaceRaised
+        color: Look.accent; border.width: 2; border.color: Look.group
     }
     Rectangle {
         id: tip
         visible: root.here !== null
         readonly property string words: number.text + " " + time.text
         width: said.width + root.theme.px(20); height: said.height + root.theme.px(10); radius: root.theme.px(10)
-        color: Theme.surfaceSelected
+        color: Look.chosen
         x: {
             const point = root.here ? root.across(root.here[0]) + (root.columns ? root.room / 48 : 0) : 0
             const right = point + root.theme.px(12)

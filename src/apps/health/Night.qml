@@ -28,7 +28,7 @@ Item {
                 anchors { right: parent.left; rightMargin: -root.side + root.theme.px(12); verticalCenter: parent.verticalCenter }
                 text: Read.length(root.night.time[row.modelData] || 0).replace(" min", " m"); size: 13; quiet: true
             }
-            Rectangle { x: root.side; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x; height: 1; color: Theme.hairline }
+            Rectangle { x: root.side; anchors.verticalCenter: parent.verticalCenter; width: parent.width - x; height: 1; color: Look.divider }
         }
     }
     Repeater {
@@ -39,7 +39,7 @@ Item {
             x: root.side + modelData.from * room
             y: modelData.lane * root.lane + (root.lane - height) / 2
             width: Math.max(2, (modelData.to - modelData.from) * room); height: root.theme.px(16)
-            radius: Math.min(4, width / 2); color: Theme.active
+            radius: Math.min(4, width / 2); color: Look.accent
         }
     }
     Words { x: root.side; anchors.bottom: parent.bottom; text: root.from; size: 12; quiet: true }

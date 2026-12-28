@@ -44,8 +44,8 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         y: root.theme.px(root.wide ? 24 : root.laps.length ? 28 : 84)
         Behavior on y { enabled: !Motion.reduced; NumberAnimation { duration: Motion.valueFollow } }
-        BigTime { id: big; text: Fmt.count(root.shown, true); size: root.wide ? 52 : text.length > 5 ? 72 : 100 }
-        Words { anchors { bottom: big.bottom; bottomMargin: big.height * 0.14 } visible: !root.running && root.held > 0; text: Fmt.hundredths(root.held); numbers: true; size: root.wide ? 24 : 32; quiet: true }
+        BigTime { id: big; text: Fmt.count(root.shown, true); size: root.wide ? 70 : text.length > 5 ? 92 : 132 }
+        Words { anchors { bottom: big.bottom; bottomMargin: Phone.desk ? big.height * 0.14 : -root.theme.px(4) } visible: !root.running && root.held > 0; text: Fmt.hundredths(root.held); numbers: true; size: root.wide ? 24 : 32; quiet: true }
     }
     ListView {
         id: laps
@@ -73,12 +73,12 @@ Item {
         TouchButton {
             width: (foot.width - foot.spacing) / 2; height: root.theme.px(52)
             enabled: root.running || root.held > 0
-            label: root.running ? "Lap" : "Reset"; fill: Theme.surfaceHigh
+            label: root.running ? "Lap" : "Reset"; fill: Look.raised
             onTapped: root.lap()
         }
         TouchButton {
             width: (foot.width - foot.spacing) / 2; height: root.theme.px(52)
-            label: root.running ? "Stop" : "Start"; fill: Theme.active; ink: Theme.onAccent
+            label: root.running ? "Stop" : "Start"; fill: Look.accent; ink: Look.accentInk
             onTapped: root.toggle()
         }
     }

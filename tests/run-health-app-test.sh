@@ -54,8 +54,9 @@ printf '#!/bin/sh\nexec sleep 45\n' > "$W/bin/systemd-inhibit"
 for c in wlopm busctl; do printf '#!/bin/sh\n' > "$W/bin/$c"; done
 chmod +x "$W/bin/"*
 
-headless_rime_palette dark
-printf '{"currentWall":"%s","mode":"dark"}' "$HEADLESS_WALLPAPER" > "$HOME/.config/rime-shell/src/user_data/wallpaper.json"
+# As a new phone is: Rime's own picture. MODE=light is by day.
+headless_rime_palette "${MODE:-dark}"
+printf '{"currentWall":"%s","mode":"%s"}' "$root/src/mobile/wallpaper.jpg" "${MODE:-dark}" > "$HOME/.config/rime-shell/src/user_data/wallpaper.json"
 export LC_ALL=C.UTF-8 RIME_SHELL_DIR="$root" XDG_DATA_DIRS="$W/none"
 printf '{"items":[{"row":5,"col":4,"app":"org.rimeos.Health"}]}' > "$HOME/.config/rime-shell/src/user_data/mobile-home.json"
 mkdir -p "$XDG_DATA_HOME/applications" "$XDG_DATA_HOME/icons/hicolor/scalable/apps"

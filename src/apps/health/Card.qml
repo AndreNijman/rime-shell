@@ -17,7 +17,7 @@ Rectangle {
     onHeightChanged: parent?.settle()
     onVisibleChanged: parent?.settle()
     height: stack.height + 2 * card.theme.px(18)
-    radius: card.theme.px(26); color: Theme.surfaceRaised
+    radius: card.theme.px(26); color: Look.group
     Accessible.role: Accessible.StaticText
     Accessible.name: [card.name, card.value, card.more].filter(t => t !== "").join(", ")
 
@@ -27,7 +27,7 @@ Rectangle {
         spacing: card.theme.px(4)
         Row {
             spacing: card.theme.px(8)
-            Text { visible: card.glyph !== ""; anchors.verticalCenter: parent.verticalCenter; text: card.glyph; color: Theme.textSecondary; font.family: Theme.fontIcon; font.pixelSize: card.theme.fs(18) }
+            Text { visible: card.glyph !== ""; anchors.verticalCenter: parent.verticalCenter; text: card.glyph; color: Look.second; font.family: Theme.fontIcon; font.pixelSize: card.theme.fs(18) }
             Words { text: card.name; quiet: true }
         }
         Words { width: parent.width; text: card.value; size: 28; strong: true }

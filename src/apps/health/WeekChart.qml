@@ -27,7 +27,7 @@ ListView {
             anchors { bottom: letter.top; bottomMargin: root.theme.px(8); horizontalCenter: parent.horizontalCenter }
             width: root.theme.px(20); height: Math.max(root.theme.px(3), (root.height - root.theme.px(34)) * (one.of.steps ?? 0) / root.app.most)
             topLeftRadius: Math.min(root.theme.px(6), height); topRightRadius: topLeftRadius
-            color: one.on ? Theme.active : press.pressed ? Theme.textSecondary : Theme.textTertiary
+            color: one.on ? Look.accent : press.pressed ? Look.second : Look.faint
         }
         Words {
             id: letter

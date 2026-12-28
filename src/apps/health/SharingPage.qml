@@ -23,7 +23,7 @@ Flickable {
                       : !WatchService.connected ? "Not in reach" : "Connected" + (WatchService.battery < 0 ? "" : ", " + WatchService.battery + "%")
             }
         }
-        SetGroup { title: "To"; WatchComputers {} }
+        SetGroup { title: "To"; WatchComputers { width: parent.width } }
         SetNote { x: root.theme.px(22); text: "Readings go straight from this phone to a computer you turn on, and nowhere else." }
     }
 }

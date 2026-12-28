@@ -28,17 +28,23 @@ Item {
             readonly property real last: root.wide || index === list.count - 1 ? root.theme.px(26) : 0
             readonly property bool on: modelData.next !== 0
             width: ListView.view.width; height: root.theme.px(92)
-            topLeftRadius: first; topRightRadius: first; bottomLeftRadius: last; bottomRightRadius: last; color: Theme.surfaceRaised
+            topLeftRadius: first; topRightRadius: first; bottomLeftRadius: last; bottomRightRadius: last; color: Look.group
             Accessible.role: Accessible.Button
             Accessible.name: "Change the alarm at " + hour.text + " " + half.text
             Accessible.onPressAction: root.app.change(modelData)
-            Rectangle { visible: row.last === 0; x: root.theme.px(20); anchors.bottom: parent.bottom; width: parent.width - x; height: 1; color: Theme.hairline }
-            Rectangle { anchors.fill: parent; topLeftRadius: row.first; topRightRadius: row.first; bottomLeftRadius: row.last; bottomRightRadius: row.last; color: Theme.textPrimary; opacity: area.pressed ? 0.08 : area.containsMouse && Phone.desk ? 0.04 : 0 }
+            Rectangle { visible: row.last === 0; x: root.theme.px(20); anchors.bottom: parent.bottom; width: parent.width - x; height: 1; color: Look.divider }
+            Rectangle { anchors.fill: parent; topLeftRadius: row.first; topRightRadius: row.first; bottomLeftRadius: row.last; bottomRightRadius: row.last; color: Look.ink; opacity: area.pressed ? 0.08 : area.containsMouse && Phone.desk ? 0.04 : 0 }
             activeFocusOnTab: Phone.desk; Keys.onReturnPressed: root.app.change(modelData); Keys.onSpacePressed: root.app.change(modelData)
-            border.width: Phone.desk && activeFocus ? root.theme.px(2) : 0; border.color: Theme.active
+            border.width: Phone.desk && activeFocus ? root.theme.px(2) : 0; border.color: Look.accent
             MouseArea { id: area; anchors.fill: parent; hoverEnabled: Phone.desk; onClicked: root.app.change(row.modelData) }
+            TallDigits {
+                visible: !Phone.desk
+                x: root.theme.px(20); y: root.theme.px(14); height: root.theme.px(40)
+                text: hour.text; ink: row.on ? Look.ink : Look.second; after: ink
+            }
             Words {
                 id: hour
+                opacity: Phone.desk ? 1 : 0             // still what the rest of the row stands by
                 x: root.theme.px(20); y: root.theme.px(12)
                 text: Fmt.time(row.modelData.hour, row.modelData.minute, Time.use24h); numbers: true; size: 34; quiet: !row.on
             }
@@ -75,7 +81,7 @@ Item {
         anchors { bottom: parent.bottom; left: parent.left; right: parent.right; leftMargin: root.side; rightMargin: root.side }
         height: root.theme.px(52)
         enabled: ClockService.available
-        glyph: "󰐕"; label: "New alarm"; name: "Add an alarm"; fill: Theme.active; ink: Theme.onAccent
+        glyph: "󰐕"; label: "New alarm"; name: "Add an alarm"; fill: Look.accent; ink: Look.accentInk
         onTapped: root.app.add("alarm")
     }
 }

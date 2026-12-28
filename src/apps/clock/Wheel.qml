@@ -65,7 +65,7 @@ PathView {
         anchors.centerIn: parent
         visible: Phone.desk && root.activeFocus
         width: parent.width - root.theme.px(8); height: root.row; radius: root.theme.px(16); z: -1
-        color: "transparent"; border.width: root.theme.px(2); border.color: Theme.active
+        color: "transparent"; border.width: root.theme.px(2); border.color: Look.accent
     }
 
     delegate: Item {

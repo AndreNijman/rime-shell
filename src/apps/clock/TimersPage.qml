@@ -28,7 +28,7 @@ Item {
             // secondsDate stands still while nothing counts, so never before the last change.
             readonly property real rest: running ? modelData.next - Math.max(Time.secondsDate.getTime(), modelData.changed) : modelData.left
             width: ListView.view.width; height: root.theme.px(112)
-            radius: root.theme.px(24); color: Theme.surfaceRaised
+            radius: root.theme.px(24); color: Look.group
             Words {
                 id: count
                 x: root.theme.px(20); y: root.theme.px(14)
@@ -42,14 +42,14 @@ Item {
             Rectangle {
                 id: bar
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: root.theme.px(20); bottomMargin: root.theme.px(12) }
-                height: root.theme.px(4); radius: height / 2; color: Theme.surfaceSelected
-                Rectangle { width: parent.width * Math.max(0, Math.min(1, row.rest / row.modelData.length)); height: parent.height; radius: height / 2; color: Theme.active }
+                height: root.theme.px(4); radius: height / 2; color: Look.chosen
+                Rectangle { width: parent.width * Math.max(0, Math.min(1, row.rest / row.modelData.length)); height: parent.height; radius: height / 2; color: Look.accent }
             }
             TouchButton {
                 id: hold
                 anchors { right: gone.left; rightMargin: root.theme.px(4); top: parent.top; topMargin: root.theme.px(16) }
                 width: root.theme.px(56); height: width
-                glyph: row.running ? "󰏤" : "󰐊"; name: row.running ? "Pause" : "Go on"; fill: Theme.surfaceHigh
+                glyph: row.running ? "󰏤" : "󰐊"; name: row.running ? "Pause" : "Go on"; fill: Look.raised
                 onTapped: ClockService.setOn(row.modelData.id, !row.running)
             }
             TouchButton {

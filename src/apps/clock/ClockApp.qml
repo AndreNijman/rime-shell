@@ -31,7 +31,7 @@ FocusScope {
     Shortcut { sequences: ["Escape"]; enabled: app.editing !== ""; onActivated: app.back() }
     Shortcut { sequences: [StandardKey.New]; enabled: ClockService.available && app.editing === ""; onActivated: app.add("alarm") }
     Item { id: nowhere; focus: true }
-    Rectangle { anchors.fill: parent; color: Theme.background }
+    Rectangle { anchors.fill: parent; color: Look.page }
 
     // ── With room ───────────────────────────────────────────────────────────
     Loader {
@@ -60,7 +60,7 @@ FocusScope {
                     required property string of
                     property string adds: ""
                     width: (columns.width - 2 * columns.spacing) / 3; height: columns.height
-                    radius: app.theme.px(28); color: Theme.surfaceBase; border.width: 1; border.color: Theme.hairline
+                    radius: app.theme.px(28); color: Theme.surfaceBase; border.width: 1; border.color: Look.divider
                     Words {
                         id: heading
                         x: app.theme.px(20); y: app.theme.px(18); text: app.names[column.of]; size: 20; strong: true
@@ -71,7 +71,7 @@ FocusScope {
                         anchors { right: parent.right; rightMargin: app.theme.px(12); verticalCenter: heading.verticalCenter }
                         width: app.theme.px(44); height: width
                         enabled: ClockService.available
-                        glyph: "󰐕"; name: "Add " + (column.adds === "alarm" ? "an alarm" : "a timer"); fill: Theme.active; ink: Theme.onAccent
+                        glyph: "󰐕"; name: "Add " + (column.adds === "alarm" ? "an alarm" : "a timer"); fill: Look.accent; ink: Look.accentInk
                         onTapped: app.add(column.adds)
                     }
                     Loader {
@@ -131,7 +131,7 @@ FocusScope {
         id: notice
         anchors { top: parent.top; topMargin: app.theme.px(70); horizontalCenter: parent.horizontalCenter }
         width: Math.min(app.width - 2 * Phone.edge, words.implicitWidth + app.theme.px(40)); height: app.theme.px(48)
-        radius: height / 2; color: Theme.surfaceSelected
+        radius: height / 2; color: Look.chosen
         visible: opacity > 0; opacity: 0
         Behavior on opacity { NumberAnimation { duration: Motion.fadeIn } }
         Words { id: words; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - app.theme.px(40)) }

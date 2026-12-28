@@ -43,7 +43,7 @@ Item {
                 TouchButton {
                     required property int modelData
                     width: (usual.width - 3 * usual.spacing) / 4; height: root.theme.px(52); radius: root.theme.px(18)
-                    label: Fmt.length(modelData * 60000); name: "Start " + label; fill: Theme.surfaceHigh
+                    label: Fmt.length(modelData * 60000); name: "Start " + label; fill: Look.raised
                     onTapped: root.start(modelData * 60000)
                 }
             }
@@ -52,9 +52,9 @@ Item {
         Row {
             id: foot
             width: parent.width; spacing: root.theme.px(8)
-            TouchButton { width: (foot.width - foot.spacing) / 2; height: root.theme.px(52); label: "Cancel"; fill: Theme.surfaceHigh; onTapped: root.app.back() }
+            TouchButton { width: (foot.width - foot.spacing) / 2; height: root.theme.px(52); label: "Cancel"; fill: Look.raised; onTapped: root.app.back() }
             TouchButton { width: (foot.width - foot.spacing) / 2; height: root.theme.px(52); label: "Start"; enabled: root.length > 0
-                          fill: Theme.active; ink: Theme.onAccent; onTapped: root.start(root.length) }
+                          fill: Look.accent; ink: Look.accentInk; onTapped: root.start(root.length) }
         }
     }
 }

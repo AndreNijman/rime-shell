@@ -71,12 +71,12 @@ FocusScope {
     Keys.enabled: Phone.desk
     Keys.onLeftPressed: app.step(-1)
     Keys.onRightPressed: app.step(1)
-    Rectangle { anchors.fill: parent; color: Theme.background }
+    Rectangle { anchors.fill: parent; color: Look.page }
 
     Words {
         id: title
         x: app.theme.px(app.wide ? 24 : 22); y: app.theme.px(app.wide ? 20 : 46); width: parent.width - 2 * x - (app.wide ? turn.width : 0)
-        text: app.sharing ? "Sharing" : app.day && !app.nothing ? app.title(app.day.day) : "Health"; size: app.wide ? 28 : 31; strong: true
+        text: app.sharing ? "Sharing" : app.day && !app.nothing ? app.title(app.day.day) : "Health"; size: app.wide ? 28 : 31; strong: true; font.family: Look.title
         Accessible.role: Accessible.Heading; Accessible.name: text
     }
 
@@ -92,8 +92,8 @@ FocusScope {
                   ". Heard from " + Read.ago((Time.date, Date.now()) - app.watch.at)       // Time.date: again every minute
             Accessible.role: Accessible.StaticText; Accessible.name: text
         }
-        TouchButton { visible: !app.nothing; enabled: app.days.indexOf(app.day) > 0; glyph: "󰅁"; name: "The day before"; fill: Theme.surfaceRaised; onTapped: app.step(-1) }
-        TouchButton { visible: !app.nothing; enabled: app.days.indexOf(app.day) < app.days.length - 1; glyph: "󰅂"; name: "The day after"; fill: Theme.surfaceRaised; onTapped: app.step(1) }
+        TouchButton { visible: !app.nothing; enabled: app.days.indexOf(app.day) > 0; glyph: "󰅁"; name: "The day before"; fill: Look.group; onTapped: app.step(-1) }
+        TouchButton { visible: !app.nothing; enabled: app.days.indexOf(app.day) < app.days.length - 1; glyph: "󰅂"; name: "The day after"; fill: Look.group; onTapped: app.step(1) }
     }
 
     Column {
@@ -196,11 +196,11 @@ FocusScope {
             Accessible.role: Accessible.Button
             Accessible.name: app.title(of.day) + ", " + (of.steps === undefined ? "no steps" : Read.grouped(of.steps) + " steps")
             Accessible.onPressAction: app.pick(of.day)
-            Rectangle { anchors { fill: parent; margins: 1 } radius: app.theme.px(16); color: one.on ? Theme.surfaceSelected : press.pressed || press.containsMouse ? Theme.surfaceRaised : "transparent" }
+            Rectangle { anchors { fill: parent; margins: 1 } radius: app.theme.px(16); color: one.on ? Look.chosen : press.pressed || press.containsMouse ? Look.group : "transparent" }
             Rectangle {
                 anchors { bottom: letter.top; bottomMargin: app.theme.px(6); horizontalCenter: parent.horizontalCenter }
                 width: app.theme.px(14); height: one.of.steps ? Math.max(3, app.theme.px(48) * one.of.steps / app.most) : 0
-                topLeftRadius: 4; topRightRadius: 4; color: one.on ? Theme.active : Theme.textTertiary
+                topLeftRadius: 4; topRightRadius: 4; color: one.on ? Look.accent : Look.faint
             }
             Words { id: letter; anchors { bottom: number.top; horizontalCenter: parent.horizontalCenter } text: app.date(one.of.day).toLocaleDateString(Qt.locale(), "ddd"); size: 12; quiet: !one.on }
             Words { id: number; anchors { bottom: parent.bottom; bottomMargin: app.theme.px(8); horizontalCenter: parent.horizontalCenter } text: app.date(one.of.day).getDate(); size: 14; strong: one.on; quiet: !one.on }
