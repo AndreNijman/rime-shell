@@ -705,7 +705,10 @@ win_mirrored="$(grep -rlE '^\s*PanelWindow\b|^\s*FloatingWindow\b' "$root/src" 2
 # here, it does not mirror yet. 20 since 2026-12-19: the keyboard shortcut
 # sheet (SUPER+/, windows/CheatSheet.qml); its two columns of groups have a
 # reading direction, and like the others it does not mirror yet.
-WIN_TOTAL_EXPECT=20
+# 26 since 2026-12-28: the phone shell's six (src/mobile/, shell-mobile.qml: the
+# two strips, the stage, the keyboard, a notification, the volume). No desktop
+# window was added, and none of the six mirrors yet.
+WIN_TOTAL_EXPECT=26
 WIN_MIRRORED_EXPECT=0
 [ "$win_total" -eq "$WIN_TOTAL_EXPECT" ] \
     && ok "the shell paints from $WIN_TOTAL_EXPECT window roots — counted $win_total" \
