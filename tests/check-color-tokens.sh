@@ -91,6 +91,7 @@ src/modules/Center/CenterContent.qml|#ff9999|a LIGHT red reading on the dark red
 src/windows/ConfirmDialog.qml|#99000000|modal scrim — has to darken every wallpaper, so it must not follow the palette
 src/windows/DisplayConfirm.qml|#99000000|modal scrim over a layout the user may not be able to read — same reason as ConfirmDialog's, and it must not follow a palette generated from the wallpaper behind it
 src/windows/Lockscreen.qml|black|opaque lock base, so there is never a transparent flash before the wallpaper paints
+src/mobile/MobileLock.qml|black|the phone's screen while it is off: a panel that cannot be switched off is as dark as it gets, in any theme
 src/nexus/Nexus.qml|black|desktop dim behind the settings window; the opacity does the work, the colour must not move
 src/popups/Overview.qml|black|desktop dim behind the workspace overview, the Nexus's own scrim; the opacity does the work, the colour must not move
 src/windows/CheatSheet.qml|black|desktop dim behind the keyboard shortcut sheet, the Nexus's own scrim; the opacity does the work, the colour must not move
@@ -112,7 +113,7 @@ src/components/RimeMark.qml|#fafafa|the brand's off-white ink: the mark's colour
 ALLOW_FRAC_RAW="
 "
 
-EXPECT_TOTAL=15  # 9 → 10: the workspace overview dims the desk as the Nexus does (2026-09-29); 10 → 12: the ridge mark's brand defaults (2026-11-02); 12 → 13: the Origin mark's ink default (2026-11-14); 13 → 14: the shortcut sheet dims the desk as the Nexus does; 14 → 15: the dGPU gauge's series colour
+EXPECT_TOTAL=16  # 9 → 10: the workspace overview dims the desk as the Nexus does (2026-09-29); 10 → 12: the ridge mark's brand defaults (2026-11-02); 12 → 13: the Origin mark's ink default (2026-11-14); 13 → 14: the shortcut sheet dims the desk as the Nexus does; 14 → 15: the dGPU gauge's series colour; 15 → 16: the phone's screen while it is off
 #                  10 → 9 earlier: the PowerMenu row tint is a tint of Theme.danger (UI/UX Phase 17)
 EXPECT_FRAC=0   # 2 → 0: TimeInput's digits are the palette's text (UI/UX Phase 21)
 
