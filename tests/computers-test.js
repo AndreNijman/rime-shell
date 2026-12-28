@@ -134,6 +134,10 @@ check("receive only: receive",
 check("send only from both off: send",
       C.switchCommand(Object.assign({}, list[1], { clipboardReceive: false }), "clipboard_send", true).slice(-1), ["send"]);
 check("files off", C.switchCommand(desk, "files", false), ["rime", "remote", "computers", "files", "--", "-DeskAQIDBAUGBwg", "off"]);
+check("earbuds: on, off for one not allowed, null from an older daemon",
+      [C.parseComputers('[{"id":"AAAA","name":"a","earbuds":true}]')[0].earbuds,
+       C.parseComputers('[{"id":"AAAA","name":"a","earbuds":true,"introduced_by":{"id":"B","name":"b"}}]')[0].earbuds, list[1].earbuds], [true, false, null])
+check("earbuds off", C.switchCommand(desk, "earbuds", false), ["rime", "remote", "computers", "earbuds", "--", "-DeskAQIDBAUGBwg", "off"])
 check("handoff on", C.switchCommand(desk, "handoff", true), ["rime", "remote", "computers", "handoff", "--", "-DeskAQIDBAUGBwg", "on"]);
 check("an unknown switch runs nothing", C.switchCommand(desk, "terminal", true), null);
 check("allow", C.allowCommand("IntrAQIDBAUGBwgJ"), ["rime", "remote", "computers", "allow", "--", "IntrAQIDBAUGBwgJ"]);

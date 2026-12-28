@@ -628,7 +628,8 @@ ShellRoot {
             root.check("an introduced computer's switches are off, saying why",
                        introFiles.unavailable && root.showing("Allow this computer first.", introFiles)
                        && root.inBlock(root.intro, "computerSwitch_clipboard_send").unavailable
-                       && root.inBlock(root.intro, "computerSwitch_handoff").unavailable)
+                       && root.inBlock(root.intro, "computerSwitch_handoff").unavailable
+                       && root.inBlock(root.intro, "computerSwitch_earbuds").unavailable)
             root.check("its daemon-side switches read off (untrusted gets nothing)",
                        !root.switchOf(root.intro, "files").checked && !root.switchOf(root.intro, "clipboard_send").checked)
             root.check("the reached line keeps Rime Remote's capitals",
@@ -658,12 +659,13 @@ ShellRoot {
             })
         },
 
-        // The four switches, each its exact command. Desk starts send off,
-        // receive off, files on, links off; the laptop starts with all on.
+        // The five switches, each its exact command. Desk starts send off,
+        // receive off, files on, links off, earbuds on; the laptop starts with all on.
         root.switchStep(root.desk, "clipboard_send", "[remote][computers][clipboard][--][-DeskAQIDBAUGBwg][send]", true),
         root.switchStep(root.desk, "clipboard_receive", "[remote][computers][clipboard][--][-DeskAQIDBAUGBwg][on]", true),
         root.switchStep(root.desk, "files", "[remote][computers][files][--][-DeskAQIDBAUGBwg][off]", false),
         root.switchStep(root.desk, "handoff", "[remote][computers][handoff][--][-DeskAQIDBAUGBwg][on]", true),
+        root.switchStep(root.desk, "earbuds", "[remote][computers][earbuds][--][-DeskAQIDBAUGBwg][off]", false),
         root.switchStep(root.lap, "clipboard_send", "[remote][computers][clipboard][--][LaptAQIDBAUGBwgJ][receive]", false),
         root.switchStep(root.lap, "clipboard_receive", "[remote][computers][clipboard][--][LaptAQIDBAUGBwgJ][off]", false),
 
