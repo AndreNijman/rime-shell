@@ -43,17 +43,20 @@ QtObject {
     // The one accent: the clock's minutes, the PIN's shapes, a ring's charge.
     readonly property color accent:   !root.own ? Theme.active : root.dark ? "#9ecaff" : "#b5dcff"
 
-    // An app's own page: near black by night, light by day.
-    readonly property color page:       !root.own ? Theme.background : root.dark ? "#0b0e17" : "#eff2f8"
-    readonly property color group:      !root.own ? Theme.surfaceRaised : root.dark ? "#171c29" : "#ffffff"
-    readonly property color pageRaised: !root.own ? Theme.surfaceHigh : root.dark ? "#232a3b" : "#e3e8f2"      // a second button, a field, the chosen tab
-    readonly property color pageDivider: root.dark ? Qt.alpha(Theme.fixedLight, 0.07) : Qt.alpha(Theme.fixedDark, 0.08)
+    // An app's own page: a deep dusk indigo by night, paper by day.
+    readonly property color page:       !root.own ? Theme.background : root.dark ? "#0c0f22" : "#fafafa"
+    readonly property color group:      !root.own ? Theme.surfaceRaised : root.dark ? "#171b37" : "#eceef1"
+    readonly property color pageRaised: !root.own ? Theme.surfaceRaised : root.dark ? "#171b37" : "#eceef1"    // the tab bar, a field, a block
+    readonly property color pageHigh:   !root.own ? Theme.surfaceHigh : root.dark ? "#2a3059" : "#e2e5ea"      // a second button, a switch that is off, a slider's track
+    readonly property color pageButton: !root.own ? Theme.active : root.dark ? "#ffffff" : "#1c4a87"           // the page's one main button, a switch that is on
+    readonly property color pageButtonInk: !root.own ? Theme.onAccent : root.dark ? "#0c0f22" : "#ffffff"
+    readonly property color pageDivider: !root.own ? Qt.alpha(Theme.textPrimary, 0.12) : root.dark ? "#262b4d" : "#dcdfe4"
     readonly property color pageGood:   !root.own ? Theme.success : root.dark ? "#3ccf7d" : "#11874a"
     readonly property color pageWaiting: root.dark ? "#ffb02e" : "#a86400"      // something waits for an answer
-    readonly property color pageInk:    !root.own ? Theme.textPrimary : root.dark ? "#f1f4fb" : "#131722"
-    readonly property color pageSecond: !root.own ? Theme.textSecondary : root.dark ? "#97a2bb" : "#657089"
-    readonly property color appAccent:    !root.own ? Theme.active : root.dark ? "#9ecaff" : "#1f5f9e"
-    readonly property color appAccentInk: !root.own ? Theme.onAccent : root.dark ? "#0b2340" : "#ffffff"
+    readonly property color pageInk:    !root.own ? Theme.textPrimary : root.dark ? "#ffffff" : "#17191d"
+    readonly property color pageSecond: !root.own ? Theme.textSecondary : root.dark ? "#b4bbdd" : "#5c636f"
+    readonly property color appAccent:    !root.own ? Theme.active : root.dark ? "#ffb48f" : "#1c4a87"
+    readonly property color appAccentInk: !root.own ? Theme.onAccent : root.dark ? "#0c0f22" : "#ffffff"
     readonly property color iconGround:   !root.own ? Theme.surfaceHigh : root.dark ? "#212c42" : "#dfe9f5"
 
     // Figtree, one file a weight: Qt picks between files, not along a variable one.
