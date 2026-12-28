@@ -1,0 +1,35 @@
+import QtQuick
+import "../"
+
+// A row in a sheet: an icon, a line, what is true of it, and a tap.
+Item {
+    id: root
+    readonly property ThemeSet theme: Phone.theme
+    property string glyph: ""
+    property string label: ""
+    property string detail: ""
+    property bool strong: false
+    property color ink: root.strong ? Theme.accentText : Theme.textPrimary
+    height: root.theme.px(58)
+    signal tapped()
+    signal held()
+
+    Accessible.role: Accessible.Button
+    Accessible.name: root.label + (root.detail !== "" ? ", " + root.detail : "")
+    Accessible.onPressAction: root.tapped()
+
+    Rectangle { anchors.fill: parent; radius: root.theme.px(16); color: Theme.textPrimary; opacity: area.pressed ? 0.1 : 0 }
+    Text {
+        id: icon
+        anchors { left: parent.left; leftMargin: root.theme.px(8); verticalCenter: parent.verticalCenter }
+        text: root.glyph; color: root.ink; font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(22)
+    }
+    Column {
+        anchors { left: parent.left; leftMargin: root.theme.px(48); right: parent.right; rightMargin: root.theme.px(8); verticalCenter: parent.verticalCenter }
+        Text { width: parent.width; elide: Text.ElideRight; text: root.label; color: root.ink; textFormat: Text.PlainText
+               font.family: Theme.fontUi; font.pixelSize: root.theme.fs(16); font.weight: root.strong ? Font.DemiBold : Font.Normal }
+        Text { visible: text !== ""; width: parent.width; elide: Text.ElideRight; text: root.detail; color: Theme.textSecondary
+               font.family: Theme.fontUi; font.pixelSize: root.theme.fs(13) }
+    }
+    MouseArea { id: area; anchors.fill: parent; onClicked: root.tapped(); pressAndHoldInterval: 450; onPressAndHold: root.held() }
+}

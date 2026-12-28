@@ -1,0 +1,92 @@
+import QtQuick
+import "../"
+
+// Every app, by name, with a search field. Pulled down from its top, it closes.
+Item {
+    id: root
+
+    readonly property ThemeSet theme: Phone.theme
+
+    Connections {
+        target: MobileState
+        function onSearchAsked() { field.forceActiveFocus() }
+        function onDrawerClosed() { field.text = ""; field.focus = false; grid.positionViewAtBeginning() }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        anchors.bottomMargin: -radius
+        radius: root.theme.px(28)
+        color: Theme.surfaceBase
+        // Taps between the tiles are not for the home screen underneath.
+        MouseArea { anchors.fill: parent }
+    }
+    Rectangle {
+        anchors { top: parent.top; topMargin: root.theme.px(10); horizontalCenter: parent.horizontalCenter }
+        width: root.theme.px(36); height: root.theme.px(4); radius: height / 2
+        color: Theme.outlineStrong
+    }
+
+    Rectangle {
+        id: box
+        anchors { top: parent.top; topMargin: root.theme.px(28); left: parent.left; right: parent.right
+                  leftMargin: Phone.edge; rightMargin: Phone.edge }
+        height: root.theme.px(52); radius: height / 2
+        color: Theme.surfaceRaised
+        border.width: field.activeFocus ? root.theme.px(2) : 0
+        border.color: Theme.active
+        Text {
+            id: glass
+            anchors { left: parent.left; leftMargin: root.theme.px(18); verticalCenter: parent.verticalCenter }
+            text: "󰍉"; color: Theme.textSecondary
+            font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(20)
+        }
+        TextInput {
+            id: field
+            anchors { left: glass.right; leftMargin: root.theme.px(12); right: clear.left; top: parent.top; bottom: parent.bottom }
+            verticalAlignment: TextInput.AlignVCenter
+            clip: true
+            color: Theme.textPrimary; selectionColor: Theme.active; selectedTextColor: Theme.onAccent
+            font.family: Theme.fontUi; font.pixelSize: root.theme.fs(16)
+            inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+            Accessible.role: Accessible.EditableText
+            Accessible.name: "Search apps"
+            onAccepted: if (grid.count > 0) MobileState.launch(grid.model[0])
+            Keys.onEscapePressed: MobileState.setDrawer(false)
+            Text {
+                visible: field.text === "" && field.preeditText === ""
+                anchors.fill: parent; verticalAlignment: Text.AlignVCenter
+                text: "Search apps"; color: Theme.textTertiary; font: field.font
+            }
+        }
+        TouchButton {
+            id: clear
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            visible: field.text !== ""
+            width: visible ? implicitWidth : 0
+            glyph: "󰅖"; name: "Clear"
+            onTapped: field.text = ""
+        }
+    }
+
+    GridView {
+        id: grid
+        anchors { top: box.bottom; topMargin: root.theme.px(14); bottom: parent.bottom
+                  bottomMargin: Math.max(Phone.navHeight, OskService.open ? OskService.height + Phone.navHeight : 0)
+                  left: parent.left; right: parent.right; leftMargin: root.theme.px(14); rightMargin: root.theme.px(14) }
+        clip: true
+        cellWidth: Math.floor(width / 4); cellHeight: root.theme.px(102)
+        model: MobileApps.find(field.text)
+        delegate: AppTile { required property var modelData; entry: modelData; width: grid.cellWidth }
+        cacheBuffer: root.theme.px(400)
+        boundsBehavior: Flickable.DragOverBounds
+        // Pulled past its top by a finger's width, the drawer goes.
+        onDragEnded: if (contentY - originY < -root.theme.px(48)) MobileState.setDrawer(false)
+    }
+    Text {
+        visible: grid.count === 0
+        anchors { top: box.bottom; topMargin: root.theme.px(60); horizontalCenter: parent.horizontalCenter }
+        text: "No app is called that"; color: Theme.textSecondary
+        font.family: Theme.fontUi; font.pixelSize: root.theme.fs(15)
+    }
+}

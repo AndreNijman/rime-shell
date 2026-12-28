@@ -1,0 +1,11 @@
+#!/bin/sh
+# ─────────────────────────────────────────────────────────────────────────────
+#  rime-shell-mobile [args...]: Rime's phone shell (shell-mobile.qml).
+#
+#  With no arguments, start it. With arguments, they go to the running one, so
+#  a key binding or a test needs no path of its own:
+#
+#      rime-shell-mobile ipc call mobile status
+# ─────────────────────────────────────────────────────────────────────────────
+shellDir="${RIME_SHELL_DIR:-/usr/share/rime-shell}"
+exec "${RIME_SHELL_QUICKSHELL:-quickshell}" -p "$shellDir/shell-mobile.qml" "$@"

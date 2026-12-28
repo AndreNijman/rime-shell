@@ -1,0 +1,50 @@
+import QtQuick
+import Quickshell
+import Quickshell.Bluetooth
+import "../"
+
+// Bluetooth devices. It looks for new ones only while it is open.
+Column {
+    id: root
+    readonly property ThemeSet theme: Phone.theme
+    spacing: root.theme.px(6)
+
+    readonly property var devices: {
+        if (!Radios.bluetoothOn) return []
+        return Radios.bluetooth.devices.values.filter(d => d.name && d.name !== d.address)
+            .sort((a, b) => (b.connected - a.connected) || (b.paired - a.paired) || a.name.localeCompare(b.name))
+    }
+    function pick(d) {
+        if (d.connected) d.disconnect()
+        else if (d.paired) d.connect()
+        else d.pair()
+    }
+    function look() { if (Radios.bluetoothOn) Radios.bluetooth.discovering = true }
+    Component.onCompleted: root.look()
+    Component.onDestruction: if (Radios.bluetoothOn) Radios.bluetooth.discovering = false
+    Connections { target: Radios; function onBluetoothOnChanged() { root.look() } }
+
+    SheetTitle { width: parent.width; text: "Bluetooth"; switchable: true; on: Radios.bluetoothOn; onToggled: Radios.toggleBluetooth() }
+    Text {
+        visible: root.devices.length === 0
+        text: Radios.bluetoothOn ? "Looking for devices" : "Bluetooth is off"
+        color: Theme.textSecondary; font.family: Theme.fontUi; font.pixelSize: root.theme.fs(14)
+    }
+    ListView {
+        width: parent.width
+        height: Math.min(contentHeight, Phone.height * 0.5)
+        clip: true
+        model: ScriptModel { values: root.devices }
+        delegate: SheetRow {
+            required property var modelData
+            width: ListView.view.width
+            strong: modelData.connected
+            glyph: "󰂯"
+            label: modelData.name
+            detail: modelData.connected ? "Connected" + (modelData.batteryAvailable ? ", " + Math.round(modelData.battery * 100) + "%" : "")
+                  : modelData.pairing ? "Pairing" : modelData.paired ? "Paired, hold to forget" : "Tap to pair"
+            onTapped: root.pick(modelData)
+            onHeld: if (modelData.paired) modelData.forget()
+        }
+    }
+}

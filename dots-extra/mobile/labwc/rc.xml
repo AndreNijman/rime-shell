@@ -1,0 +1,48 @@
+<?xml version="1.0"?>
+<!--
+  labwc under Rime's phone shell: every app fills the space between the two
+  strips, with no title bar, and the side keys go to the shell. Used as
+      labwc -C /usr/share/rime-shell/dots-extra/mobile/labwc
+  logind must leave the power key alone (HandlePowerKey=ignore).
+-->
+<labwc_config>
+  <core>
+    <decoration>server</decoration>
+    <gap>0</gap>
+    <xwaylandPersistence>no</xwaylandPersistence>
+  </core>
+  <focus>
+    <followMouse>no</followMouse>
+    <raiseOnFocus>yes</raiseOnFocus>
+  </focus>
+  <desktops number="1">
+    <popupTime>0</popupTime>
+  </desktops>
+  <touch mouseEmulation="no"/>
+  <!-- Named, so labwc's own (a menu on the empty desktop, among others) are not. -->
+  <mouse>
+    <context name="Client">
+      <mousebind button="Left" action="Press">
+        <action name="Focus"/>
+        <action name="Raise"/>
+      </mousebind>
+    </context>
+  </mouse>
+  <windowRules>
+    <windowRule identifier="*" type="normal" serverDecoration="no">
+      <action name="Maximize"/>
+    </windowRule>
+  </windowRules>
+  <keyboard>
+    <!-- On release: the press itself already wakes the screen. -->
+    <keybind key="XF86PowerOff" onRelease="yes">
+      <action name="Execute" command="rime-shell-mobile ipc call mobile power"/>
+    </keybind>
+    <keybind key="XF86AudioRaiseVolume">
+      <action name="Execute" command="rime-shell-mobile ipc call mobile volume up"/>
+    </keybind>
+    <keybind key="XF86AudioLowerVolume">
+      <action name="Execute" command="rime-shell-mobile ipc call mobile volume down"/>
+    </keybind>
+  </keyboard>
+</labwc_config>

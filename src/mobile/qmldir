@@ -1,0 +1,38 @@
+# The phone shell (shell-mobile.qml). Nothing in the desktop shell imports this.
+singleton Phone 1.0 Phone.qml
+singleton MobileState 1.0 MobileState.qml
+singleton OskService 1.0 OskService.qml
+singleton MobileIpc 1.0 MobileIpc.qml
+singleton MobileVolume 1.0 MobileVolume.qml
+singleton MobileApps 1.0 MobileApps.qml
+singleton Radios 1.0 Radios.qml
+MobileStage 1.0 MobileStage.qml
+AppShot 1.0 AppShot.qml
+MobileStatusBar 1.0 MobileStatusBar.qml
+MobileNavBar 1.0 MobileNavBar.qml
+MobileKeyboard 1.0 MobileKeyboard.qml
+MobileLock 1.0 MobileLock.qml
+MobileToast 1.0 MobileToast.qml
+VolumeOsd 1.0 VolumeOsd.qml
+ShadePull 1.0 ShadePull.qml
+StatusRow 1.0 StatusRow.qml
+GestureStrip 1.0 GestureStrip.qml
+HomeView 1.0 HomeView.qml
+AppDrawer 1.0 AppDrawer.qml
+AppTile 1.0 AppTile.qml
+AppIcon 1.0 AppIcon.qml
+SwitcherView 1.0 SwitcherView.qml
+ShadeView 1.0 ShadeView.qml
+QuickTile 1.0 QuickTile.qml
+TouchSlider 1.0 TouchSlider.qml
+TouchButton 1.0 TouchButton.qml
+NotificationCard 1.0 NotificationCard.qml
+BottomSheet 1.0 BottomSheet.qml
+SheetRow 1.0 SheetRow.qml
+SheetTitle 1.0 SheetTitle.qml
+WifiSheet 1.0 WifiSheet.qml
+BluetoothSheet 1.0 BluetoothSheet.qml
+PowerSheet 1.0 PowerSheet.qml
+AppSheet 1.0 AppSheet.qml
+KeyboardPane 1.0 KeyboardPane.qml
+PinPad 1.0 PinPad.qml

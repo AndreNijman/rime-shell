@@ -85,6 +85,11 @@ The standard desktop shell of Rime OS: a modular Wayland shell built with Quicks
 - **Material You Integration**: dynamic colors via Matugen, updated live from
   the wallpaper, in a light or dark scheme
 - **Lua-Based Config**: Hyprland v0.55+ compatible
+- **Phone shell (early)**: `shell-mobile.qml`, a touch shell of its own on the
+  same theme, motion and services: home, app drawer, app switcher, quick
+  settings, on-screen keyboard and lock screen. Start it with
+  `bin/rime-shell-mobile` under labwc; the session files are in
+  `dots-extra/mobile/`. The desktop shell does not load any of it
 - **Multi-Compositor**: Hyprland, niri and labwc, auto-detected; Hyprland-only
   features hide themselves on the other two
 - **Per-output sizing**: each surface sizes itself for the output it is on

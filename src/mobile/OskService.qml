@@ -1,0 +1,94 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "osklayout.js" as Layout
+
+// ─────────────────────────────────────────────────────────────────────────────
+// OskService — whether the on-screen keyboard is up, and where its keys go.
+//
+// scripts/rime-osk.py is the Wayland half: it is the seat's input method, so it
+// says when a text field takes focus, and it types. This holds the policy.
+//
+// The keyboard comes up by itself with a text field and leaves with it. Put
+// away by hand, it stays away until the next field. `manual` is the person
+// asking for it where nothing asked (a terminal or a game that does not speak
+// text-input): then the row with Esc, Tab, Ctrl and arrows shows too.
+// ─────────────────────────────────────────────────────────────────────────────
+Singleton {
+    id: root
+
+    property bool ready: false
+    property bool fieldActive: false
+    property int  hint: 0
+    property int  purposeId: 0
+    property bool manual: false
+    property bool dismissed: false
+
+    readonly property string purpose: root.fieldActive ? Layout.purposeName(root.purposeId) : "text"
+    readonly property bool secret:  root.fieldActive && Layout.isSecret(root.hint, root.purposeId)
+    readonly property bool control: !root.fieldActive || root.purpose === "terminal"
+    readonly property bool open: root.ready && (root.manual || (root.fieldActive && !root.dismissed))
+
+    // The drawn keyboard's height while it is up, for whatever has to clear it.
+    property real height: 0
+
+    // A field took focus: the keyboard starts again at its first page.
+    signal fieldChanged()
+
+    function show() { root.dismissed = false; root.manual = true }
+    function hide() { root.dismissed = true; root.manual = false }
+    function toggle() { if (root.open) root.hide(); else root.show() }
+
+    function type(s) { root._send("text " + JSON.stringify(s)) }
+    function key(name, mods) { root._send("key " + name + (mods && mods.length ? " " + mods.join(" ") : "")) }
+    function _send(line) { if (_proc.running) _proc.write(line + "\n") }
+
+    function _event(line) {
+        const w = line.split(" ")
+        if (w[0] === "ready") {
+            root.ready = true
+            if (w[1] !== "1") console.warn("rime-osk: no input-method protocol here; the keyboard only opens by hand")
+        } else if (w[0] === "active") {
+            root.hint = Number(w[1]) || 0
+            root.purposeId = Number(w[2]) || 0
+            root.fieldActive = true
+            root.dismissed = false
+            root.fieldChanged()
+        } else if (w[0] === "inactive") {
+            root.fieldActive = false
+            root.manual = false
+        } else if (w[0] === "unavailable") {
+            root.fieldActive = false
+            console.warn("rime-osk: another input method owns this seat; the keyboard only opens by hand")
+        }
+    }
+
+    // Started again if it dies, a few times: a phone with no keyboard is a
+    // phone nobody can type a password into.
+    property int _tries: 0
+    readonly property Process _proc: Process {
+        running: true
+        stdinEnabled: true
+        command: ["python3", "-I", Quickshell.shellDir + "/src/scripts/rime-osk.py"]
+        stdout: SplitParser { onRead: line => root._event(line) }
+        stderr: SplitParser { onRead: line => console.warn(line) }
+        onExited: code => {
+            root.ready = false
+            root.fieldActive = false
+            root.manual = false
+            if (root._tries < 5) root._again.start()
+            else console.warn("rime-osk: exited " + code + " six times; the on-screen keyboard is off")
+        }
+    }
+    readonly property Timer _again: Timer {
+        interval: 500 * (root._tries + 1)
+        onTriggered: { root._tries += 1; root._proc.running = true }
+    }
+    // Five minutes up counts as healthy again.
+    readonly property Timer _healthy: Timer {
+        interval: 300000
+        running: root.ready
+        onTriggered: root._tries = 0
+    }
+}
