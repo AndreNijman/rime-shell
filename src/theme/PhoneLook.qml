@@ -46,16 +46,17 @@ QtObject {
 
     readonly property color unread:   "#ff4d61"       // something has not been read
 
-    // An app's own page: the photo's dusk by night, paper by day. Rows stand on it
+    // An app's own page: the photo's night, deeper than the shell's own
+    // panels, and paper by day. Rows stand on it
     // with a line between them, not in cards.
-    readonly property color page:        !root.own ? Theme.background     : root.dark ? "#191d3f" : "#fafafa"
-    readonly property color pageRaised:  !root.own ? Theme.surfaceRaised  : root.dark ? "#262b56" : "#eceef1"      // the tab bar, a field, a block
-    readonly property color pageHigh:    !root.own ? Theme.surfaceHigh    : root.dark ? "#363d70" : "#e2e5ea"      // a second button, a switch that is off, a slider's track
-    readonly property color pageDivider: !root.own ? Theme.outlineSoft    : root.dark ? "#353b69" : "#dcdfe4"
+    readonly property color page:        !root.own ? Theme.background     : root.dark ? "#0c0f22" : "#fafafa"
+    readonly property color pageRaised:  !root.own ? Theme.surfaceRaised  : root.dark ? "#171b37" : "#eceef1"      // the tab bar, a field, a block
+    readonly property color pageHigh:    !root.own ? Theme.surfaceHigh    : root.dark ? "#2a3059" : "#e2e5ea"      // a second button, a switch that is off, a slider's track
+    readonly property color pageDivider: !root.own ? Theme.outlineSoft    : root.dark ? "#262b4d" : "#dcdfe4"
     readonly property color pageInk:     !root.own ? Theme.textPrimary    : root.dark ? "#ffffff" : "#17191d"
     readonly property color pageSecond:  !root.own ? Theme.textSecondary  : root.dark ? "#b4bbdd" : "#5c636f"
     readonly property color pageButton:  !root.own ? Theme.active         : root.dark ? "#ffffff" : "#1c4a87"      // the page's one filled button, a switch that is on
-    readonly property color pageButtonInk: !root.own ? Theme.onAccent     : root.dark ? "#191d3f" : "#ffffff"
+    readonly property color pageButtonInk: !root.own ? Theme.onAccent     : root.dark ? "#0c0f22" : "#ffffff"
     readonly property color appAccent:   !root.own ? Theme.active         : root.dark ? "#ffb48f" : "#1c4a87"
 
     // Figtree, one file a weight: Qt picks between files, not along a variable one.
