@@ -153,9 +153,16 @@ Item {
         // Pulled past its top by a finger's width, the drawer goes.
         onDragEnded: if (!searching && contentY - originY < -root.theme.px(48)) MobileState.setDrawer(false)
     }
+    TouchButton {
+        id: elsewhere
+        visible: grid.count === 0 && grid.searching && MobileState.store !== null
+        anchors { bottom: box.top; bottomMargin: root.theme.px(16); horizontalCenter: parent.horizontalCenter }
+        fill: Theme.surfaceHigh; label: "Look for it in Apps"
+        onTapped: MobileState.openStore(["search", field.text.trim()])
+    }
     Text {
         visible: grid.count === 0
-        anchors { bottom: box.top; bottomMargin: root.theme.px(40); horizontalCenter: parent.horizontalCenter }
+        anchors { bottom: elsewhere.visible ? elsewhere.top : box.top; bottomMargin: root.theme.px(elsewhere.visible ? 16 : 40); horizontalCenter: parent.horizontalCenter }
         text: "No app is called that"; color: Theme.textSecondary
         font.family: Theme.fontUi; font.pixelSize: root.theme.fs(15)
     }

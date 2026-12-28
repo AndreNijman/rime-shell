@@ -1,0 +1,9 @@
+# What the phone's own apps are built from (src/apps/*): pages that slide over
+# each other, rows, cards, fields and buttons, on the phone shell's theme.
+PageStack 1.0 PageStack.qml
+AppPage 1.0 AppPage.qml
+Card 1.0 Card.qml
+Line 1.0 Line.qml
+Row2 1.0 Row2.qml
+Field 1.0 Field.qml
+PillButton 1.0 PillButton.qml

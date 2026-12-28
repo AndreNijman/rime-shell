@@ -282,7 +282,17 @@ Singleton {
     // Started and not seen yet: tapped again, the same one is waited for.
     property var _due: null         // { entry, until }
 
-    function launch(entry, from) {
+    // Rime Apps, where the phone has it, and a way in: "show", kind, id, or
+    // "search", words.
+    readonly property var store: DesktopEntries.applications.values.find(e => e.id === "org.rimeos.Apps") ?? null
+    function openStore(args) {
+        if (!root.store || root.launching !== null) return
+        const command = root.store.command.concat(args), top = root.runningFor(root.store)
+        root.closeSheet()
+        if (top) { Quickshell.execDetached(command); root.openApp(top) } else root.launch(root.store, undefined, command)
+    }
+    // `command` in the place of the entry's own.
+    function launch(entry, from, command) {
         if (!entry || root.launching !== null) return
         const top = root.runningFor(entry)
         if (top) { root.openApp(top); return }
@@ -301,7 +311,8 @@ Singleton {
         if (due) return
         LauncherState.recordLaunch(entry.id)
         root._due = { entry: entry, until: Date.now() + _launchCap.interval }
-        if (!DesktopExec.launch(entry)) root._launchFailed()
+        if (command) Quickshell.execDetached(command)
+        else if (!DesktopExec.launch(entry)) root._launchFailed()
     }
     function say(text) { root.notice = text; _notice.restart() }
     function _launchFailed() {
