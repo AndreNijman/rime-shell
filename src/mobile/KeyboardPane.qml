@@ -13,13 +13,12 @@ Item {
     property string purpose: "text"
     property bool control: false
     // On the lock's flat colour, not on the keyboard's own.
-    property bool onFlat: false
-    readonly property color _key:   root.onFlat ? PhoneLook.surface : Theme.surfaceHigh
-    readonly property color _other: root.onFlat ? PhoneLook.raised : Theme.surfaceRaised
-    readonly property color _ink:   root.onFlat ? PhoneLook.ink : Theme.textPrimary
-    readonly property color _small: root.onFlat ? PhoneLook.second : Theme.textSecondary
-    readonly property color _lit:   root.onFlat ? PhoneLook.lit : Theme.active
-    readonly property color _litInk: root.onFlat ? PhoneLook.litInk : Theme.onAccent
+    readonly property color _key:   PhoneLook.surface
+    readonly property color _other: PhoneLook.raised
+    readonly property color _ink:   PhoneLook.ink
+    readonly property color _small: PhoneLook.second
+    readonly property color _lit:   PhoneLook.lit
+    readonly property color _litInk: PhoneLook.litInk
     property string page: Layout.startPage(root.purpose)
     property string shift: ""           // "" | "once" | "lock"
     property var sticky: []             // ctrl and alt, for the next key
@@ -210,8 +209,8 @@ Item {
         visible: root.alts !== null
         x: root.alts ? root.alts.x : 0; y: root.alts ? root.alts.y : 0
         width: root.alts ? root.alts.w * root.alts.chars.length : 0; height: root.rowHeight
-        radius: root.theme.px(14); color: root.onFlat ? PhoneLook.raised : Theme.surfaceSelected
-        border.width: 1; border.color: Theme.outlineStrong
+        radius: root.theme.px(14); color: PhoneLook.raised
+        border.width: 1; border.color: PhoneLook.second
         Row {
             Repeater {
                 model: root.alts ? root.alts.chars : []

@@ -343,7 +343,6 @@ WlSessionLock {
                 }
                 KeyboardPane {
                     id: keys
-                    onFlat: true
                     visible: sessionLock.letters
                     enabled: surface.ready
                     anchors { bottom: swap.top; bottomMargin: surface.theme.px(6); left: parent.left; right: parent.right }
