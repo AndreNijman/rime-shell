@@ -26,7 +26,7 @@ FocusScope {
         id: stack
         anchors.fill: parent
         focus: true
-        folder: Qt.resolvedUrl("pages")
+        folder: "../computers/pages"
         owner: app
         inFront: app.inFront
     }

@@ -8,7 +8,10 @@ FocusScope {
     id: app
 
     // Where the pages are, and what each is told: its app, for `go` and `back`.
-    property url folder
+    // The folder is written as seen from here, such as "../store/pages": an
+    // address from Qt.resolvedUrl is a different one to the engine, and the
+    // pages would get singletons of their own.
+    property string folder: ""
     property var owner: null
     // Whether a person is looking at the app.
     property bool inFront: true
