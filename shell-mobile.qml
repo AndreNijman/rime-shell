@@ -72,11 +72,14 @@ ShellRoot {
             property var _osk:   OskService
             property var _idle:  IdleDimService
             property var _notes: NotificationService
+            property var _scale: PhoneScale
+            property var _sleep: PhoneIdle
 
             // The strips first: what maps later lies on top, and the stage and
             // the keyboard belong over them.
             MobileStatusBar {}
             MobileNavBar {}
+            MobileBack {}
             MobileStage {}
             MobileKeyboard {}
             MobileToast {}

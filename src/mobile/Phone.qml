@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import "../"
+import "../services"
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Phone — the size tokens of the phone's own screen.
@@ -38,6 +39,9 @@ Singleton {
     // The status bar clears the front camera's hole.
     readonly property int statusHeight: root.theme.px(40)
     readonly property int navHeight:    root.theme.px(28)
+    // The side edges a swipe back starts in, and how far in its arrow comes.
+    readonly property int backZone:  root.theme.px(SettingsService.backEdge)
+    readonly property int backReach: root.theme.px(56)
     // Content clear of the panel's rounded corners.
     readonly property int edge: root.theme.px(20)
 }

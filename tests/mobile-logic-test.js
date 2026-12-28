@@ -23,20 +23,37 @@ function is(name, got, want) {
 }
 
 console.log("── the pill ──");
-//                                  up    side  upV  sideV view       others
-is("a short flick up is home", G.navRelease(0.05, 0, 2, 0, "app", 2), "home");
-is("a slow drag most of the way is home", G.navRelease(0.5, 0, 0, 0, "app", 2), "home");
-is("a slow drag part way is the switcher", G.navRelease(0.25, 0, 0, 0, "app", 2), "switcher");
-is("a drag that is thrown back down stays", G.navRelease(0.3, 0, -2, 0, "app", 2), "stay");
-is("a nudge stays", G.navRelease(0.03, 0, 0, 0, "app", 2), "stay");
-is("a drag to the right is the app before", G.navRelease(0.01, 0.3, 0, 0, "app", 1), "previous");
-is("a flick to the right is the app before", G.navRelease(0, 0.05, 0, 2, "app", 1), "previous");
-is("with no app before it, nothing", G.navRelease(0.01, 0.3, 0, 0, "app", 0), "stay");
-is("turned back before letting go, nothing", G.navRelease(0.01, 0.3, 0, -2, "app", 1), "stay");
-is("to the left, nothing", G.navRelease(0.01, -0.3, 0, -2, "app", 1), "stay");
-is("up from home is the drawer", G.navRelease(0.2, 0, 1, 0, "home", 3), "drawer");
-is("up from the switcher is home", G.navRelease(0.2, 0, 1, 0, "switcher", 3), "home");
-is("sideways on home is nothing", G.navRelease(0.01, 0.4, 0, 2, "home", 3), "stay");
+//                                                        up    side  upV  sideV view     older newer paused
+is("a short flick up is home",          G.navRelease(0.02, 0,    2,   0, "app",      1, 0, false), "home");
+is("still going up, it is home from any height",
+   [0.05, 0.2, 0.6].map(up =>           G.navRelease(up,   0,    0.2, 0, "app",      1, 0, false)), ["home", "home", "home"]);
+is("up and stopped is the switcher from any height",
+   [0.05, 0.2, 0.6].map(up =>           G.navRelease(up,   0,    0,   0, "app",      1, 0, true)), ["switcher", "switcher", "switcher"]);
+is("a drift after the stop is still the switcher", G.navRelease(0.3, 0, 0.3, 0, "app", 1, 0, true), "switcher");
+is("a flick after the stop is home",    G.navRelease(0.3,  0,    2,   0, "app",      1, 0, true), "home");
+is("thrown back down stays",            G.navRelease(0.3,  0,   -2,   0, "app",      1, 0, true), "stay");
+is("a nudge stays",                     G.navRelease(0.02, 0,    0.2, 0, "app",      1, 0, false), "stay");
+is("right is the app before",           G.navRelease(0.01, 0.3,  0,   0, "app",      1, 0, false), "older");
+is("a flick right too",                 G.navRelease(0,    0.05, 0,   2, "app",      1, 0, false), "older");
+is("left comes back",                   G.navRelease(0.01, -0.3, 0,   0, "app",      1, 1, false), "newer");
+is("a flick left too",                  G.navRelease(0,   -0.05, 0,  -2, "app",      1, 1, false), "newer");
+is("with no app on that side, nothing",
+   [G.navRelease(0.01, 0.3, 0, 0, "app", 0, 1, false), G.navRelease(0.01, -0.3, 0, 0, "app", 1, 0, false)], ["stay", "stay"]);
+is("turned back before letting go, nothing",
+   [G.navRelease(0.01, 0.3, 0, -2, "app", 1, 1, false), G.navRelease(0.01, -0.3, 0, 2, "app", 1, 1, false)], ["stay", "stay"]);
+is("up from home is the drawer",        G.navRelease(0.2,  0,    1,   0, "home",     2, 0, false), "drawer");
+is("up and stopped there, the switcher", G.navRelease(0.2, 0,    0,   0, "home",     0, 0, true), "switcher");
+is("or the drawer, with no app open",   G.navRelease(0.2,  0,    0,   0, "home",    -1, 0, true), "drawer");
+is("up from the switcher is home",      G.navRelease(0.2,  0,    1,   0, "switcher", 2, 0, false), "home");
+is("sideways on home is nothing",       G.navRelease(0.01, 0.4,  0,   2, "home",     2, 0, false), "stay");
+
+console.log("── back ──");
+is("56 dp in is back, 55 is not", [G.backRelease(56, 0), G.backRelease(55, 0)], [true, false]);
+is("a flick is back sooner, but not a touch", [G.backRelease(20, 2), G.backRelease(8, 2)], [true, false]);
+is("thrown back out, it is not", G.backRelease(80, -2), false);
+is("the key: Alt+Left, and an Android app's own",
+   ["org.gnome.Nautilus", "firefox", "", "waydroid.com.example"].map(G.backKey),
+   [["Left", "alt"], ["Left", "alt"], ["Left", "alt"], ["XF86Back"]]);
 
 console.log("── a panel that follows the finger ──");
 is("a flick opens it, however short", G.panelRelease(0.05, 1, false), true);
@@ -77,8 +94,10 @@ is("beside space: text, an address, a link", ["text", "email", "url"].map(beside
 
 console.log("── what the field asked for ──");
 // text-input-unstable-v3's content_purpose, by number.
-is("purposes", [0, 2, 3, 4, 5, 6, 8, 9, 13].map(K.purposeName),
+is("purposes", [0, 2, 3, 4, 5, 6, 8, 9, 13].map(n => K.purposeName(n, 0)),
    ["text", "digits", "digits", "phone", "url", "email", "password", "digits", "terminal"]);
+is("latin and multi-line together are a terminal; either alone is text",
+   [0x300, 0x3c1, 0x100, 0x200].map(h => K.purposeName(0, h)), ["terminal", "terminal", "text", "text"]);
 is("digits and phone numbers open on the number pad",
    ["digits", "phone", "text", "password", "terminal"].map(K.startPage), ["pad", "pad", "letters", "letters", "letters"]);
 is("a password, a PIN, hidden or sensitive text is secret; other text is not",

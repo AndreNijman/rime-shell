@@ -95,7 +95,10 @@ function keyAt(keys, x, y) {
 }
 
 // text-input-v3 content purposes that change the keyboard.
-function purposeName(n) {
+// A terminal drawn by Qt, which has no word for one, asks with the hints Latin
+// and multi-line (0x100, 0x200: Qt.ImhLatinOnly | Qt.ImhMultiLine) instead.
+function purposeName(n, hint) {
+    if ((n || 0) === 0 && (hint & 0x300) === 0x300) return "terminal";
     return n === 2 || n === 3 || n === 9 ? "digits" : n === 4 ? "phone" : n === 5 ? "url" : n === 6 ? "email"
          : n === 8 ? "password" : n === 13 ? "terminal" : "text";
 }
