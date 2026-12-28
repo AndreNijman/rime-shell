@@ -11,7 +11,7 @@ PanelWindow {
     screen: Phone.screen
     visible: OskService.open && !LockState.locked
     anchors { bottom: true; left: true; right: true }
-    implicitHeight: pane.implicitHeight + root.theme.px(6)
+    implicitHeight: pane.implicitHeight + root.theme.px(6) + (bar.visible ? bar.height : 0)
     color: Theme.surfaceBase
     WlrLayershell.namespace: "rime-mobile-keyboard"
     WlrLayershell.layer: WlrLayer.Overlay
@@ -21,15 +21,16 @@ PanelWindow {
     onVisibleChanged: if (visible) pane.reset()
     Connections { target: OskService; function onFieldChanged() { pane.reset() } }
 
+    SuggestionBar { id: bar; visible: Suggest.offering; width: parent.width; height: implicitHeight }
     KeyboardPane {
         id: pane
-        anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: root.theme.px(4)
+        anchors { left: parent.left; right: parent.right; top: bar.visible ? bar.bottom : parent.top; topMargin: root.theme.px(4)
                   leftMargin: root.theme.px(3); rightMargin: root.theme.px(3) }
         height: implicitHeight
         purpose: OskService.purpose
         control: OskService.control
         onPushedDown: OskService.hide()
-        onTyped: t => OskService.type(t)
-        onKey: (name, mods) => OskService.key(name, mods)
+        onTyped: t => Suggest.typed(t)
+        onKey: (name, mods) => Suggest.key(name, mods)
     }
 }

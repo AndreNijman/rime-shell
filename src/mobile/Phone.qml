@@ -41,7 +41,11 @@ Singleton {
     readonly property int touch: root.theme.px(48)
     // The status bar clears the front camera's hole.
     readonly property int statusHeight: root.theme.px(40)
-    readonly property int navHeight:    root.theme.px(28)
+    readonly property int lip:          root.theme.px(28)
+    readonly property int navHeight:    SettingsService.navButtons ? root.theme.px(68) : root.lip
+    // Whether a swipe in from that edge is Back. The buttons have their own.
+    readonly property bool backLeft:  SettingsService.backLeft && !SettingsService.navButtons
+    readonly property bool backRight: SettingsService.backRight && !SettingsService.navButtons
     // The side edges a swipe back starts in, and how far in its arrow comes.
     readonly property int backZone:  root.theme.px(SettingsService.backEdge)
     readonly property int backReach: root.theme.px(56)

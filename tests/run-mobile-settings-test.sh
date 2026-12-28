@@ -211,6 +211,10 @@ press "Narrow"; kept "and back" backEdge 12
 press "Off"; kept "holding the bar, off" pillHoldMs 0
 t swipe 540 2385 540 2384 900; sleep 0.4; want "and a hold opens nothing" "s['shade'] == 0"
 press "Normal"; kept "and as it was" pillHoldMs 350
+press "Suggest words"; kept "no words above the keys" suggestWords false
+press "Suggest words"; kept "and again" suggestWords true
+echo '{"zorbla":3}' > "${settings%/*}/mobile-words.json"; press "Forget my words"
+if until_ 3 grep -qx '{}' "${settings%/*}/mobile-words.json"; then ok "what the keyboard learned is forgotten"; else bad "still there: $(cat "${settings%/*}/mobile-words.json")"; fi
 press "Reduce motion"; kept "reduce motion" reduceMotion true
 press "Reduce motion"; kept "and off" reduceMotion false
 press "Snappy"; kept "animation speed" motionSpeed '"snappy"'

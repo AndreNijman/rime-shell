@@ -13,6 +13,12 @@ for (const p of P.PAGES) eq(fs.existsSync(path.join(dir, p.file)), true, p.file)
 eq(new Set(P.PAGES.map(p => p.id)).size, P.PAGES.length, "ids are unique");
 eq(P.page("nowhere"), null);
 
+// ── what is kept ─────────────────────────────────────────────────────────────
+// A setting with no handler of its own works until the next start, and is gone.
+const service = fs.readFileSync(path.join(__dirname, "../src/services/SettingsService.qml"), "utf8");
+const keys = JSON.parse("[" + /_keys: \[([^\]]*)\]/.exec(service)[1] + "]");
+eq(keys.filter(k => !new RegExp("on" + k[0].toUpperCase() + k.slice(1) + "Changed:.*_scheduleSave\\(\\)").test(service)), [], "every setting is saved when it changes");
+
 // ── search ───────────────────────────────────────────────────────────────────
 const first = q => { const r = P.find(q)[0]; return r ? [r.page, r.title] : null; };
 eq(P.find(""), []);
@@ -23,6 +29,7 @@ eq(first("dark"), ["display", "Dark theme"]);
 eq(first("pin"), ["lock", "Change PIN"]);
 eq(first("headphones"), ["devices", "Bluetooth"], "by what it is also called");
 eq(first("sound"), ["sound", "Sound"], "a page before what is on it");
+eq(first("buttons"), ["touch", "Bottom of the screen"]);
 eq(first("change pin"), ["lock", "Change PIN"]);
 eq(P.find("dark bluetooth"), [], "every word has to be found");
 eq(P.find("(.*"), [], "not a pattern");

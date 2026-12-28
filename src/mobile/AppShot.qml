@@ -5,7 +5,7 @@ import Quickshell.Wayland
 import "../"
 
 // ─────────────────────────────────────────────────────────────────────────────
-// AppShot — the picture of the app a finger has just begun to leave.
+// AppShot — the picture of the app that is just being left.
 //
 // It is the screen that is copied, between the two strips, while the stage over
 // it is still transparent; `taking` keeps it so until the copy is in. Two ways
@@ -28,6 +28,7 @@ Item {
 
     Connections {
         target: MobileState
+        function onLeaving() { root.take() }      // by a button, with no finger on its way
         function onGesturingChanged() {
             if (MobileState.gesturing && MobileState.view === "app") root.take()
         }

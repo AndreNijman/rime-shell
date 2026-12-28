@@ -15,7 +15,7 @@ Scope {
             required property bool modelData
             screen: Phone.screen
             visible: MobileState.view === "app" && !LockState.locked
-                     && (root.modelData ? SettingsService.backLeft : SettingsService.backRight)
+                     && (root.modelData ? Phone.backLeft : Phone.backRight)
             anchors { top: true; bottom: true; left: root.modelData; right: !root.modelData }
             margins { top: Phone.statusHeight; bottom: Phone.navHeight + (OskService.open ? OskService.height : 0) }
             exclusionMode: ExclusionMode.Ignore
