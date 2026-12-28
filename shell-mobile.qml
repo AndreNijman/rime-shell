@@ -28,12 +28,18 @@ ShellRoot {
     // a home directory from before the rename has been moved.
     Component.onCompleted: {
         LockKeeper.start()
+        // Out of the pocket it is the power key that wakes it.
+        IdleDimService.patience = 4000
 
         const c = Qt.createComponent("./src/i18n/I18nBootstrap.qml")
         if (c.status === Component.Error)
             console.warn("Rime i18n: the Rime.I18n module did not load, so the shell stays in English —", c.errorString().trim())
         else
             _i18n = c.createObject(shellRoot)
+
+        const f = Qt.createComponent("./src/mobile/FramesBootstrap.qml")
+        if (f.status === Component.Error)
+            console.info("rime-mobile: no Rime.Frames here, so what is under a finger is a frame later")
 
         if (migratedMarker.text() !== "") {
             _ready = true
@@ -82,6 +88,7 @@ ShellRoot {
             // Singletons with work to do before anything asks them for it.
             property var _ipc:   MobileIpc
             property var _osk:   OskService
+            property var _feel:  Haptics
             property var _idle:  IdleDimService
             property var _notes: NotificationService
             property var _ring:  RingLight
@@ -98,8 +105,9 @@ ShellRoot {
             MobileBack {}
             MobileStage {}
             MobileKeyboard {}
-            MobileToast {}
-            VolumeOsd {}
+            MobileNotch {}
+            AlarmScreen {}
+            LookWipe {}
             // The one ordinary window here, so the app id above is its own.
             SettingsWindow {}
         }

@@ -1,4 +1,5 @@
 import QtQuick
+import "../../kit"
 import "../"
 import "../../../"
 import "../../../mobile"
@@ -28,31 +29,41 @@ AppPage {
             root.app.swap("SessionPage", { computer: root.computer, session: e.session.id, started: e.session.started })
         })
     }
-    Line { width: parent.width; visible: root.projects.length === 0; quiet: true; text: "This computer has no projects open. Open a folder with an agent there once, and it shows here." }
-    Repeater {
-        model: root.projects.length
-        delegate: SheetRow {
-            required property int index
-            readonly property var p: root.projects[index] || ({})
-            width: parent.width; glyph: p.root === root.at ? "󰄬" : "󰉋"; strong: p.root === root.at
-            label: p.name || ""; detail: p.root || ""
-            onTapped: root.project = p.root
+    Line { width: parent.width; visible: root.projects.length === 0; quiet: true; topPadding: root.theme.px(6); text: "This computer has no projects open. Open a folder with an agent there once, and it shows here." }
+    Section { width: parent.width; above: 12; visible: root.projects.length > 0; text: "Folder" }
+    Group {
+        id: folders
+        width: parent.width
+        Repeater {
+            model: root.projects.length
+            delegate: Row2 {
+                required property int index
+                readonly property var p: root.projects[index] || ({})
+                width: folders.width; opens: false; mark: p.root === root.at ? "check" : ""
+                label: p.name || ""; detail: p.root || ""
+                onTapped: root.project = p.root
+            }
         }
     }
-    Item { width: 1; height: root.theme.px(6) }
-    Flow {
-        width: parent.width; spacing: root.theme.px(8)
+    Section { width: parent.width; visible: root.agents.length > 0; text: "Agent" }
+    Group {
+        id: agents
+        width: parent.width
         Repeater {
             model: root.agents.length
-            delegate: PillButton {
+            delegate: Row2 {
                 required property int index
                 readonly property var a: root.agents[index] || ({})
-                label: a.name || ""; strong: a.agent === root.who
+                width: agents.width; opens: false; mark: a.agent === root.who ? "check" : ""; label: a.name || ""
                 onTapped: root.agent = a.agent
             }
         }
     }
-    SheetRow { width: parent.width; glyph: root.checkpoint ? "󰄲" : "󰄱"; label: "Save a checkpoint first"; detail: "So its changes can be undone"; onTapped: root.checkpoint = !root.checkpoint }
+    Item { width: 1; height: root.theme.px(26) }
+    Group {
+        width: parent.width
+        SwitchRow { width: parent.width; on: root.checkpoint; label: "Save a checkpoint first"; detail: "So its changes can be undone"; onTapped: root.checkpoint = !root.checkpoint }
+    }
     bar: [
         GrowField { id: prompt; width: parent.width - go.width - parent.spacing; hint: "What should it do?"; anchors.bottom: parent.bottom },
         PillButton { id: go; anchors.bottom: parent.bottom; strong: true; enabled: !root.busy && root.at !== "" && root.who !== ""; label: root.busy ? "Starting…" : "Start"; onTapped: root.start() }

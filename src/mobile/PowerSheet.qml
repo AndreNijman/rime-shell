@@ -12,14 +12,16 @@ Column {
         MobileState.closeSheet()
         Quickshell.execDetached(["bash", Quickshell.shellDir + "/src/scripts/PowerControl.sh", verb])
     }
-    SheetTitle { width: parent.width; text: "Power" }
-    SheetRow { width: parent.width; glyph: "󰌾"; label: "Lock"; onTapped: { MobileState.closeSheet(); LockState.lock() } }
+    SheetTitle { tones: PhoneLook.panel; width: parent.width; text: "Power" }
+    SheetRow { tones: PhoneLook.panel; width: parent.width; glyph: "󰌾"; label: "Lock"; onTapped: { MobileState.closeSheet(); LockState.lock() } }
     SheetRow {
+        tones: PhoneLook.panel
         width: parent.width; glyph: "󰜉"; label: root.sure === "reboot" ? "Tap again to restart" : "Restart"
-        ink: root.sure === "reboot" ? Theme.danger : Theme.textPrimary; onTapped: root.run("reboot")
+        strong: root.sure === "reboot"; onTapped: root.run("reboot")
     }
     SheetRow {
+        tones: PhoneLook.panel
         width: parent.width; glyph: "󰐥"; label: root.sure === "shutdown" ? "Tap again to power off" : "Power off"
-        ink: root.sure === "shutdown" ? Theme.danger : Theme.textPrimary; onTapped: root.run("shutdown")
+        strong: root.sure === "shutdown"; onTapped: root.run("shutdown")
     }
 }

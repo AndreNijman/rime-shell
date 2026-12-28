@@ -19,7 +19,7 @@ Singleton {
     id: root
 
     readonly property bool offering: SettingsService.suggestWords && OskService.open && OskService.fieldActive && !OskService.control
-                                     && OskService.purpose === "text" && !OskService.secret && MobileState.view === "app"
+                                     && OskService.purpose === "text" && !OskService.secret && (MobileState.view === "app" || MobileNotes.replyTo !== null)
     property string word: ""
     property var list: []
 
@@ -87,6 +87,7 @@ Singleton {
         root._spaced = false; root._ended = false
         OskService.key(name, mods)
     }
+    function wipe() { root._spaced = false; root._ended = false }
     function pick(w) {
         if (root.word === "") return
         OskService.swap(root.word, w + " ")

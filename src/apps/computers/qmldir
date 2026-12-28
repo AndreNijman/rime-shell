@@ -1,12 +1,8 @@
 singleton Link 1.0 Link.qml
 singleton Prefs 1.0 Prefs.qml
 ComputersApp 1.0 ComputersApp.qml
-AppPage 1.0 AppPage.qml
-Card 1.0 Card.qml
-Line 1.0 Line.qml
-Row2 1.0 Row2.qml
-Field 1.0 Field.qml
 GrowField 1.0 GrowField.qml
-PillButton 1.0 PillButton.qml
 ApprovalCard 1.0 ApprovalCard.qml
 TermView 1.0 TermView.qml
+ToRun 1.0 ToRun.qml
+SwitchRow 1.0 SwitchRow.qml

@@ -28,13 +28,23 @@ PanelWindow {
     // An app keeps its keyboard until it has been left. Not `shadeOpen`: that
     // turns false as a finger starts to push the shade back up, and a window
     // that loses the keyboard loses the finger too (Qt cancels the grab).
-    readonly property bool typing: MobileState.view !== "app" || MobileState.sheet !== ""
-                                   || (MobileState.shade > 0 && !MobileState.shadeLeaving)
-    WlrLayershell.keyboardFocus: root.typing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    // For the same reason an app that opens gets it once it is quite clear, and
+    // not before a finger that came down meanwhile is lifted.
+    readonly property bool typing: MobileState.view !== "app" || MobileState.sheet !== "" || MobileState.launching !== null
+                                   || (MobileState.shade > 0 && !MobileState.shadeLeaving) || root.fingered
+    property bool fingered: false
+    Connections {
+        target: MobileState
+        function onTouchingChanged() { root.fingered = MobileState.touching && root.typing }
+    }
+    // labwc overlooks a window that asked for the keyboard while the screen was
+    // locked, also once it no longer is: it is asked when the lock has gone.
+    WlrLayershell.keyboardFocus: root.typing && !LockState.locked && !LockState.lockSecure ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     // With an app in front and only the last of a move still running, a touch is
-    // already the app's.
-    readonly property bool passing: MobileState.view === "app" && !MobileState.gesturing && MobileState.shade === 0
+    // already the app's. Not from the touch of the pill on: what takes touches
+    // changes only with a frame, and a quick thumb is on an icon before that.
+    readonly property bool passing: MobileState.view === "app" && !MobileState.gesturing && !MobileState.touching && MobileState.shade === 0
                                     && MobileState.sheet === "" && MobileState.launching === null
     mask: root.passing ? stripOnly : null
     Region { id: stripOnly; item: strip }
@@ -48,89 +58,103 @@ PanelWindow {
         // Not `visible`: a tap on home before the picture is in still counts.
         opacity: shot.taking ? 0 : 1
 
-        // The wallpaper is behind all of it, except while the shade or a sheet
-        // is over an app.
-        Backdrop {
+        // Under all of Controls nothing is drawn. Not `visible`: a finger that
+        // came down here still has it.
+        Item {
             anchors.fill: parent
-            visible: MobileState.view !== "app" || MobileState.cards || MobileState.launching !== null && MobileState.cover === 1
-            dim: 0.35 + 0.35 * (1 - MobileState.home)
-        }
+            opacity: MobileState.shade > 0.998 ? 0 : 1
 
-        HomeView {
-            anchors.fill: parent
-            opacity: MobileState.home * (1 - MobileState.drawer)
-            // There from the moment it is chosen: the first frame has it at 0, and
-            // a quick thumb is on an icon by then.
-            visible: opacity > 0 || enabled && MobileState.drawer === 0
-            enabled: MobileState.view === "home"
-            scale: MobileState.homeSize
-        }
-        SwitcherView {
-            anchors.fill: parent
-            visible: MobileState.cards && MobileState.home < 1
-        }
-        StatusRow {
-            width: parent.width
-            visible: MobileState.view !== "app" || MobileState.cards
-            showClock: MobileState.home < 1 || MobileState.drawer > 0
-        }
-        ShadePull { width: parent.width; height: Phone.statusHeight; enabled: MobileState.view !== "app" }
-
-        AppDrawer {
-            width: parent.width
-            height: parent.height - Phone.statusHeight
-            y: Phone.statusHeight + (1 - MobileState.drawer) * height
-            visible: MobileState.drawer > 0
-            enabled: !MobileState.drawerLeaving
-        }
-
-        // The app opening: its icon's card grows to the screen and waits there.
-        Rectangle {
-            id: splash
-            readonly property rect from: MobileState.launching ? MobileState.launching.from : Qt.rect(0, 0, 0, 0)
-            readonly property real g: MobileState.grow
-            visible: MobileState.launching !== null
-            opacity: MobileState.cover
-            x: from.x * (1 - g); y: from.y * (1 - g)
-            width: from.width + (Phone.width - from.width) * g
-            height: from.height + (Phone.height - from.height) * g
-            radius: root.theme.px(28) * (1 - g * g)
-            color: Theme.surfaceBase
-            AppIcon {
-                anchors.centerIn: parent
-                width: root.theme.px(56) + root.theme.px(40) * splash.g; height: width
-                entry: MobileState.launching ? MobileState.launching.entry : null
+            // The wallpaper is behind all of it, except while the shade or a sheet
+            // is over an app.
+            Backdrop {
+                anchors.fill: parent
+                visible: MobileState.view !== "app" || MobileState.cards || MobileState.closing !== null
             }
-            MouseArea { anchors.fill: parent }
-            TouchButton {
-                anchors { bottom: parent.bottom; bottomMargin: Phone.navHeight + root.theme.px(28); horizontalCenter: parent.horizontalCenter }
-                visible: splash.slow
-                label: "Cancel"; fill: Theme.surfaceRaised
-                onTapped: MobileState.cancelLaunch()
+
+            // It makes way upwards for the app list.
+            HomeView {
+                id: homeView
+                width: parent.width; height: parent.height
+                opacity: MobileState.homeShown * Math.max(0, 1 - 3 * MobileState.drawer)
+                y: -90 * root.theme.scale * MobileState.drawer
+                arriving: MobileState.arriving
+                // There from the moment it is chosen: the first frame has it at 0, and
+                // a quick thumb is on an icon by then.
+                visible: opacity > 0 || enabled && MobileState.drawer === 0
+                enabled: MobileState.view === "home"
+                scale: MobileState.homeSize
             }
-            property bool slow: false
-            onVisibleChanged: slow = false
-            Timer { interval: 4000; running: splash.visible; onTriggered: splash.slow = true }
+            // The PIN pad on its way out: the lock and its own are gone with the PIN.
+            Loader {
+                active: LockState.locked || MobileState.arriving > 0
+                opacity: Math.max(0, 2 * MobileState.arriving - 1); visible: opacity > 0 && MobileState.padLeft
+                y: root.theme.scale * (372 - 110 * (1 - MobileState.arriving)); anchors.horizontalCenter: parent.horizontalCenter
+                enabled: false
+                sourceComponent: PinPad {}
+            }
+            SwitcherView {
+                anchors.fill: parent
+                visible: MobileState.cards
+            }
+            // The app list: a solid sheet that comes up over the picture and home. It
+            // leaves with home, when an app opens out of it.
+            Item {
+                anchors.fill: parent
+                scale: MobileState.homeSize
+                opacity: MobileState.homeShown * (MobileState.drawer > 0 ? 1 : homeView.restOpacity)
+                visible: opacity > 0
+                Item {
+                    id: sheet
+                    width: parent.width; height: stage.height
+                    y: stage.height * (1 - MobileState.drawer)
+                    visible: MobileState.drawer > 0
+                    enabled: !MobileState.drawerLeaving
+                    Rectangle { anchors.fill: parent; color: PhoneLook.page
+                                topLeftRadius: root.theme.px(PhoneLook.corner.screen); topRightRadius: topLeftRadius }
+                    // Taps between the icons are not for the home screen underneath.
+                    MouseArea { anchors.fill: parent }
+                    AppDrawer { anchors.fill: parent; search: searchField }
+                }
+                SearchField { id: searchField; pressed: homeView.searchPressed; low: homeView.dockLow * (1 - MobileState.drawer) }
+            }
+            StatusRow {
+                width: parent.width
+                visible: MobileState.view !== "app" || MobileState.cards
+                // Over an app, or one that nearly is, it is in the app's ink; it changes once.
+                readonly property bool apped: (MobileState.cards && MobileState.choice < 0.5 || MobileState.launching !== null || MobileState.closing !== null)
+                showClock: apped && MobileState.full > 0.6 || MobileState.choice > 0.5 || MobileState.drawer > 0.95
+                ink: apped && MobileState.full > 0.9 ? MobileState.cards ? Strips.topInk : PhoneLook.pageInk
+                     : MobileState.drawer > 0.95 ? PhoneLook.pageInk : PhoneLook.overPicture
+            }
+            ShadePull { width: parent.width; height: Phone.statusHeight; enabled: MobileState.view !== "app" }
+
+            // The app opening: its icon's card grows to the screen and waits there.
+            AppCard {
+                id: splash
+                readonly property var of: MobileState.launching ?? MobileState.closing
+                visible: splash.of !== null
+                enabled: MobileState.launching !== null     // on its way back, touches are for what is under it
+                opacity: MobileState.closing !== null && !(MobileState.landing?.on ?? false) ? Math.min(1, 4 * MobileState.full) : MobileState.cover
+                wide: MobileState.cardW; full: MobileState.full; flat: false
+                x: MobileState.cardX - width / 2; y: MobileState.cardY - height / 2
+                docked: MobileState.landing?.docked ?? false
+                entry: splash.of ? splash.of.entry : null
+                MouseArea { anchors.fill: parent; z: 3 }
+                TouchButton {
+                    anchors { bottom: parent.bottom; bottomMargin: Phone.navHeight + root.theme.px(28); horizontalCenter: parent.horizontalCenter }
+                    visible: splash.slow; z: 4
+                    label: "Cancel"; fill: PhoneLook.surface; ink: PhoneLook.ink
+                    onTapped: MobileState.cancelLaunch()
+                }
+                property bool slow: false
+                onVisibleChanged: slow = false
+                Timer { interval: 4000; running: splash.visible; onTriggered: splash.slow = true }
+            }
         }
 
         ShadeView { anchors.fill: parent; enabled: !MobileState.shadeLeaving }
 
         BottomSheet { anchors.fill: parent; enabled: MobileState.sheet !== "" }
-
-        // One line about something that did not work.
-        Rectangle {
-            visible: MobileState.notice !== ""
-            anchors { bottom: parent.bottom; bottomMargin: Phone.navHeight + root.theme.px(96); horizontalCenter: parent.horizontalCenter }
-            width: Math.min(parent.width - 2 * Phone.edge, line.implicitWidth + root.theme.px(40)); height: root.theme.px(48)
-            radius: height / 2; color: Theme.surfaceHigh
-            Text {
-                id: line
-                anchors.centerIn: parent
-                width: Math.min(implicitWidth, Phone.width - 2 * Phone.edge - root.theme.px(40)); elide: Text.ElideRight
-                text: MobileState.notice; color: Theme.textPrimary
-                font.family: Theme.fontUi; font.pixelSize: root.theme.fs(14)
-            }
-        }
 
         // Back, from either side, for whatever of the shell's is open.
         Repeater {
@@ -145,7 +169,13 @@ PanelWindow {
             }
         }
 
-        GestureStrip { id: strip; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } }
+        // Over an app the pill is the strip's own (MobileNavBar), until something of the shell's is behind it.
+        GestureStrip { id: strip
+                       ink: MobileState.shade > 0.5 || MobileState.sheet !== "" || MobileState.drawer > 0.05 || MobileState.launching !== null
+                            ? PhoneLook.ink : PhoneLook.overPicture
+                       opacity: MobileState.view !== "app" || MobileState.cards || MobileState.launching !== null || MobileState.sheet !== ""
+                                || MobileState.shade > (MobileState.shadeLow ? 0 : 0.95) ? 1 : 0
+                       anchors { left: parent.left; right: parent.right; bottom: parent.bottom } }
     }
 
     // Back, for a keyboard: Escape closes what is on top.

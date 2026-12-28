@@ -1,4 +1,5 @@
 import QtQuick
+import "../../kit"
 import "../"
 import "../../../"
 import "../../../mobile"
@@ -8,28 +9,39 @@ AppPage {
     property var app: null
     title: "Settings"
     function change() {
-        if (fresh.text !== again.text) return root.say("The two new ones are not the same.", true)
+        if (fresh.text !== again.text) return wrong.say("The two new ones are not the same.")
         Link.ask("passcode", { old: old.text, "new": fresh.text }, (ok, m) => {
-            root.told(ok, m)
             old.text = ""; fresh.text = ""; again.text = ""
-            if (ok) root.changing = false
+            if (!ok) return wrong.say(m)
+            root.changing = false; root.say(m)
         })
     }
     property bool changing: false
-    Line { width: parent.width; quiet: true; size: 14; text: "Touchpad speed" }
+    Section { width: parent.width; above: 12; text: "Touchpad" }
+    Line { width: parent.width; text: "Speed"; topPadding: root.theme.px(12); bottomPadding: root.theme.px(10) }
     TouchSlider {
-        width: parent.width; name: "Touchpad speed"; glyph: "󰟸"
+        width: parent.width; name: "Touchpad speed"
+        fill: PhoneLook.pageButton; ink: PhoneLook.pageInk; track: PhoneLook.pageHigh; corner: root.theme.px(14)
         value: (Prefs.padSpeed - 0.5) / 2; onMoved: v => Prefs.padSpeed = Math.round((0.5 + 2 * v) * 20) / 20
     }
-    SheetRow { width: parent.width; glyph: Prefs.padNatural ? "󰄲" : "󰄱"; label: "Natural scrolling"; detail: "What is under your fingers moves with them"; onTapped: Prefs.padNatural = !Prefs.padNatural }
-    SheetRow { width: parent.width; visible: !root.changing; glyph: "󰌋"; label: "Change the passcode"; onTapped: root.changing = true }
-    Card {
-        width: parent.width; visible: root.changing
-        Field { id: old; width: parent.width; secret: true; hint: "The passcode now" }
+    Item { width: 1; height: root.theme.px(10) }
+    Group {
+        width: parent.width
+        SwitchRow { width: parent.width; on: Prefs.padNatural; label: "Natural scrolling"; detail: "What is under your fingers moves with them"; onTapped: Prefs.padNatural = !Prefs.padNatural }
+    }
+    Section { width: parent.width; text: "Passcode" }
+    Group {
+        width: parent.width; visible: !root.changing
+        Row2 { width: parent.width; opens: false; label: "Change the passcode"; onTapped: root.changing = true }
+    }
+    Column {
+        width: parent.width; visible: root.changing; spacing: root.theme.px(12); topPadding: root.theme.px(10)
+        Field { id: old; onTextChanged: if (text !== "") wrong.why = ""; width: parent.width; secret: true; hint: "The passcode now" }
         Field { id: fresh; width: parent.width; secret: true; hint: "The new one, 8 or more characters" }
         Field { id: again; width: parent.width; secret: true; hint: "The new one again"; onAccepted: root.change() }
+        Wrong { id: wrong; topPadding: 0; of: again }
         Row {
-            width: parent.width; spacing: root.theme.px(8)
+            width: parent.width; spacing: root.theme.px(10)
             PillButton { width: (parent.width - parent.spacing) / 2; label: "Keep it"; onTapped: root.changing = false }
             PillButton { width: (parent.width - parent.spacing) / 2; strong: true; label: "Change"; enabled: old.text !== "" && fresh.text !== ""; onTapped: root.change() }
         }

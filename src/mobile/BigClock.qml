@@ -2,23 +2,27 @@ import QtQuick
 import "../"
 import "../services"
 
-// The time and the date, at the same place on home and on the lock: unlocking
-// does not move them.
-Column {
+// The time, tall and white. There is one of it: it stands across the lock, goes to
+// a little over half its size over the PIN pad, and rises a little on home.
+// Between them it is only moved and scaled.
+Item {
     id: root
-    readonly property ThemeSet theme: Phone.theme
-    anchors { top: parent.top; topMargin: Phone.statusHeight + root.theme.px(32); left: parent.left; leftMargin: root.theme.px(28) }
-    spacing: root.theme.px(4)
-    Text {
-        text: Time.clock(false, false)
-        color: Theme.textPrimary
-        font.family: Theme.fontMono; font.pixelSize: root.theme.fs(78); font.weight: Font.Light
-        font.letterSpacing: -root.theme.px(4); font.features: { "tnum": 1 }
-    }
-    Text {
-        x: root.theme.px(4)
-        text: Time.format("dddd, d MMMM")
-        color: Theme.textPrimary
-        font.family: Theme.fontUi; font.pixelSize: root.theme.fs(17); font.weight: Font.Medium
+    readonly property real u: Phone.theme.scale
+    property real pin: 0        // 0 across the lock, 1 over the PIN pad
+    property real home: 0       // 1 on home
+
+    function mix(a, b, t) { return a + (b - a) * t }
+    readonly property real lockSize: Math.min(1, 353 * root.u / Math.max(1, digits.width))
+    readonly property real homeSize: Math.min(0.6, 205 * root.u / Math.max(1, digits.width))
+    readonly property real size: root.mix(root.lockSize, root.homeSize, root.pin)
+    x: root.mix((Phone.width - digits.width * root.lockSize) / 2, 34 * root.u, root.pin)
+    y: root.mix(root.mix(112, 88, root.pin), 72, root.home) * root.u
+    width: digits.width * root.size; height: digits.height * root.size
+
+    TallDigits {
+        id: digits
+        text: Time.clock(false, false); height: 236 * root.u
+        ink: PhoneLook.overPicture
+        transformOrigin: Item.TopLeft; scale: root.size
     }
 }

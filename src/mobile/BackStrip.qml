@@ -12,6 +12,9 @@ Item {
     readonly property alias zone: area
     readonly property real pulled: area.pressed ? Math.max(0, area.inward) : 0
     readonly property bool armed: Gestures.backRelease(root.pulled / root.theme.px(1), 0)
+    // Once a finger, however it wavers there.
+    property bool told: false
+    onArmedChanged: if (root.armed && !root.told) { root.told = true; Haptics.play("click") }
     width: Phone.backReach
 
     MouseArea {
@@ -34,7 +37,7 @@ Item {
                 if (go) MobileState.back()
             }
         }
-        onPressed: m => { finger.mine = true; x0 = m.x; arrow.at = m.y; inward = 0 }
+        onPressed: m => { finger.mine = true; root.told = false; x0 = m.x; arrow.at = m.y; inward = 0 }
         onPositionChanged: m => inward = (m.x - x0) * (root.atLeft ? 1 : -1)
         onCanceled: { finger.mine = false; inward = 0 }
     }
@@ -47,10 +50,10 @@ Item {
         width: root.theme.px(44); height: width; radius: width / 2
         y: Math.max(0, Math.min(root.height - height, at - height / 2))
         x: root.atLeft ? out * (width + root.theme.px(8)) - width : root.width - out * (width + root.theme.px(8))
-        color: root.armed ? Theme.active : Theme.surfaceHigh
+        color: root.armed ? PhoneLook.lit : PhoneLook.raised
         Text {
             anchors.centerIn: parent
-            text: root.atLeft ? "󰅁" : "󰅂"; color: root.armed ? Theme.onAccent : Theme.textPrimary
+            text: root.atLeft ? "󰅁" : "󰅂"; color: root.armed ? PhoneLook.litInk : PhoneLook.ink
             font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(24)
         }
     }

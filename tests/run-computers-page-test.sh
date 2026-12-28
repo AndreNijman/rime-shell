@@ -189,7 +189,7 @@ elif verb == "clipboard":
     c["clipboard_receive"] = word in ("on", "receive")
     save()
     print("rime: %s: clipboard %s." % (c["name"], word), file=sys.stderr)
-elif verb in ("files", "handoff", "earbuds"):
+elif verb in ("files", "handoff", "earbuds", "health"):
     refused("switch")
     c = find(rest[0])
     c[verb] = rest[1] == "on"
@@ -283,7 +283,7 @@ state = [
      "clipboard_send": False, "clipboard_receive": False, "files": True, "handoff": False, "earbuds": True},
     {"id": "LaptAQIDBAUGBwgJ", "name": "Laptop", "public_key": "x", "paired_ms": 1789000000000,
      "_seen_ago": 3600000, "revoked_ms": None, "requires_user_verification": False,
-     "last_path": "relay", "clipboard_send": True, "clipboard_receive": True, "files": False, "handoff": True, "earbuds": True},
+     "last_path": "relay", "clipboard_send": True, "clipboard_receive": True, "files": False, "handoff": True, "earbuds": True, "health": True},
     {"id": "IntrAQIDBAUGBwgJ", "name": hostile, "public_key": "y", "paired_ms": 1789000000000,
      "last_seen_ms": None, "revoked_ms": None, "requires_user_verification": False,
      "introduced_by": {"id": "-PhoneAQIDBAUGBwg", "name": "Pixel 8"},
@@ -372,7 +372,7 @@ phase() {
 phase dash     39
 phase alone     6
 phase old       6
-phase settings 38
+phase settings 40
 
 echo
 echo "passed=$pass failed=$fail"

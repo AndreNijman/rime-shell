@@ -668,6 +668,8 @@ ShellRoot {
         root.switchStep(root.desk, "earbuds", "[remote][computers][earbuds][--][-DeskAQIDBAUGBwg][off]", false),
         root.switchStep(root.lap, "clipboard_send", "[remote][computers][clipboard][--][LaptAQIDBAUGBwgJ][receive]", false),
         root.switchStep(root.lap, "clipboard_receive", "[remote][computers][clipboard][--][LaptAQIDBAUGBwgJ][off]", false),
+        // The laptop gets this watch's readings: that can be taken back with no watch here any more.
+        root.switchStep(root.lap, "health", "[remote][computers][health][--][LaptAQIDBAUGBwgJ][off]", false),
 
         // A change made while a list read that began before it is running:
         // that read's answer is stale, so the list is read once more.

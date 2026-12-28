@@ -76,6 +76,31 @@ var SPRINGS = {
     // A connected surface growing out of the bar, and folding back into it.
     surfaceOpen:  { response: BASE.morphEnter / 1000, damping: 1.0 },
     surfaceClose: { response: BASE.morphExit / 1000,  damping: 1.0 },
+    // What a finger let go of, on the phone: it left at the finger's speed, and
+    // the next touch is not far behind.
+    release:      { response: 0.40, damping: 1.0 },
+    // The phone's app on its way between its icon and the whole screen: three
+    // springs, for its middle across, its middle up and down, and its width.
+    appWidth:     { response: 0.38, damping: 0.97 },
+    appSide:      { response: 0.38, damping: 0.94 },
+    appRise:      { response: 0.40, damping: 0.90 },
+    landWidth:    { response: 0.42, damping: 0.97 },
+    landSide:     { response: 0.42, damping: 0.94 },
+    landRise:     { response: 0.42, damping: 0.90 },
+    // A row of open apps coming to rest on one, and their names coming in.
+    cardSide:     { response: 0.38, damping: 0.90 },
+    choice:       { response: 0.36, damping: 1.0 },
+    // Home behind an app that leaves, the keyboard, a card thrown away.
+    homeBack:     { response: 0.34, damping: 1.0 },
+    // Home making way for an app that is picked up.
+    stepAway:     { response: 0.20, damping: 1.0 },
+    // Every open app at once, and home after them.
+    clearAway:    { response: 0.30, damping: 1.0 },
+    homeAfter:    { response: 0.50, damping: 1.0 },
+    unlock:       { response: 0.48, damping: 1.0 },
+    // A few words growing out of the camera, and folding back into it.
+    notch:        { response: 0.52, damping: 1.0 },
+    notchClose:   { response: 0.38, damping: 1.0 },
     // A selection travelling (a tab pill, a nav highlight), a page retarget.
     selection:    { response: BASE.selection / 1000,  damping: 0.86 },
     page:         { response: BASE.page / 1000,       damping: 1.0 },
@@ -85,6 +110,10 @@ var SPRINGS = {
     // whisper of settle so it reads as a physical part.
     toggle:       { response: 0.30, damping: 0.82 }
 };
+
+// ── On the phone, by a tap ──────────────────────────────────────────────────
+// Off at once, as the finger is there already, with a long soft finish.
+var SOFT = { curve: [0.22, 0.9, 0.26, 1, 1, 1], press: 70, lift: 260, clear: 100, wipe: 500 };
 
 // ── Expressive springs ──────────────────────────────────────────────────────
 // Deliberately apart from SPRINGS, whose rule is "a whisper of overshoot at
@@ -251,6 +280,7 @@ if (typeof module !== "undefined" && module.exports)
         SCALE_MIN: SCALE_MIN,
         SCALE_MAX: SCALE_MAX,
         REDUCED_EFFECT_CAP: REDUCED_EFFECT_CAP,
+        SOFT: SOFT,
         PRESS_SCALE: PRESS_SCALE,
         PAGE_TRAVEL: PAGE_TRAVEL,
         CURVES: CURVES,

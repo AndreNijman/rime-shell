@@ -43,6 +43,28 @@ function modem(text, code) {
     return { found: true, line: state === "searching" ? "Looking for a network" : "Not connected", detail: "" };
 }
 
+// Of what DiskService lists, the one a person fills: where their files are, or
+// else the root, or else the first.
+function mainDisk(disks) {
+    var at = function (m) { return disks.filter(function (d) { return d.mount === m; })[0]; };
+    return at("/home") || at("/var/home") || at("/") || at("/var") || at("/nix") || disks[0] || null;
+}
+// How full one is, all from the same two figures: what can't be written to
+// counts as used, or a full one would say 95%.
+function space(d) {
+    var used = Math.max(0, d.totalMib - d.freeMib), big = d.totalMib >= 1024;
+    var gb = function (n) { return Math.round(n / 1024); };
+    var small = big && used < 1024;
+    return { value: big && !small ? gb(used) : used, part: d.totalMib > 0 ? used / d.totalMib : 0,
+             of: (small ? "MB " : "") + "of " + (big ? gb(d.totalMib) + " GB" : d.totalMib + " MB") };
+}
+// What a person plugged in, by the name it was given.
+function plugged(disks) {
+    return disks.map(function (d) { return { disk: d, at: /^(\/run\/media\/[^\/]+|\/media\/[^\/]+|\/media|\/mnt)\/([^\/]+)$/.exec(d.mount) }; })
+        .filter(function (p) { return p.at !== null && p.disk.totalMib > 0; })
+        .map(function (p) { return { name: p.at[2], disk: p.disk }; });
+}
+
 // What rime-hwcheck.py printed, with what the person said about each part.
 // Only a person can say a part works: a driver that loaded proves a driver.
 function parts(text, verdicts) {
@@ -62,12 +84,12 @@ function summary(list) {
         if (p.tone === "good") good++; else if (p.tone === "bad") bad++;
         else if (p.tone === "found") found++; else if (p.tone === "off") missing++; else unknown++;
     });
-    var out = [good + " of " + list.length + " confirmed working"];
-    if (found > 0) out.push(found + " found, not tested");
-    if (bad > 0) out.push(bad + " not working");
-    if (missing > 0) out.push(missing + " with no driver");
-    if (unknown > 0) out.push(unknown + " not known");
-    return out.join(", ");
+    var rest = [];
+    if (found > 0) rest.push(found + " to try");
+    if (bad > 0) rest.push(bad + (bad === 1 ? " doesn’t" : " don’t"));
+    if (missing > 0) rest.push(missing + (missing === 1 ? " has" : " have") + " no driver");
+    if (unknown > 0) rest.push(unknown + " not known");
+    return good + " of " + list.length + (good === 1 ? " works" : " work") + "." + (rest.length > 0 ? " " + rest.join(", ") + "." : "");
 }
 
 // passwd's own words, for a person. "" when it worked.
@@ -82,5 +104,13 @@ function passwdProblem(code, text) {
     return "It was not changed (passwd ended with " + code + ")";
 }
 
+// One app's line under App access. a: PermissionsService's own, whose words are
+// the desktop's; name: the app's, "" where it is not a known one.
+function access(a, name) {
+    if (a.native) return { name: "Apps that came with the system", detail: "They can use everything on this phone, and that can’t be turned off here" };
+    return { name: name || a.id,
+             detail: a.controllable > 0 ? a.controllable + (a.controllable === 1 ? " permission" : " permissions") + " you can turn off" : "Nothing you can turn off" };
+}
+
 if (typeof module !== "undefined")
-    module.exports = { fields: fields, vpns: vpns, modem: modem, parts: parts, summary: summary, passwdProblem: passwdProblem };
+    module.exports = { mainDisk: mainDisk, space: space, plugged: plugged, fields: fields, vpns: vpns, modem: modem, parts: parts, summary: summary, passwdProblem: passwdProblem, access: access };

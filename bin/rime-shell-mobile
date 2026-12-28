@@ -7,5 +7,58 @@
 #
 #      rime-shell-mobile ipc call mobile status
 # ─────────────────────────────────────────────────────────────────────────────
+# What is started from here, and draws a window on a desktop too, draws it for a phone.
+export RIME_PHONE=1
 shellDir="${RIME_SHELL_DIR:-/usr/share/rime-shell}"
+
+if [ $# -eq 0 ]; then
+    # Rime's own wallpaper, cut for a phone, and its colours, before the first
+    # frame: until something is chosen, and in place of the desktop shell's last
+    # resort (rime-shell-default-0, the upstream project's artwork).
+    data="$HOME/.config/rime-shell/src/user_data" cache="$HOME/.cache/rime-shell"
+    if [ ! -s "$data/wallpaper.json" ] || grep -q 'rime-shell-default-0\.png' "$data/wallpaper.json"; then
+        mkdir -p "$data" "$cache" &&
+        printf '{"currentWall":"%s","wallpaperDir":"~/Pictures/Wallpapers","scheme":"content","mode":"dark"}\n' \
+            "$shellDir/src/mobile/wallpaper.jpg" > "$data/wallpaper.json" &&
+        cat "$shellDir/src/mobile/wallpaper-colors.json" > "$cache/colors.json"
+        # What says the last one was applied: the shell applies this one then.
+        if [ -L "$HOME/.curr_wall" ]; then rm -f "$HOME/.curr_wall"; fi
+    fi
+    # Where apps put themselves (Android's, web apps). The shell watches the
+    # folders there are as it starts: made later, this one would not be seen.
+    mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/applications" 2>/dev/null || :
+    # Which app is in front (src/mobile/MobileIpc.qml): none yet, whatever the
+    # shell before this one left.
+    if [ -n "$XDG_RUNTIME_DIR" ]; then
+        mkdir -p "$XDG_RUNTIME_DIR/rime-mobile" 2>/dev/null && : > "$XDG_RUNTIME_DIR/rime-mobile/front" || :
+    fi
+    # With no GPU, Qt's own painter: it draws only what changed, where OpenGL by
+    # the processor (llvmpipe) fills the whole screen every frame. Set, even to
+    # nothing, the variable stays as it is.
+    if [ -z "${QT_QUICK_BACKEND+set}" ]; then
+        gpu=
+        for n in "${RIME_DRI_DIR:-/dev/dri}"/renderD*; do if [ -e "$n" ]; then gpu=1; fi; done
+        if [ -z "$gpu" ]; then export QT_QUICK_BACKEND=software; fi
+    fi
+    # Rime.Frames (src/native/rime-frames-plugin.cpp) keeps what is under a finger
+    # from being a refresh late. Without it Qt's plain render loop does so too,
+    # with animations at 60 a second whatever the panel does.
+    if [ -z "${QSG_RENDER_LOOP+set}" ]; then
+        frames=
+        IFS=:
+        for d in $QML_IMPORT_PATH $QML2_IMPORT_PATH "$shellDir/../../lib/qt-6/qml"; do
+            if [ -e "$d/Rime/Frames/qmldir" ]; then frames=1; fi
+        done
+        unset IFS
+        if [ -z "$frames" ]; then export QSG_RENDER_LOOP=basic; fi
+    fi
+    # The panel's highest rate, before Qt starts: it reads the rate once, and with
+    # more than one window up it times every animation by that for good. Raised
+    # later, they would stay at 60 steps a second on a panel that draws 90.
+    if command -v wlr-randr >/dev/null 2>&1; then
+        timeout 2 sh "$shellDir/src/scripts/phone-panel.sh" "" quick 2>/dev/null || :
+    fi
+    # The pointer goes (dots-extra/mobile/labwc/rc.xml).
+    if command -v wtype >/dev/null 2>&1; then wtype -k XF86TouchpadOff 2>/dev/null & fi
+fi
 exec "${RIME_SHELL_QUICKSHELL:-quickshell}" -p "$shellDir/shell-mobile.qml" "$@"

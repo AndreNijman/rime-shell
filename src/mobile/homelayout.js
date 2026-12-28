@@ -14,22 +14,34 @@ var COLUMNS = 4, ROWS = 5, DOCK = 4;
 
 // What a new phone starts with, each the first installed app that fits.
 var DOCK_FIRST = [/dialer|calls|\bphone/i, /chatty|messages|messag|sms/i, /firefox|browser|chrom|epiphany/i, /camera|snapshot|megapixels/i];
+// Never put there by itself: tools that come with others, and what runs in a terminal.
+var NOT_FIRST = /gammastep|redshift|n?vim|h?top\b|btop|qt[56]ct|kvantum|blueman|pavucontrol|foot-?(server|client)|xterm|uuctl|nixos/i;
 var CELLS_FIRST = [/whatsapp|whatsie|zapzap/i, /rime.*settings|settings|control/i, /computers/i, /console|terminal|foot/i, /photo|gallery|loupe|image/i,
                    /maps|comaps/i, /calendar/i, /clocks?\b/i, /music|gapless|spotify/i, /files|nautilus/i, /mail|geary/i, /weather/i];
 
 function copy(l) { return JSON.parse(JSON.stringify(l)); }
 
-// The thumb's side first, from the bottom up.
+// Row by row from the bottom, each from the thumb's side.
 function byReach() {
     var out = [];
-    for (var c = COLUMNS - 1; c >= 0; c--) for (var r = 0; r < 4; r++) out.push({ c: c, r: r });
-    for (c = COLUMNS - 1; c >= 0; c--) for (r = 4; r < ROWS; r++) out.push({ c: c, r: r });
+    for (var r = 0; r < ROWS; r++) for (var c = COLUMNS - 1; c >= 0; c--) out.push({ c: c, r: r });
     return out;
 }
 
-// apps: [{ id, name }], in the order they are listed.
+// Where the stack of cards goes (HomeStack.qml), between the icons and never over
+// one: the lowest two free rows; where there are none, the highest two rows free
+// but for one side. r is the lower of the two. null: it isn't shown.
+function stackAt(cells) {
+    function free(c, r) { return !cells.some(function (x) { return x.c === c && x.r === r; }); }
+    function band(c, r, n) { for (var i = c; i < c + n; i++) if (!free(i, r) || !free(i, r + 1)) return false; return true; }
+    for (var r = 0; r < ROWS - 1; r++) if (band(0, r, COLUMNS)) return { c: 0, r: r, wide: COLUMNS };
+    for (r = ROWS - 2; r >= 0; r--) for (var c = 0; c < 2; c++) if (band(c, r, COLUMNS - 1)) return { c: c, r: r, wide: COLUMNS - 1 };
+    return null;
+}
+
+// apps: [{ id, name, terminal }], in the order they are listed.
 function defaults(apps) {
-    var left = apps.slice();
+    var left = apps.filter(function (a) { return !a.terminal && !NOT_FIRST.test(a.id); });
     function take(re) {
         for (var i = 0; i < left.length; i++)
             if (re.test(left[i].id) || re.test(left[i].name)) return { id: left.splice(i, 1)[0].id };
@@ -38,6 +50,8 @@ function defaults(apps) {
     var dock = DOCK_FIRST.map(take), cells = CELLS_FIRST.map(take).filter(function (x) { return x; });
     for (var i = 0; i < DOCK; i++) if (!dock[i] && left.length) dock[i] = { id: left.shift().id };
     while (cells.length < 8 && left.length) cells.push({ id: left.shift().id });
+    // Hardly anything installed: what there is goes where the thumb is.
+    if (!dock.some(function (x) { return x; })) for (i = 0; i < DOCK && cells.length; i++) dock[i] = cells.shift();
     var at = byReach();
     return { dock: dock, cells: cells.slice(0, 8).map(function (it, k) { return { c: at[k].c, r: at[k].r, item: it }; }) };
 }
@@ -133,4 +147,4 @@ function rename(l, at, name) {
 }
 
 if (typeof module !== "undefined")
-    module.exports = { COLUMNS: COLUMNS, ROWS: ROWS, defaults: defaults, fromFile: fromFile, toFile: toFile, resolve: resolve, get: get, move: move, add: add, has: has, remove: remove, rename: rename };
+    module.exports = { COLUMNS: COLUMNS, ROWS: ROWS, stackAt: stackAt, defaults: defaults, fromFile: fromFile, toFile: toFile, resolve: resolve, get: get, move: move, add: add, has: has, remove: remove, rename: rename };

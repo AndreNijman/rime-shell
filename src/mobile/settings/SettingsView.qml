@@ -1,10 +1,17 @@
 import QtQuick
+import Quickshell
+import Quickshell.Io
 import "../"
 import "../../"
+import "../../apps/kit"
+import "../../components"
+import "../../services"
 import "pages.js" as Pages
+import "system.js" as Sys
 
-// The list of pages, the page that is open over it, and the bar under a thumb:
-// search on the list, the way back on a page.
+// The first page, the page that is open over it, and the one that is open over
+// that. Search is under the thumb on the first; a swipe in from the side is the
+// way back on the others.
 FocusScope {
     id: root
     readonly property ThemeSet theme: Phone.theme
@@ -23,7 +30,7 @@ FocusScope {
     function where(label) {
         const seek = it => {
             if (!it.visible || it.opacity === 0) return null
-            if (it.label === label || it.placeholder === label) return it
+            if (it.label === label || it.placeholder === label || (it.name === label && it.tapped)) return it
             for (let i = it.children.length - 1; i >= 0; i--) {
                 const got = seek(it.children[i])
                 if (got) return got
@@ -32,8 +39,14 @@ FocusScope {
         }
         const it = seek(root)
         if (!it) return null
-        if (PhoneSettings.page !== "" && HardwareState.test === "" && it.mapToItem(bar, 0, it.height).y > 0)
-            flick.contentY = Math.min(flick.contentHeight - flick.height, it.mapToItem(body, 0, 0).y - flick.height / 3)
+        const v = second.at > 0 ? second.view : first.at > 0 ? first.view : list.view
+        let inside = false
+        for (let p = it.parent; p; p = p.parent) if (p === v.contentItem) inside = true
+        if (inside && HardwareState.test === "") {
+            const y = it.mapToItem(v, 0, 0).y
+            if (y + it.height > v.height || y < list.strip)
+                v.contentY = Math.max(0, Math.min(v.contentHeight - v.height, it.mapToItem(v.contentItem, 0, 0).y - v.height / 3))
+        }
         return it.mapToItem(root, it.width / 2, it.height / 2)
     }
 
@@ -43,156 +56,114 @@ FocusScope {
     Item { id: rest; focus: true; Item { id: rested } }
     function settle() { rest.forceActiveFocus(); rested.forceActiveFocus() }
 
-    // 0 the list, 1 the page.
-    property real at: 0
-    property string showing: ""
-    function turn() {
+    function turn(still) {
         // Before the old page goes: a field that dies with the focus leaves the
         // keyboard up. The scope itself would hand the focus back to the field.
         root.settle()
-        if (PhoneSettings.page !== "") root.showing = PhoneSettings.page
-        move.to = PhoneSettings.page !== "" ? 1 : 0
-        move.restart()
+        const to = Pages.chain(PhoneSettings.page)
+        first.go(to[0] ?? "", still); second.go(to[1] ?? "", still)
     }
-    Connections { target: PhoneSettings; function onPageChanged() { root.turn() } }
-    Component.onCompleted: { PhoneSettings.view = root; root.showing = PhoneSettings.page; root.at = PhoneSettings.page !== "" ? 1 : 0 }
-    NumberAnimation {
-        id: move
-        target: root; property: "at"; duration: Motion.page
-        easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.emphasizedDecel
-        onFinished: if (root.at === 0) root.showing = ""
-    }
+    Connections { target: PhoneSettings; function onPageChanged() { root.turn(false) } }
+    Component.onCompleted: { PhoneSettings.view = root; root.turn(true) }
 
-    // ── The list ────────────────────────────────────────────────────────────
-    Item {
-        anchors { fill: parent; bottomMargin: bar.height }
-        visible: root.at < 1
-        opacity: 1 - root.at
-        x: -root.width * 0.2 * root.at
+    // ── The first page ──────────────────────────────────────────────────────
+    AppPage {
+        id: list
+        width: parent.width; height: parent.height
+        readonly property bool searching: search.text !== ""
+        title: "Settings"; backable: false
+        fixed: list.searching; bare: list.searching
+        visible: first.at < 1
+        x: -root.width * 0.2 * first.at
         enabled: PhoneSettings.page === ""
-        clip: true
 
-        Flickable {
-            anchors.fill: parent
-            visible: search.text === ""
-            contentHeight: list.implicitHeight
-            // A short list ends at the thumb.
-            topMargin: Math.max(0, height - contentHeight)
+        ThisPhone { width: parent.width; onTapped: PhoneSettings.page = "update" }
+        Repeater {
+            model: Pages.PAGES.filter(p => !p.under)
+            SetRow {
+                required property var modelData
+                required property int index
+                lined: index > 0
+                whole: index > 0 && Pages.PAGES[index - 1].group !== modelData.group
+                sign: modelData.sign; label: modelData.title; arrow: true
+                end: root.says(modelData.id)
+                onTapped: PhoneSettings.page = modelData.id
+            }
+        }
+
+        middle: [
             Column {
-                id: list
-                width: parent.width
-                Text {
-                    x: Phone.edge; topPadding: root.theme.px(28); bottomPadding: root.theme.px(16)
-                    text: "Settings"; color: Theme.textPrimary
-                    font.family: Theme.fontUi; font.pixelSize: root.theme.fs(32); font.weight: Font.DemiBold
-                }
+                visible: list.searching
+                // The best is just above the field, where the thumb is.
+                x: list.side; width: parent.width - 2 * x; anchors.bottom: parent.bottom
+                readonly property var hits: Pages.find(search.text).slice(0, Math.max(1, Math.floor((parent.height - root.theme.px(12)) / root.theme.px(58))))
+                id: found
                 Repeater {
-                    model: Pages.PAGES
+                    model: found.hits.slice().reverse()
                     SetRow {
                         required property var modelData
-                        width: list.width
-                        glyph: modelData.glyph; label: modelData.title; detail: modelData.sub; tile: true
-                        onTapped: PhoneSettings.page = modelData.id
+                        required property int index
+                        lined: index > 0
+                        sign: modelData.sign; label: modelData.title; end: modelData.where; arrow: true
+                        onTapped: { const to = modelData.page; search.text = ""; PhoneSettings.page = to }
                     }
                 }
-                Item { width: 1; height: root.theme.px(8) }
+                SetNote { visible: found.hits.length === 0; text: "Nothing called that" }
             }
-        }
-
-        // Found: the best one lowest, next to the thumb.
-        ListView {
-            id: found
-            anchors.fill: parent
-            visible: search.text !== ""
-            verticalLayoutDirection: ListView.BottomToTop
-            readonly property var hits: Pages.find(search.text)
-            model: found.hits
-            delegate: SetRow {
-                required property var modelData
-                width: found.width
-                glyph: modelData.glyph; label: modelData.title; detail: modelData.where; tile: true
-                onTapped: { const to = modelData.page; search.text = ""; PhoneSettings.page = to }
-            }
-            Text {
-                anchors { bottom: parent.bottom; bottomMargin: root.theme.px(24); horizontalCenter: parent.horizontalCenter }
-                visible: found.hits.length === 0
-                text: "Nothing called that"; color: Theme.textSecondary
-                font.family: Theme.fontUi; font.pixelSize: root.theme.fs(15)
-            }
-        }
-    }
-
-    // ── The page ────────────────────────────────────────────────────────────
-    Item {
-        id: sheet
-        width: parent.width
-        anchors { top: parent.top; bottom: bar.top }
-        x: root.width * (1 - root.at)
-        visible: root.showing !== ""
-        enabled: PhoneSettings.page !== ""
-        clip: true
-        Rectangle { anchors.fill: parent; color: Theme.background }
-
-        Flickable {
-            id: flick
-            anchors.fill: parent
-            contentHeight: body.implicitHeight
-            Column {
-                id: body
+        ]
+        bar: [
+            SetField {
+                id: search
                 width: parent.width
-                Text {
-                    id: heading
-                    x: Phone.edge; width: parent.width - 2 * Phone.edge; wrapMode: Text.Wrap
-                    topPadding: root.theme.px(28); bottomPadding: root.theme.px(12)
-                    text: Pages.page(root.showing)?.title ?? ""; color: Theme.textPrimary
-                    font.family: Theme.fontUi; font.pixelSize: root.theme.fs(28); font.weight: Font.DemiBold
-                }
-                // A short page ends at the thumb, under its title at the top. One
-                // that fills in later (`grows`) starts at the top, or its rows
-                // would jump from under a finger.
-                Item { width: 1; height: page.item?.grows ? 0 : Math.max(0, flick.height - heading.height - page.height - root.theme.px(24)) }
-                Loader {
-                    id: page
-                    width: parent.width
-                    source: Pages.page(root.showing)?.file ?? ""
-                    onLoaded: flick.contentY = 0
-                }
-                Item { width: 1; height: root.theme.px(24) }
+                glyph: "search"; placeholder: "Search settings"
+                onAccepted: if (found.hits.length > 0) { const to = found.hits[0].page; text = ""; PhoneSettings.page = to }
             }
-            // A field that takes the keyboard is brought above it.
-            onHeightChanged: Qt.callLater(flick.follow)
-            function follow() {
-                const f = root.Window.activeFocusItem
-                if (!f || !f.cursorRectangle || f === search) return
-                const y = f.mapToItem(body, 0, f.height + root.theme.px(72)).y
-                if (y > contentY + height) contentY = Math.max(0, Math.min(contentHeight - height, y - height))
-            }
+        ]
+    }
+    // What is true of a page now, where that is what it is opened to see.
+    function says(id) {
+        switch (id) {
+        case "network": return Radios.wifi === null ? "" : !Radios.wifiOn ? "Off" : Radios.network ? Radios.network.name : ""
+        case "devices": return Radios.bluetooth === null ? "" : !Radios.bluetoothOn ? "Off" : Radios.headset ? Radios.headset.name : ""
+        case "display": return WallpaperService.mode === "dark" ? "Dark" : "Light"
+        case "battery": return PhoneBattery.present ? PhoneBattery.percent + "%" : ""
+        case "storage": { const d = Sys.mainDisk(DiskService.disks); if (!d) return ""; const s = Sys.space(d); return s.value + " " + s.of }
+        }
+        return ""
+    }
+    // Read once, as the page is first seen.
+    ServiceRef { service: DiskService; active: list.visible && DiskService.disks.length === 0 }
+
+    // ── The pages over it ───────────────────────────────────────────────────
+    component Over: SetPage {
+        id: over
+        property real at: 0
+        width: root.width; height: root.height
+        x: root.width * (1 - over.at)
+        visible: over.showing !== ""
+        onBack: PhoneSettings.back()
+        function go(id, still) {
+            if (id !== "") over.showing = id
+            move.stop()
+            if (still) { over.at = id !== "" ? 1 : 0; if (id === "") over.showing = ""; return }
+            if (over.at === (id !== "" ? 1 : 0)) return
+            move.to = id !== "" ? 1 : 0
+            move.restart()
+        }
+        NumberAnimation {
+            id: move
+            target: over; property: "at"; duration: Motion.page
+            easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.emphasizedDecel
+            onFinished: if (over.at === 0) over.showing = ""
         }
     }
-
-    // ── Under the thumb ─────────────────────────────────────────────────────
-    Rectangle {
-        id: bar
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: root.theme.px(68)
-        color: Theme.background
-
-        SetField {
-            id: search
-            anchors { left: parent.left; right: parent.right; leftMargin: Phone.edge; rightMargin: Phone.edge; verticalCenter: parent.verticalCenter }
-            visible: opacity > 0; opacity: 1 - root.at
-            enabled: PhoneSettings.page === ""
-            placeholder: "Search settings"; round: true
-            onAccepted: if (found.hits.length > 0) { const to = found.hits[0].page; text = ""; PhoneSettings.page = to }
-        }
-        TouchButton {
-            anchors { left: parent.left; leftMargin: Phone.edge; verticalCenter: parent.verticalCenter }
-            visible: root.at > 0; opacity: root.at
-            enabled: PhoneSettings.page !== ""
-            glyph: "󰁍"; label: "All settings"; name: "Back to all settings"; fill: Theme.surfaceRaised
-            onTapped: PhoneSettings.back()
-        }
+    Over {
+        id: first
+        x: root.width * (1 - first.at) - root.width * 0.2 * second.at
+        visible: first.showing !== "" && second.at < 1
+        enabled: PhoneSettings.page === first.showing
     }
+    Over { id: second; enabled: PhoneSettings.page === second.showing }
 
     // A test that needs the whole window (HardwarePage).
     Loader {

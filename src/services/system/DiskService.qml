@@ -14,7 +14,9 @@ import Quickshell.Io
 // every 15s only while something is actually displaying disks.
 //
 // Exposes:
-//   var disks — [{ source, mount, usedPct, usedStr, totalStr }]
+//   var disks — [{ source, mount, usedPct, usedStr, totalStr, totalMib, freeMib }]
+//   freeMib is what a program may still write: less than total - used where
+//   the filesystem keeps some back.
 // ─────────────────────────────────────────────────────────────────────────────
 
 Singleton {
@@ -32,7 +34,7 @@ Singleton {
     // ("rpool/ROOT"), btrfs subvolumes and network mounts all vanished, leaving
     // the disk card blank or showing only /boot.
     readonly property Process proc: Process {
-        command: ["sh", "-c", "df -BM --output=source,fstype,size,used,pcent,target" + " -x tmpfs -x devtmpfs -x efivarfs -x squashfs -x overlay -x ramfs" + " -x autofs -x fuse.portal -x fuse.gvfsd-fuse -x nsfs -x binfmt_misc" + " 2>/dev/null | tail -n +2"]
+        command: ["sh", "-c", "df -BM --output=source,fstype,size,used,pcent,avail,target" + " -x tmpfs -x devtmpfs -x efivarfs -x squashfs -x overlay -x ramfs" + " -x autofs -x fuse.portal -x fuse.gvfsd-fuse -x nsfs -x binfmt_misc" + " 2>/dev/null | tail -n +2"]
         running: false
         stdout: StdioCollector {
             onStreamFinished: root._parse(text)
@@ -48,8 +50,8 @@ Singleton {
             if (lines[i].trim() === "")
                 continue
             const parts = lines[i].trim().split(/\s+/)
-            // source  fstype  size  used  pcent  target
-            if (parts.length < 6)
+            // source  fstype  size  used  pcent  avail  target
+            if (parts.length < 7)
                 continue
 
             const source = parts[0]
@@ -57,8 +59,8 @@ Singleton {
             const used = parts[3]
             const pct = parts[4]     // e.g. "78%"
             // Mountpoints may contain spaces (e.g. /run/media/u/My Disk), and
-            // target is the last column, so re-join everything after pcent.
-            const mount = parts.slice(5).join(" ")
+            // target is the last column, so re-join everything after avail.
+            const mount = parts.slice(6).join(" ")
 
             // One physical device can be mounted many times (btrfs subvolumes,
             // ostree bind-mounts). Keep a single row per device, preferring the
@@ -77,7 +79,9 @@ Singleton {
                 "mount": mount,
                 "usedPct": parseInt(pct) || 0,
                 "usedStr": root._fmt(used),
-                "totalStr": root._fmt(total)
+                "totalStr": root._fmt(total),
+                "totalMib": parseInt(total) || 0,
+                "freeMib": parseInt(parts[5]) || 0
             })
         }
 

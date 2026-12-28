@@ -11,7 +11,12 @@ SetSlider 1.0 SetSlider.qml
 SetNote 1.0 SetNote.qml
 SetField 1.0 SetField.qml
 EqBars 1.0 EqBars.qml
-EarbudsSettings 1.0 EarbudsSettings.qml
-WatchSettings 1.0 WatchSettings.qml
+SetLevels 1.0 SetLevels.qml
+SetFigure 1.0 SetFigure.qml
+SetMeter 1.0 SetMeter.qml
+SetPage 1.0 SetPage.qml
+WatchComputers 1.0 WatchComputers.qml
+WatchFaces 1.0 WatchFaces.qml
 Ask 1.0 Ask.qml
 HardwareTest 1.0 HardwareTest.qml
+ThisPhone 1.0 ThisPhone.qml

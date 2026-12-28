@@ -30,20 +30,29 @@
     </context>
   </mouse>
   <windowRules>
-    <windowRule identifier="*" type="normal" serverDecoration="no">
+    <windowRule identifier="*" serverDecoration="no"/>
+    <!-- One of a fixed size is a dialog to labwc: the shell maximizes those. -->
+    <windowRule identifier="*" type="normal">
       <action name="Maximize"/>
     </windowRule>
   </windowRules>
   <keyboard>
+    <!-- labwc drops every binding while locked but those that say otherwise,
+         and a phone is locked most of its life. -->
     <!-- On release: the press itself already wakes the screen. -->
-    <keybind key="XF86PowerOff" onRelease="yes">
+    <keybind key="XF86PowerOff" onRelease="yes" allowWhenLocked="yes">
       <action name="Execute" command="rime-shell-mobile ipc call mobile power"/>
     </keybind>
-    <keybind key="XF86AudioRaiseVolume">
+    <keybind key="XF86AudioRaiseVolume" allowWhenLocked="yes">
       <action name="Execute" command="rime-shell-mobile ipc call mobile volume up"/>
     </keybind>
-    <keybind key="XF86AudioLowerVolume">
+    <keybind key="XF86AudioLowerVolume" allowWhenLocked="yes">
       <action name="Execute" command="rime-shell-mobile ipc call mobile volume down"/>
+    </keybind>
+    <!-- labwc shows a pointer until the first touch, mouse or none. The launcher
+         presses this as the shell starts; a mouse that moves brings it back. -->
+    <keybind key="XF86TouchpadOff" allowWhenLocked="yes">
+      <action name="HideCursor"/>
     </keybind>
   </keyboard>
 </labwc_config>

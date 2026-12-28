@@ -1,4 +1,5 @@
 import QtQuick
+import "../../kit"
 import "../"
 import "../../../"
 import "../../../mobile"
@@ -11,8 +12,9 @@ AppPage {
     property string computer: ""
     property string approval: ""
     readonly property var item: Format.waiting(Link.computers, Link.asks).find(w => w.computer === root.computer && w.ask.id === root.approval) || null
-    title: "Allow this?"
-    fromTop: true
+    title: root.item ? Format.question(root.item.ask.tool) : "Answered"
+    subtitle: root.item ? "On " + root.item.machine : ""
+    Item { width: 1; height: root.theme.px(6) }
     ApprovalCard { width: parent.width; visible: root.item !== null; whole: true; item: root.item; onTold: (ok, m) => root.say(m, !ok) }
-    Line { width: parent.width; visible: root.item === null; text: "This is no longer waiting for an answer."; quiet: true; horizontalAlignment: Text.AlignHCenter; topPadding: root.theme.px(80) }
+    Line { width: parent.width; visible: root.item === null; quiet: true; text: "This is no longer waiting for an answer." }
 }

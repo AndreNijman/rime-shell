@@ -1,14 +1,14 @@
 import QtQuick
 import "../"
 import "../../"
+import "../../apps/kit"
 
 // A sentence under or between settings.
-Text {
+Line {
     property bool wrong: false
-    x: Phone.theme.px(18); width: (parent ? parent.width : 0) - 2 * x
+    width: parent ? parent.width : 0
     visible: text !== ""
-    topPadding: Phone.theme.px(6); bottomPadding: Phone.theme.px(8)
-    wrapMode: Text.Wrap; textFormat: Text.PlainText
-    color: wrong ? Theme.danger : Theme.textSecondary
-    font.family: Theme.fontUi; font.pixelSize: Phone.theme.fs(14); lineHeight: 1.15
+    topPadding: Phone.theme.px(6); bottomPadding: Phone.theme.px(10)
+    quiet: true; size: 14.5; lineHeight: 1.12
+    color: wrong ? PhoneLook.appAccent : PhoneLook.pageSecond
 }

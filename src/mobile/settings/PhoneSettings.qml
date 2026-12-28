@@ -54,7 +54,7 @@ Singleton {
     // One step back; from the list there is none.
     function back() {
         if (root.page === "") return false
-        root.page = ""
+        root.page = Pages.page(root.page)?.under ?? ""
         return true
     }
     function closed() { root.open = false; root.page = ""; root._wanted = false }

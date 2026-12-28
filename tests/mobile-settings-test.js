@@ -27,7 +27,11 @@ eq(first("wi"), ["network", "Wi-Fi"]);
 eq(first("bluetooth"), ["devices", "Bluetooth"]);
 eq(first("dark"), ["display", "Dark theme"]);
 eq(first("pin"), ["lock", "Change PIN"]);
-eq(first("headphones"), ["devices", "Bluetooth"], "by what it is also called");
+eq(first("headphones"), ["earbuds", "Earbuds"], "by what it is also called");
+eq(first("storage"), ["storage", "Storage"]);
+eq(P.find("earbuds")[0].where, "Bluetooth", "and says what it is under");
+eq(P.chain(""), []); eq(P.chain("battery"), ["battery"]); eq(P.chain("watch"), ["devices", "watch"]);
+for (const p of P.PAGES) if (p.under) eq(P.page(p.under) !== null && !P.page(p.under).under, true, p.id + " is under a page of the first one");
 eq(first("sound"), ["sound", "Sound"], "a page before what is on it");
 eq(first("buttons"), ["touch", "Bottom of the screen"]);
 eq(first("change pin"), ["lock", "Change PIN"]);
@@ -55,6 +59,17 @@ eq(S.vpns("u1:wireguard:yes:Home\\: NAS\nu2:802-11-wireless:yes:HomeNet\nu3:vpn:
    [{ uuid: "u1", active: true, name: "Home: NAS" }, { uuid: "u3", active: false, name: "Work" }]);
 eq(S.vpns(""), []);
 
+// ── storage ──────────────────────────────────────────────────────────────────
+const disk = (mount, usedStr, totalStr) => ({ mount, usedStr, totalStr });
+eq(S.mainDisk([]), null);
+eq(S.mainDisk([disk("/boot"), disk("/")]).mount, "/");
+eq(S.mainDisk([disk("/"), disk("/home")]).mount, "/home", "where a person's files are");
+const G = 1024;
+eq(S.space({ totalMib: 128 * G, freeMib: 90 * G }), { value: 38, part: 38 / 128, of: "of 128 GB" });
+eq(S.space({ totalMib: 4 * G, freeMib: 4 * G - 900 }), { value: 900, part: 900 / (4 * G), of: "MB of 4 GB" });
+eq(S.space({ totalMib: 0, freeMib: 0 }).part, 0);
+eq(S.plugged([{ mount: "/", totalMib: 9 }, { mount: "/opt/tool", totalMib: 9 }, { mount: "/run/media/me/My Disk", totalMib: 9 }, { mount: "/mnt/card", totalMib: 9 }, { mount: "/mnt/empty", totalMib: 0 }]).map(p => p.name), ["My Disk", "card"]);
+
 // ── mmcli ────────────────────────────────────────────────────────────────────
 const modem = (generic, g3) => S.modem(JSON.stringify({ modem: { generic, "3gpp": g3 } }), 0);
 eq(S.modem("", 127).found, false);
@@ -74,5 +89,9 @@ eq(S.parts("nonsense", {}), null, "unreadable is not an empty phone");
 eq(S.parts(said, {}).map(p => p.tone), ["found", "off", "unknown", "found"], "a driver is never 'works'");
 const judged = S.parts(said, { a: { works: true }, b: { works: true }, d: { works: false } });
 eq(judged.map(p => p.tone), ["good", "off", "unknown", "bad"], "no driver outranks an old answer");
-eq(S.summary(judged), "1 of 4 confirmed working, 1 not working, 1 with no driver, 1 not known");
+eq(S.summary(judged), "1 of 4 works. 1 doesn’t, 1 has no driver, 1 not known.");
+eq(S.access({ native: true, id: "any native application", controllable: 0 }, "").name, "Apps that came with the system");
+eq(["Files", ""].map(name => S.access({ native: false, id: "org.x.Y", controllable: 1 }, name)),
+   [{ name: "Files", detail: "1 permission you can turn off" }, { name: "org.x.Y", detail: "1 permission you can turn off" }]);
+eq(S.access({ native: false, id: "x", controllable: 0 }, "X").detail, "Nothing you can turn off");
 console.log("mobile-settings-test: " + n + " checks passed");

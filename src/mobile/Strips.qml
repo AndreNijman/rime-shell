@@ -1,0 +1,65 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "../"
+import "strips.js" as Edge
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Strips — the colours of the two strips over and under an app: the app's own at
+// that edge, so it reaches the ends of the screen.
+//
+// Read once as an app comes to rest in front, and again when it changes its
+// title (a browser, on another page). Never on a clock: an app that is simply
+// there costs nothing. One row of pixels each, reduced to a colour at once.
+// ─────────────────────────────────────────────────────────────────────────────
+Singleton {
+    id: root
+
+    property var _seen: ({})        // app id: { top, bottom }, "" where it has no one colour
+    readonly property var _of: MobileState.current ? root._seen[MobileState.current.appId] : undefined
+    readonly property color top:    root._of && root._of.top    ? root._of.top    : PhoneLook.page
+    readonly property color bottom: root._of && root._of.bottom ? root._of.bottom : PhoneLook.page
+    // For a card, which may not be the app in front.
+    function of(app) { const c = app ? root._seen[app.appId] : undefined; return { top: c && c.top ? c.top : PhoneLook.page, bottom: c && (c.bottom || c.top) || PhoneLook.page } }
+    readonly property color topInk:    root.inkOn(root.top)
+    readonly property color bottomInk: root.inkOn(root.bottom)
+    function inkOn(c) {
+        const dark = Theme.textPrimary.hslLightness < 0.5
+        return Edge.light(c.r, c.g, c.b) === dark ? Theme.textPrimary : Theme.background
+    }
+
+    readonly property bool _still: MobileState.view === "app" && !MobileState.stageUp && !MobileState.film
+                                   && !LockState.locked && MobileState.current !== null
+    on_StillChanged: if (root._still) _soon.restart(); else _soon.stop()
+    Connections {
+        target: MobileState.current
+        ignoreUnknownSignals: true
+        function onTitleChanged() { if (root._still) _soon.restart() }
+    }
+    // The app may still be drawing itself.
+    Timer { id: _soon; interval: 250; onTriggered: root._read() }
+    function _read() {
+        if (!root._still || read.running) return
+        read.app = MobileState.current.appId
+        read.foot = !OskService.open
+        const row = y => Phone.screen.x + "," + (Phone.screen.y + y) + " " + Phone.width + "x1"
+        read.command = ["sh", "-c", 'for at in "$2" "$3"; do grim -s 1 -g "$at" -t ppm - | tail -c "$1" | od -An -v -tu1 | tr "\\n" " "; echo; done', "sh",
+                        String(Phone.width * 3), row(Phone.statusHeight + 2), row(Phone.height - Phone.navHeight - 3)]
+        read.running = true
+    }
+    Process {
+        id: read
+        property string app: ""
+        property bool foot: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                // Something came over it meanwhile.
+                if (!root._still || MobileState.current.appId !== read.app) return
+                const rows = text.split("\n"), was = root._seen[read.app], now = Object.assign({}, root._seen)
+                now[read.app] = { top: Edge.edge(rows[0]), bottom: read.foot ? Edge.edge(rows[1] ?? "") : was ? was.bottom : "" }
+                root._seen = now
+            }
+        }
+    }
+}

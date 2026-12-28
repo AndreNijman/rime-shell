@@ -1,7 +1,4 @@
 import QtQuick
-import Quickshell.Networking
-import Quickshell.Bluetooth
-import Quickshell.Services.UPower
 import "../"
 import "../services"
 
@@ -13,29 +10,17 @@ Item {
 
     readonly property ThemeSet theme: Phone.theme
     property bool showClock: true
+    property color ink: Theme.textPrimary
     height: Phone.statusHeight
 
-    readonly property var wifi: {
-        for (const d of Networking.devices.values)
-            if (d.type === DeviceType.Wifi)
-                for (const n of d.networks.values)
-                    if (n.connected) return n
-        return null
-    }
-    readonly property var battery: UPower.displayDevice
-    readonly property bool hasBattery: root.battery !== null && root.battery.ready && root.battery.isLaptopBattery
-    readonly property int percent: root.hasBattery ? Math.round(root.battery.percentage * 100) : 0
-    readonly property bool charging: root.hasBattery && (root.battery.state === UPowerDeviceState.Charging
-                                                         || root.battery.state === UPowerDeviceState.FullyCharged)
+    readonly property bool hasBattery: PhoneBattery.present
+    readonly property int percent: PhoneBattery.percent
+    readonly property bool charging: PhoneBattery.plugged
 
     function wifiGlyph(s) { return s > 0.75 ? "󰤨" : s > 0.5 ? "󰤥" : s > 0.25 ? "󰤢" : "󰤟" }
-    function batteryGlyph(p) {
-        const steps = ["󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"]
-        return steps[Math.max(0, Math.min(9, Math.ceil(p / 10) - 1))]
-    }
 
     component Glyph: Text {
-        color: Theme.textPrimary
+        color: root.ink
         font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(16)
         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
     }
@@ -44,35 +29,45 @@ Item {
         visible: root.showClock
         anchors { left: parent.left; leftMargin: root.theme.px(26); verticalCenter: parent.verticalCenter }
         text: Time.clock(false, false)
-        color: Theme.textPrimary
-        font.family: Theme.fontUi; font.pixelSize: root.theme.fs(15); font.weight: Font.DemiBold
+        color: root.ink
+        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.small); font.weight: Font.DemiBold
         font.features: { "tnum": 1 }
     }
     Row {
         anchors { right: parent.right; rightMargin: root.theme.px(24); verticalCenter: parent.verticalCenter }
         height: parent.height
         spacing: root.theme.px(6)
-        Glyph { visible: NotificationService.unread > 0; text: "󰂚"; color: Theme.active }
+        Glyph { visible: NotificationService.unread > 0; text: "󰂚" }
         Glyph { visible: ShellState.dnd; text: "󰂛" }
         Glyph { visible: ShellState.airplane; text: "󰀝" }
         Glyph {
-            visible: !ShellState.airplane && Bluetooth.defaultAdapter !== null && Bluetooth.defaultAdapter.enabled
+            visible: Radios.headset !== null        // something is connected
             text: "󰂯"
         }
         Glyph {
-            visible: root.wifi !== null || (Networking.wifiEnabled && !ShellState.airplane)
-            text: root.wifi ? root.wifiGlyph(root.wifi.signalStrength) : "󰤭"
+            // On, and on no network: struck through. With no Wi-Fi hardware, nothing.
+            visible: Radios.wifiOn && !ShellState.airplane
+            text: Radios.network ? root.wifiGlyph(Radios.network.signalStrength) : "󰤭"
         }
-        Glyph {
-            visible: root.hasBattery
-            text: root.charging ? "󰂄" : root.batteryGlyph(root.percent)
-            color: root.percent <= 15 && !root.charging ? Theme.danger : Theme.textPrimary
-        }
-        Text {
+        Glyph { visible: root.hasBattery && root.charging; text: "󱐋"; font.pixelSize: root.theme.fs(13) }
+        // Its fill is the charge; the number is in it, not beside it.
+        Rectangle {
             visible: root.hasBattery
             anchors.verticalCenter: parent.verticalCenter
-            text: root.percent + "%"; color: Theme.textPrimary
-            font.family: Theme.fontUi; font.pixelSize: root.theme.fs(13); font.features: { "tnum": 1 }
+            width: root.theme.px(29); height: root.theme.px(15); radius: root.theme.px(5)
+            color: Qt.alpha(root.ink, 0.45)
+            Accessible.role: Accessible.StaticText
+            Accessible.name: "Battery " + root.percent + "%" + (root.charging ? ", charging" : "")
+            Item {
+                width: Math.round(parent.width * root.percent / 100); height: parent.height; clip: true
+                Rectangle { width: root.theme.px(29); height: parent.height; radius: root.theme.px(5); color: root.ink }
+            }
+            Text {
+                anchors.centerIn: parent
+                text: root.percent
+                color: root.ink.hslLightness > 0.5 ? Theme.fixedDark : Theme.fixedLight
+                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.caption - 1); font.weight: Font.DemiBold; font.features: { "tnum": 1 }
+            }
         }
     }
 }

@@ -11,7 +11,7 @@ Rectangle {
     readonly property bool touch: HardwareState.test === "touch"
     readonly property var colours: [[1, 0, 0], [0, 1, 0], [0, 0, 1], [1, 1, 1], [0.5, 0.5, 0.5], [0, 0, 0]].map(c => Qt.rgba(c[0], c[1], c[2], 1))
     property int shown: 0
-    color: root.touch ? Theme.background : root.colours[root.shown]
+    color: root.touch ? PhoneLook.page : root.colours[root.shown]
 
     readonly property int across: 9
     readonly property int down: Math.max(1, Math.round(height / (width / across)))
@@ -38,7 +38,7 @@ Rectangle {
             Rectangle {
                 property bool on: false
                 width: root.width / root.across; height: root.height / root.down
-                color: on ? Theme.active : "transparent"; border.width: 1; border.color: Theme.outlineSoft
+                color: on ? PhoneLook.appAccent : "transparent"; border.width: 1; border.color: PhoneLook.pageDivider
             }
         }
     }
@@ -52,16 +52,16 @@ Rectangle {
     }
     Rectangle {
         anchors { bottom: parent.bottom; bottomMargin: root.theme.px(20); horizontalCenter: parent.horizontalCenter }
-        width: row.implicitWidth + root.theme.px(28); height: root.theme.px(60); radius: height / 2; color: Theme.surfaceBase
+        width: row.implicitWidth + root.theme.px(28); height: root.theme.px(60); radius: root.theme.px(PhoneLook.corner.bubble); color: PhoneLook.pageRaised
         Row {
             id: row
             anchors.centerIn: parent; spacing: root.theme.px(12)
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.touch ? root.count + " of " + root.across * root.down + ", " + glass.most + (glass.most === 1 ? " finger" : " fingers") : "Tap for the next colour"
-                color: Theme.textPrimary; font.family: Theme.fontUi; font.pixelSize: root.theme.fs(14)
+                color: PhoneLook.pageInk; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.small)
             }
-            TouchButton { label: "Done"; fill: Theme.active; ink: Theme.onAccent; onTapped: HardwareState.test = "" }
+            TouchButton { label: "Done"; radius: root.theme.px(PhoneLook.corner.control); fill: PhoneLook.pageButton; ink: PhoneLook.pageButtonInk; onTapped: HardwareState.test = "" }
         }
     }
 }

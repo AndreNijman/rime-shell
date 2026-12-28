@@ -16,7 +16,7 @@ set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/.." && pwd)"
 . "$here/lib/headless.sh"
-headless_require quickshell labwc wlr-randr python3 node
+headless_require quickshell labwc wlr-randr python3 node wtype
 
 pass=0; fail=0
 ok()  { echo "  PASS  $1"; pass=$((pass + 1)); }
@@ -87,8 +87,15 @@ case "\$*" in
     "permissions list --json") cat "$here/fixtures/permissions-list.json" ;;
     "permissions revoke"*) echo "\$*" >> "$W/rime.log" ;;
     "remote earbuds"*) echo "\$*" >> "$W/rime.log"; exec "$here/fixtures/rime-remote-earbuds" "\$3" ;;
+    "remote computers list --json") cat "$W/computers.json" ;;
+    "remote computers add"*) read -r code; echo "\$* \$code" >> "$W/rime.log"
+        [ "\$code" = 123456 ] || { echo "rime: That was not the code. Show a new one." >&2; exit 1; }
+        echo '[{"id":"-Laptop_0123456","name":"Laptop","health":false}]' > "$W/computers.json" ;;
+    "remote computers health"*) echo "\$*" >> "$W/rime.log"
+        echo '[{"id":"-Laptop_0123456","name":"Laptop","health":true}]' > "$W/computers.json" ;;
 esac
 X
+echo "[]" > "$W/computers.json"
 mkdir "$W/buds"; export RIME_BUDS_DIR="$W/buds"
 cp "$here/fixtures/rime-buds-state.json" "$W/buds/buds.json"
 ln -s "$here/fixtures/rime-buds" "$W/bin/rime-buds"
@@ -100,10 +107,18 @@ echo test_touch > "$hw/sys/class/input/event0/device/name"
 for c in "abs 60000000000000" "key 400 0 0 0 0 0" "ff 0"; do echo "${c#* }" > "$hw/sys/class/input/event0/device/capabilities/${c%% *}"; done
 echo Battery > "$hw/sys/class/power_supply/battery/type"; echo 83 > "$hw/sys/class/power_supply/battery/capacity"; echo Discharging > "$hw/sys/class/power_supply/battery/status"
 export RIME_HW_ROOT="$hw"
+# The motor: it writes down what would be felt.
+printf '#!/bin/sh\necho ready\nexec cat >> "%s/felt.log"\n' "$W" > "$W/bin/motor"; chmod +x "$W/bin/motor"; : > "$W/felt.log"
+export RIME_HAPTICS="$W/bin/motor"
 
+# Drawn as with a GPU, wherever this runs. QT_QUICK_BACKEND=software is a phone without.
+export QT_QUICK_BACKEND="${QT_QUICK_BACKEND-}"
 export RIME_SHELL_DIR="$root" XDG_DATA_DIRS="$W/none" LC_ALL=C.UTF-8
 ln -s "$root/bin/rime-shell-mobile" "$root/bin/rime-settings" "$W/bin/"
 mkdir -p "$XDG_DATA_HOME/applications"; cp "$root/dots-extra/settings-app/org.rimeos.Settings.desktop" "$XDG_DATA_HOME/applications/"
+# One that brings its own drawing, which is drawn anew for every scale.
+echo '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="30" fill="#c43"/></svg>' > "$W/zebra.svg"
+printf '[Desktop Entry]\nType=Application\nName=Zebra\nExec=true\nIcon=%s\n' "$W/zebra.svg" > "$XDG_DATA_HOME/applications/Zebra.desktop"
 settings="$HOME/.config/rime-shell/src/user_data/settings.json"
 echo '{"notchRadius":11}' > "$settings"
 headless_rime_palette dark
@@ -143,21 +158,25 @@ console.log(Math.round(px(3) + k.x + k.width / 2), Math.round(2400 - px(28) - (h
 cat > "$W/watch.py" <<'X'
 import json, socket, sys
 s = socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen()
-st = {"t": "status", "paired": False, "connected": False, "name": "", "battery": None, "charging": False, "notify": True, "calls": True, "media": True, "finding": False, "ringing": False}
+st = {"t": "status", "paired": False, "connected": False, "name": "", "battery": None, "charging": False, "notify": True, "calls": True, "media": True, "finding": False, "ringing": False, "faces": None, "changing": False, "settings": []}
+faces = {"list": [{"id": i, "name": "Rime " + i.title()} for i in ("line", "stack", "hands")], "current": "line", "shown": True, "failed": False}
+settings = [{"name": "always_on", "value": 0, "min": 0, "max": 1}, {"name": "brightness", "value": 128, "min": 1, "max": 255}, {"name": "screen_timeout", "value": 15, "min": 5, "max": 600}]
 c, _ = s.accept()
 def say(m): c.sendall((json.dumps(m) + "\n").encode())
 say(st)
 for line in c.makefile():
     m = json.loads(line)
-    if m["t"] not in ("pair", "confirm", "find", "notify", "calls", "media", "forget"): continue
+    if m["t"] not in ("pair", "confirm", "find", "notify", "calls", "media", "forget", "face", "set"): continue
     print(json.dumps(m, separators=(",", ":")), file=open(sys.argv[2], "a"), flush=True)
     if m["t"] == "pair": say({"t": "pairing", "state": "confirm", "code": "482 913", "why": ""})
     elif m["t"] == "confirm":
-        if m["ok"]: st.update(paired=True, connected=True, name="Galaxy Watch Ultra", battery=81)
+        if m["ok"]: st.update(paired=True, connected=True, name="Galaxy Watch Ultra", battery=81, faces=faces, settings=settings)
         say({"t": "pairing", "state": "done" if m["ok"] else "failed", "code": "", "why": "" if m["ok"] else "The numbers did not match"})
     elif m["t"] == "find": st["finding"] = m["on"]
     elif m["t"] in ("notify", "calls", "media"): st[m["t"]] = m["on"]
-    elif m["t"] == "forget": st.update(paired=False, connected=False, name="", battery=None)
+    elif m["t"] == "face": faces.update(current=m["id"], shown=False)
+    elif m["t"] == "set": next(x for x in settings if x["name"] == m["name"])["value"] = m["value"]
+    elif m["t"] == "forget": st.update(paired=False, connected=False, name="", battery=None, faces=None, settings=[])
     say(st)
 X
 python3 "$W/watch.py" "$XDG_RUNTIME_DIR/rime-watch.sock" "$W/watch.log" & watch=$!
@@ -170,11 +189,11 @@ logged "apps are given the size that is set" randr "--output HEADLESS-1 --scale 
 logged "hypridle has the times that are set" idle " timeout = 45 timeout = 60 "
 
 echo "── opening it ──"
-# The only app there is, on the right of the bottom row, under the thumb.
-t tap 907 1767; want "its icon opens it" "s['view'] == 'app' and s['apps'] == ['org.rimeos.Settings']"
+# On the page: the dock has the other one.
+t tap 930 1851; want "its icon opens it" "s['view'] == 'app' and s['apps'] == ['org.rimeos.Settings']"
 page "at the list" list; shot list
 press "Display"; page "a row opens its page" display; shot display
-press "All settings"; page "the button under the thumb goes back" list
+press "Back"; page "the arrow at the top goes back" list
 
 echo "── display ──"
 press "Display"; page "display" display
@@ -182,6 +201,9 @@ press "Larger"; logged "a size is asked of the compositor" randr "--output HEADL
 kept "what else was in the file still is" notchRadius 11
 press "Normal"; logged "and back" randr "--output HEADLESS-1 --scale 2.5"
 press "Tinted"; kept "tinted icons" iconStyle '"tinted"'
+# A swipe shows a window that is told its scale then: the icons load again under their tint.
+t swipe 540 2385 540 1300 120; sleep 1.5; want "home stands with tinted icons" "s['view'] == 'home'"
+call phonesettings open display >/dev/null; page "and back to it" display
 press "Their own colours"; kept "and back" iconStyle '"colour"'
 press "2 min"; logged "a new time restarts hypridle with it" idle " timeout = 105 timeout = 120 "; kept "kept" screenTimeout 120
 eq "one hypridle runs" "$(pgrep -cf "sleep 600" -P "$qs")" "$(( 1 ))"
@@ -205,17 +227,23 @@ press "Suggest words"; kept "no words above the keys" suggestWords false
 press "Suggest words"; kept "and again" suggestWords true
 echo '{"zorbla":3}' > "${settings%/*}/mobile-words.json"; press "Forget my words"
 if until_ 3 grep -qx '{}' "${settings%/*}/mobile-words.json"; then ok "what the keyboard learned is forgotten"; else bad "still there: $(cat "${settings%/*}/mobile-words.json")"; fi
+press "Light"; kept "lighter ticks" haptics '"light"'; sleep 0.3; [ "$(tail -1 "$W/felt.log")" = "16 28" ] && ok "felt as it is chosen" || bad "felt: $(tail -1 "$W/felt.log")"
+press "Strong"; kept "stronger" haptics '"strong"'; sleep 0.3; [ "$(tail -1 "$W/felt.log")" = "16 99" ] && ok "and that one" || bad "felt: $(tail -1 "$W/felt.log")"
+press "Keys and digits too"; kept "not for keys" keyHaptics false
+press "Keys and digits too"; kept "and again" keyHaptics true
 press "Reduce motion"; kept "reduce motion" reduceMotion true
 press "Reduce motion"; kept "and off" reduceMotion false
 press "Snappy"; kept "animation speed" motionSpeed '"snappy"'
 
 echo "── network ──"
 call phonesettings open network >/dev/null; page "network" network; sleep 0.4; shot network
+call phonesettings open mobile >/dev/null; page "mobile" mobile; sleep 0.4; shot mobile
 press "Mobile data"; logged "mobile data" nmcli "radio wwan on"
 press "Home NAS"; logged "a VPN" nmcli "connection up u1"
 
 echo "── sound and devices ──"
 call phonesettings open devices >/dev/null; page "devices" devices; shot devices
+press "Watch"; page "the watch has a page over it" watch; shot watchnone
 press "Pair a watch"; logged "a watch is looked for" watch '{"t":"pair"}'; sleep 0.3; shot watchcode
 press "Yes, pair"; logged "the numbers match" watch '{"t":"confirm","ok":true}'; sleep 0.3
 press "Ring the watch"; logged "it rings" watch '{"t":"find","on":true}'; sleep 0.2; shot watch
@@ -223,9 +251,18 @@ press "Stop ringing the watch"; logged "and stops" watch '{"t":"find","on":false
 press "Notifications on the watch"; logged "no notifications on it" watch '{"t":"notify","on":false}'
 press "Calls on the watch"; logged "no calls on it" watch '{"t":"calls","on":false}'
 press "Music on the watch"; logged "no music on it" watch '{"t":"media","on":false}'
+press "Rime Stack"; logged "a face is put on it" watch '{"t":"face","id":"stack"}'; sleep 0.3; shot watchface
+press "Watch always shows the time"; logged "its own settings are changed" watch '{"t":"set","name":"always_on","value":1}'
+press "1 min"; logged "and its screen's time" watch '{"t":"set","name":"screen_timeout","value":60}'; shot watchown
+press "See readings on a computer"; sleep 0.3
+press "Address"; sleep 0.6; wtype -s 120 "192.168.1.20"; press "Six digits"; sleep 0.3; wtype -s 120 "000000"; shot watchcomputer
+press "Pair the computer"; logged "a computer is asked with its digits" rime "remote computers add -- 192.168.1.20 000000"; sleep 0.4; shot watchcomputerwrong
+press "Six digits"; sleep 0.3; wtype -s 120 "123456"; press "Pair the computer"; sleep 0.8
+press "Share readings with Laptop"; logged "and gets the readings once a person says so" rime "remote computers health -- -Laptop_0123456 on"; sleep 0.4; shot watchshared
 press "Forget this watch"; press "Keep it"
 eq "forgetting asks first" "$(grep -c forget "$W/watch.log")" 0
 press "Forget this watch"; press "Forget"; logged "forgotten" watch '{"t":"forget"}'
+press "Back"; page "back is the page under it" devices; press "Back"; page "and then the first" list
 call phonesettings open sound >/dev/null; page "sound" sound; shot sound
 press "Do not disturb"; want "is the shell's own switch" "s['dnd']"
 press "Do not disturb"; want "both ways" "not s['dnd']"
@@ -239,7 +276,8 @@ json.dump(s, open(path + ".test", "w")); os.replace(path + ".test", path)
 X
 sleep 0.4; }
 asked() { logged "$1" buds/buds "$2"; sleep 0.35; }
-call phonesettings open devices >/dev/null; page "devices again" devices; shot buds
+call phonesettings open devices >/dev/null; page "devices again" devices; sleep 0.3; shot devicesbuds
+press "WF-1000XM6"; page "the earbuds have a page" earbuds; shot buds
 if [ -n "$(call phonesettings where "Ambient level")" ]; then bad "the ambient level shows while noise is cancelled"; else ok "no ambient level while noise is cancelled"; fi
 press "Ambient"; asked "ambient sound" "set noise -- ambient"
 : > "$W/buds/buds.log"
@@ -261,7 +299,7 @@ if [ -n "${by:-}" ]; then t swipe $((bx * 5 / 2)) $((by * 5 / 2 + 105)) $((bx * 
 press "Two devices at once"; asked "one device only" "set multipoint -- off"
 press "Test laptop"; asked "play from another device" "set play-from -- AA:BB:CC:00:00:02"
 press "30 minutes"; asked "auto power off" "set auto-power-off -- 30-min"; shot budspower
-call phonesettings open sound >/dev/null; page "away" sound; call phonesettings open devices >/dev/null; page "and back, at the top" devices
+call phonesettings open sound >/dev/null; page "away" sound; call phonesettings open earbuds >/dev/null; page "and back, at the top" earbuds
 buds 's["wearing"] = {"left": False, "right": False}'
 : > "$W/buds/buds.log"; press "Cancel noise"; sleep 0.5
 eq "with neither worn, noise control is not tried" "$(cat "$W/buds/buds.log")" ""; shot budsoff
@@ -307,9 +345,14 @@ press "Done"; press "Works"
 if until_ 4 grep -q '"touch":{"works":true' "$HOME/.config/rime-shell/src/user_data/hardware.json" 2>/dev/null; then ok "a person's verdict is kept"; else bad "the verdict was not kept"; fi
 shot hardwaresaid
 
+echo "── battery and storage ──"
+call phonesettings open battery >/dev/null; page "battery" battery; shot battery
+press "Screen off after"; page "leads to where that is set" display
+call phonesettings open storage >/dev/null; page "storage" storage; sleep 0.6; shot storage
+
 echo "── update, search, closing ──"
 call phonesettings open update >/dev/null; page "update" update; shot update
-press "All settings"; page "back" list
+press "Back"; page "back" list
 press "Search settings"; want "search brings the keyboard" "s['keyboard']"; sleep 0.3
 type_ "dark"; sleep 0.3; shot search
 press "Dark theme"; page "a thing found opens its page" display

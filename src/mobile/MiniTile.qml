@@ -1,15 +1,14 @@
 import QtQuick
 import "../"
 
-// A switch with only its sign. Held, it says what it is.
+// A switch with only its sign: white is on. Held, Controls says what it is.
 TouchButton {
     id: root
+    property string sign: ""
     property bool on: false
-    height: root.theme.px(52)
-    radius: root.theme.px(18)
-    fill: root.on ? Theme.active : Theme.surfaceHigh
-    ink: root.on ? Theme.onAccent : Theme.textPrimary
+    height: root.theme.px(70)
+    fill: root.on ? PhoneLook.lit : PhoneLook.surface
     Accessible.role: Accessible.CheckBox
     Accessible.checked: root.on
-    onHeld: MobileState.say(root.name + (root.on ? ": on" : ": off"))
+    LineSign { anchors.centerIn: parent; width: root.theme.px(26); height: width; name: root.sign; ink: root.on ? PhoneLook.litInk : PhoneLook.ink }
 }

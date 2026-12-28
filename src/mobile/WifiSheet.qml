@@ -6,6 +6,8 @@ import "../"
 // The networks in reach. It scans only while it is open.
 Column {
     id: root
+    property var tones: PhoneLook.paper      // or PhoneLook.panel
+    property bool headed: true               // its name and its switch, above the list
     readonly property ThemeSet theme: Phone.theme
     property var asking: null       // the network whose password is being typed
     property string problem: ""
@@ -47,13 +49,13 @@ Column {
     Component.onCompleted: if (Radios.wifi) Radios.wifi.scannerEnabled = true
     Component.onDestruction: if (Radios.wifi) Radios.wifi.scannerEnabled = false
 
-    SheetTitle { width: parent.width; text: "Wi-Fi"; switchable: true; on: Radios.wifiOn; onToggled: Radios.toggleWifi() }
+    SheetTitle { visible: root.headed; tones: root.tones; width: parent.width; text: "Wi-Fi"; switchable: true; on: Radios.wifiOn; onToggled: Radios.toggleWifi() }
     Text {
         visible: text !== ""
         width: parent.width; wrapMode: Text.Wrap
         text: root.problem !== "" ? root.problem : !Radios.wifiOn ? "Wi-Fi is off" : root.networks.length === 0 ? "Looking for networks" : ""
-        color: root.problem !== "" ? Theme.danger : Theme.textSecondary
-        font.family: Theme.fontUi; font.pixelSize: root.theme.fs(14)
+        color: root.problem !== "" ? root.tones.strong : root.tones.second
+        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.small)
     }
 
     Column {
@@ -62,19 +64,19 @@ Column {
         spacing: root.theme.px(10)
         Text {
             text: root.asking ? "Password for " + root.asking.name : ""; textFormat: Text.PlainText
-            color: Theme.textPrimary; font.family: Theme.fontUi; font.pixelSize: root.theme.fs(15)
+            color: root.tones.ink; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.small)
         }
         Rectangle {
-            width: parent.width; height: root.theme.px(52); radius: root.theme.px(16); color: Theme.surfaceRaised
-            border.width: psk.activeFocus ? root.theme.px(2) : 0; border.color: Theme.active
+            width: parent.width; height: root.theme.px(52); radius: height / 2; color: root.tones.off
+            border.width: psk.activeFocus ? root.theme.px(2) : 0; border.color: root.tones.on
             TextInput {
                 id: psk
                 anchors { fill: parent; leftMargin: root.theme.px(16); rightMargin: root.theme.px(16) }
                 verticalAlignment: TextInput.AlignVCenter; clip: true
                 echoMode: TextInput.Password
                 inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
-                color: Theme.textPrimary; selectionColor: Theme.active; selectedTextColor: Theme.onAccent
-                font.family: Theme.fontUi; font.pixelSize: root.theme.fs(16)
+                color: root.tones.ink; selectionColor: root.tones.on; selectedTextColor: root.tones.inkOn
+                font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.row)
                 Accessible.role: Accessible.EditableText
                 Accessible.name: "Wi-Fi password"
                 Accessible.passwordEdit: true
@@ -84,25 +86,27 @@ Column {
         Row {
             anchors.right: parent.right
             spacing: root.theme.px(8)
-            TouchButton { label: "Cancel"; onTapped: root.asking = null }
-            TouchButton { label: "Join"; enabled: psk.text.length >= 8; fill: Theme.active; ink: Theme.onAccent; onTapped: root.join() }
+            TouchButton { label: "Cancel"; ink: root.tones.ink; radius: join.radius; onTapped: root.asking = null }
+            TouchButton { id: join; label: "Join"; enabled: psk.text.length >= 8; fill: root.tones.on; ink: root.tones.inkOn; onTapped: root.join() }
         }
     }
 
     ListView {
         visible: root.asking === null
         width: parent.width
-        height: Math.min(contentHeight, Phone.height * 0.5)
+        interactive: !root.tones.flat
+        height: root.tones.flat ? contentHeight : Math.min(contentHeight, Phone.height * 0.5)
         clip: true
         model: ScriptModel { values: root.networks }
         delegate: SheetRow {
+            tones: root.tones
             required property var modelData
             width: ListView.view.width
             strong: modelData.connected
             glyph: strip.wifiGlyph(modelData.signalStrength)
             label: modelData.name
             detail: modelData.connected ? "Connected" : modelData.stateChanging ? "Connecting"
-                  : modelData.known ? "Saved, hold to forget" : root.locked(modelData) ? "Locked" : "Open"
+                  : modelData.known ? "Saved, hold to forget" : root.locked(modelData) ? "Needs a password" : "Open"
             onTapped: root.pick(modelData)
             onHeld: if (modelData.known) modelData.forget()
         }

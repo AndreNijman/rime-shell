@@ -10,7 +10,7 @@ Item {
 
     readonly property ThemeSet theme: Phone.theme
 
-    Rectangle { anchors.fill: parent; color: Theme.surfaceBase }
+    Rectangle { anchors.fill: parent; color: PhoneLook.backdrop }
     // What is under it gets none of its touches.
     MouseArea { anchors.fill: parent }
 
@@ -19,15 +19,16 @@ Item {
         property string sign: ""
         property string word: ""
         width: row.width / 5; height: row.height
-        radius: root.theme.px(18)
+        radius: root.theme.px(PhoneLook.corner.inner)
         name: nav.word
+        onPressedChanged: MobileState.pressing = nav.pressed && MobileState.stageUp
         Column {
             anchors.centerIn: parent
             spacing: root.theme.px(1)
-            Text { anchors.horizontalCenter: parent.horizontalCenter; text: nav.sign; color: Theme.textPrimary
+            Text { anchors.horizontalCenter: parent.horizontalCenter; text: nav.sign; color: PhoneLook.ink
                    font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(24) }
-            Text { anchors.horizontalCenter: parent.horizontalCenter; text: nav.word; color: Theme.textPrimary
-                   font.family: Theme.fontUi; font.pixelSize: root.theme.fs(13); font.weight: Font.DemiBold }
+            Text { anchors.horizontalCenter: parent.horizontalCenter; text: nav.word; color: PhoneLook.ink
+                   font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.label); font.weight: Font.DemiBold }
         }
     }
 

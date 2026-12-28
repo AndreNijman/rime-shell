@@ -17,6 +17,9 @@ stdin, one command per line:
     key <Name> [ctrl|alt|shift|super ...]
     words <0|1>                 whether to say `word`; not until asked
     swap <json [old, new]>      what is before the cursor becomes something else
+    wipe <n>                    the word before the cursor goes; n: the
+                                Backspaces that this finger pressed before
+    unwipe <1|all>              the last of those comes back, or all of them
 stdout, one event per line:
     ready <im 0|1> <vk 0|1>     bound; which protocols this compositor has
     active <hint> <purpose>     a text field took focus (text-input-v3 numbers)
@@ -24,6 +27,7 @@ stdout, one event per line:
     word <json string>          the word that ends at the cursor, "" for none.
                                 Never of a password, a PIN or a field marked
                                 sensitive
+    wiped <n>                   so many words can come back
     unavailable                 another input method owns this seat
 
 What is typed is never written anywhere but the Wayland socket, and that one
@@ -60,6 +64,8 @@ CHARS.update({" ": (57, False), "\n": (28, False), "\t": (15, False)})
 # A word from its first letter on: "0" stands for what is not known, and what
 # follows it may be the end of a word.
 WORD = re.compile(r"(?<![\w'’-])[^\W\d_](?:[^\W\d_]|['’-])*\Z")
+# The last word on this line, with the spaces after it, or only spaces.
+LAST_WORD = re.compile(r"(?:\S+[^\S\n]*|[^\S\n]+)\Z")
 UNKNOWN = ("0", "")
 
 SPARE = 194      # KEY_F24, <FK24>: carries a character the US layout lacks
@@ -106,6 +112,8 @@ class Osk:
         self.past = []                  # what it was before what was just typed
         self.heard = None               # the same as the app says it, until `done`
         self.word_told = ""
+        self.wiped = []                 # what `wipe` took, the last one last
+        self.nibbled = ""               # what the last Backspaces took
         self.typed_at = self.keyed_at = -9.0
         self.unanswered = 0             # what was typed and the app has not answered yet
         self.t0 = time.monotonic()
@@ -195,6 +203,8 @@ class Osk:
             self.told = None
             self.heard, self.word_told = None, ""
             self.around, self.past, self.unanswered = ("", ""), [], 0
+            self.nibbled = ""
+            self.say_wiped([])
         elif op == 1:
             self.pending = False
         elif op == 2:
@@ -245,7 +255,7 @@ class Osk:
         self.say_word()
 
     def word(self):
-        if self.purpose in (8, 9) or self.hint & 0xC0:
+        if self.secret():
             return ""
         before, after = self.around
         m = WORD.search(before)
@@ -287,6 +297,8 @@ class Osk:
             self.send(self.vk, 2, struct.pack("<IIII", 0, 0, 0, 0))
 
     def text(self, s):
+        self.nibbled = ""
+        self.say_wiped([])
         self.typed(self.around[0] + s)
         # Keys and text reach an app by two roads: right behind a key, text goes
         # as keys too, or it could get there first.
@@ -319,16 +331,49 @@ class Osk:
         if not self.active or not self.vk or not before.endswith(old):
             return
         kept = before[:len(before) - len(old)]
-        self.typed(kept + new, [kept + old[:i] for i in range(len(old) - 1, -1, -1)] + [kept + new[:i] for i in range(1, len(new))])
+        self.typed(kept + new, [kept + old[:i] for i in range(len(old) - 1, -1 if new else 0, -1)] + [kept + new[:i] for i in range(1, len(new))])
         for _ in old:
             self.press(KEYS["BackSpace"])
         self.keyed(new)
         self.keyed_at = time.monotonic()
 
+    # ── whole words, and back again ─────────────────────────────────────────
+    def say_wiped(self, wiped):
+        if len(wiped) != len(self.wiped):
+            say("wiped %d" % len(wiped))
+        self.wiped = wiped
+
+    def wipe(self, n):
+        before = self.around[0]
+        m = LAST_WORD.search(before) if self.active and not self.secret() else None
+        if m is None:
+            # Not known, not to be kept, or a new line: typed again it would be
+            # Enter, which sends a message. The app finds the word itself.
+            newline = before.endswith("\n")
+            self.key("BackSpace", [] if newline else ["ctrl"])
+            return
+        wiped = self.wiped + [m.group() + (self.nibbled[-n:] if n > 0 and "\n" not in self.nibbled[-n:] else "")]
+        self.swap(m.group(), "")
+        self.nibbled = ""
+        self.say_wiped(wiped)
+
+    def unwipe(self, everything):
+        if not self.wiped:
+            return
+        n = len(self.wiped) if everything else 1
+        left, back = self.wiped[:-n], self.wiped[-n:]
+        self.swap("", "".join(reversed(back)))
+        self.say_wiped(left)
+
+    def secret(self):
+        return self.purpose in (8, 9) or self.hint & 0xC0
+
     def key(self, name, mods):
         if not self.vk:
             return
         before = self.around[0]
+        self.nibbled = (before[-1:] + self.nibbled)[:100] if name == "BackSpace" and not mods and not self.secret() else ""
+        self.say_wiped([])
         self.typed(before[:-1] if name == "BackSpace" and before != UNKNOWN[0] and not mods else
                    before + "\n" if name == "Return" else before + " " if name == "space" else UNKNOWN[0])
         self.keyed_at = time.monotonic()
@@ -352,11 +397,16 @@ class Osk:
             except ValueError:
                 return
             if verb == "swap":
+                self.say_wiped([])
                 if isinstance(s, list) and len(s) == 2 and all(isinstance(x, str) and "\0" not in x and len(x) < 1000 for x in s):
                     self.swap(*s)
                 return
             if isinstance(s, str) and "\0" not in s:
                 self.text(s)
+        elif verb == "wipe":
+            self.wipe(int(rest) if rest.isdigit() else 0)
+        elif verb == "unwipe":
+            self.unwipe(rest == "all")
         elif verb == "key" and rest:
             words = rest.split(" ")
             self.key(words[0], words[1:])

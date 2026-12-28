@@ -84,6 +84,11 @@ QtObject {
     // ── Spatial tokens (travel, size, scale, morph) ─────────────────────────
     readonly property int pressIn:  spatial(M.BASE.pressIn)   // pointer-down compression
     readonly property int pressOut: spatial(M.BASE.pressOut)  // release back to rest
+    // The phone's, under a finger: down at once, back slowly, both on `soft`.
+    readonly property int softPress: spatial(M.SOFT.press)
+    readonly property int softLift:  spatial(M.SOFT.lift)
+    readonly property int softClear: effect(M.SOFT.clear)      // an app's opening card, off the app
+    readonly property int softWipe:  spatial(M.SOFT.wipe)      // day over night, or back
     readonly property int selection: spatial(M.BASE.selection) // a selection pill travelling
     readonly property int page:     spatial(M.BASE.page)      // directional page change
     readonly property int surfaceEnterSmall: spatial(M.BASE.surfaceEnterSmall)
@@ -133,6 +138,7 @@ QtObject {
     readonly property var fastDecel:       M.CURVES.fastDecel
     readonly property var fastSpatial:     M.CURVES.fastSpatial
     readonly property var linear:          M.CURVES.linear
+    readonly property var soft:            M.SOFT.curve             // whatever a tap starts on the phone
     readonly property var defaultSpatial:  M.CURVES.defaultSpatial
     readonly property var slowSpatial:     M.CURVES.slowSpatial
     readonly property var effects:         M.CURVES.effects

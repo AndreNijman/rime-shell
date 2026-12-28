@@ -7,6 +7,8 @@ import "../services"
 // Bluetooth devices. It looks for new ones only while it is open.
 Column {
     id: root
+    property var tones: PhoneLook.paper      // or PhoneLook.panel
+    property bool headed: true               // its name and its switch, above the list
     readonly property ThemeSet theme: Phone.theme
     spacing: root.theme.px(6)
     property bool card: true            // the earbuds in use, above the list
@@ -28,20 +30,22 @@ Column {
     Component.onDestruction: if (Radios.bluetoothOn) Radios.bluetooth.discovering = false
     Connections { target: Radios; function onBluetoothOnChanged() { root.look() } }
 
-    SheetTitle { width: parent.width; text: "Bluetooth"; switchable: true; on: Radios.bluetoothOn; onToggled: Radios.toggleBluetooth() }
-    EarbudsCard { id: buds; width: parent.width; bottomPadding: root.theme.px(8); visible: root.card && Earbuds.shown }
-    WatchCard { id: watch; width: parent.width; visible: root.card && WatchService.available && WatchService.paired }
+    SheetTitle { visible: root.headed; tones: root.tones; width: parent.width; text: "Bluetooth"; switchable: true; on: Radios.bluetoothOn; onToggled: Radios.toggleBluetooth() }
+    EarbudsCard { tones: root.tones; id: buds; width: parent.width; bottomPadding: root.theme.px(8); visible: root.card && Earbuds.shown }
+    WatchCard { tones: root.tones; id: watch; width: parent.width; visible: root.card && WatchService.available && WatchService.paired }
     Text {
         visible: root.devices.length === 0 && !buds.visible && !watch.visible
         text: Radios.bluetoothOn ? "Looking for devices" : "Bluetooth is off"
-        color: Theme.textSecondary; font.family: Theme.fontUi; font.pixelSize: root.theme.fs(14)
+        color: root.tones.second; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.small)
     }
     ListView {
         width: parent.width
-        height: Math.min(contentHeight, Phone.height * 0.5 - (buds.visible ? Math.min(buds.height, Phone.height * 0.3) : 0) - (watch.visible ? watch.height : 0))
+        interactive: !root.tones.flat
+        height: root.tones.flat ? contentHeight : Math.min(contentHeight, Phone.height * 0.5 - (buds.visible ? Math.min(buds.height, Phone.height * 0.3) : 0) - (watch.visible ? watch.height : 0))
         clip: true
         model: ScriptModel { values: root.devices }
         delegate: SheetRow {
+            tones: root.tones
             required property var modelData
             width: ListView.view.width
             strong: modelData.connected

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Health
+GenericName=Sleep, heart rate and steps
+Comment=Sleep, heart rate, steps, exercise and weight by day
+Exec=rime-health-app
+Icon=org.rimeos.Health
+Terminal=false
+Categories=Utility;
+Keywords=sleep;steps;heart;oxygen;weight;watch;
+StartupNotify=true
+StartupWMClass=org.rimeos.Health

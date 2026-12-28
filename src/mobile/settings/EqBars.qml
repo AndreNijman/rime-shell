@@ -1,6 +1,7 @@
 import QtQuick
 import "../"
 import "../../"
+import "../../apps/kit"
 import "../../services/earbuds/earbuds.js" as Buds
 
 // Ten gains as upright bars, -6 to 6 dB. `picked` comes when the finger lifts.
@@ -14,11 +15,11 @@ Item {
     onGainsChanged: root._held = null
 
     width: parent ? parent.width : 0
-    height: root.theme.px(190)
+    height: root.theme.px(202)
     opacity: root.enabled ? 1 : 0.4
     Row {
         id: row
-        anchors { fill: parent; leftMargin: root.theme.px(12); rightMargin: root.theme.px(12) }
+        anchors.fill: parent; anchors.bottomMargin: root.theme.px(12)
         Repeater {
             model: Buds.BANDS
             Item {
@@ -38,19 +39,17 @@ Item {
                     root._held = all
                     if (done) root.picked(all)
                 }
-                Text { anchors.horizontalCenter: parent.horizontalCenter; text: Buds.gain(band.gain); color: Theme.textPrimary
-                       font.family: Theme.fontMono; font.pixelSize: root.theme.fs(12) }
+                Line { anchors.horizontalCenter: parent.horizontalCenter; text: Buds.gain(band.gain); size: PhoneLook.text.label }
                 Rectangle {
                     id: bar
                     anchors { top: parent.top; bottom: parent.bottom; topMargin: root.theme.px(20); bottomMargin: root.theme.px(20); horizontalCenter: parent.horizontalCenter }
-                    width: root.theme.px(22); radius: width / 2; color: Theme.surfaceHigh
+                    width: root.theme.px(22); radius: root.theme.px(5); color: PhoneLook.pageHigh
                     Rectangle {
                         anchors.bottom: parent.bottom
-                        width: parent.width; height: width + (parent.height - width) * (band.gain + 6) / 12; radius: width / 2; color: Theme.active
+                        width: parent.width; height: width + (parent.height - width) * (band.gain + 6) / 12; radius: parent.radius; color: PhoneLook.appAccent
                     }
                 }
-                Text { anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter } text: band.modelData; color: Theme.textSecondary
-                       font.family: Theme.fontUi; font.pixelSize: root.theme.fs(12) }
+                Line { anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter } text: band.modelData; size: PhoneLook.text.label; quiet: true }
                 MouseArea {
                     anchors.fill: parent; preventStealing: true
                     property real y0: 0

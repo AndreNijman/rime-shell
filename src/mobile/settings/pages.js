@@ -4,29 +4,46 @@
 // (tests/mobile-settings-test.js).
 // ─────────────────────────────────────────────────────────────────────────────
 
+// `group` parts the first page with a whole line. `under` is a page opened from
+// another one, and only found there or by a search.
 var PAGES = [
-    { id: "network", title: "Network", sub: "Wi-Fi, mobile data, VPN", glyph: "󰤨", file: "NetworkPage.qml",
-      items: ["Wi-Fi|wireless internet password", "Airplane mode|flight radio", "Mobile data|sim cellular 4g 5g modem carrier", "VPN|wireguard tunnel"] },
-    { id: "devices", title: "Connected devices", sub: "Bluetooth, your computers", glyph: "󰂯", file: "DevicesPage.qml",
-      items: ["Bluetooth|headphones buds car speaker pair", "Visible to other devices|discoverable", "Earbuds|noise cancelling ambient equaliser battery sony headphones", "Watch|galaxy wear find ring notifications calls music pair", "Computers|pair laptop remote katana"] },
-    { id: "display", title: "Display", sub: "Brightness, colour, size", glyph: "󰃠", file: "DisplayPage.qml",
+    { id: "network", title: "Wi-Fi", also: "network wireless internet", sign: "wifi", group: 0, file: "NetworkPage.qml",
+      items: ["Join a network|wifi password wireless internet"] },
+    { id: "devices", title: "Bluetooth", also: "connected devices", sign: "bt", group: 0, file: "DevicesPage.qml",
+      items: ["Pair a device|bluetooth headphones car speaker", "Visible to other devices|discoverable", "Computers|pair laptop remote"] },
+    { id: "mobile", title: "Mobile and VPN", also: "sim cellular network", sign: "cell", group: 0, file: "MobilePage.qml",
+      items: ["Airplane mode|flight radio aeroplane", "Mobile data|sim cellular 4g 5g modem carrier", "VPN|wireguard tunnel"] },
+    { id: "display", title: "Display", also: "screen", sign: "sun", group: 1, file: "DisplayPage.qml",
       items: ["Brightness|backlight", "Dark theme|light mode night", "Night light|warm blue", "App icons|icon style tinted colour monochrome theme", "Size of everything|scale zoom larger text big small", "Screen off after|timeout sleep lock idle"] },
-    { id: "touch", title: "Touch and gestures", sub: "Back, bar, keyboard, motion", glyph: "󰆽", file: "TouchPage.qml",
-      items: ["Bottom of the screen|buttons navigation home back swipes gestures easy", "Back swipe|edge left right gesture width", "Hold the bar|pill controls quick settings long press", "Suggest words|keyboard typing autocorrect spelling prediction", "Forget my words|keyboard learned history privacy", "Reduce motion|animation accessibility", "Animation speed|fast slow snappy"] },
-    { id: "sound", title: "Sound", sub: "Volume, speaker, microphone", glyph: "󰕾", file: "SoundPage.qml",
+    { id: "sound", title: "Sound", also: "audio", sign: "vol", group: 1, file: "SoundPage.qml",
       items: ["Volume|loud quiet mute", "Play sound through|output speaker headphones", "Microphone|input level", "Do not disturb|silent quiet hours notifications"] },
-    { id: "lock", title: "Lock and privacy", sub: "PIN, app access", glyph: "󰌾", file: "LockPage.qml",
+    { id: "touch", title: "Touch and gestures", also: "", sign: "hand", group: 1, file: "TouchPage.qml",
+      items: ["Bottom of the screen|buttons navigation home back swipes gestures easy", "Back swipe|edge left right gesture width", "Hold the bar|pill controls quick settings long press", "Suggest words|keyboard typing autocorrect spelling prediction", "Forget my words|keyboard learned history privacy", "Vibration|haptics ticks buzz", "Reduce motion|animation accessibility", "Animation speed|fast slow snappy"] },
+    { id: "lock", title: "Lock and privacy", also: "security", sign: "lock", group: 1, file: "LockPage.qml",
       items: ["Change PIN|password passcode code", "Lock after|timeout screen", "Notifications while locked|lock screen hide private preview", "Microphone access|mute privacy", "App access|permissions camera location"] },
-    { id: "hardware", title: "Hardware check", sub: "What works on this phone", glyph: "󰍛", file: "HardwarePage.qml",
+    { id: "battery", title: "Battery", also: "charge charging", sign: "batt", group: 2, file: "BatteryPage.qml",
+      items: ["Battery saver|power low energy", "Battery health|wear capacity worn"] },
+    { id: "storage", title: "Storage", also: "disk space free", sign: "disk", group: 2, file: "StoragePage.qml", items: [] },
+    { id: "hardware", title: "Hardware check", also: "", sign: "chip", group: 2, file: "HardwarePage.qml",
       items: ["Touch test|screen digitiser", "Colour test|dead pixel display", "Speaker test|sound tone", "Sensors|camera fingerprint gps nfc vibration torch"] },
-    { id: "update", title: "System update", sub: "Rime version, storage", glyph: "󰚰", file: "UpdatePage.qml",
-      items: ["Update|upgrade new version", "Version|about release kernel", "Storage|disk space free"] }
+    { id: "update", title: "System update", also: "upgrade new", sign: "info", group: 2, file: "UpdatePage.qml",
+      items: ["Version|about release kernel"] },
+    { id: "earbuds", title: "Earbuds", also: "headphones sony", sign: "buds", under: "devices", file: "EarbudsPage.qml",
+      items: ["Noise cancelling|earbuds ambient quiet", "Equaliser|earbuds sound bass treble"] },
+    { id: "watch", title: "Watch", also: "galaxy wear", sign: "watch", under: "devices", file: "WatchPage.qml",
+      items: ["Ring the watch|find lost", "Watch face|clock dial", "Pair a watch|galaxy wear", "Notifications on the watch|calls music"] }
 ];
 
 function page(id) {
     for (var i = 0; i < PAGES.length; i++)
         if (PAGES[i].id === id) return PAGES[i];
     return null;
+}
+
+// The pages one is reached through, itself last. [] is the first page.
+function chain(id) {
+    var p = page(id);
+    return p === null ? [] : p.under ? [p.under, id] : [id];
 }
 
 // What was typed, against every page and everything on it. Best first. A word
@@ -49,11 +66,11 @@ function find(query) {
     }
     var out = [];
     PAGES.forEach(function (p) {
-        var s = score(p.title, "");
-        if (s > 0) out.push({ title: p.title, where: p.sub, page: p.id, glyph: p.glyph, score: s + 0.5 });
+        var s = score(p.title, p.also), on = p.under ? page(p.under).title : "";
+        if (s > 0) out.push({ title: p.title, where: on, page: p.id, sign: p.sign, score: s + 0.5 });
         p.items.forEach(function (item) {
             var parts = item.split("|"), n = score(parts[0], parts[1]);
-            if (n > 0) out.push({ title: parts[0], where: p.title, page: p.id, glyph: p.glyph, score: n });
+            if (n > 0) out.push({ title: parts[0], where: p.title, page: p.id, sign: p.sign, score: n });
         });
     });
     // Array.sort is stable: a tie stays in the order of the pages.
@@ -78,4 +95,4 @@ function pinProblem(current, wanted, again) {
 }
 
 if (typeof module !== "undefined")
-    module.exports = { PAGES: PAGES, page: page, find: find, seconds: seconds, pinProblem: pinProblem };
+    module.exports = { PAGES: PAGES, page: page, chain: chain, find: find, seconds: seconds, pinProblem: pinProblem };

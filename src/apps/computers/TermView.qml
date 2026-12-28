@@ -7,6 +7,10 @@ import "../../mobile"
 Item {
     id: root
     property real size: 13
+    // Dark by day as well: the sixteen colours a program picks from come from
+    // the computer, and they are made for a dark ground.
+    readonly property color ground: PhoneLook.dark ? PhoneLook.page : PhoneLook.night
+    readonly property color ink: PhoneLook.dark ? PhoneLook.pageInk : Theme.fixedLight
     readonly property real cellWidth: hundred.advanceWidth / 100
     readonly property real cellHeight: Math.ceil(metrics.height)
     readonly property int cols: Math.max(20, Math.floor(root.width / root.cellWidth))
@@ -49,7 +53,7 @@ Item {
                     Text {
                         text: run.modelData[2]; textFormat: Text.PlainText
                         height: parent.height; verticalAlignment: Text.AlignVCenter
-                        color: run.modelData[3] || Theme.textPrimary
+                        color: run.modelData[3] || root.ink
                         font.family: metrics.font.family; font.pixelSize: metrics.font.pixelSize; font.hintingPreference: Font.PreferNoHinting
                         font.bold: (run.attrs & 1) !== 0; font.italic: (run.attrs & 4) !== 0
                         font.underline: (run.attrs & 8) !== 0; font.strikeout: (run.attrs & 128) !== 0
@@ -61,6 +65,6 @@ Item {
     Rectangle {
         visible: root.frame.cursor === true
         x: root.frame.col * root.cellWidth; y: root.frame.row * root.cellHeight
-        width: root.cellWidth; height: root.cellHeight; radius: 1; color: Theme.active; opacity: 0.6
+        width: root.cellWidth; height: root.cellHeight; radius: 1; color: PhoneLook.dark ? PhoneLook.appAccent : root.ink; opacity: 0.6
     }
 }

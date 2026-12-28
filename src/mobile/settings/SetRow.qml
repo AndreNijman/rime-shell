@@ -1,79 +1,65 @@
 import QtQuick
 import "../"
 import "../../"
+import "../../apps/kit"
 
-// One line of a page: what it is, what is true of it, and on the right either
-// nothing, an arrow, or whatever is put in it.
+// One line of a page: what it is, what is true of it if that says something its
+// name does not, and on the right a value, an arrow where a page opens, or
+// whatever is put in it. It draws the line above itself.
 Item {
     id: root
     readonly property ThemeSet theme: Phone.theme
-    property string glyph: ""
+    property string sign: ""            // only where a page is found by its symbol
     property string label: ""
     property string detail: ""
-    property bool tile: false           // the glyph on a coloured tile (the list)
+    property string end: ""
+    property bool fault: false          // the phone has no such thing that works
+    property bool acts: false           // it does what it says at once, and opens nothing
+    readonly property string _end: root.fault ? "Not working" : root.end
     property bool tappable: true
     property bool arrow: false
-    property bool strong: false
-    property color detailInk: Theme.textSecondary
-    property alias pressing: area.pressed
+    property bool strong: false         // the one in use
+    property bool lined: root.y > 0
+    property bool whole: false          // the line runs under the symbol too
+    property color detailInk: PhoneLook.pageSecond
+    readonly property alias pressing: area.pressed
     default property alias side: slot.data
     signal tapped()
     signal held()
 
+    readonly property real _start: root.sign !== "" ? root.theme.px(40) : 0
     width: parent ? parent.width : 0
-    height: Math.max(root.theme.px(root.tile ? 68 : 60), words.implicitHeight + root.theme.px(20))
+    height: Math.max(root.theme.px(58), words.implicitHeight + root.theme.px(20))
     opacity: root.enabled ? 1 : 0.4
 
     Accessible.role: root.tappable ? Accessible.Button : Accessible.StaticText
-    Accessible.name: root.label + (root.detail !== "" ? ", " + root.detail : "")
+    Accessible.name: root.label + (root.detail !== "" ? ", " + root.detail : "") + (root._end !== "" ? ", " + root._end : "")
     Accessible.onPressAction: if (root.tappable) root.tapped()
 
-    Rectangle {
-        anchors { fill: parent; leftMargin: root.theme.px(6); rightMargin: root.theme.px(6) }
-        radius: root.theme.px(18); color: Theme.textPrimary; opacity: root.tappable && area.pressed ? 0.1 : 0
-    }
-    Rectangle {
-        id: icon
-        readonly property real size: root.theme.px(root.tile ? 44 : 24)
-        anchors { left: parent.left; leftMargin: root.theme.px(root.tile ? 20 : 18); verticalCenter: parent.verticalCenter }
-        visible: root.glyph !== ""
-        width: size; height: size; radius: root.theme.px(14)
-        color: root.tile ? Theme.surfaceHigh : "transparent"
-        Text {
-            anchors.centerIn: parent
-            text: root.glyph; color: root.tile || root.strong ? Theme.accentText : Theme.textPrimary
-            font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(22)
-        }
+    RowGround { pressed: root.tappable && area.pressed && area.containsMouse; first: !root.lined; inset: root.whole ? 0 : root._start }
+    LineSign {
+        visible: root.sign !== ""; name: root.sign; ink: PhoneLook.pageInk; line: 1.9
+        width: root.theme.px(24); height: width; anchors.verticalCenter: parent.verticalCenter
     }
     Column {
         id: words
-        anchors { left: root.glyph !== "" ? icon.right : parent.left; leftMargin: root.theme.px(root.glyph !== "" ? 16 : 18)
-                  right: slot.left; rightMargin: root.theme.px(10); verticalCenter: parent.verticalCenter }
-        spacing: root.theme.px(2)
-        Text {
-            width: parent.width; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
-            text: root.label; textFormat: Text.PlainText; color: root.strong ? Theme.accentText : Theme.textPrimary
-            font.family: Theme.fontUi; font.pixelSize: root.theme.fs(root.tile ? 17 : 16); font.weight: root.tile || root.strong ? Font.DemiBold : Font.Normal
-        }
-        Text {
-            visible: root.detail !== ""
-            width: parent.width; wrapMode: Text.Wrap
-            text: root.detail; textFormat: Text.PlainText; color: root.detailInk
-            font.family: Theme.fontUi; font.pixelSize: root.theme.fs(13)
-        }
+        anchors { left: parent.left; leftMargin: root._start; right: slot.left; rightMargin: slot.width > 0 ? root.theme.px(12) : 0; verticalCenter: parent.verticalCenter }
+        Line { width: parent.width; maximumLineCount: 2; elide: Text.ElideRight; text: root.label; strong: root.strong; color: root.acts ? PhoneLook.appAccent : PhoneLook.pageInk }
+        Line { width: parent.width; visible: text !== ""; text: root.detail; size: PhoneLook.text.detail; quiet: true; color: root.detailInk }
     }
     MouseArea {
         id: area
-        anchors.fill: parent; enabled: root.tappable
+        x: -root.theme.px(PhoneLook.margin); width: parent.width - 2 * x; height: parent.height
+        enabled: root.tappable
         onClicked: root.tapped()
         pressAndHoldInterval: 450; onPressAndHold: root.held()
     }
-    Item {
+    Row {
         id: slot
-        anchors { right: parent.right; rightMargin: root.theme.px(16); verticalCenter: parent.verticalCenter }
-        width: childrenRect.width; height: childrenRect.height
-        Text {
-            text: root.arrow ? "󰅂" : ""; color: Theme.textSecondary; font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(20)
-        }
+        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+        spacing: root.theme.px(10)
+        Line { visible: root._end !== ""; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, root.width * 0.5); text: root._end; size: PhoneLook.text.plain; quiet: true; color: root.fault ? PhoneLook.appAccent : PhoneLook.pageSecond; wrapMode: Text.NoWrap; elide: Text.ElideRight }
+        LineSign { visible: root.strong; anchors.verticalCenter: parent.verticalCenter; name: "check"; ink: PhoneLook.appAccent; width: root.theme.px(22); height: width }
+        Chevron { visible: root.arrow; anchors.verticalCenter: parent.verticalCenter }
     }
 }

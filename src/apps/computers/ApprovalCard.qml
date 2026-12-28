@@ -1,17 +1,21 @@
 import QtQuick
+import "../kit"
 import "../../"
 import "../../mobile"
+import "format.js" as Format
 
 // One thing an agent wants to do, and the two answers. What it would run is
-// shown as it is. When there is more than fits, the card says so and the only
-// way to allow it is to open it and see the whole.
+// shown as it is, and the question is worded here, never by the agent. When
+// there is more than fits, the block says so and the only way to allow it is to
+// open it and see the whole.
 Card {
     id: root
     property var item: null             // Format.waiting()'s entry
+    property bool named: true         // say which computer asks
     property bool whole: false
     readonly property var ask: root.item ? root.item.ask : ({})
     readonly property bool cut: !root.whole && args.truncated
-    // A card that has just arrived, or just changed, under a finger already
+    // A block that has just arrived, or just changed, under a finger already
     // on its way down is not answered by it.
     property bool settled: false
     signal opened()
@@ -27,29 +31,21 @@ Card {
         Link.ask(verb, { computer: root.item.computer, approval: root.ask.id, fingerprint: root.ask.fingerprint }, (ok, m) => root.told(ok, m))
     }
 
-    Row {
-        width: parent.width; spacing: Phone.theme.px(8)
-        Rectangle { width: Phone.theme.px(10); height: width; radius: width / 2; color: Theme.attention; anchors.verticalCenter: parent.verticalCenter }
-        Line { width: parent.width - x; text: root.item ? "An agent on " + root.item.machine + " is asking" : ""; size: 14; quiet: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+    Line { width: parent.width; visible: !root.whole && root.named; text: root.item ? root.item.machine : ""; size: PhoneLook.text.detail; quiet: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+    Line { width: parent.width; visible: !root.whole; text: Format.question(root.ask.tool); size: PhoneLook.text.title; weight: 700; wrapMode: Text.Wrap }
+    Line {
+        id: args
+        width: parent.width; visible: text !== ""
+        text: root.ask.args || ""; size: 14.5; mono: true; wrapMode: Text.WrapAnywhere
+        maximumLineCount: root.whole ? 100000 : 7; elide: root.whole ? Text.ElideNone : Text.ElideRight
     }
-    Line { width: parent.width; text: root.ask.tool || ""; size: 18; strong: true; mono: true; wrapMode: Text.WrapAnywhere }
-    Rectangle {
-        width: parent.width; height: args.height + Phone.theme.px(20)
-        visible: args.text !== ""
-        radius: Phone.theme.px(14); color: Theme.background
-        Line {
-            id: args
-            x: Phone.theme.px(12); y: Phone.theme.px(10); width: parent.width - 2 * x
-            text: root.ask.args || ""; size: 13; mono: true; wrapMode: Text.WrapAnywhere
-            maximumLineCount: root.whole ? 100000 : 7; elide: root.whole ? Text.ElideNone : Text.ElideRight
-        }
-    }
-    Line { width: parent.width; visible: text !== ""; text: root.ask.summary ? "The agent says: " + root.ask.summary : ""; quiet: true; size: 14; maximumLineCount: root.whole ? 1000 : 3; elide: Text.ElideRight }
-    Line { width: parent.width; visible: root.whole && text !== ""; text: (root.ask.scopes || []).length ? "Needs: " + root.ask.scopes.join(", ") : ""; quiet: true; size: 14 }
-    Line { width: parent.width; visible: root.whole && text !== ""; text: (root.ask.reasons || []).join("\n"); quiet: true; size: 14 }
+    Note { width: parent.width; visible: text !== ""; text: root.ask.summary ? "The agent says: " + root.ask.summary : ""; maximumLineCount: root.whole ? 1000 : 3; elide: Text.ElideRight }
+    Note { width: parent.width; visible: root.whole; text: "Tool: " + (root.ask.tool || "") }
+    Note { width: parent.width; visible: root.whole && text !== ""; text: (root.ask.scopes || []).length ? "Needs: " + root.ask.scopes.join(", ") : "" }
+    Note { width: parent.width; visible: root.whole && text !== ""; text: (root.ask.reasons || []).join("\n") }
     Item { width: 1; height: Phone.theme.px(2) }
     Row {
-        width: parent.width; spacing: Phone.theme.px(8)
+        width: parent.width; spacing: Phone.theme.px(10)
         enabled: root.settled && !root.ask.deciding && root.item !== null && root.item.up
         PillButton {
             width: (parent.width - parent.spacing) / 2
