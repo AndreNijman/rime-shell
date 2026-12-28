@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Apps
+GenericName=App store
+Comment=Find, update and remove apps
+Exec=rime-apps
+Icon=org.rimeos.Apps
+Terminal=false
+Categories=System;PackageManager;
+Keywords=Rime;store;install;uninstall;remove;update;flathub;android;
+StartupNotify=true
+StartupWMClass=org.rimeos.Apps

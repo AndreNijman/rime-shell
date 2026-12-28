@@ -10,4 +10,29 @@
 # What is started from here, and draws a window on a desktop too, draws it for a phone.
 export RIME_PHONE=1
 shellDir="${RIME_SHELL_DIR:-/usr/share/rime-shell}"
+
+if [ $# -eq 0 ]; then
+    # Rime's own wallpaper, cut for a phone, and its colours, before the first
+    # frame: until something is chosen, and in place of the desktop shell's last
+    # resort (rime-shell-default-0, the upstream project's artwork).
+    data="$HOME/.config/rime-shell/src/user_data" cache="$HOME/.cache/rime-shell"
+    if [ ! -s "$data/wallpaper.json" ] || grep -q 'rime-shell-default-0\.png' "$data/wallpaper.json"; then
+        mkdir -p "$data" "$cache" &&
+        printf '{"currentWall":"%s","wallpaperDir":"~/Pictures/Wallpapers","scheme":"content","mode":"dark"}\n' \
+            "$shellDir/src/mobile/wallpaper.jpg" > "$data/wallpaper.json" &&
+        cat "$shellDir/src/mobile/wallpaper-colors.json" > "$cache/colors.json"
+        # What says the last one was applied: the shell applies this one then.
+        if [ -L "$HOME/.curr_wall" ]; then rm -f "$HOME/.curr_wall"; fi
+    fi
+    # With no GPU, Qt's own painter: it draws only what changed, where OpenGL by
+    # the processor (llvmpipe) fills the whole screen every frame. Set, even to
+    # nothing, the variable stays as it is.
+    if [ -z "${QT_QUICK_BACKEND+set}" ]; then
+        gpu=
+        for n in "${RIME_DRI_DIR:-/dev/dri}"/renderD*; do if [ -e "$n" ]; then gpu=1; fi; done
+        if [ -z "$gpu" ]; then export QT_QUICK_BACKEND=software; fi
+    fi
+    # The pointer goes (dots-extra/mobile/labwc/rc.xml).
+    if command -v wtype >/dev/null 2>&1; then wtype -k XF86TouchpadOff 2>/dev/null & fi
+fi
 exec "${RIME_SHELL_QUICKSHELL:-quickshell}" -p "$shellDir/shell-mobile.qml" "$@"

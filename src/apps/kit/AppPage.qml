@@ -28,7 +28,7 @@ Item {
         id: header
         x: Phone.edge; y: root.theme.px(root.tight ? 8 : 14)
         width: parent.width - 2 * Phone.edge
-        Line { width: parent.width; text: root.title; size: root.tight ? 19 : 28; strong: true; elide: Text.ElideRight; wrapMode: Text.NoWrap; Accessible.role: Accessible.Heading; Accessible.name: text }
+        Line { width: parent.width; visible: text !== ""; text: root.title; size: root.tight ? 19 : 28; strong: true; elide: Text.ElideRight; wrapMode: Text.NoWrap; Accessible.role: Accessible.Heading; Accessible.name: text }
         Line { width: parent.width; visible: text !== "" && !root.tight; text: root.subtitle; size: 14; quiet: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
     }
     Flickable {

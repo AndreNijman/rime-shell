@@ -1,0 +1,36 @@
+import QtQuick
+import "../kit"
+import "../../"
+import "../../mobile"
+
+// Rime Apps: finding, installing, updating and removing the phone's apps.
+FocusScope {
+    id: app
+
+    property bool inFront: true
+    Component.onCompleted: stack.reset("HomePage")
+
+    PageStack {
+        id: stack
+        anchors.fill: parent
+        focus: true
+        folder: "../store/pages"
+        owner: app
+        inFront: app.inFront
+    }
+    function go(name, args) { stack.go(name, args) }
+    function back() { return stack.back() }
+    function rest() { stack.rest() }
+    function where(name) { return stack.where(name) }
+    // From outside: an app's own page, or the search with something typed.
+    signal searched(string text)
+    function show(kind, id) { stack.go("AppInfoPage", { card: { kind: kind, id: id, name: "", summary: "", icon: "", fit: "", "with": "" } }) }
+    function search(text) { stack.home(); app.searched(text) }
+
+    // For the test and for a person asking: where the app is.
+    function status() {
+        const f = app.Window.activeFocusItem
+        return { typing: f !== null && f.inputMethodHints !== undefined, pages: stack.names(), moving: stack.moving(), front: app.inFront,
+                 width: app.width, height: app.height, gone: Store.gone, state: Store.state }
+    }
+}

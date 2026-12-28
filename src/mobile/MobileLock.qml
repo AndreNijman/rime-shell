@@ -114,6 +114,7 @@ WlSessionLock {
                     sessionLock.release()
                 } else {
                     sessionLock.failed()
+                    Haptics.play("wrong")
                     surface.fail(result === PamResult.MaxTries ? "Too many attempts" : sessionLock.letters ? "Wrong password" : "Wrong PIN")
                 }
             }
@@ -148,7 +149,7 @@ WlSessionLock {
                 event.accepted = true
             }
 
-            Backdrop { anchors.fill: parent; dim: 0.35 + 0.25 * surface.asked }
+            Backdrop { anchors.fill: parent; deep: surface.asked }
 
             StatusRow { width: parent.width; showClock: false }
 
@@ -292,5 +293,8 @@ WlSessionLock {
                           leftMargin: surface.theme.px(12); rightMargin: surface.theme.px(12); bottomMargin: Phone.navHeight + surface.theme.px(12) }
             }
         }
+        // Off is black as well: where the output cannot be switched off (a screen
+        // the bootloader set up), an OLED panel is dark all the same.
+        Rectangle { anchors.fill: parent; color: "black"; visible: IdleDimService.screenIsOff }
     }
 }

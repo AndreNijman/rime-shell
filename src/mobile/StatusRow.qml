@@ -1,7 +1,4 @@
 import QtQuick
-import Quickshell.Networking
-import Quickshell.Bluetooth
-import Quickshell.Services.UPower
 import "../"
 import "../services"
 
@@ -13,20 +10,12 @@ Item {
 
     readonly property ThemeSet theme: Phone.theme
     property bool showClock: true
+    property color ink: Theme.textPrimary
     height: Phone.statusHeight
 
-    readonly property var wifi: {
-        for (const d of Networking.devices.values)
-            if (d.type === DeviceType.Wifi)
-                for (const n of d.networks.values)
-                    if (n.connected) return n
-        return null
-    }
-    readonly property var battery: UPower.displayDevice
-    readonly property bool hasBattery: root.battery !== null && root.battery.ready && root.battery.isLaptopBattery
-    readonly property int percent: root.hasBattery ? Math.round(root.battery.percentage * 100) : 0
-    readonly property bool charging: root.hasBattery && (root.battery.state === UPowerDeviceState.Charging
-                                                         || root.battery.state === UPowerDeviceState.FullyCharged)
+    readonly property bool hasBattery: PhoneBattery.present
+    readonly property int percent: PhoneBattery.percent
+    readonly property bool charging: PhoneBattery.charging
 
     function wifiGlyph(s) { return s > 0.75 ? "󰤨" : s > 0.5 ? "󰤥" : s > 0.25 ? "󰤢" : "󰤟" }
     function batteryGlyph(p) {
@@ -35,7 +24,7 @@ Item {
     }
 
     component Glyph: Text {
-        color: Theme.textPrimary
+        color: root.ink
         font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(16)
         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
     }
@@ -44,7 +33,7 @@ Item {
         visible: root.showClock
         anchors { left: parent.left; leftMargin: root.theme.px(26); verticalCenter: parent.verticalCenter }
         text: Time.clock(false, false)
-        color: Theme.textPrimary
+        color: root.ink
         font.family: Theme.fontUi; font.pixelSize: root.theme.fs(15); font.weight: Font.DemiBold
         font.features: { "tnum": 1 }
     }
@@ -56,22 +45,23 @@ Item {
         Glyph { visible: ShellState.dnd; text: "󰂛" }
         Glyph { visible: ShellState.airplane; text: "󰀝" }
         Glyph {
-            visible: !ShellState.airplane && Bluetooth.defaultAdapter !== null && Bluetooth.defaultAdapter.enabled
+            visible: Radios.headset !== null        // something is connected
             text: "󰂯"
         }
         Glyph {
-            visible: root.wifi !== null || (Networking.wifiEnabled && !ShellState.airplane)
-            text: root.wifi ? root.wifiGlyph(root.wifi.signalStrength) : "󰤭"
+            // On, and on no network: struck through. With no Wi-Fi hardware, nothing.
+            visible: Radios.wifiOn && !ShellState.airplane
+            text: Radios.network ? root.wifiGlyph(Radios.network.signalStrength) : "󰤭"
         }
         Glyph {
             visible: root.hasBattery
             text: root.charging ? "󰂄" : root.batteryGlyph(root.percent)
-            color: root.percent <= 15 && !root.charging ? Theme.danger : Theme.textPrimary
+            color: root.percent <= 15 && !root.charging ? Theme.danger : root.ink
         }
         Text {
             visible: root.hasBattery
             anchors.verticalCenter: parent.verticalCenter
-            text: root.percent + "%"; color: Theme.textPrimary
+            text: root.percent + "%"; color: root.ink
             font.family: Theme.fontUi; font.pixelSize: root.theme.fs(13); font.features: { "tnum": 1 }
         }
     }

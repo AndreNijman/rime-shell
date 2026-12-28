@@ -28,8 +28,15 @@ PanelWindow {
     // An app keeps its keyboard until it has been left. Not `shadeOpen`: that
     // turns false as a finger starts to push the shade back up, and a window
     // that loses the keyboard loses the finger too (Qt cancels the grab).
-    readonly property bool typing: MobileState.view !== "app" || MobileState.sheet !== ""
-                                   || (MobileState.shade > 0 && !MobileState.shadeLeaving)
+    // For the same reason an app that opens gets it once it is quite clear, and
+    // not before a finger that came down meanwhile is lifted.
+    readonly property bool typing: MobileState.view !== "app" || MobileState.sheet !== "" || MobileState.launching !== null
+                                   || (MobileState.shade > 0 && !MobileState.shadeLeaving) || root.fingered
+    property bool fingered: false
+    Connections {
+        target: MobileState
+        function onTouchingChanged() { root.fingered = MobileState.touching && root.typing }
+    }
     WlrLayershell.keyboardFocus: root.typing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     // With an app in front and only the last of a move still running, a touch is
@@ -53,7 +60,7 @@ PanelWindow {
         Backdrop {
             anchors.fill: parent
             visible: MobileState.view !== "app" || MobileState.cards || MobileState.launching !== null && MobileState.cover === 1
-            dim: 0.35 + 0.35 * (1 - MobileState.home)
+            deep: 1 - MobileState.home
         }
 
         HomeView {
@@ -87,10 +94,12 @@ PanelWindow {
         // The app opening: its icon's card grows to the screen and waits there.
         Rectangle {
             id: splash
-            readonly property rect from: MobileState.launching ? MobileState.launching.from : Qt.rect(0, 0, 0, 0)
+            readonly property var of: MobileState.launching ?? MobileState.closing
+            readonly property rect from: splash.of ? splash.of.from : Qt.rect(0, 0, 0, 0)
             readonly property real g: MobileState.grow
-            visible: MobileState.launching !== null
-            opacity: MobileState.cover
+            visible: splash.of !== null
+            enabled: MobileState.launching !== null     // on its way back, touches are for what is under it
+            opacity: splash.of?.fades ? Math.min(1, 1.5 * splash.g) : MobileState.cover
             x: from.x * (1 - g); y: from.y * (1 - g)
             width: from.width + (Phone.width - from.width) * g
             height: from.height + (Phone.height - from.height) * g
@@ -99,7 +108,7 @@ PanelWindow {
             AppIcon {
                 anchors.centerIn: parent
                 width: root.theme.px(56) + root.theme.px(40) * splash.g; height: width
-                entry: MobileState.launching ? MobileState.launching.entry : null
+                entry: splash.of ? splash.of.entry : null
             }
             MouseArea { anchors.fill: parent }
             TouchButton {

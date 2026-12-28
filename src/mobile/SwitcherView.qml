@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Widgets
 import "../"
 import "../services"
 
@@ -29,7 +28,9 @@ Item {
             id: finger
             onLifted: vx => {
                 const by = (MobileState.slide + vx * 0.18) / MobileState.pitch
+                const was = MobileState.index
                 MobileState.centreOn(MobileState.index + Math.round(by))
+                if (MobileState.index !== was) Haptics.play("tick")
                 MobileState.settleSlide(vx)
             }
         }
@@ -80,7 +81,14 @@ Item {
             Accessible.name: MobileState.nameFor(card.modelData)
             Accessible.onPressAction: MobileState.openApp(card.modelData)
 
-            ClippingRectangle {
+            // The strip over it goes with it, until it is a card.
+            Rectangle {
+                visible: opacity > 0 && card.index === MobileState.index && !card.icon
+                anchors { left: parent.left; right: parent.right; bottom: parent.top }
+                height: Phone.statusHeight; color: Strips.top
+                opacity: 1 - 4 * MobileState.lift
+            }
+            RoundClip {
                 anchors.fill: parent
                 radius: card.mix(root.theme.px(32) * Math.min(1, MobileState.lift * 3), width * 0.33)
                 color: Theme.surfaceRaised
@@ -117,8 +125,13 @@ Item {
                 target: null
                 enabled: root.choosing
                 xAxis.enabled: false
-                onActiveTranslationChanged: if (active) card.thrown = Math.min(0, activeTranslation.y)
-                onActiveChanged: if (active) { comeBack.stop(); pace.mine = true }
+                property bool told: false       // once a finger, however it wavers there
+                onActiveTranslationChanged: {
+                    if (!active) return
+                    card.thrown = Math.min(0, activeTranslation.y)
+                    if (!told && card.thrown < -Phone.height * 0.18) { told = true; Haptics.play("tick") }
+                }
+                onActiveChanged: if (active) { told = false; comeBack.stop(); pace.mine = true }
                                  else Qt.callLater(() => { if (pace.mine) { pace.mine = false; comeBack.start() } })
             }
             // Thrown, it goes on at the finger's speed.

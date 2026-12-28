@@ -52,9 +52,14 @@ Item {
             target: face
             yAxis.enabled: false
             property real speed: 0
-            onActiveTranslationChanged: if (active) speed = centroid.velocity.x / Phone.width
+            property bool told: false       // once a finger, however it wavers there
+            onActiveTranslationChanged: {
+                if (!active) return
+                speed = centroid.velocity.x / Phone.width
+                if (!told && Math.abs(face.x) > face.width * 0.35) { told = true; Haptics.play("tick") }
+            }
             onActiveChanged: {
-                if (active) return
+                if (active) { told = false; return }
                 const out = Math.abs(face.x) > face.width * 0.35 || Math.abs(speed) > 1 && speed * face.x > 0
                 slide.to = out ? (face.x > 0 ? 1 : -1) * face.width * 1.1 : 0
                 slide.away = out

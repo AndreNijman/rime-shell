@@ -13,7 +13,7 @@ Singleton {
     id: root
     readonly property string _path: Quickshell.env("HOME") + "/.config/rime-shell/src/user_data/mobile-home.json"
     property var _kept: null
-    readonly property var layout: root._kept ? Layout.resolve(root._kept, x => MobileApps.idOf(x)) : Layout.defaults(MobileApps.all.map(e => ({ id: e.id, name: e.name })))
+    readonly property var layout: root._kept ? Layout.resolve(root._kept, x => MobileApps.idOf(x)) : Layout.defaults(MobileApps.all.map(e => ({ id: e.id, name: e.name, terminal: e.runInTerminal })))
     readonly property int columns: Layout.COLUMNS
     readonly property int rows: Layout.ROWS
 
