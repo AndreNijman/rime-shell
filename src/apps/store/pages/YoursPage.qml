@@ -10,7 +10,6 @@ AppPage {
     id: root
     property var app: null
     property bool checking: false
-    signal seek()                       // the search field was tapped
     title: "Yours"
     backable: false
     function cards(kind, all) { return Object.keys(all || {}).map(id => Object.assign({ kind: kind, id: id, summary: "", fit: "", "with": "" }, all[id])) }
@@ -79,10 +78,6 @@ AppPage {
     }
     Note { width: parent.width; topPadding: root.theme.px(PhoneLook.gap); visible: Store.state.free > 0; text: Words.size(Store.state.free) + " free" }
 
-    // Only looks like one: what is typed goes to Find's.
-    bar: Field {
-        visible: !Store.gone && Store.state.catalog === "ready"
-        width: parent.width; hint: "Search apps"; search: true; input.visible: false
-        MouseArea { anchors.fill: parent; onClicked: root.seek(); Accessible.role: Accessible.Button; Accessible.name: "Search apps"; Accessible.onPressAction: root.seek() }
-    }
+    // Where the search field is, over this page and Find alike.
+    bar: Item { visible: !Store.gone && Store.state.catalog === "ready"; width: parent.width; height: root.theme.px(60) }
 }

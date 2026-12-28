@@ -108,16 +108,10 @@ FocusScope {
             onLeavingChanged: if (leaving) glide.run(1)
             onFrontChanged: if (holder.front) holder.covered = false
             Rectangle { anchors.fill: parent; color: PhoneLook.page }
-            // Nothing falls through to the page beneath. The way back is still
-            // one while its page goes: two quick taps are two pages.
-            MouseArea {
-                anchors.fill: parent
-                onClicked: event => { if (holder.leaving && loader.item && loader.item.onBack && loader.item.onBack(event.x + holder.x, event.y)) app.back() }
-            }
+            MouseArea { anchors.fill: parent }          // nothing falls through to the page beneath
             Loader {
                 id: loader
                 anchors.fill: parent
-                enabled: holder.front
                 Component.onCompleted: setSource(app.folder + "/" + holder.name + ".qml", JSON.parse(holder.args))
                 // Built first, then moved.
                 onStatusChanged: if (status !== Loader.Loading && status !== Loader.Null && holder.index > 0) Qt.callLater(() => { if (!holder.leaving) glide.run(0) })
@@ -126,6 +120,13 @@ FocusScope {
                     item.shown = Qt.binding(() => holder.front && app.inFront)
                     item.back.connect(app.back)
                 }
+            }
+            // A page that is not in front takes no taps, and looks no different for
+            // it. The way back is still one while its page goes: two quick taps
+            // are two pages.
+            MouseArea {
+                anchors.fill: parent; visible: !holder.front
+                onClicked: event => { if (holder.leaving && loader.item && loader.item.onBack && loader.item.onBack(event.x, event.y)) app.back() }
             }
         }
     }
