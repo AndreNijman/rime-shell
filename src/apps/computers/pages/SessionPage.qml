@@ -50,8 +50,8 @@ AppPage {
                 required property int index
                 anchors.right: parent.right
                 width: text.width + root.theme.px(30); height: text.height + root.theme.px(20)
-                radius: root.theme.px(18); color: PhoneLook.dark ? PhoneLook.pageHigh : PhoneLook.pageButton
-                Line { id: text; anchors.centerIn: parent; width: Math.min(implicitWidth, said.width * 0.78); size: 16; text: said.list[index].text; color: PhoneLook.dark ? PhoneLook.pageInk : PhoneLook.pageButtonInk }
+                radius: root.theme.px(PhoneLook.corner.bubble); color: PhoneLook.dark ? PhoneLook.pageHigh : PhoneLook.pageButton
+                Line { id: text; anchors.centerIn: parent; width: Math.min(implicitWidth, said.width * 0.78); size: PhoneLook.text.entry; text: said.list[index].text; color: PhoneLook.dark ? PhoneLook.pageInk : PhoneLook.pageButtonInk }
             }
         }
     }
@@ -79,7 +79,7 @@ AppPage {
                 x: root.side; width: out.width - 2 * x; y: parent.height - height
                 spacing: root.theme.px(14); bottomPadding: root.theme.px(4)
                 Sent { visible: list.length > 0; list: root.sent.filter(s => s.answered) }
-                Line { id: words; width: parent.width; visible: text !== ""; mono: true; size: 13; wrapMode: Text.Wrap; lineHeight: 1.2; text: root.mine ? Link.tail.lines.join("\n") : "" }
+                Line { id: words; width: parent.width; visible: text !== ""; mono: true; size: PhoneLook.text.label; wrapMode: Text.Wrap; lineHeight: 1.2; text: root.mine ? Link.tail.lines.join("\n") : "" }
                 Sent { visible: list.length > 0; list: root.sent.filter(s => !s.answered) }
             }
         },

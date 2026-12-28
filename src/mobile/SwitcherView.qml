@@ -90,7 +90,7 @@ Item {
             }
             RoundClip {
                 anchors.fill: parent
-                radius: card.mix(root.theme.px(32) * Math.min(1, MobileState.lift * 3), width * 0.33)
+                radius: card.mix(root.theme.px(PhoneLook.corner.cover) * Math.min(1, MobileState.lift * 3), width * 0.33)
                 color: PhoneLook.surface
                 Image {
                     width: parent.width; height: root.cardH
@@ -116,7 +116,7 @@ Item {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: MobileState.nameFor(card.modelData); color: PhoneLook.ink
-                    font.family: PhoneLook.font; font.pixelSize: root.theme.fs(21); font.weight: Font.DemiBold
+                    font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.title); font.weight: Font.DemiBold
                 }
             }
 

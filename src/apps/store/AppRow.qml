@@ -43,14 +43,14 @@ Item {
         id: words
         anchors { left: art.right; leftMargin: root.theme.px(16); right: end.left; rightMargin: root.theme.px(12); verticalCenter: parent.verticalCenter }
         spacing: root.theme.px(1)
-        Line { width: parent.width; text: root.app ? root.app.name : ""; title: root.cover; size: root.cover ? 24 : 16.5; lineHeight: root.cover ? 1.05 : 1; elide: Text.ElideRight; maximumLineCount: 2 }
+        Line { width: parent.width; text: root.app ? root.app.name : ""; title: root.cover; size: root.cover ? PhoneLook.text.cover : PhoneLook.text.row; lineHeight: root.cover ? 1.05 : 1; elide: Text.ElideRight; maximumLineCount: 2 }
         Cut { width: parent.width; visible: full !== ""; full: root.wide ? Words.fit("wide") : root.detail; size: root.cover ? 15 : 14.5; quiet: true }
     }
-    MouseArea { id: area; x: -root.theme.px(22); width: parent.width - 2 * x; height: parent.height; onClicked: root.tapped() }
+    MouseArea { id: area; x: -root.theme.px(PhoneLook.margin); width: parent.width - 2 * x; height: parent.height; onClicked: root.tapped() }
     Row {
         id: end
         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-        Line { visible: root.now === "job" || root.now === "failed"; text: root.mark; size: 14.5; quiet: true; color: root.now === "failed" ? PhoneLook.appAccent : PhoneLook.pageSecond; wrapMode: Text.NoWrap }
+        Line { visible: root.now === "job" || root.now === "failed"; text: root.mark; size: PhoneLook.text.detail; quiet: true; color: root.now === "failed" ? PhoneLook.appAccent : PhoneLook.pageSecond; wrapMode: Text.NoWrap }
         PillButton {
             visible: root.now !== "job" && root.now !== "failed" && !root.held; plain: true; enabled: !root.asking
             label: ({ update: "Update", here: "Open", own: "Open" })[root.now] || "Get"

@@ -36,16 +36,16 @@ Item {
         id: words
         anchors { left: parent.left; leftMargin: root._start; right: tail.left; rightMargin: root.theme.px(10); verticalCenter: parent.verticalCenter }
         Line { width: parent.width; text: root.label; color: root.labelInk; elide: Text.ElideRight; maximumLineCount: root.leads ? 2 : 6; opacity: root.dim ? 0.7 : 1 }
-        Line { width: parent.width; visible: text !== ""; text: root.detail; size: 14.5; quiet: true; color: root.detailInk; elide: Text.ElideRight; maximumLineCount: 2 }
+        Line { width: parent.width; visible: text !== ""; text: root.detail; size: PhoneLook.text.detail; quiet: true; color: root.detailInk; elide: Text.ElideRight; maximumLineCount: 2 }
     }
     Row {
         id: tail
         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
         spacing: root.theme.px(8)
-        Line { visible: root.end !== ""; text: root.end; size: 15; quiet: true; color: root.endInk; anchors.verticalCenter: parent.verticalCenter }
+        Line { visible: root.end !== ""; text: root.end; size: PhoneLook.text.plain; quiet: true; color: root.endInk; anchors.verticalCenter: parent.verticalCenter }
         Line { visible: root.badge > 0; text: root.badge; weight: 700; color: PhoneLook.appAccent; anchors.verticalCenter: parent.verticalCenter }
         Symbol { visible: root.mark !== ""; glyph: root.mark; color: PhoneLook.appAccent; anchors.verticalCenter: parent.verticalCenter }
         Chevron { visible: root.opens; anchors.verticalCenter: parent.verticalCenter }
     }
-    MouseArea { id: area; x: -root.theme.px(22); width: parent.width - 2 * x; height: parent.height; enabled: root.leads; onClicked: root.tapped() }
+    MouseArea { id: area; x: -root.theme.px(PhoneLook.margin); width: parent.width - 2 * x; height: parent.height; enabled: root.leads; onClicked: root.tapped() }
 }

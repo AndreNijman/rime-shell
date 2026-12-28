@@ -25,7 +25,7 @@ Item {
     scale: area.pressed && Motion.pressScale < 1 ? 0.97 : 1
     Behavior on scale { NumberAnimation { duration: area.pressed ? Math.min(60, Motion.pressIn) : Motion.pressOut } }
 
-    Rectangle { anchors.fill: parent; radius: root.theme.px(33); color: PhoneLook.surface }
+    Rectangle { anchors.fill: parent; radius: root.theme.px(PhoneLook.corner.tile); color: PhoneLook.surface }
     Rectangle {
         id: spot
         anchors { left: parent.left; leftMargin: root.theme.px(9); verticalCenter: parent.verticalCenter }
@@ -38,13 +38,13 @@ Item {
         Text {
             width: parent.width; elide: Text.ElideRight
             text: root.label; color: PhoneLook.ink
-            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(15.5); font.weight: Font.DemiBold
+            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.name); font.weight: Font.DemiBold
         }
         Text {
             visible: root.detail !== ""
             width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText
             text: root.detail; color: PhoneLook.second
-            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(13.5)
+            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.state)
         }
     }
     MouseArea {

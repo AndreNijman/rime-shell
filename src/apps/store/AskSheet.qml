@@ -22,7 +22,7 @@ Item {
     Card {
         id: card
         anchors.bottom: parent.bottom
-        x: side; width: parent.width - 2 * x; pad: Phone.theme.px(22)
+        x: side; width: parent.width - 2 * x; pad: Phone.theme.px(PhoneLook.margin)
         opacity: shade.opacity / 0.7
         MouseArea { parent: card; anchors.fill: parent; z: -1 }
     }

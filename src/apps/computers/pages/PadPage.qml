@@ -47,7 +47,7 @@ AppPage {
         fill: mod.stuck ? PhoneLook.pageButton : mod.armed ? PhoneLook.pageHigh : PhoneLook.pageRaised
         ink: mod.stuck ? PhoneLook.pageButtonInk : mod.armed ? PhoneLook.appAccent : PhoneLook.pageInk
         enabled: root.ready
-        Line { anchors.centerIn: parent; size: 14; weight: 700; wrapMode: Text.NoWrap; text: mod.name; color: mod.ink }
+        Line { anchors.centerIn: parent; size: PhoneLook.text.small; weight: 700; wrapMode: Text.NoWrap; text: mod.name; color: mod.ink }
         onTapped: mod.mod !== "" ? Link.ask("pad_mod", { mod: mod.mod }) : Link.ask("pad_key", { key: mod.key })
     }
 
@@ -55,7 +55,7 @@ AppPage {
         Rectangle {
             id: surface
             anchors { top: parent.top; bottom: buttons.top; bottomMargin: root.theme.px(10); left: parent.left; right: parent.right; leftMargin: root.theme.px(16); rightMargin: root.theme.px(16) }
-            radius: root.theme.px(14); color: PhoneLook.pageRaised
+            radius: root.theme.px(PhoneLook.corner.control); color: PhoneLook.pageRaised
             border.width: root.theme.px(2); border.color: root.pad.dragging ? PhoneLook.appAccent : "transparent"
             MultiPointTouchArea {
                 anchors.fill: parent
@@ -75,7 +75,7 @@ AppPage {
                 anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: root.theme.px(24) }
                 spacing: root.theme.px(14)
                 Line { width: parent.width; horizontalAlignment: Text.AlignHCenter; quiet: true; text: root.ready ? "Slide to move, tap to click" : root.why }
-                Line { visible: text !== ""; width: parent.width; horizontalAlignment: Text.AlignHCenter; mono: true; size: 14.5; weight: 550; text: root.pad.command; wrapMode: Text.Wrap }
+                Line { visible: text !== ""; width: parent.width; horizontalAlignment: Text.AlignHCenter; mono: true; size: PhoneLook.text.detail; weight: 550; text: root.pad.command; wrapMode: Text.Wrap }
                 PillButton { anchors.horizontalCenter: parent.horizontalCenter; visible: !root.ready && ["connecting", "paused", "lost", "unsupported"].indexOf(root.pad.phase) < 0
                              strong: true; label: "Try again"; onTapped: Link.ask("pad_retry") }
             }

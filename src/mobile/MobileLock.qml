@@ -184,7 +184,7 @@ WlSessionLock {
                 y: surface.theme.px(74) - 90 * surface.theme.scale * surface.asked
                 opacity: front.opacity; visible: front.visible
                 text: Time.format("dddd d MMMM")
-                color: PhoneLook.ink; font.family: PhoneLook.font; font.pixelSize: surface.theme.fs(19); font.weight: Font.DemiBold
+                color: PhoneLook.ink; font.family: PhoneLook.font; font.pixelSize: surface.theme.fs(PhoneLook.text.button); font.weight: Font.DemiBold
             }
             BigClock { pin: surface.asked }
             // The tower stands before the clock.
@@ -223,7 +223,7 @@ WlSessionLock {
                             required property var modelData
                             readonly property var note: modelData.notes[0]
                             readonly property int many: modelData.notes.length
-                            width: waiting.width; height: surface.theme.px(66); radius: surface.theme.px(24)
+                            width: waiting.width; height: surface.theme.px(66); radius: surface.theme.px(PhoneLook.corner.card)
                             color: PhoneLook.surface
                             AppIcon {
                                 id: icon
@@ -240,13 +240,13 @@ WlSessionLock {
                                         id: title
                                         anchors { left: parent.left; right: when.left; rightMargin: surface.theme.px(10) }
                                         text: waiting.open && card.note.summary || card.modelData.name; textFormat: Text.PlainText; elide: Text.ElideRight
-                                        color: PhoneLook.ink; font.family: PhoneLook.font; font.pixelSize: surface.theme.fs(15.5); font.weight: Font.Bold
+                                        color: PhoneLook.ink; font.family: PhoneLook.font; font.pixelSize: surface.theme.fs(PhoneLook.text.name); font.weight: Font.Bold
                                     }
                                     Text {
                                         id: when
                                         anchors { right: parent.right; baseline: title.baseline }
                                         text: MobileNotes.timeOf(card.note)
-                                        color: PhoneLook.second; font.family: PhoneLook.font; font.pixelSize: surface.theme.fs(13)
+                                        color: PhoneLook.second; font.family: PhoneLook.font; font.pixelSize: surface.theme.fs(PhoneLook.text.label)
                                     }
                                 }
                                 Item {
@@ -257,13 +257,13 @@ WlSessionLock {
                                         text: waiting.open ? MobileNotes.plain(card.note.body).replace(/\s+/g, " ") || card.modelData.name
                                                            : card.many === 1 ? "1 notification" : card.many + " notifications"
                                         textFormat: Text.PlainText; elide: Text.ElideRight
-                                        color: PhoneLook.second; font.family: PhoneLook.font; font.pixelSize: surface.theme.fs(14.5)
+                                        color: PhoneLook.second; font.family: PhoneLook.font; font.pixelSize: surface.theme.fs(PhoneLook.text.detail)
                                     }
                                     Text {
                                         id: more
                                         anchors { right: parent.right; baseline: says.baseline }
                                         text: waiting.open && card.many > 1 ? (card.many - 1) + " more" : ""
-                                        color: PhoneLook.second; font.family: PhoneLook.font; font.pixelSize: surface.theme.fs(13)
+                                        color: PhoneLook.second; font.family: PhoneLook.font; font.pixelSize: surface.theme.fs(PhoneLook.text.label)
                                     }
                                 }
                             }
@@ -306,7 +306,7 @@ WlSessionLock {
                               : surface.errorText !== "" ? surface.errorText : surface.checking ? "Checking"
                               : sessionLock.letters ? "Enter your password" : "Enter your PIN"
                         color: PhoneLook.ink
-                        font.family: PhoneLook.font; font.pixelSize: surface.theme.fs(18); font.weight: Font.DemiBold
+                        font.family: PhoneLook.font; font.pixelSize: surface.theme.fs(PhoneLook.text.lead); font.weight: Font.DemiBold
                     }
                     // One shape for each that was typed, by its place alone. How many
                     // there should be is not known here, and not given away.

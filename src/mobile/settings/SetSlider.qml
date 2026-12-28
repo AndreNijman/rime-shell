@@ -27,7 +27,7 @@ Item {
         Item {
             width: parent.width; height: name.implicitHeight
             Line { id: name; text: root.label }
-            Line { anchors.right: parent.right; text: root.says; size: 15; quiet: true }
+            Line { anchors.right: parent.right; text: root.says; size: PhoneLook.text.plain; quiet: true }
         }
         TouchSlider {
             id: bar

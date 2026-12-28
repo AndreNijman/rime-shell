@@ -13,7 +13,7 @@ Item {
         visible: root.there
         y: Phone.theme.px(root.page && root.page.backable ? 68 : 44)
         width: parent.width; spacing: Phone.theme.px(4)
-        Line { width: parent.width; text: root.page ? root.page.title : ""; title: true; size: 31; lineHeight: 1.05; maximumLineCount: 3; elide: Text.ElideRight; Accessible.role: Accessible.Heading; Accessible.name: text }
-        Line { width: parent.width; visible: text !== ""; text: root.page ? root.page.subtitle : ""; size: 15; quiet: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+        Line { width: parent.width; text: root.page ? root.page.title : ""; title: true; size: PhoneLook.text.page; lineHeight: 1.05; maximumLineCount: 3; elide: Text.ElideRight; Accessible.role: Accessible.Heading; Accessible.name: text }
+        Line { width: parent.width; visible: text !== ""; text: root.page ? root.page.subtitle : ""; size: PhoneLook.text.plain; quiet: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
     }
 }

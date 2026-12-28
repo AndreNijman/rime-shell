@@ -29,7 +29,7 @@ Column {
             visible: root.changing
             width: parent.width; spacing: root.theme.px(8); topPadding: root.theme.px(4); bottomPadding: root.theme.px(14)
             // Filled, three rows of dots: each keeps its name over it.
-            component Named: Line { size: 14; quiet: true; weight: 600; topPadding: root.theme.px(4) }
+            component Named: Line { size: PhoneLook.text.small; quiet: true; weight: 600; topPadding: root.theme.px(4) }
             Named { text: "Current" }
             SetField { id: current; width: parent.width; secret: true; placeholder: "Current PIN or password"; onAccepted: wanted.take() }
             SetNote { wrong: true; text: root.atCurrent ? root.problem : "" }

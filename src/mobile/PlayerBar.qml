@@ -17,7 +17,7 @@ Rectangle {
     readonly property string art: root.player ? root.player.trackArtUrl : ""
     readonly property real length: root.player && root.player.lengthSupported ? root.player.length : 0
     visible: root.here
-    radius: root.theme.px(32)
+    radius: root.theme.px(PhoneLook.corner.cover)
     // Dark enough for white letters, whatever the cover.
     readonly property color own: tones.colors[0] ?? "transparent"
     readonly property bool tinted: root.art !== "" && root.own.a > 0
@@ -44,13 +44,13 @@ Rectangle {
             width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText
             wrapMode: Text.Wrap; maximumLineCount: cover.visible ? 1 : 2
             text: root.player ? root.player.trackTitle : ""; color: root.ink
-            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(16); font.weight: Font.DemiBold
+            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.entry); font.weight: Font.DemiBold
         }
         Text {
             visible: text !== ""
             width: parent.width; elide: Text.ElideRight; textFormat: Text.PlainText
             text: root.player ? root.player.trackArtist || MobileVolume.output : ""; color: root.tinted ? Qt.alpha(root.ink, 0.72) : PhoneLook.second
-            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(13.5)
+            font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.state)
         }
     }
     Rectangle {

@@ -87,4 +87,33 @@ QtObject {
     // Page titles: the wordmark's own letters.
     readonly property FontLoader _title: FontLoader { source: Qt.resolvedUrl("../mobile/fonts/ArchivoExpanded-SemiBold.ttf") }
     readonly property string titleFont: root._title.status === FontLoader.Ready ? root._title.name : root.font
+
+    // ── Sizes ───────────────────────────────────────────────────────────────
+    // In the phone's unit, for a theme's px() and fs(); here and not where they
+    // are used, so that a change of look is made once.
+    readonly property int margin: 22        // from the side of the screen to what is on it
+    // Corners. What is round all the way has half its height instead.
+    readonly property var corner: ({
+        inner: 10,          // inside another shape, and a key
+        chip: 12,           // a word above the keyboard
+        control: 14,        // a button, a field, a block on an app's page
+        row: 16,            // a row while it is pressed
+        bubble: 18,
+        answer: 20,         // a large button on a card
+        hit: 22,            // the best match in the search
+        card: 24,           // a notification
+        group: 26,          // a card on a desk
+        ring: 30,           // what rings
+        cover: 32,          // a player, an app in the switcher
+        tile: 33            // a switch in Controls
+    })
+    // Text.
+    readonly property var text: ({
+        least: 11, mark: 11.5, tag: 12, count: 12.5,        // in or on something small
+        label: 13, state: 13.5,                             // under an icon, a switch's state
+        small: 14, detail: 14.5, plain: 15,                 // what stands under or beside a row
+        name: 15.5, entry: 16, row: 16.5, strong: 17,       // a row, and what is typed
+        lead: 18, button: 19, folder: 20, title: 21,        // the head of a card or a sheet
+        head: 22, cover: 24, big: 30, page: 31, digit: 35
+    })
 }

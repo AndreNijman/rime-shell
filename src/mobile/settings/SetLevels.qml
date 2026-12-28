@@ -22,7 +22,7 @@ Row {
                 text: String(modelData.value); height: root.theme.px(78); wide: root.theme.px(34); stroke: root.theme.px(8); gap: root.theme.px(7)
                 ink: modelData.low ? PhoneLook.unread : PhoneLook.pageInk
             }
-            Line { text: modelData.word; size: 15; quiet: true }
+            Line { text: modelData.word; size: PhoneLook.text.plain; quiet: true }
         }
     }
 }

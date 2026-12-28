@@ -44,7 +44,7 @@ Item {
             required property real modelData
             y: root.up(modelData); width: root.width
             Rectangle { x: root.side; width: root.room; height: 1; color: Look.divider }
-            Words { anchors { right: parent.left; rightMargin: -root.side + root.theme.px(8); verticalCenter: parent.top } text: Read.grouped(modelData); size: 12; quiet: true }
+            Words { anchors { right: parent.left; rightMargin: -root.side + root.theme.px(8); verticalCenter: parent.top } text: Read.grouped(modelData); size: PhoneLook.text.tag; quiet: true }
         }
     }
     Repeater {
@@ -94,7 +94,7 @@ Item {
         id: tip
         visible: root.here !== null
         readonly property string words: number.text + " " + time.text
-        width: said.width + root.theme.px(20); height: said.height + root.theme.px(10); radius: root.theme.px(10)
+        width: said.width + root.theme.px(20); height: said.height + root.theme.px(10); radius: root.theme.px(PhoneLook.corner.inner)
         color: Look.chosen
         x: {
             const point = root.here ? root.across(root.here[0]) + (root.columns ? root.room / 48 : 0) : 0
@@ -104,8 +104,8 @@ Item {
         Row {
             id: said
             anchors.centerIn: parent; spacing: root.theme.px(8)
-            Words { id: number; text: root.here ? Read.grouped(root.here[1]) + " " + root.unit : ""; strong: true; size: 14 }
-            Words { id: time; anchors.verticalCenter: parent.verticalCenter; size: 13; quiet: true
+            Words { id: number; text: root.here ? Read.grouped(root.here[1]) + " " + root.unit : ""; strong: true; size: PhoneLook.text.small }
+            Words { id: time; anchors.verticalCenter: parent.verticalCenter; size: PhoneLook.text.label; quiet: true
                 text: !root.here ? "" : root.columns ? root.clock(root.here[0]) + " to " + root.clock((root.here[0] + 60) % 1440) : root.clock(root.here[0]) }
         }
     }

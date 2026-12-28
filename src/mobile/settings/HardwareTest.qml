@@ -52,16 +52,16 @@ Rectangle {
     }
     Rectangle {
         anchors { bottom: parent.bottom; bottomMargin: root.theme.px(20); horizontalCenter: parent.horizontalCenter }
-        width: row.implicitWidth + root.theme.px(28); height: root.theme.px(60); radius: root.theme.px(18); color: PhoneLook.pageRaised
+        width: row.implicitWidth + root.theme.px(28); height: root.theme.px(60); radius: root.theme.px(PhoneLook.corner.bubble); color: PhoneLook.pageRaised
         Row {
             id: row
             anchors.centerIn: parent; spacing: root.theme.px(12)
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.touch ? root.count + " of " + root.across * root.down + ", " + glass.most + (glass.most === 1 ? " finger" : " fingers") : "Tap for the next colour"
-                color: PhoneLook.pageInk; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14)
+                color: PhoneLook.pageInk; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.small)
             }
-            TouchButton { label: "Done"; radius: root.theme.px(14); fill: PhoneLook.pageButton; ink: PhoneLook.pageButtonInk; onTapped: HardwareState.test = "" }
+            TouchButton { label: "Done"; radius: root.theme.px(PhoneLook.corner.control); fill: PhoneLook.pageButton; ink: PhoneLook.pageButtonInk; onTapped: HardwareState.test = "" }
         }
     }
 }

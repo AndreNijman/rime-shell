@@ -30,7 +30,7 @@ Item {
         Column {
             width: parent.width; visible: root.label !== "" || root.detail !== ""
             Line { width: parent.width; visible: root.label !== ""; text: root.label }
-            Line { width: parent.width; visible: root.detail !== ""; text: root.detail; size: 14.5; quiet: true }
+            Line { width: parent.width; visible: root.detail !== ""; text: root.detail; size: PhoneLook.text.detail; quiet: true }
         }
         Rectangle {
             id: block
@@ -39,12 +39,12 @@ Item {
             readonly property int at: root.options.findIndex(o => o.value === root.value)
             readonly property real step: (width - 2 * pad) / Math.max(1, root.columns)
             width: parent.width; height: Math.ceil(root.options.length / Math.max(1, root.columns)) * cell + 2 * pad
-            radius: root.theme.px(14); color: PhoneLook.pageRaised
+            radius: root.theme.px(PhoneLook.corner.control); color: PhoneLook.pageRaised
             Rectangle {
                 id: picked
                 visible: block.at >= 0
                 x: block.pad + (Math.max(0, block.at) % root.columns) * block.step; y: block.pad + Math.floor(Math.max(0, block.at) / root.columns) * block.cell
-                width: block.step; height: block.cell; radius: root.theme.px(10); color: PhoneLook.pageButton
+                width: block.step; height: block.cell; radius: root.theme.px(PhoneLook.corner.inner); color: PhoneLook.pageButton
                 // Not on its way in: only a choice moves it.
                 Behavior on x { enabled: root.settled; NumberAnimation { duration: Motion.state; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.emphasizedDecel } }
                 Behavior on y { enabled: root.settled; NumberAnimation { duration: Motion.state; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.emphasizedDecel } }

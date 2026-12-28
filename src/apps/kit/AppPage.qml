@@ -29,7 +29,7 @@ Item {
     property bool shown: false
     signal back()
 
-    readonly property int side: root.theme.px(22)
+    readonly property int side: root.theme.px(PhoneLook.margin)
     // How much of the page the strip at the top covers.
     readonly property int strip: root.theme.px(58)
     readonly property Flickable _moves: root.list || view
@@ -86,7 +86,7 @@ Item {
             y: backButton.y + (backButton.height - height) / 2
             width: parent.width - 2 * (backButton.x + backButton.width + root.theme.px(10))
             Line { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: root.title; size: 17.5; strong: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
-            Line { width: parent.width; horizontalAlignment: Text.AlignHCenter; visible: root.fixed && text !== ""; text: root.subtitle; size: 13; quiet: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+            Line { width: parent.width; horizontalAlignment: Text.AlignHCenter; visible: root.fixed && text !== ""; text: root.subtitle; size: PhoneLook.text.label; quiet: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
         }
     }
 

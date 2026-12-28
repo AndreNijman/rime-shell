@@ -50,7 +50,7 @@ AppPage {
     Wrong { id: wrong; topPadding: 0; visible: why !== "" && !root.gone; of: again }
     Card {
         width: parent.width; visible: root.erasing && !root.first && !root.gone
-        Line { width: parent.width; size: 21; weight: 700; text: "Start again without the passcode?" }
+        Line { width: parent.width; size: PhoneLook.text.title; weight: 700; text: "Start again without the passcode?" }
         Note { width: parent.width; text: "This phone forgets every computer. Remove it on each one too, then pair again." }
         Row {
             width: parent.width; spacing: root.theme.px(10)
