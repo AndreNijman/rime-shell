@@ -19,6 +19,8 @@ FocusScope {
     readonly property var names: ({ alarms: "Alarms", timers: "Timers", stopwatch: "Stopwatch" })
     readonly property var pages: ({ alarms: "AlarmsPage.qml", timers: "TimersPage.qml", stopwatch: "StopwatchPage.qml" })
     readonly property Item editor: edit.item
+    // How much of a page's foot lies under the tabs and the button over them.
+    readonly property real covered: tabs.height + tabs.over + app.theme.px(16)
 
     function go(page) { app.back(); app.page = page }
     function change(alarm) { app.alarm = alarm; app.editing = "alarm" }
@@ -93,16 +95,25 @@ FocusScope {
         visible: !app.wide && app.editing === ""
         Heading { id: title; text: app.names[app.page] }
         Loader {
-            id: pageHolder
-            anchors { top: title.bottom; topMargin: app.theme.px(14); bottom: tabs.top; left: parent.left; right: parent.right }
-            source: app.wide ? "" : app.page === "timers" ? "TimersPhone.qml" : app.pages[app.page]
+            anchors { top: title.bottom; topMargin: app.theme.px(20); bottom: parent.bottom; left: parent.left; right: parent.right }
+            source: app.wide ? "" : ({ alarms: "AlarmsPhone.qml", timers: "TimersPhone.qml" })[app.page] ?? app.pages[app.page]
             onLoaded: item.app = app
         }
         Tabs {
             id: tabs
-            tabs: [{ id: "alarms", label: "Alarms", glyph: "󰂜" }, { id: "timers", label: "Timers", glyph: "󰔛" }, { id: "stopwatch", label: "Stopwatch", glyph: "󰐊" }]
+            over: add.visible ? add.height + app.theme.px(12) : 0
+            tabs: [{ id: "alarms", label: "Alarms", glyph: "bell" }, { id: "timers", label: "Timers", glyph: "timer" }, { id: "stopwatch", label: "Stopwatch", glyph: "play" }]
             at: app.page
             onChosen: id => app.go(id)
+        }
+        Press {
+            id: add
+            readonly property bool alarm: app.page === "alarms"
+            visible: alarm || app.page === "timers" && ClockService.timers.length === 0
+            anchors { bottom: tabs.top; bottomMargin: app.theme.px(10); left: parent.left; right: parent.right; leftMargin: app.theme.px(12); rightMargin: app.theme.px(12) }
+            enabled: ClockService.available
+            main: true; glyph: "󰐕"; label: alarm ? "New alarm" : "New timer"; name: alarm ? "Add an alarm" : "Add a timer"
+            onTapped: app.add(alarm ? "alarm" : "timer")
         }
     }
     Rectangle {
@@ -131,7 +142,7 @@ FocusScope {
         id: notice
         anchors { top: parent.top; topMargin: app.theme.px(70); horizontalCenter: parent.horizontalCenter }
         width: Math.min(app.width - 2 * Phone.edge, words.implicitWidth + app.theme.px(40)); height: app.theme.px(48)
-        radius: Phone.desk ? height / 2 : app.theme.px(14); color: Look.chosen
+        radius: height / 2; color: Look.chosen
         visible: opacity > 0; opacity: 0
         Behavior on opacity { NumberAnimation { duration: Motion.fadeIn } }
         Words { id: words; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - app.theme.px(40)) }

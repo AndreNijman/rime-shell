@@ -136,6 +136,10 @@ fresh; tap "$at  "; asked "its switch turns it off" "v == {'t': 'on', 'id': 'p1'
 tap "Change the alarm at $at "; want "a tap opens it" "s['editing'] == 'alarm'"
 shot change
 fresh; tap "Mon, on"; tap Save; asked "a change keeps the alarm it is" "v['t'] == 'alarm' and v['id'] == 'p1' and v['days'] == 2 and v['hour'] == 8"
+tap "Add an alarm"; tap Save; want "a second alarm" "len(s['alarms']) == 2"; shot alarms-two
+fresh; tap "$at  "; asked "the next one, in its block, goes off" "v == {'t': 'on', 'id': 'p1', 'on': False}"; shot alarm-off
+fresh; tap "$at  "; asked "and stays there, so a second tap turns the same one on again" "v == {'t': 'on', 'id': 'p1', 'on': True}"
+tap "Change the alarm at 07:00 "; fresh; tap Delete; asked "the second one is deleted" "v == {'t': 'remove', 'id': 'p2'}"
 tap "Change the alarm at $at "; fresh; tap Delete; asked "deleted" "v == {'t': 'remove', 'id': 'p1'}"
 want "and gone" "s['alarms'] == []"
 app "not s['ticking']" && ok "no seconds are counted for alarms" || bad "seconds counted for alarms"
@@ -145,12 +149,12 @@ tap Timers; tap "Add a timer"; shot new-timer
 fresh; tap "Start 5 min"; asked "one tap starts a timer" "v == {'t': 'timer', 'length': 300000, 'label': ''}"
 want "it counts down" "s['ticking'] and len(s['timers']) == 1"; sleep 1.2; shot timers
 tap Alarms; want "but not where nobody sees it" "not s['ticking']"
-tap Timers; fresh; tap Pause; asked "paused" "v == {'t': 'on', 'id': 'p2', 'on': False}"
+tap Timers; fresh; tap Pause; asked "paused" "v == {'t': 'on', 'id': 'p3', 'on': False}"
 want "a paused timer counts nothing" "not s['ticking']"; shot timer-paused
 fresh; tap "Resume"; asked "and on again" "v['t'] == 'on' and v['on']"
 tap "Add a timer"; tap "Start 10 min"; want "two at once" "len(s['timers']) == 2"; there "Show the timer 10 min" && ok "the one that ends first is the large one" || bad "the wrong timer is large"; shot timers-two
 tap "Show the timer 10 min"; if until_ 4 there "Show the timer 5 min"; then ok "a tap makes the other one large"; else bad "the other timer did not come up"; fi
-fresh; tap "Remove this timer"; asked "and its button takes that one away" "v == {'t': 'remove', 'id': 'p3'}"
+fresh; tap "Remove this timer"; asked "and its button takes that one away" "v == {'t': 'remove', 'id': 'p4'}"
 
 echo "── the stopwatch ──"
 tap Stopwatch; tap Start; want "it counts" "s['ticking']"
@@ -161,16 +165,16 @@ tap Stop; want "stopped" "not s['ticking']"; shot stopwatch-stopped
 tap Reset; tap Timers
 
 echo "── ringing ──"
-fresh; echo "ring p2" > "$W/say"
+fresh; echo "ring p3" > "$W/say"
 notify-send -u critical -t 0 -h string:x-rime-key:rime-clock "Timer" "5 min"
 sleep 1; shot ringing
 # The card is 8 above the bar of 28 (12 on the lock): under its foot of 10, "1 more min" is 66 high, and Stop over it 70.
 px() { python3 -c "print(2400 - $1 * 1080 / 411)"; }
 t tap 540 "$(px 79)"; asked "one more minute, over the app" "v == {'t': 'snooze'}"
-sleep 0.5; fresh; echo "ring p2" > "$W/say"; sleep 1
+sleep 0.5; fresh; echo "ring p3" > "$W/say"; sleep 1
 t tap 540 "$(px 147)"; asked "Stop, over the app" "v == {'t': 'stop'}"
 phone lockscreen lock; until_ 5 shell "s['secure']" || bad "it did not lock"
-sleep 0.6; fresh; echo "ring p2" > "$W/say"; sleep 0.2
+sleep 0.6; fresh; echo "ring p3" > "$W/say"; sleep 0.2
 t tap 540 "$(px 151)"; sleep 0.5
 if got "v['t'] == 'stop'"; then bad "a finger already on its way stopped it"; else ok "a finger already on its way does not stop it"; fi
 sleep 0.4; shot ringing-locked

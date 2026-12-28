@@ -13,11 +13,12 @@ Item {
     onAppChanged: { minute.set(5); if (Phone.desk) minute.take() }
     function start(ms) { ClockService.startTimer(ms, label.text.trim()); root.app.back() }
 
-    Heading { y: root.theme.px(root.app && root.app.wide ? 14 : 46); text: "New timer" }
+    Heading { y: root.theme.px(Phone.desk ? (root.app && root.app.wide ? 14 : 46) : 68); text: "New timer" }
+    Back { visible: !Phone.desk; onTapped: root.app.back() }
 
     Column {
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: root.theme.px(Phone.desk ? 12 : 16) }
-        spacing: root.theme.px(18)
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: root.theme.px(12); bottomMargin: root.theme.px(Phone.desk ? 12 : 4) }
+        spacing: root.theme.px(Phone.desk ? 18 : 20)
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: root.theme.px(6)
@@ -42,8 +43,8 @@ Item {
                 model: [1, 3, 5, 10, 15, 20, 30, 60]
                 TouchButton {
                     required property int modelData
-                    width: (usual.width - 3 * usual.spacing) / 4; height: root.theme.px(Phone.desk ? 52 : 48); radius: root.theme.px(Phone.desk ? 18 : 14)
-                    label: Fmt.length(modelData * 60000); name: "Start " + label; fill: Phone.desk ? Look.raised : "transparent"; ink: Phone.desk ? Look.ink : Look.accentText
+                    width: (usual.width - 3 * usual.spacing) / 4; height: root.theme.px(Phone.desk ? 52 : 48); radius: Phone.desk ? root.theme.px(18) : height / 2
+                    label: Fmt.length(modelData * 60000); name: "Start " + label; fill: Phone.desk ? Look.raised : Look.group; ink: Look.ink
                     onTapped: root.start(modelData * 60000)
                 }
             }
@@ -52,8 +53,8 @@ Item {
         Row {
             id: foot
             width: parent.width; spacing: root.theme.px(8)
-            Press { width: (foot.width - foot.spacing) / 2; label: "Cancel"; onTapped: root.app.back() }
-            Press { width: (foot.width - foot.spacing) / 2; main: true; label: "Start"; enabled: root.length > 0; onTapped: root.start(root.length) }
+            Press { visible: Phone.desk; width: (foot.width - foot.spacing) / 2; label: "Cancel"; onTapped: root.app.back() }
+            Press { width: Phone.desk ? (foot.width - foot.spacing) / 2 : foot.width; main: true; label: "Start"; enabled: root.length > 0; onTapped: root.start(root.length) }
         }
     }
 }

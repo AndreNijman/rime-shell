@@ -8,6 +8,8 @@ Item {
     readonly property ThemeSet theme: Phone.theme
     property bool on: false
     property string name: ""
+    // On the coloured block it is drawn in the block's own ink.
+    property bool onBlock: false
     signal toggled()
     implicitWidth: root.theme.px(64); implicitHeight: Phone.touch
     Accessible.role: Accessible.CheckBox
@@ -25,13 +27,13 @@ Item {
     Rectangle {
         id: knob
         anchors.centerIn: parent
-        width: root.theme.px(52); height: root.theme.px(32); radius: height / 2
-        color: root.on ? Look.main : Look.chosen
+        width: root.theme.px(54); height: root.theme.px(32); radius: height / 2
+        color: root.onBlock ? (root.on ? Look.blockInk : Look.blockBar) : root.on ? Look.main : Look.chosen
         Rectangle {
             readonly property real gap: root.theme.px(4)
             width: parent.height - 2 * gap; height: width; radius: width / 2; y: gap
             x: root.on ? parent.width - width - gap : gap
-            color: root.on ? Look.mainInk : Look.knob
+            color: root.onBlock ? Theme.fixedLight : root.on ? Look.mainInk : Look.knob
             Behavior on x { NumberAnimation { duration: Motion.valueFollow } }
         }
     }

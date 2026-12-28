@@ -9,7 +9,7 @@ ListView {
     id: root
     property var app: null
     readonly property ThemeSet theme: Phone.theme
-    height: root.theme.px(136)
+    height: root.theme.px(126)
     orientation: ListView.Horizontal; layoutDirection: Qt.RightToLeft
     clip: true; boundsBehavior: Flickable.StopAtBounds; snapMode: ListView.SnapToItem
     // By number, so that a new reading changes the bars and does not scroll back.
@@ -25,14 +25,14 @@ ListView {
         Accessible.onPressAction: root.app.pick(of.day)
         Rectangle {
             anchors { bottom: letter.top; bottomMargin: root.theme.px(8); horizontalCenter: parent.horizontalCenter }
-            width: root.theme.px(30); height: Math.max(root.theme.px(3), (root.height - root.theme.px(34)) * (one.of.steps ?? 0) / root.app.most)
-            color: one.on ? Look.accent : press.pressed ? Look.second : Look.faint
+            width: root.theme.px(34); radius: Math.min(root.theme.px(8), height / 2); height: Math.max(root.theme.px(3), (root.height - root.theme.px(34)) * (one.of.steps ?? 0) / root.app.most)
+            color: one.on ? Look.blockInk : press.pressed ? Look.blockSecond : Look.blockBar
         }
         Words {
             id: letter
             anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
             // A weekday says which day it was for a week, and no longer.
-            text: root.app.date(one.of.day).toLocaleDateString(Qt.locale(), one.index < 7 ? "ddd" : "d MMM"); size: 13; strong: one.on; quiet: !one.on
+            text: root.app.date(one.of.day).toLocaleDateString(Qt.locale(), one.index < 7 ? "ddd" : "d MMM"); size: 13; strong: one.on; color: one.on ? Look.blockInk : Look.blockSecond
         }
         MouseArea { id: press; anchors.fill: parent; onClicked: root.app.pick(one.of.day) }
     }

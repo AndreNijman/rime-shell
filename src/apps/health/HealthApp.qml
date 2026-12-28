@@ -25,6 +25,8 @@ FocusScope {
     readonly property var day: app.days.find(d => d.day === app.chosen) ?? app.days[app.days.length - 1] ?? null
     readonly property var nights: Read.nights(app.day?.sleep)
     readonly property bool nothing: app.days.length > 0 && app.days.every(Read.empty)
+    // How much of the page's foot lies under the tabs.
+    readonly property real covered: tabs.visible ? tabs.height + app.theme.px(16) : 0
     readonly property real most: Math.max(1, ...app.days.map(d => d.steps ?? 0))
 
     function when(ms) { const d = new Date(ms); return (Clock.time(d.getHours(), d.getMinutes(), Time.use24h) + " " + Clock.meridiem(d.getHours(), Time.use24h)).trim() }
@@ -107,19 +109,19 @@ FocusScope {
 
     Flickable {
         id: scroll
-        anchors { top: app.wide ? title.bottom : parent.top; topMargin: app.wide ? app.theme.px(24) : 0; bottom: app.wide ? caption.top : tabs.visible ? tabs.top : parent.bottom; bottomMargin: app.wide ? app.theme.px(8) : 0; left: parent.left; right: parent.right; leftMargin: title.x; rightMargin: title.x }
+        anchors { top: app.wide ? title.bottom : parent.top; topMargin: app.wide ? app.theme.px(24) : 0; bottom: app.wide ? caption.top : parent.bottom; bottomMargin: app.wide ? app.theme.px(8) : 0; left: parent.left; right: parent.right; leftMargin: app.theme.px(app.wide ? 24 : 12); rightMargin: app.theme.px(app.wide ? 24 : 12) }
         visible: !app.nothing && !app.sharing
         clip: true; boundsBehavior: Flickable.StopAtBounds
-        contentHeight: cards.y + cards.height
+        contentHeight: cards.y + cards.height + app.covered
         Cards {
             id: cards
-            y: app.wide ? 0 : app.theme.px(46) + title.height
+            y: app.wide ? 0 : app.theme.px(44 + 20) + title.height
             width: scroll.width
-            flat: !app.wide; gap: app.wide ? app.theme.px(16) : 0
+            flat: !app.wide; gap: app.theme.px(app.wide ? 16 : 10)
             columns: Math.max(1, Math.min(3, Math.floor(width / app.theme.px(400))))
             Card {
                 visible: app.day?.steps !== undefined || !app.wide
-                glyph: "󰄨"; name: "Steps"; none: app.day?.steps === undefined; value: none ? "" : Read.grouped(app.day.steps)
+                main: true; glyph: "󰄨"; name: "Steps"; none: app.day?.steps === undefined; value: none ? "" : Read.grouped(app.day.steps)
                 more: [app.day?.metres ? Read.distance(app.day.metres) : "", app.day?.kcal ? Read.grouped(app.day.kcal) + " kcal" : ""].filter(t => t).join(", ")
                 Loader {
                     width: parent.width; height: active ? app.chart : 0; active: app.wide && app.day?.hours !== undefined
@@ -179,18 +181,17 @@ FocusScope {
         readonly property string full: app.sharing ? "Sharing" : app.day && !app.nothing ? app.title(app.day.day) : "Health"
         x: app.theme.px(app.wide ? 24 : 22); width: parent.width - 2 * x - (app.wide ? turn.width : 0)
         // On a phone it goes with the page, and a small one stays.
-        y: app.wide ? app.theme.px(20) : app.theme.px(46) - (scroll.visible ? scroll.contentY : 0)
+        y: app.wide ? app.theme.px(20) : app.theme.px(44) - (scroll.visible ? scroll.contentY : 0)
         // "Wednesday 30 September" has no room there.
         text: app.wide || letters.advanceWidth(full) <= width || !app.day ? full : app.title(app.day.day, true)
-        size: app.wide ? 28 : 31; strong: true; font.family: Look.title; font.letterSpacing: Phone.desk ? 0 : -0.02 * font.pixelSize
+        size: app.wide ? 28 : 32; strong: true; font.letterSpacing: Phone.desk ? 0 : -0.02 * Phone.theme.fs(size)
         Accessible.role: Accessible.Heading; Accessible.name: text
         FontMetrics { id: letters; font: title.font }
     }
     Rectangle {
         width: parent.width; height: app.theme.px(48); color: Look.page
-        visible: !app.wide && scroll.visible && scroll.contentY > app.theme.px(46)
+        visible: !app.wide && scroll.visible && scroll.contentY > app.theme.px(44)
         Words { anchors.centerIn: parent; text: title.text; size: 17; strong: true; Accessible.ignored: true }
-        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Look.divider }
     }
 
     Words { id: caption; visible: strip.visible; x: title.x; anchors { bottom: strip.top; bottomMargin: app.theme.px(2) } text: "Steps"; size: 12; quiet: true }
@@ -225,13 +226,13 @@ FocusScope {
     }
 
     Loader {
-        anchors { top: title.bottom; topMargin: app.theme.px(12); bottom: tabs.top; left: parent.left; right: parent.right }
-        active: app.sharing; source: "SharingPage.qml"
+        anchors { top: title.bottom; topMargin: app.theme.px(12); bottom: parent.bottom; left: parent.left; right: parent.right }
+        active: app.sharing; source: "SharingPage.qml"; onLoaded: item.app = app
     }
     Tabs {
         id: tabs
         visible: !app.wide && !Phone.desk
-        tabs: [{ id: "today", label: "Today", glyph: "󰋕" }, { id: "sharing", label: "Sharing", glyph: "󰌢" }]
+        tabs: [{ id: "today", label: "Today", glyph: "heart" }, { id: "sharing", label: "Sharing", glyph: "laptop" }]
         at: app.page
         onChosen: id => { if (id === "today" && app.page === "today") app.pick(""); app.page = id }
     }

@@ -8,12 +8,13 @@ import "../clock"
 // Where the readings come from, and which of this person's computers get them too.
 Flickable {
     id: root
+    property var app: null
     readonly property ThemeSet theme: Phone.theme
     clip: true; boundsBehavior: Flickable.StopAtBounds
-    contentHeight: column.height + root.theme.px(16)
+    contentHeight: column.height + (root.app ? root.app.covered : 0)
     Column {
         id: column
-        width: root.width
+        x: root.theme.px(22); width: root.width - 2 * x
         SetGroup {
             title: "From"
             SetRow {
@@ -24,6 +25,6 @@ Flickable {
             }
         }
         SetGroup { title: "To"; WatchComputers { width: parent.width } }
-        SetNote { x: root.theme.px(22); text: "Readings go straight from this phone to a computer you turn on, and nowhere else." }
+        SetNote { text: "Readings go straight from this phone to a computer you turn on, and nowhere else." }
     }
 }

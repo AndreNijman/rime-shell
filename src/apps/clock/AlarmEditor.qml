@@ -27,17 +27,12 @@ Item {
         root.app.back()
     }
 
-    Heading { y: root.theme.px(root.app && root.app.wide ? 14 : 46); text: root.alarm ? "Change alarm" : "New alarm" }
-    TouchButton {
-        visible: !Phone.desk && root.alarm !== null
-        anchors { right: parent.right; rightMargin: root.theme.px(4) }
-        y: root.theme.px(41); label: "Delete"; ink: Look.accentText; radius: root.theme.px(14)
-        onTapped: root.remove()
-    }
+    Heading { y: root.theme.px(Phone.desk ? (root.app && root.app.wide ? 14 : 46) : 68); text: root.alarm ? "Change alarm" : "New alarm" }
+    Back { visible: !Phone.desk; onTapped: root.app.back() }
 
     Column {
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: root.theme.px(Phone.desk ? 12 : 16) }
-        spacing: root.theme.px(18)
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: root.theme.px(12); bottomMargin: root.theme.px(Phone.desk ? 12 : 4) }
+        spacing: root.theme.px(Phone.desk ? 18 : 20)
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: root.theme.px(6)
@@ -49,26 +44,23 @@ Item {
                 visible: !root.h24
                 anchors.verticalCenter: parent.verticalCenter
                 width: root.theme.px(68); height: root.theme.px(60); radius: root.theme.px(20)
-                label: Fmt.meridiem(hour.value, false); fill: Phone.desk ? Look.raised : "transparent"; ink: Phone.desk ? Look.ink : Look.accentText
+                label: Fmt.meridiem(hour.value, false); fill: Phone.desk ? Look.raised : Look.group; ink: Look.ink
                 onTapped: hour.set((hour.value + 12) % 24)
             }
         }
         Row {
             id: week
-            width: parent.width; spacing: Phone.desk ? root.theme.px(6) : 0
+            width: parent.width; spacing: root.theme.px(6)
             Repeater {
                 model: Fmt.DAYS
                 TouchButton {
-                    id: day
                     required property string modelData
                     required property int index
                     readonly property bool on: root.days >> index & 1
-                    width: (week.width - 6 * week.spacing) / 7; height: root.theme.px(Phone.desk ? 52 : 48)
-                    radius: root.theme.px(Phone.desk ? 18 : 14)
-                    label: Phone.desk ? modelData.slice(0, 1) : ""; name: modelData + (on ? ", on" : ", off")
-                    fill: !Phone.desk ? "transparent" : on ? Look.main : Look.raised; ink: on ? Look.mainInk : Look.ink
-                    // Letters in a row on a phone.
-                    Words { visible: !Phone.desk; anchors.centerIn: parent; text: day.modelData.slice(0, 1); size: 19; strong: day.on; color: day.on ? Look.accentText : Look.second }
+                    width: (week.width - 6 * week.spacing) / 7; height: Phone.desk ? root.theme.px(52) : width
+                    radius: Phone.desk ? root.theme.px(18) : height / 2
+                    label: modelData.slice(0, 1); name: modelData + (on ? ", on" : ", off")
+                    fill: on ? Look.main : Phone.desk ? Look.raised : Look.group; ink: on ? Look.mainInk : Look.ink
                     onTapped: root.days ^= 1 << index
                 }
             }
@@ -81,9 +73,10 @@ Item {
         Row {
             id: foot
             width: parent.width; spacing: root.theme.px(8)
-            readonly property int each: (width - spacing * (gone.visible ? 2 : 1)) / (gone.visible ? 3 : 2)
-            Press { width: foot.each; label: "Cancel"; onTapped: root.app.back() }
-            Press { id: gone; visible: Phone.desk && root.alarm !== null; width: foot.each; label: "Delete"; ink: Theme.danger; onTapped: root.remove() }
+            readonly property int shown: 1 + (Phone.desk ? 1 : 0) + (root.alarm ? 1 : 0)
+            readonly property int each: (width - spacing * (shown - 1)) / shown
+            Press { visible: Phone.desk; width: foot.each; label: "Cancel"; onTapped: root.app.back() }
+            Press { visible: root.alarm !== null; width: foot.each; label: "Delete"; ink: Phone.desk ? Theme.danger : Look.ink; onTapped: root.remove() }
             Press { width: foot.each; main: true; label: "Save"; onTapped: root.save() }
         }
     }

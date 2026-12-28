@@ -42,23 +42,33 @@ Item {
     Row {
         id: face
         anchors.horizontalCenter: parent.horizontalCenter
-        y: root.theme.px(root.wide ? 24 : root.laps.length ? 28 : 84)
+        y: root.theme.px(root.wide ? 24 : root.laps.length ? 26 : 90)
         Behavior on y { enabled: !Motion.reduced; NumberAnimation { duration: Motion.valueFollow } }
-        BigTime { id: big; text: Fmt.count(root.shown, true); size: root.wide ? 70 : text.length > 5 ? 104 : 138 }
+        BigTime { id: big; text: Fmt.count(root.shown, true); size: root.wide ? 70 : text.length > 5 ? 100 : 132 }
         Words { anchors { bottom: big.bottom; bottomMargin: Phone.desk ? big.height * 0.14 : -root.theme.px(4) } visible: !root.running && root.held > 0; text: Fmt.hundredths(root.held); numbers: true; size: root.wide ? 24 : 32; quiet: true }
+    }
+    // The laps: on the column in a window with room, in a card of their own on a phone.
+    Rectangle {
+        visible: !root.wide && root.laps.length > 0
+        x: root.theme.px(12); width: parent.width - 2 * x
+        y: laps.y; height: laps.height
+        radius: root.theme.px(30); color: Look.group
     }
     ListView {
         id: laps
-        anchors { left: parent.left; right: parent.right; leftMargin: Phone.edge; rightMargin: Phone.edge }
-        readonly property real under: foot.y + foot.height + root.theme.px(16)
-        y: under; height: parent.height - under
-        clip: true; interactive: contentHeight > height; boundsBehavior: Flickable.StopAtBounds
+        readonly property real side: root.wide ? Phone.edge : root.theme.px(32)
+        anchors { left: parent.left; right: parent.right; leftMargin: side; rightMargin: side }
+        readonly property real under: foot.y + foot.height + root.theme.px(root.wide ? 16 : 30)
+        readonly property real room: parent.height - under - (root.wide ? 0 : root.app ? root.app.covered : 0)
+        y: under; height: root.wide ? room : Math.min(room, contentHeight + topMargin + bottomMargin)
+        topMargin: root.wide ? 0 : root.theme.px(3); bottomMargin: topMargin
+        clip: true; interactive: contentHeight + topMargin + bottomMargin > height; boundsBehavior: Flickable.StopAtBounds
         // The newest on top.
         model: root.laps.map((at, i) => ({ n: i + 1, at: at, took: at - (i ? root.laps[i - 1] : 0) })).reverse()
         delegate: Item {
             id: lapRow
             required property var modelData
-            width: ListView.view.width; height: root.theme.px(44)
+            width: ListView.view.width; height: root.theme.px(root.wide ? 44 : 56)
             Words { anchors.verticalCenter: parent.verticalCenter; text: "Lap " + lapRow.modelData.n; quiet: true }
             Words { anchors.centerIn: parent; numbers: true; text: Fmt.count(lapRow.modelData.took, true) + Fmt.hundredths(lapRow.modelData.took) }
             Words { anchors { right: parent.right; verticalCenter: parent.verticalCenter } numbers: true; quiet: true; text: Fmt.count(lapRow.modelData.at, true) + Fmt.hundredths(lapRow.modelData.at) }
@@ -68,7 +78,7 @@ Item {
         id: foot
         y: face.y + face.height + root.theme.px(24)
         anchors.horizontalCenter: parent.horizontalCenter
-        width: root.wide ? parent.width - 2 * root.theme.px(12) : root.theme.px(258)
+        width: root.wide ? parent.width - 2 * root.theme.px(12) : root.theme.px(300)
         spacing: root.theme.px(10)
         Press {
             width: (foot.width - foot.spacing) / 2
