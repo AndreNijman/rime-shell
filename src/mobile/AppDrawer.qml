@@ -1,7 +1,9 @@
 import QtQuick
 import "../"
 
-// Every app, by name, with a search field. Pulled down from its top, it closes.
+// Every app, by name. The search field is at the bottom, on the keyboard, and
+// what it finds stacks up from there, so the best match is nearest the thumb.
+// Pulled down from its top, the drawer closes.
 Item {
     id: root
 
@@ -29,8 +31,8 @@ Item {
 
     Rectangle {
         id: box
-        anchors { top: parent.top; topMargin: root.theme.px(28); left: parent.left; right: parent.right
-                  leftMargin: Phone.edge; rightMargin: Phone.edge }
+        anchors { bottom: parent.bottom; left: parent.left; right: parent.right; leftMargin: Phone.edge; rightMargin: Phone.edge
+                  bottomMargin: Phone.navHeight + (OskService.open ? OskService.height + root.theme.px(10) : root.theme.px(18)) }
         height: root.theme.px(52); radius: height / 2
         color: Theme.surfaceRaised
         border.width: field.activeFocus ? root.theme.px(2) : 0
@@ -71,21 +73,22 @@ Item {
 
     GridView {
         id: grid
-        anchors { top: box.bottom; topMargin: root.theme.px(14); bottom: parent.bottom
-                  bottomMargin: Math.max(Phone.navHeight, OskService.open ? OskService.height + Phone.navHeight : 0)
+        anchors { top: parent.top; topMargin: root.theme.px(28); bottom: box.top; bottomMargin: root.theme.px(10)
                   left: parent.left; right: parent.right; leftMargin: root.theme.px(14); rightMargin: root.theme.px(14) }
         clip: true
         cellWidth: Math.floor(width / 4); cellHeight: root.theme.px(102)
+        readonly property bool searching: field.text.trim() !== ""
+        verticalLayoutDirection: searching ? GridView.BottomToTop : GridView.TopToBottom
         model: MobileApps.find(field.text)
         delegate: AppTile { required property var modelData; entry: modelData; width: grid.cellWidth }
         cacheBuffer: root.theme.px(400)
         boundsBehavior: Flickable.DragOverBounds
         // Pulled past its top by a finger's width, the drawer goes.
-        onDragEnded: if (contentY - originY < -root.theme.px(48)) MobileState.setDrawer(false)
+        onDragEnded: if (!searching && contentY - originY < -root.theme.px(48)) MobileState.setDrawer(false)
     }
     Text {
         visible: grid.count === 0
-        anchors { top: box.bottom; topMargin: root.theme.px(60); horizontalCenter: parent.horizontalCenter }
+        anchors { bottom: box.top; bottomMargin: root.theme.px(40); horizontalCenter: parent.horizontalCenter }
         text: "No app is called that"; color: Theme.textSecondary
         font.family: Theme.fontUi; font.pixelSize: root.theme.fs(15)
     }

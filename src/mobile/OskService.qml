@@ -25,7 +25,7 @@ Singleton {
     property bool manual: false
     property bool dismissed: false
 
-    readonly property string purpose: root.fieldActive ? Layout.purposeName(root.purposeId) : "text"
+    readonly property string purpose: root.fieldActive ? Layout.purposeName(root.purposeId, root.hint) : "text"
     readonly property bool secret:  root.fieldActive && Layout.isSecret(root.hint, root.purposeId)
     readonly property bool control: !root.fieldActive || root.purpose === "terminal"
     readonly property bool open: root.ready && (root.manual || (root.fieldActive && !root.dismissed))

@@ -26,7 +26,8 @@
 #    * the lock: a wrong PIN, the letters, the wait after five wrong ones, that
 #      a right PIN is not even asked about during it, that nothing typed on the
 #      lock reaches an app, and that the power key locks
-#    * the same phone at compositor scale 2
+#    * back, from either edge
+#    * the same phone at compositor scale 1
 #
 #  SHOTS=<dir> keeps a picture of every screen.
 #  RIME_TOUCH_SHIM=<.so> uses a shim already built; otherwise it is compiled
@@ -102,6 +103,8 @@ for a in Alpha Beta Gamma; do
     chmod +x "$W/bin/$a"; : > "$W/$a.log"
     printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s\n' "$a" "$W/bin/$a" > "$apps/$a.desktop"
 done
+# logind is told when the screen goes off; never this machine's.
+printf '#!/bin/sh\necho "$*" >> "%s/busctl.log"\n' "$W" > "$W/bin/busctl"; chmod +x "$W/bin/busctl"; : > "$W/busctl.log"
 printf '[Desktop Entry]\nType=Application\nName=Never\nExec=true\n' > "$apps/Never.desktop"
 
 headless_rime_palette dark
@@ -109,6 +112,9 @@ printf '{"currentWall":"%s","mode":"dark"}' "$HEADLESS_WALLPAPER" > "$HOME/.conf
 
 headless_start labwc 1080x2400 || exit 0
 rr="$(headless_real_wlr_randr)"
+# As the phone's autostart sets it: 432x960 to an app.
+"$rr" --output HEADLESS-1 --scale 2.5 || { echo "FAIL: no scale 2.5"; exit 1; }
+SCALE=2.5
 
 # ── talking to it ────────────────────────────────────────────────────────────
 t()    { python3 "$here/lib/vtouch.py" "$W/touch" 1080x2400 "$@"; }
@@ -134,16 +140,24 @@ heard() { if until_ 4 said "$2" "$3"; then ok "$1"; else bad "$1 (wanted $3; $(t
 shot() { [ -n "${SHOTS:-}" ] && command -v grim >/dev/null && { mkdir -p "$SHOTS"; sleep 0.15; PATH="${PATH#"$W/bin:"}" grim "$SHOTS/$1.png"; }; return 0; }
 
 # Sizes in the shell's own unit, 1/411 of the width, whatever the scale.
-u() { python3 -c 'import sys; print(*(round(float(v) * 1080 / 411) for v in sys.argv[1:]))' "$@"; }
+# In pixels of the panel; the shell rounds them in the compositor's.
+u() { python3 -c 'import sys
+s = float(sys.argv[1]); print(*(round(round(float(v) * 1080 / s / 411) * s) for v in sys.argv[2:]))' "$SCALE" "$@"; }
+# room <heights in units...>: "width,height" an app is left with, in its own pixels
+room() { python3 -c 'import sys
+s = float(sys.argv[1]); print("%d,%d" % (1080 / s, 2400 / s - sum(round(float(v) * 1080 / s / 411) for v in sys.argv[2:])))' "$SCALE" 40 28 "$@"; }
+# app <x> <y>: the panel's pixels, in the app's own
+app() { python3 -c 'import sys
+s = float(sys.argv[1]); print(",".join(str(round(float(v) / s)) for v in sys.argv[2:]))' "$SCALE" "$@"; }
 read -r BAR NAV <<<"$(u 40 28)"
 # k <key> [page] [purpose] [control]: where that key is, asked of the shell's own layout
 k() { node -e '
-const L = require(process.argv[1] + "/src/mobile/osklayout.js"), U = 1080 / 411, px = v => Math.round(v * U);
-const [want, page = "letters", purpose = "text", control = ""] = process.argv.slice(2), rows = control ? 5 : 4;
+const L = require(process.argv[1] + "/src/mobile/osklayout.js"), S = Number(process.argv[2]), px = v => Math.round(v * 1080 / S / 411) * S;
+const [want, page = "letters", purpose = "text", control = ""] = process.argv.slice(3), rows = control ? 5 : 4;
 const width = 1080 - 2 * px(3), height = rows * px(52), keys = L.place(page, purpose, !!control, width, height);
 const key = keys.find(k => k.label === want) || keys.find(k => k.kind === want);
 const top = 2400 - px(28) - (rows * px(52) + px(8) + px(6)) + px(4);
-console.log(Math.round(px(3) + key.x + key.width / 2), Math.round(top + key.y + key.height / 2));' "$root" "$@"; }
+console.log(Math.round(px(3) + key.x + key.width / 2), Math.round(top + key.y + key.height / 2));' "$root" "$SCALE" "$@"; }
 key() { local x y; read -r x y <<<"$(k "$@")"; t tap "$x" "$y"; sleep 0.04; }
 typed() { local i; for ((i = 0; i < ${#1}; i++)); do key "${1:i:1}"; done; }
 # pin <digits>: on the lock's pad ("<" backspace, ">" enter)
@@ -155,8 +169,11 @@ pin() { local i args=() c n x y w=205 g=53 r=237
     done
     t "${args[@]}" wait 1; }
 EDGE=2385
+ask_()      { t swipe 540 1900 540 1100 150; sleep 0.6; }       # the lock's way in
 home_()     { t swipe 540 $EDGE 540 1300 120; }
 switcher_() { t swipe 540 $EDGE 540 1650 350 200; }
+back_()     { t swipe "${1:-5}" 1200 "${2:-400}" 1200 150; }
+FIELD=$((BAR + 675))        # the probe app's text field
 # The home grid: four across, one row of tiles above the search field.
 tile() { t tap $(( 170 + 247 * $1 )) 1955; }
 
@@ -166,22 +183,20 @@ qs=$!
 if until_ 20 is "s['ready'] and s['keyboardReady']"; then ok "the shell says it is ready, with its keyboard"; else bad "not ready after 20 s"; tail -20 "$W/qs.log"; exit 1; fi
 until_ 5 grep -q "touchscreen added" "$W/comp.log" || { bad "the compositor has no touchscreen"; exit 1; }
 sleep 0.7; shot home
-full="$((2400 - BAR - NAV))"
 
 echo "── an app ──"
 mark Alpha; tile 0
 want "a tap on its icon opens the app" "s['view'] == 'app' and s['apps'] == ['Alpha']"
-heard "it is given the space between the strips" Alpha "{\"size\":[1080,$full]}"
+heard "it is given the space between the strips" Alpha "{\"size\":[$(room)]}"
 want "the full-screen layer is unmapped behind it" "not s['stage']"
 t tap 500 1000
-heard "a touch reaches it, where it was" Alpha "{\"touch\":[500,$((1000 - BAR))]}"
+heard "a touch reaches it, where it was" Alpha "{\"touch\":[$(app 500 $((1000 - BAR)))]}"
 shot app
 
 echo "── the keyboard ──"
-mark Alpha; t tap 500 $((BAR + 270))
+mark Alpha; t tap 500 $FIELD
 want "a text field brings the keyboard" "s['keyboard']"
-kb="$(( $(u 52) * 4 + $(u 8) + $(u 6) ))"
-heard "and the app makes room for it" Alpha "{\"size\":[1080,$((full - kb))]}"
+heard "and the app makes room for it" Alpha "{\"size\":[$(room 52 52 52 52 8 6)]}"
 typed "hey"
 heard "taps type" Alpha '{"text":"hey"}'
 # shellcheck disable=SC2046
@@ -204,20 +219,43 @@ if until_ 3 said Alpha '{"enter":'; then ok "Enter reaches the app"; else bad "E
 shot keyboard
 mark Alpha; t tap 965 $((2400 - NAV / 2))
 want "its button puts it away" "not s['keyboard']"
-heard "and the app has the room back" Alpha "{\"size\":[1080,$full]}"
+heard "and the app has the room back" Alpha "{\"size\":[$(room)]}"
 t tap 965 $((2400 - NAV / 2)); want "and brings it back" "s['keyboard']"
+
+echo "── back ──"
+mark Alpha; back_; want "from the side, with the keyboard up: the keyboard goes" "not s['keyboard'] and s['view'] == 'app'"
+sleep 0.3; if said Alpha '{"alt":'; then bad "and the app was told to go back as well"; else ok "and that is all"; fi
+mark Alpha; back_; heard "again: the app is told to go back" Alpha '{"alt":"left"}'
+mark Alpha; back_ 1075 700; heard "from the other side too" Alpha '{"alt":"left"}'
+mark Alpha; t drag 5 1200 300 1200 150 "then" on 300 1200 60 1200 200 "then" up; sleep 0.4
+if said Alpha '{"alt":'; then bad "turned round before it was lifted, it went back"; else ok "turned round before it is lifted, it is nothing"; fi
+mark Alpha; t tap 60 1200; heard "a tap just inside the edge is the app's" Alpha '{"touch":[24,'
 
 echo "── the pill ──"
 switcher_; want "up and stop: the switcher" "s['view'] == 'switcher' and not s['keyboard']"; shot switcher
 t tap 540 1100; want "a tap on the card: the app again" "s['view'] == 'app' and not s['stage']"
-home_; want "a flick up: home" "s['view'] == 'home'"
+t swipe 540 $EDGE 540 2100 250; want "a short drag still going up as it is let go: home" "s['view'] == 'home'"
+switcher_; want "up and stop from home: the switcher" "s['view'] == 'switcher'"
+back_; want "back from there: home" "s['view'] == 'home'"
 mark Beta; tile 1; want "a second app" "s['view'] == 'app' and s['apps'] == ['Beta', 'Alpha']"
-heard "is drawn at full size" Beta "{\"size\":[1080,$full]}"
+heard "is drawn at full size" Beta "{\"size\":[$(room)]}"
 mark Alpha; t swipe 400 $EDGE 900 $EDGE 150
-want "right along the strip: the app before" "s['view'] == 'app' and s['apps'] == ['Alpha', 'Beta']"
-t tap 600 1200; heard "which is the one touched now" Alpha '{"touch":[600,'
-t swipe 540 $EDGE 540 2330 300 200; want "a small pull lets go of nothing" "s['view'] == 'app' and s['apps'][0] == 'Alpha'"
+want "right along the strip: the app before" "s['view'] == 'app' and s['front'] == 'Alpha'"
+t swipe 700 $EDGE 200 $EDGE 150; want "left: back again" "s['view'] == 'app' and s['front'] == 'Beta'"
+t swipe 400 $EDGE 900 $EDGE 150; want "and right once more" "s['front'] == 'Alpha'"
+is "s['apps'] == ['Beta', 'Alpha']" && ok "the order holds while they are gone through" || bad "the order while going through them"
+want "and three seconds later the one in front is the last used" "s['apps'] == ['Alpha', 'Beta'] and s['front'] == 'Alpha'"
+t tap 600 1200; heard "which is the one touched now" Alpha '{"touch":[240,'
+t swipe 540 $EDGE 540 2330 300 200; want "a small pull is nothing" "s['view'] == 'app' and s['apps'][0] == 'Alpha'"
 tap_strip() { t tap 540 $EDGE; }; tap_strip; want "a tap on the strip is not a gesture" "s['view'] == 'app' and not s['stage']"
+# A thumb needs about this long from one to the other.
+lost=""
+for n in 0 1 0 1 0 1; do
+    home_; sleep 0.15; tile $n; a=Alpha; [ $n = 1 ] && a=Beta
+    until_ 3 is "s['front'] == '$a' and not s['moving'] and s['drawer'] == 0" || lost="$lost $a"
+done
+[ -z "$lost" ] && ok "home and straight into the next app, six times over, loses no tap" || bad "lost taps:$lost (state: $(state))"
+[ "$a" = Beta ] && { home_; tile 0; want "the first again" "s['front'] == 'Alpha'"; }
 home_; want "home" "s['view'] == 'home'"
 tile 2; want "a third app" "s['apps'] == ['Gamma', 'Alpha', 'Beta']"
 switcher_; want "three cards" "s['view'] == 'switcher'"; shot switcher3
@@ -228,6 +266,8 @@ want "and the switcher stays" "s['view'] == 'switcher'"
 t tap 540 $((2400 - NAV - $(u 28) - $(u 24))); want "Close all closes them, and that is home" "s['view'] == 'home' and s['apps'] == []"
 
 echo "── the drawer ──"
+t hold 540 $EDGE 500; want "the pill held: quick settings, from below" "s['shade'] == 1"
+back_; want "back closes them" "s['shade'] == 0 and s['view'] == 'home'"
 t swipe 540 1300 540 600 180; want "up from home: every app" "s['drawer'] == 1"; shot drawer
 t swipe 540 900 540 1700 200; want "pulled down, it goes" "s['drawer'] == 0"
 t tap 540 $((2400 - NAV - $(u 18) - $(u 26))); want "Search opens it with the keyboard" "s['drawer'] == 1 and s['keyboard']"
@@ -244,8 +284,11 @@ t swipe 540 900 540 1700 200; want "down from home: quick settings" "s['shade'] 
 t swipe 540 $EDGE 540 1700 150; want "the pill closes it" "s['shade'] == 0 and s['view'] == 'home'"
 tile 1; want "an app in front" "s['view'] == 'app'"
 t swipe 300 20 300 1200 200; want "down from the status bar, over the app" "s['shade'] == 1 and s['view'] == 'app'"
-t tap 780 565; want "a tile is a switch" "s['dnd']"
-t tap 780 565; want "both ways" "not s['dnd']"
+# Four rows of tiles stand on the grip; "Do not disturb" is on the second.
+read -r GRIP TILE GAP <<<"$(u 36 66 10)"
+dnd=$((2400 - NAV - GRIP - TILE * 5 / 2 - GAP * 2))
+t tap 780 $dnd; want "a tile is a switch" "s['dnd']"
+t tap 780 $dnd; want "both ways" "not s['dnd']"
 t swipe 540 2280 540 1200 200; want "its lower edge pushes it up, and the app is there" "s['shade'] == 0 and s['view'] == 'app' and not s['stage']"
 home_; want "home" "s['view'] == 'home'"
 if command -v gdbus >/dev/null; then
@@ -258,28 +301,32 @@ else echo "  SKIP  notifications: no gdbus"; fi
 
 echo "── the lock ──"
 received() { cat "$tree/pam.d/received"; }
-tile 1; want "an app, with its field" "s['view'] == 'app'"; t tap 500 $((BAR + 270)); want "being typed in" "s['keyboard']"
+tile 1; want "an app, with its field" "s['view'] == 'app'"; t tap 500 $FIELD; want "being typed in" "s['keyboard']"
 t swipe 300 20 300 1200 200; want "the shade" "s['shade'] == 1"
-t tap 965 $((BAR + $(u 32))); want "the power button's sheet" "s['sheet'] == 'power'"; shot power
+t tap 965 $((2400 - NAV - GRIP - TILE * 4 - GAP * 3 - $(u 12) - $(u 24))); want "the power button's sheet" "s['sheet'] == 'power'"; sleep 0.6; shot power
 rows=$((2400 - NAV - $(u 16) - $(u 58) * 5 / 2 - $(u 8)))
 mark Beta; t tap 400 "$rows"; want "Lock locks" "s['locked'] and s['secure']"; sleep 0.3; shot lock
-t swipe 540 $EDGE 540 1300 120; t swipe 540 20 540 1200 150; sleep 0.3
+t swipe 540 20 540 1200 150; back_; sleep 0.3
 want "no gesture leaves it" "s['locked'] and s['secure'] and s['shade'] == 0"
+pin "2580>"; sleep 0.8; want "the clock is first: nobody's pocket types a PIN" "s['locked']"
+[ -z "$(received)" ] && ok "and PAM is not asked" || bad "PAM got: $(received)"
+ask_; shot lockpad
 pin "1234>"; until_ 3 eval '[ "$(received)" = 1234 ]' && ok "a PIN is handed to PAM as typed" || bad "PAM got: $(received)"
-sleep 0.3; shot wrongpin; want "a wrong one stays locked" "s['locked'] and s['secure']"
+sleep 0.8; shot wrongpin; want "a wrong one stays locked" "s['locked'] and s['secure']"
 pin "2599<<80>"; want "the right one, corrected on the way, unlocks" "not s['locked'] and not s['secure']"
 [ "$(received | tail -1)" = 2580 ] && ok "and PAM saw it corrected" || bad "PAM got: $(received | tail -1)"
 want "back in the app that was open" "s['view'] == 'app' and s['apps'][0] == 'Beta'"
 if tail -c +$(( ${at[Beta]} + 1 )) "$W/Beta.log" | grep -q 'PROBE Beta {"text"'; then bad "what was typed on the lock reached an app"; else ok "nothing typed on the lock reached the app"; fi
 
 call mobile power; want "the power key locks" "s['locked'] and s['secure']"
-sleep 0.9; t tap 540 $((2400 - NAV - $(u 24))); sleep 0.4
+until_ 3 grep -q 'SetIdleHint b true$' "$W/busctl.log" && ok "and logind hears that the phone is idle" || bad "SetIdleHint: $(cat "$W/busctl.log")"
+sleep 0.9; ask_; t tap 540 $((2400 - NAV - $(u 24))); sleep 0.4
 kl() { local p; p="$(node -e '
-const L = require(process.argv[1] + "/src/mobile/osklayout.js"), U = 1080 / 411, px = v => Math.round(v * U);
-const [want, page = "letters"] = process.argv.slice(2), h = 4 * px(52);
+const L = require(process.argv[1] + "/src/mobile/osklayout.js"), S = Number(process.argv[2]), px = v => Math.round(v * 1080 / S / 411) * S;
+const [want, page = "letters"] = process.argv.slice(3), h = 4 * px(52);
 const keys = L.place(page, "text", false, 1080, h), key = keys.find(k => k.label === want) || keys.find(k => k.kind === want);
 const top = 2400 - px(28) - px(48) - px(6) - (h + px(8));
-console.log(Math.round(key.x + key.width / 2), Math.round(top + key.y + key.height / 2));' "$root" "$@")"
+console.log(Math.round(key.x + key.width / 2), Math.round(top + key.y + key.height / 2));' "$root" "$SCALE" "$@")"
     # shellcheck disable=SC2086
     t tap $p; sleep 0.04; }
 for c in p a s s space shift w o r d page; do kl "$c"; done; kl 1 symbols; shot lockletters; kl enter symbols
@@ -287,7 +334,7 @@ want "a password on the letters unlocks" "not s['locked']"
 [ "$(received | tail -1)" = "pass Word1" ] && ok "with its space and its capital" || bad "PAM got: $(received | tail -1)"
 call lockscreen lock; want "locked again, by logind's way in" "s['secure']"
 call lockscreen unlock; sleep 0.3; want "IPC cannot unlock" "s['locked'] and s['secure']"
-sleep 0.3; t tap 540 $((2400 - NAV - $(u 24))); sleep 0.4          # back to the PIN pad
+ask_; t tap 540 $((2400 - NAV - $(u 24))); sleep 0.4          # back to the PIN pad
 n="$(received | wc -l)"
 for _ in 1 2 3 4 5; do pin "0000>"; sleep 0.45; done
 [ "$(received | wc -l)" -eq $((n + 5)) ] && ok "five wrong PINs are all asked about" || bad "PAM was asked $(( $(received | wc -l) - n )) times"
@@ -298,18 +345,31 @@ echo "── the log ──"
 if grep -E "TypeError|ReferenceError|is not a type|Binding loop|Unable to assign|Cannot (read|assign|call)|src/mobile/.*(WARN|rror)" "$W/qs.log" | grep -v textinput; then bad "QML complaints (above)"; else ok "no QML complaint in the whole run"; fi
 [ -z "$(headless_privileged_calls)" ] && ok "no privilege helper was called" || bad "privileged calls: $(headless_privileged_calls)"
 
-echo "── at compositor scale 2 ──"
+echo "── at compositor scale 1 ──"
 kill "$qs" 2>/dev/null; wait "$qs" 2>/dev/null
+# It comes back to other settings: no back from the right, and a held pill does nothing.
+python3 - "$HOME/.config/rime-shell/src/user_data/settings.json" <<'PY'
+import json, os, sys
+p = sys.argv[1]
+s = json.load(open(p)) if os.path.exists(p) else {}
+s.update(backRight=False, pillHoldMs=0)
+json.dump(s, open(p, "w"))
+PY
 # A shell killed while it held the lock locks again when it starts.
 rime-shell-mobile > "$W/qs2.log" 2>&1 & qs=$!
 until_ 20 is "s['ready'] and s['secure']" && ok "a shell killed on the lock comes back locked" || bad "restart while locked (state: $(state))"
-"$rr" --output HEADLESS-1 --scale 2; sleep 1
-pin "2580>"; want "unlocked, at scale 2" "not s['locked']"
-sleep 0.5; shot scale2
-mark Gamma; t tap 664 1955; want "the same tile is in the same place" "s['view'] == 'app' and s['apps'][0] == 'Gamma'"
-if until_ 3 said Gamma '{"size":[540,'; then ok "the app is laid out at scale 2"; else bad "the app's size at scale 2"; fi
-t tap 500 $((BAR + 500)); want "its field brings the keyboard" "s['keyboard']"
-typed "ok"; heard "which types" Gamma '{"text":"ok"}'; shot scale2keyboard
+"$rr" --output HEADLESS-1 --scale 1; sleep 1; SCALE=1; read -r BAR NAV <<<"$(u 40 28)"; ask_
+pin "2580>"; want "unlocked, at scale 1" "not s['locked']"
+sleep 0.5; shot scale1
+mark Gamma; tile 2; want "the same tile is in the same place" "s['view'] == 'app' and s['apps'][0] == 'Gamma'"
+if until_ 3 said Gamma '{"size":[1080,'; then ok "the app is laid out at scale 1"; else bad "the app's size at scale 1"; fi
+t tap 500 $((BAR + 270)); want "its field brings the keyboard" "s['keyboard']"
+typed "ok"; heard "which types" Gamma '{"text":"ok"}'; shot scale1keyboard
+back_; want "back from the left puts the keyboard away" "not s['keyboard']"
+mark Gamma; back_ 1075 700; sleep 0.3
+if said Gamma '{"alt":'; then bad "back from the right, though it is switched off"; else ok "back from the right is switched off"; fi
+mark Gamma; back_; heard "and from the left is not" Gamma '{"alt":"left"}'
+t hold 540 $EDGE 700; want "a held pill does nothing when it is switched off" "s['shade'] == 0 and s['view'] == 'app'"
 home_; want "and the pill goes home" "s['view'] == 'home'"
 
 echo

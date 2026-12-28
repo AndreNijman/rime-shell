@@ -7,31 +7,49 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 var FLICK = 0.55;        // faster than this is a flick, however short
-var COMMIT = 0.12;       // a slow drag this far up has left the app
-var HOME_AT = 0.42;      // and one this far up is going home
+var MOVING = 0.05;       // slower than this, the finger has stopped
+var LIFTED = 0.03;       // this far up, the app has left its place
 var SIDE = 0.18;         // a sideways drag this far changes app
 var SIDE_FLICK = 0.9;
+var BACK_AT = 56;        // a swipe in from the side goes back from here, dp
+var BACK_LEAST = 16;     // and a flick from here
 
 // The navigation pill, let go. view: where it began ("app", "home", "switcher").
-// others: how many other apps are open. Returns "home", "switcher", "drawer",
-// "previous" or "stay".
-function navRelease(up, side, upSpeed, sideSpeed, view, others) {
+// older, newer: how many apps lie to each side (older is -1 with none open). paused: the finger stopped on
+// its way up, and that was felt. Speed decides, not distance: still going up is
+// home from any height. Returns "home", "switcher", "drawer", "older", "newer"
+// or "stay".
+function navRelease(up, side, upSpeed, sideSpeed, view, older, newer, paused) {
     var sideways = Math.abs(side) > Math.abs(up);
     if (view === "app") {
-        if (sideways) {
-            // To the right only: the apps used before lie to the left. Turning
-            // back before letting go cancels it.
-            var far = side > SIDE && sideSpeed > -SIDE_FLICK;
-            return (far || side > 0 && sideSpeed > SIDE_FLICK) && others > 0 ? "previous" : "stay";
+        if (sideways && !paused) {
+            // Right is the app used before, left comes back. Turning round
+            // before letting go cancels it.
+            var way = side > 0 ? 1 : -1, far = side * way, speed = sideSpeed * way;
+            var go = far > SIDE && speed > -SIDE_FLICK || speed > SIDE_FLICK;
+            return !go ? "stay" : way > 0 ? (older > 0 ? "older" : "stay") : (newer > 0 ? "newer" : "stay");
         }
-        if (upSpeed < -FLICK) return "stay";
-        if (upSpeed > FLICK || up > HOME_AT) return "home";
-        return up > COMMIT ? "switcher" : "stay";
+        if (upSpeed < -FLICK || up < LIFTED && upSpeed < FLICK) return "stay";
+        if (upSpeed > (paused ? FLICK : MOVING)) return "home";
+        return "switcher";
     }
+    if (view === "home" && paused && upSpeed < FLICK && older >= 0) return "switcher";
     if (sideways || upSpeed < 0) return "stay";
-    var went = upSpeed > FLICK || up > COMMIT / 2;
-    if (!went) return "stay";
+    if (!(upSpeed > FLICK || up > 0.06)) return "stay";
     return view === "home" ? "drawer" : "home";
+}
+
+// A swipe in from a side edge, let go `inward` dp from where it began, moving
+// at `speed` (widths per second, positive inward).
+function backRelease(inward, speed) {
+    if (speed < -SIDE_FLICK) return false;
+    return inward >= BACK_AT || inward >= BACK_LEAST && speed > SIDE_FLICK;
+}
+
+// The key that means "back" to an app, then its modifiers. GTK 4, Qt and the
+// browsers all take Alt+Left; Android apps (Waydroid) want the phone's own key.
+function backKey(appId) {
+    return /^waydroid/i.test(appId || "") ? ["XF86Back"] : ["Left", "alt"];
 }
 
 // A panel that follows the finger (the shade, the app drawer), let go at
@@ -49,4 +67,4 @@ function lockoutSeconds(fails) {
 }
 
 if (typeof module !== "undefined")
-    module.exports = { navRelease: navRelease, panelRelease: panelRelease, lockoutSeconds: lockoutSeconds };
+    module.exports = { navRelease: navRelease, backRelease: backRelease, backKey: backKey, panelRelease: panelRelease, lockoutSeconds: lockoutSeconds };

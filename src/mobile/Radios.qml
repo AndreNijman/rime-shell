@@ -59,4 +59,20 @@ Singleton {
             }
         }
     }
+
+    // Pairing alone neither starts the audio nor lets the device come back by
+    // itself: BlueZ turns away one it does not trust. So once it is paired it is
+    // trusted and connected, whether or not the sheet is still open.
+    property var _pairing: null
+    function pair(device) { root._pairing = device; device.pair() }
+    readonly property Connections _paired: Connections {
+        target: root._pairing
+        function onPairedChanged() {
+            const d = root._pairing
+            if (!d || !d.paired) return
+            root._pairing = null
+            d.trusted = true
+            d.connect()
+        }
+    }
 }

@@ -32,13 +32,21 @@ PanelWindow {
                                    || (MobileState.shade > 0 && !MobileState.shadeLeaving)
     WlrLayershell.keyboardFocus: root.typing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
+    // With an app in front and only the last of a move still running, a touch is
+    // already the app's.
+    readonly property bool passing: MobileState.view === "app" && !MobileState.gesturing && MobileState.shade === 0
+                                    && MobileState.sheet === "" && MobileState.launching === null
+    mask: root.passing ? stripOnly : null
+    Region { id: stripOnly; item: strip }
+
     // Under everything, while the picture of the app being left is taken.
     AppShot { id: shot; anchors.fill: parent }
 
     Item {
         id: stage
         anchors.fill: parent
-        visible: !shot.taking
+        // Not `visible`: a tap on home before the picture is in still counts.
+        opacity: shot.taking ? 0 : 1
 
         // The wallpaper is behind all of it, except while the shade or a sheet
         // is over an app.
@@ -68,7 +76,9 @@ PanelWindow {
         HomeView {
             anchors.fill: parent
             opacity: MobileState.home * (1 - MobileState.drawer)
-            visible: opacity > 0
+            // There from the moment it is chosen: the first frame has it at 0, and
+            // a quick thumb is on an icon by then.
+            visible: opacity > 0 || enabled && MobileState.drawer === 0
             enabled: MobileState.view === "home"
             scale: 0.94 + 0.06 * MobileState.home
         }
@@ -140,18 +150,26 @@ PanelWindow {
             }
         }
 
-        GestureStrip { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } }
+        // Back, from either side, for whatever of the shell's is open.
+        Repeater {
+            model: [true, false]
+            BackStrip {
+                required property bool modelData
+                atLeft: modelData
+                visible: MobileState.canGoBack && (modelData ? SettingsService.backLeft : SettingsService.backRight)
+                y: Phone.statusHeight
+                x: atLeft ? 0 : root.width - width
+                height: root.height - y - Phone.navHeight - (OskService.open ? OskService.height : 0)
+            }
+        }
+
+        GestureStrip { id: strip; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } }
     }
 
     // Back, for a keyboard: Escape closes what is on top.
     Item {
         focus: true
-        Keys.onEscapePressed: {
-            if (MobileState.sheet !== "") MobileState.closeSheet()
-            else if (MobileState.shade > 0) MobileState.setShade(false)
-            else if (MobileState.drawer > 0) MobileState.setDrawer(false)
-            else if (MobileState.view === "switcher") MobileState.goHome()
-        }
+        Keys.onEscapePressed: if (MobileState.canGoBack) MobileState.back()
     }
     Component.onCompleted: MobileState.ready = true
 }

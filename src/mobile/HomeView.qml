@@ -21,13 +21,13 @@ Item {
             if (!active) return
             speed = centroid.velocity.y / Phone.height
             const dy = activeTranslation.y
-            if (dy < 0) { MobileState.dragDrawer(-dy / (Phone.height * 0.5)); MobileState.dragShade(0) }
-            else { MobileState.dragShade(dy / (Phone.height * 0.55)); MobileState.dragDrawer(0) }
+            if (dy < 0) { MobileState.dragDrawer(-dy / (Phone.height * MobileState.drawerReach)); MobileState.dragShade(0) }
+            else { MobileState.dragShade(dy / (Phone.height * MobileState.shadeReach)); MobileState.dragDrawer(0) }
         }
         onActiveChanged: {
             if (active) return
-            if (MobileState.shade > 0) MobileState.setShade(Gestures.panelRelease(MobileState.shade, speed, false))
-            else if (MobileState.drawer > 0) MobileState.setDrawer(Gestures.panelRelease(MobileState.drawer, -speed, false))
+            if (MobileState.shade > 0) MobileState.setShade(Gestures.panelRelease(MobileState.shade, speed, false), speed)
+            else if (MobileState.drawer > 0) MobileState.setDrawer(Gestures.panelRelease(MobileState.drawer, -speed, false), -speed)
         }
     }
 

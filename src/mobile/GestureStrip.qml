@@ -1,9 +1,11 @@
 import QtQuick
 import "../"
+import "../services"
 import "gestures.js" as Gestures
 
 // The navigation strip along the bottom edge: the pill (up: home, up and stop:
-// the switcher, right: the app before) and the keyboard's own button. The
+// the switcher, right and left: the apps before and after, held: the shade) and
+// the keyboard's own button. The
 // finger keeps its strip for the whole drag, wherever it goes.
 Item {
     id: root
@@ -26,36 +28,57 @@ Item {
         Accessible.name: "Home"
         Accessible.onPressAction: MobileState.goHome()
 
-        // Where the finger was over the last 90 ms, for its speed at the end.
-        property var trail: []
         property real x0: 0
         property real y0: 0
-        function speeds(now) {
-            const t = trail.filter(p => now - p.t < 90)
-            if (t.length < 2) return { up: 0, side: 0 }
-            const a = t[0], b = t[t.length - 1], dt = Math.max(1, b.t - a.t) / 1000
-            return { up: (a.y - b.y) / dt / Phone.height, side: (b.x - a.x) / dt / Phone.width }
+        // The finger stopped on its way up: letting go now is the switcher.
+        property bool paused: false
+        TouchSpeed {
+            id: finger
+            onStopped: area.paused = area.up > Gestures.LIFTED && MobileState.view !== "switcher"
+            onLifted: (vx, vy) => {
+                MobileState.touching = false
+                if (!MobileState.gesturing) return
+                const upSpeed = -vy / Phone.height, sideSpeed = vx / Phone.width
+                MobileState.navEnd(Gestures.navRelease(area.up, area.side, upSpeed, sideSpeed, MobileState.view,
+                                                       MobileState.recents.length - 1 - MobileState.index,
+                                                       MobileState.index, area.paused), upSpeed, sideSpeed)
+            }
+        }
+        // How far it has gone, in screens.
+        property real up: 0
+        property real side: 0
+        // Held where it is: the shade, for a thumb that cannot reach the top.
+        property bool held: false
+        Timer {
+            id: hold
+            interval: Math.max(250, SettingsService.pillHoldMs)
+            onTriggered: {
+                if (MobileState.gesturing || MobileState.sheet !== "" || MobileState.launching !== null) return
+                area.held = true
+                MobileState.setShade(!MobileState.shadeOpen)
+            }
         }
         onPressed: m => {
-            x0 = m.x; y0 = m.y
-            trail = [{ t: Date.now(), x: m.x, y: m.y }]
+            finger.mine = true
+            x0 = m.x; y0 = m.y; up = 0; side = 0
+            paused = false; held = false
+            // The stage may be about to go, and this finger may be on it.
+            MobileState.touching = true
+            if (SettingsService.pillHoldMs > 0) hold.restart()
         }
         onPositionChanged: m => {
-            const now = Date.now()
-            trail = trail.filter(p => now - p.t < 200).concat([{ t: now, x: m.x, y: m.y }])
-            const up = (y0 - m.y) / Phone.height, side = (m.x - x0) / Phone.width
+            if (held) return
+            up = (y0 - m.y) / Phone.height
+            side = (m.x - x0) / Phone.width
             // A tap on the strip is not the start of anything.
-            if (!MobileState.gesturing && Math.max(Math.abs(y0 - m.y), Math.abs(m.x - x0)) > root.theme.px(6))
+            if (!MobileState.gesturing && Math.max(Math.abs(y0 - m.y), Math.abs(m.x - x0)) > root.theme.px(6)) {
+                hold.stop()
                 MobileState.navBegin()
+            }
             MobileState.navMove(up, side)
         }
-        onReleased: m => {
-            if (!MobileState.gesturing) return
-            const v = speeds(Date.now())
-            MobileState.navEnd(Gestures.navRelease((y0 - m.y) / Phone.height, (m.x - x0) / Phone.width, v.up, v.side,
-                                                   MobileState.view, MobileState.recents.length - 1))
-        }
-        onCanceled: if (MobileState.gesturing) MobileState.navEnd("stay")
+        onReleased: hold.stop()
+        onCanceled: { finger.mine = false; hold.stop(); MobileState.touching = false; if (MobileState.gesturing) MobileState.navEnd("stay") }
     }
 
     // Where nothing asked for a keyboard, it is one tap away; up, the same

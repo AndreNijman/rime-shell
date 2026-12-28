@@ -38,7 +38,14 @@ Singleton {
     property real _wokeAt: 0
     Connections {
         target: IdleDimService
-        function onScreenIsOffChanged() { if (!IdleDimService.screenIsOff) root._wokeAt = Date.now() }
+        function onScreenIsOffChanged() {
+            if (!IdleDimService.screenIsOff) root._wokeAt = Date.now()
+            // logind puts the phone to sleep once its session is idle, and this
+            // is where every way of turning the screen off or on comes past.
+            Quickshell.execDetached(["busctl", "--system", "call", "org.freedesktop.login1",
+                                     "/org/freedesktop/login1/session/auto", "org.freedesktop.login1.Session",
+                                     "SetIdleHint", "b", String(IdleDimService.screenIsOff)])
+        }
     }
     function powerKey() {
         if (IdleDimService.screenIsOff) { IdleDimService.wake(); return }

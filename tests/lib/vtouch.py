@@ -9,6 +9,7 @@ Writes to the FIFO that tests/mobile-touch-shim.c reads. Positions are pixels.
     hold X Y MS                 a long press
     swipe X0 Y0 X1 Y1 MS [REST] a drag at even speed; REST ms still before letting go
     drag X0 Y0 X1 Y1 MS         the same, without letting go (a later `up`)
+    on X0 Y0 X1 Y1 MS           a finger already down, moved further
     two X0 Y0 X1 Y1             a second finger lands before the first lifts
     up                          lift
     wait MS
@@ -29,8 +30,9 @@ def nap(ms):
     time.sleep(ms / 1000)
 
 
-def slide(x0, y0, x1, y1, ms):
-    put("down", 1, x0, y0)
+def slide(x0, y0, x1, y1, ms, down=True):
+    if down:
+        put("down", 1, x0, y0)
     n = max(2, int(ms / 8))
     t0 = time.monotonic()
     for k in range(1, n + 1):
@@ -47,6 +49,8 @@ def run(verb, a):
         slide(*a[:5]); nap(a[5] if len(a) > 5 else 0); put("up", 1)
     elif verb == "drag":
         slide(*a[:5])
+    elif verb == "on":
+        slide(*a[:5], down=False)
     elif verb == "two":
         put("down", 1, a[0], a[1]); nap(40); put("down", 2, a[2], a[3]); nap(40); put("up", 1); nap(40); put("up", 2)
     elif verb == "up":

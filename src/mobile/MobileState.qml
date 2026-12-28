@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Wayland
 import "../"
 import "../services"
+import "gestures.js" as Gestures
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MobileState — what is in front, and every move between home, an app, the
@@ -14,8 +15,8 @@ import "../services"
 //   home   0 .. 1, how much of the home screen is there
 //   shade, drawer   0 closed, 1 open
 //
-// A finger writes lift, shade and drawer directly; letting go picks a target
-// (gestures.js) and one animation takes them there. Everything is drawn by one
+// Each of them is a spring (Glide): a finger holds it, letting go picks a target
+// (gestures.js) and it runs there at the finger's speed. Everything is drawn by one
 // full-screen layer (MobileStage), which is mapped only while `stageUp`: with
 // an app in front and nothing moving, the shell draws two thin bars and the
 // compositor is left alone with the app.
@@ -27,24 +28,32 @@ Singleton {
     id: root
 
     property string view: "home"
-    property real lift: 1
-    property real home: 1
-    property real slide: 0          // the cards' sideways offset under a finger, px
-    property real shade: 0
-    property real drawer: 0
+    readonly property real lift: Math.max(0, _lift.value)
+    readonly property real home: Math.max(0, Math.min(1, _home.value))
+    readonly property real slide: _slide.value      // the cards' sideways offset under a finger, px
+    readonly property real shade:  Math.max(0, Math.min(1, _shade.value))
+    readonly property real drawer: Math.max(0, Math.min(1, _drawer.value))
+    // At rest once what is left is under a pixel.
+    readonly property Glide _lift:   Glide { value: 1; target: 1; epsilon: 0.002; onSettled: root._settled() }
+    readonly property Glide _home:   Glide { value: 1; target: 1; epsilon: 0.002; onSettled: root._settled() }
+    readonly property Glide _slide:  Glide { epsilon: 0.5; onSettled: root._settled() }
+    readonly property Glide _shade:  Glide {}
+    readonly property Glide _drawer: Glide {}
     property bool gesturing: false
+    property bool touching: false   // a finger is on the pill's strip, moving or not
     property string sheet: ""       // "" | "wifi" | "bluetooth" | "power" | "app"
     property var sheetApp: null     // the desktop entry the "app" sheet is about
 
-    readonly property bool moving: _settle.running || _reveal.running
-    readonly property bool stageUp: root.view !== "app" || root.gesturing || root.moving
+    readonly property bool moving: root._going || _reveal.running
+    readonly property bool stageUp: root.view !== "app" || root.gesturing || root.touching || root.moving
                                     || root.shade > 0 || root.sheet !== "" || root.launching !== null
 
     // ── Open apps, the one last used first ──────────────────────────────────
     property var recents: []
-    readonly property var current: root.recents.length > 0 ? root.recents[0] : null
-    // Which card the switcher is centred on.
+    // Which card is centred. With an app in front that is the app, and 0 but
+    // for the seconds after a change of app along the pill (_order).
     property int index: 0
+    readonly property var current: root.recents[root.index] ?? null
 
     function entryFor(top) {
         if (!top || !top.appId) return null
@@ -99,6 +108,7 @@ Singleton {
         if (top.parent) return
         // An app that opens itself while the person is elsewhere waits in the
         // switcher instead of taking the screen.
+        root._commit()
         const taking = root.launching !== null || root.view === "app"
         root.recents = taking || root.recents.length === 0
             ? [top].concat(root.recents)
@@ -107,13 +117,16 @@ Singleton {
         else if (root.view === "app") top.activate()
     }
     function _closed(top) {
-        const front = root.view === "app" && root.recents[0] === top
+        const at = root.recents.indexOf(top)
+        const front = root.view === "app" && at === root.index
         root.recents = root.recents.filter(t => t !== top)
+        if (at >= 0 && at < root.index) root.index -= 1
         root._dropShot(top)
         if (root.index > 0 && root.index >= root.recents.length) {
             root.centreOn(root.recents.length - 1)
             if (root.view === "switcher") root.settleSlide()
         }
+        if (front) { _order.stop(); root.index = 0 }
         if (front && root.launching === null) root.goHome()
         else if (root.view === "switcher" && root.recents.length === 0) root.goHome()
     }
@@ -122,86 +135,109 @@ Singleton {
         function onActiveToplevelChanged() {
             // An app raised another one (a link opened in the browser).
             const t = ToplevelManager.activeToplevel
-            if (t && root.view === "app" && !root.moving && !root.gesturing && root.recents.indexOf(t) > 0)
+            if (t && t !== root.current && root.view === "app" && Date.now() - root._landedAt < 500) { root._insist(); return }
+            if (t && root.view === "app" && !root.moving && !root.gesturing && t !== root.current
+                    && root.recents.indexOf(t) >= 0) {
+                _order.stop()
                 root._raise(t)
+                root.index = 0
+            }
         }
     }
 
     // ── Moves ───────────────────────────────────────────────────────────────
-    function _go(view) {
+    // up, side: the finger's speed as it let go, in screens per second.
+    property bool _going: false
+    function _go(view, up, side) {
         root._land()
         root.view = view
         root.gesturing = false
-        _toSlide.stop()
-        _settle.stop()
-        _toLift.to = view === "app" ? 0 : 1
-        _toHome.to = view === "home" ? 1 : 0
-        _settle.start()
+        root._going = true
+        _lift.run(view === "app" ? 0 : 1, up === undefined ? undefined : up / root.liftReach)
+        _home.run(view === "home" ? 1 : 0)
+        _slide.run(0, side === undefined ? undefined : side * Phone.width)
+        root._settled()
     }
-    readonly property ParallelAnimation _settle: ParallelAnimation {
-        NumberAnimation { id: _toLift; target: root; property: "lift"
-            duration: Motion.morphEnter; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.emphasizedDecel }
-        NumberAnimation { id: _toHome; target: root; property: "home"
-            duration: Motion.morphEnter; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.emphasizedDecel }
-        NumberAnimation { target: root; property: "slide"; to: 0
-            duration: Motion.morphEnter; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.emphasizedDecel }
-        onFinished: root._land()
+    function _settled() {
+        if (!root._going || root.gesturing || _lift.running || _home.running || _slide.running) return
+        root._going = false
+        root._land()
+        root._landedAt = Date.now()
+        root._insist()
+    }
+    // The compositor gives the focus back to the app it had before as the stage
+    // lets go of it. When that comes after the new app was raised, the new one
+    // is asked for again.
+    property real _landedAt: 0
+    function _insist() {
+        if (root.view === "app" && root.current && root.launching === null && ToplevelManager.activeToplevel !== root.current)
+            root.current.activate()
     }
     // The card that grew is the app in front now.
     function _land() {
-        if (root.view !== "app") return
+        if (root.view !== "app" || _order.running) return
         const top = root.recents[root.index]
         if (top) root._raise(top)
         root.index = 0
     }
+    // Going from app to app along the pill, the order holds for three seconds:
+    // right and right again is two apps back, and left returns.
+    readonly property Timer _order: Timer { interval: 3000; onTriggered: if (!root.gesturing && !root._going) root._land(); else restart() }
+    function _commit() { _order.stop(); root._land() }
 
     // One card's width of travel, and the strip centred on another card without
     // a jump: the offset it had is given back to `slide`, which runs out to 0.
     readonly property real pitch: Phone.width * (1 - 0.3 * Math.min(1, root.lift)) + Phone.theme.px(16)
     function centreOn(i) {
         const to = Math.max(0, Math.min(root.recents.length - 1, i))
-        root.slide -= (to - root.index) * root.pitch
+        _slide.shift(-(to - root.index) * root.pitch)
         root.index = to
     }
-    function settleSlide() { _toSlide.restart() }
-    readonly property NumberAnimation _toSlide: NumberAnimation {
-        target: root; property: "slide"; to: 0; duration: Motion.selection
-        easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.emphasizedDecel
-    }
+    function dragSlide(v) { _slide.hold(v) }
+    function settleSlide(speed) { _slide.run(0, speed) }
 
     // The cards are drawn while something about them is moving or being chosen,
     // never over an app that is simply in front.
     readonly property bool cards: root.launching === null && root.recents.length > 0
-                                  && (root.view !== "app" || root.gesturing || _settle.running)
+                                  && (root.view !== "app" || root.gesturing || root._going)
 
-    function goHome() {
+    function goHome(up) {
+        root._commit()
         root.closeSheet()
         root.setDrawer(false)
         root.setShade(false)
         OskService.hide()
-        root._go("home")
+        root._go("home", up)
     }
-    function openSwitcher() {
+    function openSwitcher(up) {
+        root._commit()
         if (root.recents.length === 0) { root.goHome(); return }
         root.setDrawer(false)
         root.setShade(false)
         OskService.hide()
-        root._go("switcher")
+        root._go("switcher", up)
     }
-    function openApp(top) {
+    function openApp(top) { root._commit(); root._open(top) }
+    // The app `by` cards along: older ones are ahead, newer behind.
+    function _beside(by, up, side) {
+        const top = root.recents[root.index + by]
+        if (!top) { root.stay(up, side); return }
+        _order.restart()
+        root._open(top, up, side)
+    }
+    function _open(top, up, side) {
         const i = root.recents.indexOf(top)
         if (i < 0) return
         root.setDrawer(false)
         root.setShade(false)
         root.closeSheet()
-        root._land()
-        root.centreOn(root.recents.indexOf(top))
+        root.centreOn(i)
         if (top.minimized) top.minimized = false
         top.activate()
-        root._go("app")
+        root._go("app", up, side)
     }
     // Back to the app the finger never quite left.
-    function stay() { root._go(root.view) }
+    function stay(up, side) { root._go(root.view, up, side) }
 
     // ── Starting an app ─────────────────────────────────────────────────────
     // A card with its icon covers the wait, from the tile that was touched to
@@ -253,9 +289,9 @@ Singleton {
         PauseAnimation { duration: Math.max(Motion.morphEnter, Motion.settle) }
         ScriptAction { script: {
             root.view = "app"
-            root.lift = 0
-            root.home = 0
-            root.drawer = 0
+            _lift.hold(0)
+            _home.hold(0)
+            _drawer.hold(0)
         } }
         NumberAnimation { target: root; property: "cover"; to: 0; duration: Motion.fadeOut }
         ScriptAction { script: root.launching = null }
@@ -265,27 +301,24 @@ Singleton {
     readonly property Timer _notice: Timer { interval: 4000; onTriggered: root.notice = "" }
 
     // ── Shade, drawer, sheets ───────────────────────────────────────────────
-    function setShade(open)  { _toShade.stop();  _toShade.to  = open ? 1 : 0; _toShade.start()
+    // speed: screens per second, towards open.
+    readonly property real shadeReach: 0.55
+    readonly property real drawerReach: 0.5
+    function setShade(open, speed) { _shade.run(open ? 1 : 0, speed === undefined ? undefined : speed / root.shadeReach)
                                Popups.notificationsOpen = open
                                if (open) OskService.hide() }
-    function setDrawer(open) { _toDrawer.stop(); _toDrawer.to = open ? 1 : 0; _toDrawer.start()
+    function setDrawer(open, speed) { _drawer.run(open ? 1 : 0, speed === undefined ? undefined : speed / root.drawerReach)
                                if (!open) root.drawerClosed() }
-    function dragShade(v)  { _toShade.stop();  root.shade  = Math.max(0, Math.min(1, v)) }
-    function dragDrawer(v) { _toDrawer.stop(); root.drawer = Math.max(0, Math.min(1, v)) }
-    readonly property bool shadeOpen:  _toShade.running  ? _toShade.to  === 1 : root.shade  === 1
-    readonly property bool drawerOpen: _toDrawer.running ? _toDrawer.to === 1 : root.drawer === 1
+    function dragShade(v)  { _shade.hold(Math.max(0, Math.min(1, v))) }
+    function dragDrawer(v) { _drawer.hold(Math.max(0, Math.min(1, v))) }
+    readonly property bool shadeOpen:  _shade.target === 1
+    readonly property bool drawerOpen: _drawer.target === 1
     // On its way out, a panel takes no more touches: the next tap is meant for
     // what is under it.
-    readonly property bool shadeLeaving:  _toShade.running  && _toShade.to  === 0
-    readonly property bool drawerLeaving: _toDrawer.running && _toDrawer.to === 0
+    readonly property bool shadeLeaving:  _shade.running && _shade.target === 0
+    readonly property bool drawerLeaving: _drawer.running && _drawer.target === 0
     signal drawerClosed()
     signal searchAsked()
-    readonly property NumberAnimation _toShade: NumberAnimation {
-        target: root; property: "shade"; duration: Motion.morphEnter
-        easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.emphasizedDecel }
-    readonly property NumberAnimation _toDrawer: NumberAnimation {
-        target: root; property: "drawer"; duration: Motion.morphEnter
-        easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.emphasizedDecel }
 
     function openSheet(name, app) { root.sheetApp = app ?? null; root.sheet = name }
     function closeSheet() { root.sheet = "" }
@@ -293,28 +326,50 @@ Singleton {
     // ── The navigation pill's finger ────────────────────────────────────────
     function navBegin() {
         if (root.launching !== null) return
-        root._land()
-        _settle.stop()
+        _lift.hold(root.lift)
+        _home.hold(root.home)
+        root.dragSlide(root.slide)
+        root._going = false
         root.gesturing = true
     }
     function navMove(up, side) {
         if (!root.gesturing || root.view !== "app") return
-        root.lift = Math.max(0, Math.min(1.15, up / 0.3))
-        // Nothing lies to the right of the newest app: that way only gives a little.
-        root.slide = (side > 0 && root.recents.length > 1 ? side : side * 0.2) * Phone.width
+        _lift.hold(Math.max(0, Math.min(1.15, up / root.liftReach)))
+        // With no app on that side it only gives a little.
+        root.dragSlide((root.recents[root.index + (side > 0 ? 1 : -1)] ? side : side * 0.2) * Phone.width)
     }
-    function navEnd(verdict) {
+    readonly property real liftReach: 0.3
+    function navEnd(verdict, up, side) {
         if (!root.gesturing) return
         if (root.sheet !== "")    { root.gesturing = false; if (verdict !== "stay") root.closeSheet(); return }
         if (root.shade > 0)       { root.gesturing = false; if (verdict !== "stay") root.setShade(false); return }
         switch (verdict) {
-        case "home":     root.goHome(); break
-        case "switcher": root.openSwitcher(); break
+        case "home":     root.goHome(up); break
+        case "switcher": root.openSwitcher(up); break
         case "drawer":   root.gesturing = false
-                         if (root.drawerOpen) root.setDrawer(false); else root.setDrawer(true)
+                         root.setDrawer(!root.drawerOpen, root.drawerOpen ? undefined : up)
                          break
-        case "previous": root.openApp(root.recents[1]); break
-        default:         root.stay()
+        case "older":    root._beside(1, up, side); break
+        case "newer":    root._beside(-1, up, side); break
+        default:         root.stay(up, side)
+        }
+    }
+
+    // ── Back ────────────────────────────────────────────────────────────────
+    // The top thing of the shell's own goes first; then it is the app's, as the
+    // key it knows for it (gestures.js). It never closes an app.
+    readonly property bool canGoBack: OskService.open || root.sheet !== "" || root.shade > 0 || root.drawer > 0
+                                      || root.launching !== null || root.view === "switcher"
+    function back() {
+        if (OskService.open) OskService.hide()
+        else if (root.sheet !== "") root.closeSheet()
+        else if (root.shade > 0) root.setShade(false)
+        else if (root.launching !== null) root.cancelLaunch()
+        else if (root.drawer > 0) root.setDrawer(false)
+        else if (root.view === "switcher") root.goHome()
+        else if (root.view === "app" && root.current) {
+            const k = Gestures.backKey(root.current.appId)
+            OskService.key(k[0], k.slice(1))
         }
     }
 
@@ -335,6 +390,7 @@ Singleton {
             ready: root.ready, view: root.view, moving: root.moving, stage: root.stageUp,
             shade: Math.round(root.shade * 100) / 100, drawer: Math.round(root.drawer * 100) / 100,
             sheet: root.sheet, apps: root.recents.map(t => t.appId), index: root.index,
+            front: root.view === "app" && root.current ? root.current.appId : "",
             launching: root.launching !== null, keyboard: OskService.open, keyboardReady: OskService.ready,
             notifications: NotificationService.count, dnd: ShellState.dnd,
             locked: LockState.locked, secure: LockState.lockSecure, notice: root.notice
