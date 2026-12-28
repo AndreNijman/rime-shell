@@ -23,6 +23,7 @@ Grid {
             glyph: modelData === "back" ? "󰁮" : modelData === "enter" ? "󰁔" : ""
             glyphSize: root.theme.fs(26)
             name: digit ? modelData : modelData === "back" ? "Backspace" : "Unlock"
+            onPressedChanged: if (pressed) Haptics.play("key")
             onTapped: digit ? root.typed(modelData) : modelData === "back" ? root.backspace() : root.submit()
             Text {
                 visible: parent.digit

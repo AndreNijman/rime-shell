@@ -14,6 +14,7 @@ Item {
     height: Phone.navHeight
     property bool faint: false
     property bool inApp: false
+    property color ink: Theme.textPrimary
     // Buttons instead (Settings). Over a film they would be in its way: there
     // the pill stays, and a tap on it brings them for a moment.
     readonly property bool buttons: SettingsService.navButtons && (!root.faint || peek.running)
@@ -36,7 +37,7 @@ Item {
         anchors.centerIn: lip
         visible: !root.buttons
         width: root.theme.px(124); height: root.theme.px(5); radius: height / 2
-        color: Theme.textPrimary
+        color: root.ink
         opacity: area.pressed ? 1 : root.faint ? 0.3 : 0.75
     }
 
@@ -53,16 +54,24 @@ Item {
         property real y0: 0
         // The finger stopped on its way up: letting go now is the switcher.
         property bool paused: false
+        property bool told: false       // that was felt, once a finger
         TouchSpeed {
             id: finger
-            onStopped: { area.paused = area.up > Gestures.LIFTED && MobileState.view !== "switcher"; if (area.paused) MobileState.navPaused() }
+            onStopped: {
+                area.paused = area.up > Gestures.LIFTED && MobileState.view !== "switcher"
+                if (!area.paused) return
+                if (!area.told && MobileState.recents.length > 0 && MobileState.sheet === "" && !MobileState.shadeOpen) { area.told = true; Haptics.play("click") }
+                MobileState.navPaused()
+            }
             onLifted: (vx, vy) => {
                 MobileState.touching = false
                 if (!MobileState.gesturing) return
                 const upSpeed = -vy / Phone.height, sideSpeed = vx / Phone.width
-                MobileState.navEnd(Gestures.navRelease(area.up, area.side, upSpeed, sideSpeed, MobileState.view,
-                                                       MobileState.recents.length - 1 - MobileState.index,
-                                                       MobileState.index, area.paused), upSpeed, sideSpeed)
+                // An app on its way in is left as one that is there; it has no neighbours yet.
+                const opening = MobileState.launching !== null
+                MobileState.navEnd(Gestures.navRelease(area.up, area.side, upSpeed, sideSpeed, opening ? "app" : MobileState.view,
+                                                       opening ? 0 : MobileState.recents.length - 1 - MobileState.index,
+                                                       opening ? 0 : MobileState.index, area.paused), upSpeed, sideSpeed)
             }
         }
         // How far it has gone, in screens.
@@ -84,13 +93,14 @@ Item {
             onTriggered: {
                 if (MobileState.gesturing || MobileState.sheet !== "" || MobileState.launching !== null) return
                 area.held = true
+                Haptics.play("click")
                 MobileState.setShade(!MobileState.shadeOpen)
             }
         }
         onPressed: m => {
             finger.mine = true
             x0 = m.x; y0 = m.y; up = 0; side = 0
-            paused = false; held = false
+            paused = false; told = false; held = false
             // The stage may be about to go, and this finger may be on it.
             MobileState.touching = true
             if (SettingsService.pillHoldMs > 0) { hold.drop(); hold.start() }
@@ -117,7 +127,7 @@ Item {
         anchors { right: parent.right; rightMargin: root.theme.px(14); verticalCenter: parent.verticalCenter }
         width: Phone.touch; height: parent.height
         glyph: OskService.open ? "󰅀" : "󰌌"
-        glyphSize: root.theme.fs(18)
+        glyphSize: root.theme.fs(18); ink: root.ink
         name: OskService.open ? "Hide keyboard" : "Show keyboard"
         onTapped: OskService.toggle()
     }

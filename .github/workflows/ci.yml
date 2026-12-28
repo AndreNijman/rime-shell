@@ -161,6 +161,9 @@ jobs:
       - name: The phone shell's gestures and keys
         run: node tests/mobile-logic-test.js
 
+      - name: The phone's vibration, what the kernel is asked for
+        run: python3 tests/rime-haptics-test.py
+
       - name: What Rime Computers says and the keys it names
         run: node tests/computers-app-logic-test.js
 
@@ -3422,9 +3425,9 @@ jobs:
             sh -c './tests/run-mobile-shell-test.sh 2>&1 | tee mobile.log; ./tests/run-mobile-settings-test.sh 2>&1 | tee mobile-settings.log; ./tests/run-computers-app-test.sh 2>&1 | tee computers.log; ./tests/run-store-app-test.sh 2>&1 | tee store.log'
           grep -Eq '^run-mobile-shell-test: passed=[0-9]+ failed=0$' mobile.log
           if grep -E '^ *SKIP' mobile.log; then exit 1; fi
-          # 233 passed when this was pinned. Raise it with the suite.
+          # 247 passed when this was pinned. Raise it with the suite.
           passed=$(sed -n 's/^run-mobile-shell-test: passed=\([0-9]*\) failed=0$/\1/p' mobile.log)
-          [ "${passed:-0}" -ge 233 ] || { echo "only ${passed:-0} touch checks passed; at least 233 must"; exit 1; }
+          [ "${passed:-0}" -ge 247 ] || { echo "only ${passed:-0} touch checks passed; at least 247 must"; exit 1; }
           grep -Eq '^run-computers-app-test: passed=[0-9]+ failed=0$' computers.log
           if grep -E '^ *SKIP' computers.log; then exit 1; fi
           # 93 passed when this was pinned. Raise it with the suite.
@@ -3435,11 +3438,11 @@ jobs:
           if grep -E '^ *SKIP' store.log; then exit 1; fi
           passed=$(sed -n 's/^run-store-app-test: passed=\([0-9]*\) failed=0$/\1/p' store.log)
           [ "${passed:-0}" -ge 67 ] || { echo "only ${passed:-0} Rime Apps checks passed; at least 67 must"; exit 1; }
-          # The same for Rime Settings on the phone: 94 when pinned.
+          # The same for Rime Settings on the phone: 100 when pinned.
           grep -Eq '^run-mobile-settings-test: passed=[0-9]+ failed=0$' mobile-settings.log
           if grep -E '^ *SKIP' mobile-settings.log; then exit 1; fi
           passed=$(sed -n 's/^run-mobile-settings-test: passed=\([0-9]*\) failed=0$/\1/p' mobile-settings.log)
-          [ "${passed:-0}" -ge 94 ] || { echo "only ${passed:-0} settings checks passed; at least 94 must"; exit 1; }
+          [ "${passed:-0}" -ge 100 ] || { echo "only ${passed:-0} settings checks passed; at least 100 must"; exit 1; }
 
       # A watch joined to a phone running Rime (WatchService, WatchNotes),
       # against a stand-in for rime-watch's socket. The Arch job has no

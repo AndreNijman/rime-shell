@@ -17,6 +17,7 @@ const G = require(path.join(SRC, "mobile", "gestures.js"));
 const K = require(path.join(SRC, "mobile", "osklayout.js"));
 const L = require(path.join(SRC, "mobile", "lists.js"));
 const P = require(path.join(SRC, "mobile", "homelayout.js"));
+const S = require(path.join(SRC, "mobile", "strips.js"));
 
 let passed = 0, failed = 0;
 function is(name, got, want) {
@@ -155,6 +156,14 @@ is("what is not a layout is left out", P.fromFile({ dock: "x", items: [null, 3, 
    { dock: [null, null, null, null], cells: [{ c: 0, r: 4, item: some("a") }] });
 is("and what is not a file at all is none", [null, 3, {}, []].map(P.fromFile), [null, null, null, null]);
 is("names become ids where they are known", P.resolve(home, n => n === "a" ? "org.a" : null).cells[0].item, some("org.a"));
+
+console.log("── the strips ──");
+const px = (n, c) => Array(n).fill(c).join(" ");
+is("an edge in one colour", S.edge(px(20, "32 80 128") + "\n"), "#205080");
+is("with a button on it, still", S.edge(px(14, "255 255 255") + " " + px(6, "0 0 0")), "#ffffff");
+is("a picture has none", S.edge(px(10, "255 0 0") + " " + px(10, "0 0 255")), "");
+is("nor has half an answer", ["", "1 2 3", px(20, "1 2 x")].map(S.edge), ["", "", ""]);
+is("dark writing on white and yellow, light on black and blue", [[1, 1, 1], [1, 0.9, 0.2], [0, 0, 0], [0.12, 0.3, 0.5]].map(c => S.light(...c)), [true, true, false, false]);
 
 console.log("mobile-logic-test: passed=" + passed + " failed=" + failed);
 process.exit(failed ? 1 : 0);

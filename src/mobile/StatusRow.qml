@@ -10,6 +10,7 @@ Item {
 
     readonly property ThemeSet theme: Phone.theme
     property bool showClock: true
+    property color ink: Theme.textPrimary
     height: Phone.statusHeight
 
     readonly property bool hasBattery: PhoneBattery.present
@@ -23,7 +24,7 @@ Item {
     }
 
     component Glyph: Text {
-        color: Theme.textPrimary
+        color: root.ink
         font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(16)
         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
     }
@@ -32,7 +33,7 @@ Item {
         visible: root.showClock
         anchors { left: parent.left; leftMargin: root.theme.px(26); verticalCenter: parent.verticalCenter }
         text: Time.clock(false, false)
-        color: Theme.textPrimary
+        color: root.ink
         font.family: Theme.fontUi; font.pixelSize: root.theme.fs(15); font.weight: Font.DemiBold
         font.features: { "tnum": 1 }
     }
@@ -55,12 +56,12 @@ Item {
         Glyph {
             visible: root.hasBattery
             text: root.charging ? "󰂄" : root.batteryGlyph(root.percent)
-            color: root.percent <= 15 && !root.charging ? Theme.danger : Theme.textPrimary
+            color: root.percent <= 15 && !root.charging ? Theme.danger : root.ink
         }
         Text {
             visible: root.hasBattery
             anchors.verticalCenter: parent.verticalCenter
-            text: root.percent + "%"; color: Theme.textPrimary
+            text: root.percent + "%"; color: root.ink
             font.family: Theme.fontUi; font.pixelSize: root.theme.fs(13); font.features: { "tnum": 1 }
         }
     }

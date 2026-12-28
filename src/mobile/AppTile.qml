@@ -93,6 +93,7 @@ Item {
         property point from
         property bool gone: false
         onPressAndHold: m => {
+            Haptics.play("click")
             if (!root.movable) { root.menu(); return }
             from = Qt.point(m.x, m.y); gone = false
             root.held = true
@@ -104,7 +105,7 @@ Item {
             if (!gone) { gone = true; root.lifted(p.x, p.y) }
             root.carried(p.x, p.y)
         }
-        onReleased: { if (!root.held) return; root.held = false; if (gone) root.dropped(); else root.menu() }
+        onReleased: { if (!root.held) return; root.held = false; if (gone) { Haptics.play("tick"); root.dropped() } else root.menu() }
         onCanceled: { if (!root.held) return; root.held = false; if (gone) root.dropped() }
     }
 }

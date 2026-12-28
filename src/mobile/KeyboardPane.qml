@@ -92,6 +92,7 @@ Item {
                 const i = Layout.keyAt(root.keys, p.x, p.y)
                 if (i < 0) continue
                 const k = root.keys[i]
+                Haptics.play("key")
                 held[p.pointId] = { i: i, k: k, x: p.x, x0: p.x, y0: p.y, used: false, cursor: false, pushed: false, page: root.page }
                 if (k.kind === "backspace") { root.special("BackSpace"); held[p.pointId].used = true; repeat.interval = 400; repeat.restart() }
                 else hold.restart()
@@ -113,8 +114,8 @@ Item {
                     const step = root.theme.px(10)
                     if (!h.cursor && Math.abs(p.x - h.x) < root.theme.px(18)) continue
                     if (!h.cursor) { h.cursor = true; h.used = true; h.x = p.x }
-                    while (p.x - h.x >= step) { root.key("Right", []); h.x += step }
-                    while (h.x - p.x >= step) { root.key("Left", []); h.x -= step }
+                    while (p.x - h.x >= step) { root.key("Right", []); h.x += step; Haptics.play("key") }
+                    while (h.x - p.x >= step) { root.key("Left", []); h.x -= step; Haptics.play("key") }
                 } else if (h.k.kind === "char") {
                     // It is the key the finger leaves that counts.
                     const i = Layout.keyAt(root.keys, p.x, p.y)
@@ -144,6 +145,7 @@ Item {
                 if (h.used || h.pushed || h.k.kind !== "char" || h.k.alts === "") continue
                 const w = root.theme.px(42)
                 const fan = Layout.fan(root.upper ? h.k.alts.toUpperCase() : h.k.alts, h.k.x + h.k.width / 2, w, root.width, root.theme.px(6))
+                Haptics.play("tick")
                 root.alts = { id: id, chars: fan.chars, x: fan.x, w: w, y: Math.max(0, h.k.y - root.rowHeight), at: fan.at }
                 return
             }
