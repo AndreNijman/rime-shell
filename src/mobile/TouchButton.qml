@@ -38,8 +38,8 @@ Item {
     Keys.onPressed: e => { if ([Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter].includes(e.key) && !e.isAutoRepeat) { e.accepted = true; root.tapped() } }
 
     // Deeper and sooner than under a pointer: the finger covers most of it.
-    scale: root.pressed && Motion.pressScale < 1 ? 0.94 : 1
-    Behavior on scale { NumberAnimation { duration: root.pressed ? Math.min(60, Motion.pressIn) : Motion.pressOut } }
+    scale: root.pressed && Motion.pressScale < 1 ? 0.96 : 1
+    Behavior on scale { NumberAnimation { duration: root.pressed ? Motion.softPress : Motion.softLift; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.soft } }
 
     Rectangle {
         anchors.fill: parent

@@ -50,22 +50,24 @@ is("and no Shift is none", K.mods("Tab", ["alt"], "", true), ["alt"]);
 console.log("── the pill ──");
 //                                                        up    side  upV  sideV view     older newer paused
 is("a short flick up is home",          G.navRelease(0.02, 0,    2,   0, "app",      1, 0, false), "home");
-is("still going up, it is home from any height",
-   [0.05, 0.2, 0.6].map(up =>           G.navRelease(up,   0,    0.2, 0, "app",      1, 0, false)), ["home", "home", "home"]);
+is("still going up, it is home from a tenth on",
+   [0.1, 0.2, 0.6].map(up =>           G.navRelease(up,   0,    0.2, 0, "app",      1, 0, false)), ["home", "home", "home"]);
 is("up and stopped is the switcher from any height",
    [0.05, 0.2, 0.6].map(up =>           G.navRelease(up,   0,    0,   0, "app",      1, 0, true)), ["switcher", "switcher", "switcher"]);
 is("a drift after the stop is still the switcher", G.navRelease(0.3, 0, 0.3, 0, "app", 1, 0, true), "switcher");
 is("a flick after the stop is home",    G.navRelease(0.3,  0,    2,   0, "app",      1, 0, true), "home");
 is("thrown back down stays",            G.navRelease(0.3,  0,   -2,   0, "app",      1, 0, true), "stay");
 is("a nudge stays",                     G.navRelease(0.02, 0,    0.2, 0, "app",      1, 0, false), "stay");
-is("right is the app before",           G.navRelease(0.01, 0.3,  0,   0, "app",      1, 0, false), "older");
-is("a flick right too",                 G.navRelease(0,    0.05, 0,   2, "app",      1, 0, false), "older");
-is("left comes back",                   G.navRelease(0.01, -0.3, 0,   0, "app",      1, 1, false), "newer");
-is("a flick left too",                  G.navRelease(0,   -0.05, 0,  -2, "app",      1, 1, false), "newer");
+is("and one that goes back down",       G.navRelease(0.4,  0,   -0.3, 0, "app",      1, 0, false), "stay");
+is("let go high up it is home, moving or not", G.navRelease(0.3, 0, 0, 0, "app",     1, 0, false), "home");
+is("right is the app before",           G.navRelease(0.01, 0.4,  0,   0, "app",      1, 0, false), "older");
+is("a flick right too",                 G.navRelease(0,    0.1,  0,   3, "app",      1, 0, false), "older");
+is("left comes back",                   G.navRelease(0.01, -0.4, 0,   0, "app",      1, 1, false), "newer");
+is("a flick left too",                  G.navRelease(0,   -0.1,  0,  -3, "app",      1, 1, false), "newer");
 is("with no app on that side, nothing",
-   [G.navRelease(0.01, 0.3, 0, 0, "app", 0, 1, false), G.navRelease(0.01, -0.3, 0, 0, "app", 1, 0, false)], ["stay", "stay"]);
+   [G.navRelease(0.01, 0.5, 0, 0, "app", 0, 1, false), G.navRelease(0.01, -0.5, 0, 0, "app", 1, 0, false)], ["stay", "stay"]);
 is("turned back before letting go, nothing",
-   [G.navRelease(0.01, 0.3, 0, -2, "app", 1, 1, false), G.navRelease(0.01, -0.3, 0, 2, "app", 1, 1, false)], ["stay", "stay"]);
+   [G.navRelease(0.01, 0.5, 0, -2, "app", 1, 1, false), G.navRelease(0.01, -0.5, 0, 2, "app", 1, 1, false)], ["stay", "stay"]);
 is("up from home is the drawer",        G.navRelease(0.2,  0,    1,   0, "home",     2, 0, false), "drawer");
 is("up and stopped there, the switcher", G.navRelease(0.2, 0,    0,   0, "home",     0, 0, true), "switcher");
 is("or the drawer, with no app open",   G.navRelease(0.2,  0,    0,   0, "home",    -1, 0, true), "drawer");
@@ -86,10 +88,8 @@ is("a listed app has its own; its name goes before a beginning, the longest firs
 is("a list that is none is refused", [null, [], "x"].map(o => { try { G.readBackKeys(o); return false } catch (e) { return true } }), [true, true, true]);
 
 console.log("── a panel that follows the finger ──");
-is("a flick opens it, however short", G.panelRelease(0.05, 1, false), true);
-is("a flick closes it, however far open", G.panelRelease(0.95, -1, true), false);
-is("a third of the way opens it", G.panelRelease(0.35, 0, false), true);
-is("less does not", G.panelRelease(0.25, 0, false), false);
+is("let go past the middle it opens, before it it goes back", [G.panelRelease(0.51, 0), G.panelRelease(0.49, 0)], [true, false]);
+is("it is where it was on its way to that counts", [G.panelRelease(0.2, 3), G.panelRelease(0.8, -3)], [true, false]);
 const near = (a, b) => Math.abs(a - b) < 0.01;
 is("Controls start as the camera's notch", G.shadeDepth(0, 913), 34);
 is("and end at the other edge", near(G.shadeDepth(1, 913), 913), true);
@@ -98,8 +98,14 @@ is("pushed back, the edge is where the finger is", [100, 300, 456, 800].every(d 
 is("it only ever gets deeper", [0.1, 0.3, 0.5, 0.9].every(p => G.shadeSlope(p, 913) > 0 && G.shadeSlope(p, 380) > 0), true);
 is("the notch widens first", G.notchWidth(1 / 1.8, 411, 1.8), 411);
 is("from the camera's own width", G.notchWidth(0, 411, 1.8), 118);
-is("open, a small push springs back", G.panelRelease(0.8, 0, true), true);
-is("open, a third of the way closes it", G.panelRelease(0.65, 0, true), false);
+
+console.log("── an app under the finger ──");
+is("not moved, it is the screen", G.cardUnder(0, 0, true), { x: 0, y: 0, size: 1 });
+is("it gets smaller all the way up", [50, 200, 400, 900].map(a => G.cardUnder(a, 0, true).size).every((v, i, l) => v < (l[i - 1] ?? 1) && v > 0.4), true);
+is("sideways it goes with the finger, with an app there", G.cardUnder(0, 100, true).x, 100);
+is("and only a little without", G.cardUnder(0, 100, false).x, 20);
+is("there is no step between sideways and up", [true, false].every(b => near(G.cardUnder(59.999, 100, b).x, G.cardUnder(60.001, 100, b).x)), true);
+is("past an end it gives less and less, and never more than its most", [G.give(10, 90) < 10, G.give(1000, 90) < 90, G.give(-1000, 90) > -90, G.give(0, 90)], [true, true, true, 0]);
 
 console.log("── the wait after wrong PINs ──");
 is("seconds after 0 to 9 wrong ones", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(G.lockoutSeconds),

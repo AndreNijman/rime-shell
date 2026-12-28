@@ -24,7 +24,7 @@ Item {
     layer.enabled: !root.whole && !Phone.painted
 
     // How far the first has gone aside: the others come up by as much.
-    readonly property real gone: Math.min(1, Math.abs(slide.value) / (root.width * 0.75))
+    readonly property real gone: Math.min(1, Math.abs(slide.value) / (300 * root.theme.scale))
     Glide { id: slide; role: "release"; epsilon: 0.5; onSettled: root._dealt() }
     property bool dealing: false
     function _dealt() {
@@ -33,7 +33,7 @@ Item {
         root.first = root.cards[1]?.key ?? ""
         slide.hold(0)
     }
-    function deal(way, speed) { root._dealt(); root.dealing = true; slide.run(way * root.width * 1.15, speed) }
+    function deal(way, speed) { root._dealt(); root.dealing = true; slide.role = "homeBack"; slide.run(way * 470 * root.theme.scale, speed) }
 
     function mix(a, b, t) { return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1) }
 
@@ -87,7 +87,7 @@ Item {
     }
     Card {
         visible: root.count > 1
-        of: root.cards[1] ?? null; seen: Math.max(0, 2 * root.gone - 1)
+        of: root.cards[1] ?? null; seen: Math.max(0, (root.gone - 0.4) / 0.6)
         color: root.mix(PhoneLook.stack2, PhoneLook.block, root.gone)
         y: root.under * (1 - root.gone); scale: 0.93 + 0.07 * root.gone
     }
@@ -95,7 +95,7 @@ Item {
         id: top
         visible: root.count > 0
         of: root.cards[0] ?? null
-        x: slide.value; rotation: slide.value / root.width * 5
+        x: slide.value; rotation: slide.value / root.theme.scale / 45
         Accessible.role: Accessible.Button
         Accessible.name: of ? [of.title, of.digits, of.small].filter(w => w).join(", ") : ""
         Accessible.onPressAction: if (of) of.run()
@@ -112,7 +112,7 @@ Item {
         onActiveChanged: {
             if (active) { root._dealt(); from = slide.value; speed = 0; return }
             const at = slide.value + speed * 0.12
-            if (Math.abs(at) > root.width / 3) { Haptics.play("tick"); root.deal(Math.sign(at), speed) } else slide.run(0, speed)
+            if (Math.abs(at) > 130 * root.theme.scale) { Haptics.play("tick"); root.deal(Math.sign(at), speed) } else { slide.role = "release"; slide.run(0, speed) }
         }
     }
 }

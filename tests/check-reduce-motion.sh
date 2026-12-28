@@ -377,7 +377,7 @@ curve_refs() {   # curve_refs <motion.qml> <tree> — prints "file:line name" fo
     python3 - "$1" "$2" <<'PY3'
 import re, sys, pathlib
 motion = open(sys.argv[1]).read()
-known = set(re.findall(r'readonly\s+property\s+var\s+(\w+)\s*:\s*M\.CURVES\.', motion))
+known = set(re.findall(r'readonly\s+property\s+var\s+(\w+)\s*:\s*M\.(?:CURVES\.|SOFT\.curve\b)', motion))
 for f in pathlib.Path(sys.argv[2]).rglob("*.qml"):
     for i, line in enumerate(f.read_text(errors="replace").split("\n"), 1):
         code = line.split("//", 1)[0]

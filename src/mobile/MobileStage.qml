@@ -68,14 +68,15 @@ PanelWindow {
             // is over an app.
             Backdrop {
                 anchors.fill: parent
-                visible: MobileState.view !== "app" || MobileState.cards || MobileState.launching !== null && MobileState.cover === 1
+                visible: MobileState.view !== "app" || MobileState.cards || MobileState.closing !== null
             }
 
-            // It stays as it is under the app list, which covers it.
+            // It makes way upwards for the app list.
             HomeView {
                 id: homeView
-                anchors.fill: parent
-                opacity: MobileState.drawer < 1 ? MobileState.home : 0
+                width: parent.width; height: parent.height
+                opacity: MobileState.homeShown * Math.max(0, 1 - 3 * MobileState.drawer)
+                y: -90 * root.theme.scale * MobileState.drawer
                 arriving: MobileState.arriving
                 // There from the moment it is chosen: the first frame has it at 0, and
                 // a quick thumb is on an icon by then.
@@ -83,16 +84,24 @@ PanelWindow {
                 enabled: MobileState.view === "home"
                 scale: MobileState.homeSize
             }
+            // The PIN pad on its way out: the lock and its own are gone with the PIN.
+            Loader {
+                active: LockState.locked || MobileState.arriving > 0
+                opacity: Math.max(0, 2 * MobileState.arriving - 1); visible: opacity > 0 && MobileState.padLeft
+                y: root.theme.scale * (372 - 110 * (1 - MobileState.arriving)); anchors.horizontalCenter: parent.horizontalCenter
+                enabled: false
+                sourceComponent: PinPad {}
+            }
             SwitcherView {
                 anchors.fill: parent
-                visible: MobileState.cards && MobileState.home < 1
+                visible: MobileState.cards
             }
             // The app list: a solid sheet that comes up over the picture and home. It
             // leaves with home, when an app opens out of it.
             Item {
                 anchors.fill: parent
                 scale: MobileState.homeSize
-                opacity: MobileState.home * (MobileState.drawer > 0 ? 1 : homeView.restOpacity)
+                opacity: MobileState.homeShown * (MobileState.drawer > 0 ? 1 : homeView.restOpacity)
                 visible: opacity > 0
                 Item {
                     id: sheet
@@ -106,40 +115,34 @@ PanelWindow {
                     MouseArea { anchors.fill: parent }
                     AppDrawer { anchors.fill: parent; search: searchField }
                 }
-                SearchField { id: searchField; pressed: homeView.searchPressed }
+                SearchField { id: searchField; pressed: homeView.searchPressed; low: homeView.dockLow * (1 - MobileState.drawer) }
             }
             StatusRow {
                 width: parent.width
                 visible: MobileState.view !== "app" || MobileState.cards
-                showClock: MobileState.home < 1 || MobileState.drawer > 0.95
-                ink: MobileState.drawer > 0.95 && MobileState.home > 0.5 ? PhoneLook.pageInk : PhoneLook.overPicture
+                // Over an app, or one that nearly is, it is in the app's ink; it changes once.
+                readonly property bool apped: (MobileState.cards && MobileState.choice < 0.5 || MobileState.launching !== null || MobileState.closing !== null)
+                showClock: apped && MobileState.full > 0.6 || MobileState.choice > 0.5 || MobileState.drawer > 0.95
+                ink: apped && MobileState.full > 0.9 ? MobileState.cards ? Strips.topInk : PhoneLook.pageInk
+                     : MobileState.drawer > 0.95 ? PhoneLook.pageInk : PhoneLook.overPicture
             }
             ShadePull { width: parent.width; height: Phone.statusHeight; enabled: MobileState.view !== "app" }
 
             // The app opening: its icon's card grows to the screen and waits there.
-            Rectangle {
+            AppCard {
                 id: splash
                 readonly property var of: MobileState.launching ?? MobileState.closing
-                readonly property rect from: splash.of ? splash.of.from : Qt.rect(0, 0, 0, 0)
-                readonly property real g: MobileState.grow
                 visible: splash.of !== null
                 enabled: MobileState.launching !== null     // on its way back, touches are for what is under it
-                opacity: splash.of?.fades ? Math.min(1, 1.5 * splash.g) : MobileState.cover
-                x: from.x * (1 - g); y: from.y * (1 - g)
-                width: from.width + (Phone.width - from.width) * g
-                height: from.height + (Phone.height - from.height) * g
-                radius: root.theme.px(28) * (1 - g * g)
-                color: PhoneLook.page
-                AppIcon {
-                    anchors.centerIn: parent
-                    // Its largest size once, and scaled: a new size is a new picture to read.
-                    width: root.theme.px(96); height: width; scale: (56 + 40 * splash.g) / 96
-                    entry: splash.of ? splash.of.entry : null
-                }
-                MouseArea { anchors.fill: parent }
+                opacity: MobileState.closing !== null && !(MobileState.landing?.on ?? false) ? Math.min(1, 4 * MobileState.full) : MobileState.cover
+                wide: MobileState.cardW; full: MobileState.full; flat: false
+                x: MobileState.cardX - width / 2; y: MobileState.cardY - height / 2
+                docked: MobileState.landing?.docked ?? false
+                entry: splash.of ? splash.of.entry : null
+                MouseArea { anchors.fill: parent; z: 3 }
                 TouchButton {
                     anchors { bottom: parent.bottom; bottomMargin: Phone.navHeight + root.theme.px(28); horizontalCenter: parent.horizontalCenter }
-                    visible: splash.slow
+                    visible: splash.slow; z: 4
                     label: "Cancel"; fill: PhoneLook.surface; ink: PhoneLook.ink
                     onTapped: MobileState.cancelLaunch()
                 }

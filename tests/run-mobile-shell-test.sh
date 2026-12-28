@@ -402,7 +402,7 @@ t tap 540 $((2400 - NAV - $(u 28) - $(u 24))); want "Close all closes the rest, 
 echo "── the drawer ──"
 t hold 540 $EDGE 500; want "the pill held: quick settings, from below" "s['shade'] == 1"
 back_; want "back closes them" "s['shade'] == 0 and s['view'] == 'home'"
-t drag 540 $EDGE 540 $((EDGE - 500)) 200; want "up from the pill, the drawer follows" "0.2 < s['drawer'] < 0.9"; t up; want "and opens" "s['drawer'] == 1"
+t drag 540 $EDGE 540 $((EDGE - 700)) 200; want "up from the pill, the drawer follows" "0.2 < s['drawer'] < 0.9"; t up; want "and opens" "s['drawer'] == 1"
 back_; want "and closes" "s['drawer'] == 0"
 t swipe 540 1300 540 1150 40 300; sleep 0.6; want "a quick start that stops is no flick" "s['drawer'] == 0"
 t swipe 540 1300 540 600 180; want "up from home: every app" "s['drawer'] == 1"; shot drawer
@@ -414,6 +414,9 @@ mark Beta; key enter; want "typing finds an app, Enter opens it" "s['view'] == '
 home_; want "home again" "s['view'] == 'home'"
 still; t hold 767 $DOCK 700; want "a held icon offers more" "s['sheet'] == 'app'"; shot appsheet; felt "a hold is felt" "16 55"
 t tap 400 600; want "a tap outside puts that away" "s['sheet'] == ''"
+t hold 767 $DOCK 700; want "held again" "s['sheet'] == 'app'"; sleep 0.4
+t swipe 540 2050 540 2110 400 200; sleep 0.5; want "pulled down a little, it comes back" "s['sheet'] == 'app' and s['shade'] == 0"
+t swipe 540 2050 540 2250 90; want "pulled down, it goes" "s['sheet'] == '' and s['shade'] == 0"
 tile 3; want "an app with no window shows its card" "s['launching']"
 sleep 5; t tap 540 $((2400 - NAV - $(u 28) - $(u 24))); want "which can be cancelled" "not s['launching'] and s['view'] == 'home'"
 
@@ -442,7 +445,7 @@ echo "── a hundred apps ──"
 read -r FIRST LIKELY AZ <<<"$(u 35 103 383)"
 t swipe 540 1300 540 600 180; want "every app" "s['drawer'] == 1"; shot apps
 t press "$AZ" 600 50 "then" on "$AZ" 600 "$AZ" 1890 300 "then" up; sleep 0.2; shot letters
-t tap 150 $((FIRST + BAR)); want "down the letters to the last: other apps are there" "s['launching'] and s['apps'] == ['Beta']"
+t tap 150 300; want "down the letters to the last: other apps are there" "s['launching'] and s['apps'] == ['Beta']"
 back_; want "back gives up on one that shows nothing" "not s['launching']"
 home_; want "home" "s['view'] == 'home'"; t swipe 540 1300 540 600 180; want "every app" "s['drawer'] == 1"
 t press "$AZ" 1650 50 "then" on "$AZ" 1650 "$AZ" 300 300 "then" up; sleep 0.2
@@ -479,7 +482,7 @@ carry 134 $DOCK "$(cx 0)" "$(cy 0)"; t tap "$(cx 0)" "$(cy 0)"; want "and be tak
 echo "── the shade ──"
 t swipe 540 900 540 1700 200; want "down from home: quick settings" "s['shade'] == 1"; shot shade
 t swipe 540 $EDGE 540 1700 150; want "the pill closes it" "s['shade'] == 0 and s['view'] == 'home'"
-t swipe 150 1800 150 2020 90; want "a short flick is enough, on an icon too" "s['shade'] == 1"
+t swipe 150 1800 150 2080 90; want "a short flick is enough, on an icon too" "s['shade'] == 1"
 t swipe 155 $((2400 - $(u 67))) 155 1500 150; want "and up from one of its switches" "s['shade'] == 0 and s['view'] == 'home' and not s['dnd']"
 tile 1; want "an app in front" "s['view'] == 'app'"
 t swipe 300 20 300 1200 200; want "down from the status bar, over the app" "s['shade'] == 1 and s['view'] == 'app'"
@@ -549,6 +552,10 @@ if command -v gdbus >/dev/null; then
     heard "a window of a fixed size fills the screen" Delta "{\"size\":[$(room)]}"; shot fixed
     closed_() { local p; for p in $(pgrep -f mobile-probe-app.qml); do if grep -qz "^PROBE_NAME=Delta$" "/proc/$p/environ" 2>/dev/null && grep -qzF "$W" "/proc/$p/environ"; then kill "$p"; fi; done; }
     closed_; want "closed, home" "s['view'] == 'home' and 'Delta' not in s['apps']"
+    # Out of another app as well, which it covers.
+    tile 1; want "an app in front" "s['front'] == 'Beta'"
+    call mobile open Delta >/dev/null; want "and one opened by a command over it" "s['view'] == 'app' and s['front'] == 'Delta' and not s['launching'] and not s['stage']"
+    closed_; want "closed, home again" "s['view'] == 'home' and 'Delta' not in s['apps']"
     Delta & until_ 8 is "'Delta' in s['apps']"; sleep 0.8; want "one that starts by itself waits behind home" "s['view'] == 'home' and 'Delta' in s['apps']"; front "and is not in front" ""
     closed_; want "closed" "'Delta' not in s['apps']"
     # The app behind the notification opens it when its button is tapped.

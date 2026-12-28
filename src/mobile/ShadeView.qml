@@ -65,7 +65,7 @@ Item {
     // can be scrolled.
     component Push: Pull {
         onPulled: by => MobileState.pushShade(-by / Phone.height)
-        onLifted: vy => MobileState.letShade(Gestures.panelRelease(MobileState.shade, vy / Phone.height, true), vy / Phone.height)
+        onLifted: vy => MobileState.letShade(vy / Phone.height)
     }
 
     Item {
@@ -81,20 +81,23 @@ Item {
 
         Item {
             x: -window.x; y: -window.y; width: root.width; height: root.height
-            readonly property real shown: Math.max(0, Math.min(1, 2.2 * (root.open - 0.22)))
+            readonly property real shown: Math.max(0, Math.min(1, (root.open - 0.22) / 0.46))
+            // What stands on it starts a little nearer the camera, and catches up.
+            id: inside
+            readonly property real behind: root.theme.scale * (root.low ? 1 : -1) * (1 - root.open)
 
             StatusRow { width: parent.width; ink: PhoneLook.ink }
             Item {
                 id: page
                 anchors.fill: parent
                 opacity: parent.shown
-                transform: Translate { y: root.theme.px(root.low ? 14 : -14) * (1 - page.opacity) }
 
                 ShadePull { anchors.fill: parent }
 
                 // ── What has arrived ────────────────────────────────────────
                 Item {
                     id: reading
+                    transform: Translate { y: 40 * inside.behind }
                     x: root.theme.px(PhoneLook.edge); width: (root.across ? root.width / 2 : root.width) - 2 * x
                     y: root.theme.px(root.across ? 44 : 54)
                     height: (root.across ? root.height - root.theme.px(24) : controls.y - root.theme.px(12) - root.lifted) - y
@@ -205,6 +208,7 @@ Item {
                 // ── The switches ────────────────────────────────────────────
                 Item {
                     id: controls
+                    transform: Translate { y: 70 * inside.behind }
                     readonly property real gap: root.theme.px(PhoneLook.gap)
                     readonly property real one: (width - 3 * gap) / 4
                     readonly property real two: 2 * one + gap

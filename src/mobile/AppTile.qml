@@ -16,6 +16,9 @@ Item {
     property bool onPicture: false      // its name is over the wallpaper
     property bool docked: false         // in the dock: no ground under it
     property bool movable: false
+    // It is drawn this much lower while home comes up. What takes the finger is
+    // at its place already: a quick thumb aims at that.
+    property real low: 0
     readonly property ThemeSet theme: Phone.theme
     readonly property bool folder: root.apps.length > 0
     readonly property bool waiting: root.folder ? root.apps.some(e => MobileNotes.waitingFor(e)) : MobileNotes.waitingFor(root.entry)
@@ -40,16 +43,18 @@ Item {
     }
     function menu() { if (!root.folder) MobileState.openSheet("app", root.entry); else root.opened() }
 
-    scale: root.held ? 1.1 : area.pressed ? 0.94 : 1
-    Behavior on scale { NumberAnimation { duration: area.pressed ? Motion.pressIn : Motion.pressOut } }
+    scale: root.held ? 1.1 : area.pressed && Motion.pressScale < 1 ? 0.96 : 1
+    Behavior on scale { NumberAnimation { duration: area.pressed ? Motion.softPress : Motion.softLift; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.soft } }
 
     Item {
         id: icon
+        transform: Translate { y: root.low }
         anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: root.theme.px(4) }
         width: root.theme.px(62); height: width
         // Its app is on the way here, as this icon.
         AppIcon { anchors.fill: parent; entry: root.entry; bare: root.docked
-                  visible: !root.folder && !(root.movable && MobileState.cards && MobileState.home < 1 && MobileState.landing !== null && MobileState.landing.entry === root.entry) }
+                  visible: !root.folder && !(root.movable ? MobileState.flying !== null && MobileState.flying === root.entry
+                                                         : MobileState.launching !== null && MobileState.launching.listed && MobileState.launching.entry === root.entry) }
         Rectangle {
             anchors.fill: parent; radius: width * 0.3
             visible: root.folder; color: root.docked ? PhoneLook.dusk.off : PhoneLook.iconGround
@@ -69,6 +74,7 @@ Item {
     }
     Text {
         visible: root.named
+        transform: Translate { y: root.low }
         anchors { top: icon.bottom; topMargin: root.theme.px(6); left: parent.left; right: parent.right
                   leftMargin: root.theme.px(2); rightMargin: root.theme.px(2) }
         horizontalAlignment: Text.AlignHCenter

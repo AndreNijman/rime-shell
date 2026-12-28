@@ -8,6 +8,7 @@ Grid {
     signal typed(string text)
     signal backspace()
     signal submit()
+    property bool faint: false          // there is a wait; not for the moment a PIN is checked
     columns: 3
     readonly property int size: root.theme.px(86)
     columnSpacing: (root.theme.px(315) - 3 * root.size) / 2; rowSpacing: root.theme.px(13)
@@ -18,7 +19,7 @@ Grid {
             id: key
             required property string modelData
             readonly property bool digit: modelData.length === 1
-            width: root.size; height: root.size
+            width: root.size; height: root.size; opacity: root.faint ? 0.4 : 1
             fill: digit ? PhoneLook.surface : "transparent"
             name: digit ? modelData : modelData === "back" ? "Backspace" : "Unlock"
             onPressedChanged: if (pressed) Haptics.play("key")

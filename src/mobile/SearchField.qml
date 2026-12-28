@@ -9,6 +9,7 @@ Rectangle {
     id: root
     readonly property ThemeSet theme: Phone.theme
     property bool pressed: false
+    property real low: 0            // with the dock, as that comes up from below
     readonly property alias text: field.text
     readonly property string term: field.text.trim()
     signal accepted()
@@ -21,12 +22,13 @@ Rectangle {
     anchors { right: parent.right; rightMargin: root.theme.px(PhoneLook.pad); bottom: parent.bottom; bottomMargin: root.above }
     color: PhoneLook.navLit
     enabled: MobileState.drawer > 0 && !MobileState.drawerLeaving
-    scale: root.pressed && Motion.pressScale < 1 ? 0.97 : 1
-    Behavior on scale { NumberAnimation { duration: root.pressed ? 60 : Motion.pressOut } }
+    transform: Translate { y: root.low }
+    scale: root.pressed && Motion.pressScale < 1 ? 0.96 : 1
+    Behavior on scale { NumberAnimation { duration: root.pressed ? Motion.softPress : Motion.softLift; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.soft } }
 
     readonly property real wanted: OskService.open && MobileState.drawerOpen ? OskService.height - root.theme.px(12) : 0
     onWantedChanged: raise.run(root.wanted)
-    Glide { id: raise; role: "release"; epsilon: 0.5 }
+    Glide { id: raise; role: "homeBack"; epsilon: 0.5 }
 
     Connections {
         target: MobileState

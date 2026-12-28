@@ -26,6 +26,7 @@ Item {
     signal key(string name, var mods)
     property bool secret: true          // no letter is shown larger than its key
     property real headroom: 0           // what the caller has above the keys, for that letter
+    property real sunk: 0               // how far below its place it is just now
     property bool words: false          // whole words can be taken, and brought back
     readonly property bool wiping: root._wiped >= 0
     property int _wiped: -1             // by the finger on Backspace; -1: it is not sliding
@@ -89,7 +90,8 @@ Item {
 
     MultiPointTouchArea {
         id: area
-        anchors.fill: parent
+        // Where the keys will be, while they are still on their way up.
+        y: -root.sunk; width: parent.width; height: parent.height
         // point id → { i: the key, k: it, x0, y0: where it began, x, used, cursor, pushed }
         property var held: ({})
 

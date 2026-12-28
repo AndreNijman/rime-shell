@@ -6,37 +6,52 @@
 // up and right are positive: a decision never depends on the panel's density.
 // ─────────────────────────────────────────────────────────────────────────────
 
-var FLICK = 0.55;        // faster than this is a flick, however short
-var MOVING = 0.05;       // slower than this, the finger has stopped
-var LIFTED = 0.03;       // this far up, the app has left its place
-var SIDE = 0.18;         // a sideways drag this far changes app
-var SIDE_FLICK = 0.9;
+var FLICK = 0.71;        // faster than this is a flick, however short (650 units a second)
+var MOVING = 0.13;       // slower than this, the finger has stopped
+var LIFTED = 0.098;      // from this far up, a finger that stops asks for the open apps
+var HOME = 0.22;         // and let go up here without having stopped, it is home
+var SIDE = 0.38;         // a sideways drag that was on its way this far changes app
+var AHEAD = 0.12;        // where a finger was on its way to: this many seconds on
+var SIDE_FLICK = 0.9;    // the back swipe's
 var BACK_AT = 56;        // a swipe in from the side goes back from here, dp
 var BACK_LEAST = 16;     // and a flick from here
 
 // The navigation pill, let go. view: where it began ("app", "home", "switcher").
 // older, newer: how many apps lie to each side (older is -1 with none open). paused: the finger stopped on
-// its way up, and that was felt. Speed decides, not distance: still going up is
-// home from any height. Returns "home", "switcher", "drawer", "older", "newer"
-// or "stay".
+// its way up, and that was felt. Where it was on its way to decides, not where it is.
+// Returns "home", "switcher", "drawer", "older", "newer" or "stay".
 function navRelease(up, side, upSpeed, sideSpeed, view, older, newer, paused) {
     var sideways = Math.abs(side) > Math.abs(up);
     if (view === "app") {
-        if (sideways && !paused) {
+        if (paused) return upSpeed > FLICK ? "home" : upSpeed < -FLICK ? "stay" : "switcher";
+        if (sideways) {
             // Right is the app used before, left comes back. Turning round
             // before letting go cancels it.
-            var way = side > 0 ? 1 : -1, far = side * way, speed = sideSpeed * way;
-            var go = far > SIDE && speed > -SIDE_FLICK || speed > SIDE_FLICK;
-            return !go ? "stay" : way > 0 ? (older > 0 ? "older" : "stay") : (newer > 0 ? "newer" : "stay");
+            var to = side + sideSpeed * AHEAD, way = side > 0 ? 1 : -1;
+            return to * way <= SIDE ? "stay" : way > 0 ? (older > 0 ? "older" : "stay") : (newer > 0 ? "newer" : "stay");
         }
-        if (upSpeed < -FLICK || up < LIFTED && upSpeed < FLICK) return "stay";
-        if (upSpeed > (paused ? FLICK : MOVING)) return "home";
-        return "switcher";
+        if (upSpeed < -MOVING) return "stay";
+        return upSpeed > FLICK || up > LIFTED && upSpeed > MOVING || up > HOME ? "home" : "stay";
     }
     if (view === "home" && paused && upSpeed < FLICK && older >= 0) return "switcher";
     if (sideways || upSpeed < 0) return "stay";
     if (!(upSpeed > FLICK || up > 0.06)) return "stay";
     return view === "home" ? "drawer" : "home";
+}
+
+// The app under a finger on the pill, `up` and `side` units from where it came
+// down: how far its middle has gone from the screen's, up and sideways, and its
+// width in screens. beside: there is another app on that side; without one it
+// only gives a little.
+function cardUnder(up, side, beside) {
+    var a = Math.max(0, up), t = Math.min(1, a / 60);
+    return { x: side * (beside ? 1 - 0.15 * t : 0.2 + 0.65 * t), y: 0.56 * a, size: 0.66 + 0.34 * Math.exp(-a / 300) - 0.0002 * a };
+}
+
+// Past an end, it gives less and less: `most` at the very most.
+function give(by, most) {
+    var far = Math.abs(by);
+    return (by < 0 ? -1 : 1) * most * (1 - 1 / (far * 0.55 / most + 1));
 }
 
 // A swipe in from a side edge, let go `inward` dp from where it began, moving
@@ -71,17 +86,16 @@ function readBackKeys(o) {
     return out;
 }
 
-// A panel that follows the finger (the shade, the app drawer), let go at
-// `at` (0 closed, 1 open) moving at `speed` (positive opens). True: open.
-function panelRelease(at, speed, wasOpen) {
-    if (Math.abs(speed) > FLICK) return speed > 0;
-    return wasOpen ? at > 0.7 : at > 0.3;
-}
+// A panel that follows the finger (the shade, the app list, the PIN pad), let go
+// at `at` (0 closed, 1 open), `speed` of its whole way a second towards open.
+// True: open. It goes where it was on its way to.
+function panelRelease(at, speed) { return at + speed * AHEAD > 0.5; }
 
 // ── Controls grow out of the camera ─────────────────────────────────────────
 // All in units of a 411th of the screen's shorter side; `tall` is the screen's height.
 var CAMERA = { wide: 118, deep: 34 };       // the notch before anything grows out of it
 var SHADE_PULL = 380;                       // how far a finger pulls it open
+var LIST_PULL = 430;                        // and the app list
 
 // How far down it is at p (0 closed, 1 open): a little ahead of the finger that
 // pulls it at first, and past it to the bottom edge by the end.
@@ -114,4 +128,4 @@ function middle(list) {
 }
 
 if (typeof module !== "undefined")
-    module.exports = { navRelease: navRelease, backRelease: backRelease, backKey: backKey, readBackKeys: readBackKeys, panelRelease: panelRelease, CAMERA: CAMERA, SHADE_PULL: SHADE_PULL, shadeDepth: shadeDepth, shadeSlope: shadeSlope, shadeAt: shadeAt, notchWidth: notchWidth, lockoutSeconds: lockoutSeconds, middle: middle };
+    module.exports = { navRelease: navRelease, backRelease: backRelease, backKey: backKey, readBackKeys: readBackKeys, panelRelease: panelRelease, CAMERA: CAMERA, SHADE_PULL: SHADE_PULL, LIST_PULL: LIST_PULL, cardUnder: cardUnder, give: give, shadeDepth: shadeDepth, shadeSlope: shadeSlope, shadeAt: shadeAt, notchWidth: notchWidth, lockoutSeconds: lockoutSeconds, middle: middle };

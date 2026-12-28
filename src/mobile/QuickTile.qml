@@ -22,8 +22,8 @@ Item {
     Accessible.checked: root.on
     Accessible.onPressAction: root.toggled()
 
-    scale: area.pressed && Motion.pressScale < 1 ? 0.97 : 1
-    Behavior on scale { NumberAnimation { duration: area.pressed ? Math.min(60, Motion.pressIn) : Motion.pressOut } }
+    scale: area.pressed && Motion.pressScale < 1 ? 0.96 : 1
+    Behavior on scale { NumberAnimation { duration: area.pressed ? Motion.softPress : Motion.softLift; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.soft } }
 
     Rectangle { anchors.fill: parent; radius: height / 2; color: PhoneLook.surface }
     Rectangle {

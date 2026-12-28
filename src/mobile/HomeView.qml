@@ -10,16 +10,19 @@ Item {
 
     readonly property ThemeSet theme: Phone.theme
     // Out of the lock: 1 as the PIN pad left it, and from there the clock goes to
-    // its place while the rest comes up.
+    // its place while the rest comes up in rows, the upper ones a little ahead;
+    // so it does as an app leaves (MobileState.homeLow). They all land together.
     property real arriving: 0
+    function low(row) { return MobileState.homeLow(row) + root.theme.scale * (60 + 46 * row) * root.arriving }
     readonly property bool searchPressed: search.pressed
     readonly property real restOpacity: rest.opacity
+    readonly property real dockLow: root.low(4)
 
     Pull {
         id: drag
         // Under an open panel's last few pixels this is still here, and it would
         // take the panel's own drag from it.
-        enabled: root.carrying === null && (active || !MobileState.drawerOpen && !MobileState.shadeOpen)
+        enabled: root.carrying === null && (active || !MobileState.drawerOpen && !MobileState.shadeOpen && MobileState.sheet === "")
         // One of them may still be on its way out: it is taken from there. In
         // screens, the shade down and the drawer up.
         property real from: 0
@@ -31,8 +34,8 @@ Item {
         }
         onLifted: vy => {
             const speed = vy / Phone.height
-            if (MobileState.shade > 0) MobileState.setShade(Gestures.panelRelease(MobileState.shade, speed, false), speed)
-            else if (MobileState.drawer > 0) MobileState.setDrawer(Gestures.panelRelease(MobileState.drawer, -speed, false), -speed)
+            if (MobileState.shade > 0) MobileState.setShade(Gestures.panelRelease(MobileState.shade, speed / MobileState.shadeReach), speed)
+            else if (MobileState.drawer > 0) MobileState.setDrawer(Gestures.panelRelease(MobileState.drawer, -speed / MobileState.drawerReach), -speed)
         }
     }
 
@@ -42,7 +45,7 @@ Item {
         const seen = entry ? all.find(m => m && m.entry === entry) ?? all.find(m => m && (m.apps ?? []).indexOf(entry) >= 0) : null
         if (!seen) return null
         const at = root.spot(seen.place), size = root.theme.px(62)
-        return Qt.rect(at.x + (root.wide(seen.place) - size) / 2, at.y + root.theme.px(4), size, size)
+        return { x: at.x + root.wide(seen.place) / 2, y: at.y + root.theme.px(4) + size / 2, size: size, docked: seen.place.dock !== undefined }
     }
     Component.onCompleted: MobileState.iconOf = root.iconOf
 
@@ -99,8 +102,7 @@ Item {
     Item {
         id: rest
         width: root.width; height: root.height
-        y: root.theme.px(60) * root.arriving
-        opacity: Math.max(0, 1 - 1.6 * root.arriving)
+        opacity: Math.max(0, Math.min(1, (0.62 - root.arriving) / 0.39))
 
         Rectangle {
             visible: root.over !== null
@@ -113,7 +115,8 @@ Item {
             model: HomeLayout.cells
             Placed {
                 width: root.cellW; height: root.cellH - root.theme.px(6)
-                x: root.spot(modelData.place).x; y: root.spot(modelData.place).y
+                x: root.spot(modelData.place).x
+                y: root.spot(modelData.place).y; low: root.low(Math.max(0, 3 - modelData.place.r))
             }
         }
 
@@ -124,23 +127,23 @@ Item {
             readonly property real from: at === null || at.c === 0 ? root.theme.px(PhoneLook.edge) : root.iconX + at.c * root.cellW - root.theme.px(14)
             readonly property real to: at === null || at.c + at.wide === HomeLayout.columns ? root.width - root.theme.px(PhoneLook.edge) : root.iconX + (at.c + at.wide) * root.cellW - root.theme.px(14)
             x: from; width: to - from; height: implicitHeight
-            y: root.floorY - ((at?.r ?? 0) + 2) * root.cellH + root.theme.px(24)
+            y: root.floorY - ((at?.r ?? 0) + 2) * root.cellH + root.theme.px(24) + root.low(0)
         }
 
         // Solid, with bare icons on it, and the way into all the others at its end.
         // The white circle there is SearchField's, which grows out of it: here is
         // only what takes the tap, so that a swipe that starts on it is home's.
-        Rectangle {
+        Item {
             id: dock
-            x: root.theme.px(PhoneLook.edge); width: parent.width - 2 * x; height: root.theme.px(72); radius: height / 2
+            x: root.theme.px(PhoneLook.edge); width: parent.width - 2 * x; height: root.theme.px(72)
             y: parent.height - (Phone.navHeight - Phone.lip) - root.theme.px(114)
-            color: PhoneLook.nav
+            Rectangle { y: root.dockLow; width: parent.width; height: parent.height; radius: height / 2; color: PhoneLook.nav }
             Item {
                 id: row
                 x: root.theme.px(39) - root.dockW / 2; y: root.theme.px(1); width: 4 * root.dockW; height: parent.height
                 Repeater {
                     model: HomeLayout.dock
-                    Placed { named: false; docked: true; width: root.dockW; x: modelData.place.dock * width }
+                    Placed { named: false; docked: true; low: root.dockLow; width: root.dockW; x: modelData.place.dock * width }
                 }
             }
             TouchButton {

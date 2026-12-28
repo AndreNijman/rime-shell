@@ -47,6 +47,7 @@ WlSessionLock {
         onTriggered: {
             // A lock asked for since the password cancelled the release.
             if (!LockState.unlocking) return
+            MobileState.padLeft = !sessionLock.letters
             LockState.unlocking = false
             LockState.locked = false
             LockState.retraceEnded()        // no curtain here to end it
@@ -100,6 +101,10 @@ WlSessionLock {
         readonly property real asked: Math.max(0, Math.min(1, ask.value))
         readonly property real reach: surface.theme.px(300)
         Glide { id: ask; role: "release"; epsilon: 0.001 }
+        // Locked with the screen on, it comes up out of black.
+        readonly property real black: 1 - Math.max(0, Math.min(1, come.value))
+        Glide { id: come; role: "homeBack"; epsilon: 0.002; value: 1; target: 1 }
+        Component.onCompleted: if (!IdleDimService.screenIsOff) { come.hold(0); come.run(1) }
         Connections {
             target: IdleDimService
             function onScreenIsOffChanged() { if (IdleDimService.screenIsOff) { ask.hold(0); surface.password = ""; surface.errorText = "" } }
@@ -175,7 +180,7 @@ WlSessionLock {
                 }
                 onActiveChanged: {
                     if (active) { from = surface.asked; speed = 0; return }
-                    ask.run(Gestures.panelRelease(surface.asked, speed, from > 0.5) ? 1 : 0, speed * Phone.height / surface.reach)
+                    ask.run(Gestures.panelRelease(surface.asked, speed * Phone.height / surface.reach) ? 1 : 0, speed * Phone.height / surface.reach)
                 }
             }
 
@@ -204,7 +209,7 @@ WlSessionLock {
             Item {
                 id: front
                 width: parent.width; height: parent.height
-                y: -90 * surface.theme.scale * surface.asked
+                y: surface.theme.scale * (60 * surface.black - 90 * surface.asked)
                 opacity: Math.max(0, 1 - 2.2 * surface.asked)
                 visible: opacity > 0
                 enabled: surface.asked < 0.5
@@ -300,7 +305,7 @@ WlSessionLock {
                 id: way
                 width: parent.width; height: parent.height
                 y: (1 - surface.asked) * surface.theme.px(150)
-                opacity: Math.max(0, Math.min(1, 1.7 * surface.asked - 0.5))
+                opacity: Math.max(0, Math.min(1, 2 * surface.asked - 0.84))
                 visible: opacity > 0
                 enabled: surface.asked > 0.5
                 Item {
@@ -348,7 +353,7 @@ WlSessionLock {
                 PinPad {
                     id: pad
                     visible: !sessionLock.letters
-                    enabled: surface.ready
+                    enabled: surface.ready; faint: sessionLock.waiting > 0
                     anchors { top: parent.top; topMargin: surface.theme.px(372); horizontalCenter: parent.horizontalCenter }
                     onTyped: t => surface.add(t)
                     onBackspace: surface.back()
@@ -358,7 +363,7 @@ WlSessionLock {
                 Rectangle {
                     visible: keys.visible
                     anchors { top: keys.top; topMargin: -surface.theme.px(12); left: parent.left; right: parent.right; bottom: parent.bottom }
-                    color: PhoneLook.backdrop
+                    color: PhoneLook.keyGround
                 }
                 KeyboardPane {
                     id: keys
@@ -385,6 +390,6 @@ WlSessionLock {
         }
         // Off is black as well: where the output cannot be switched off (a screen
         // the bootloader set up), an OLED panel is dark all the same.
-        Rectangle { anchors.fill: parent; color: "black"; visible: IdleDimService.screenIsOff }
+        Rectangle { anchors.fill: parent; color: "black"; visible: IdleDimService.screenIsOff || surface.black > 0; opacity: IdleDimService.screenIsOff ? 1 : surface.black }
     }
 }
