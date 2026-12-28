@@ -9,23 +9,24 @@ Column {
     id: root
     width: parent ? parent.width : 0
     readonly property var main: Sys.mainDisk(DiskService.disks)
-    readonly property var others: DiskService.disks.filter(d => d !== root.main && !/^\/boot/.test(d.mount))
+    readonly property var space: root.main ? Sys.space(root.main) : null
+    readonly property var others: Sys.plugged(DiskService.disks)
     ServiceRef { service: DiskService; active: true }
 
     SetNote { visible: root.main === null; text: "Reading the storage" }
     SetFigure {
         visible: root.main !== null
-        value: root.main ? parseInt(root.main.usedStr) : 0
-        of: root.main ? Sys.unit(root.main.usedStr, root.main.totalStr) + " used" : ""
-        detail: root.main ? root.main.usedPct + "% full" : ""
-        low: root.main !== null && root.main.usedPct >= 95
+        value: root.space ? root.space.value : 0
+        of: root.space ? root.space.of + " used" : ""
+        detail: root.space ? Math.round(100 * root.space.part) + "% full" : ""
+        low: root.space !== null && root.space.part >= 0.95
     }
-    SetMeter { visible: root.main !== null; value: root.main ? root.main.usedPct / 100 : 0 }
+    SetMeter { visible: root.main !== null; value: root.space ? root.space.part : 0 }
     SetGroup {
-        title: "Also in this phone"; visible: root.others.length > 0
+        title: "Plugged in"; visible: root.others.length > 0
         Repeater {
             model: root.others
-            SetRow { required property var modelData; tappable: false; label: modelData.mount; end: modelData.usedStr + " of " + modelData.totalStr }
+            SetRow { required property var modelData; readonly property var space: Sys.space(modelData.disk); tappable: false; label: modelData.name; end: space.value + " " + space.of }
         }
     }
 }

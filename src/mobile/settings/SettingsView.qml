@@ -94,11 +94,12 @@ FocusScope {
         middle: [
             Column {
                 visible: list.searching
-                x: list.side; width: parent.width - 2 * x; y: root.theme.px(12)
-                readonly property var hits: Pages.find(search.text)
+                // The best is just above the field, where the thumb is.
+                x: list.side; width: parent.width - 2 * x; anchors.bottom: parent.bottom
+                readonly property var hits: Pages.find(search.text).slice(0, Math.max(1, Math.floor((parent.height - root.theme.px(12)) / root.theme.px(58))))
                 id: found
                 Repeater {
-                    model: found.hits
+                    model: found.hits.slice().reverse()
                     SetRow {
                         required property var modelData
                         required property int index
@@ -126,7 +127,7 @@ FocusScope {
         case "devices": return Radios.bluetooth === null ? "" : !Radios.bluetoothOn ? "Off" : Radios.headset ? Radios.headset.name : ""
         case "display": return WallpaperService.mode === "dark" ? "Dark" : "Light"
         case "battery": return PhoneBattery.present ? PhoneBattery.percent + "%" : ""
-        case "storage": { const d = Sys.mainDisk(DiskService.disks); return d ? parseInt(d.usedStr) + " " + Sys.unit(d.usedStr, d.totalStr) : "" }
+        case "storage": { const d = Sys.mainDisk(DiskService.disks); if (!d) return ""; const s = Sys.space(d); return s.value + " " + s.of }
         }
         return ""
     }

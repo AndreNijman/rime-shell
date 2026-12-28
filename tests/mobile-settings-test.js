@@ -64,7 +64,11 @@ const disk = (mount, usedStr, totalStr) => ({ mount, usedStr, totalStr });
 eq(S.mainDisk([]), null);
 eq(S.mainDisk([disk("/boot"), disk("/")]).mount, "/");
 eq(S.mainDisk([disk("/"), disk("/home")]).mount, "/home", "where a person's files are");
-eq(S.unit("38 GB", "128 GB"), "of 128 GB"); eq(S.unit("900 MB", "4 GB"), "MB of 4 GB");
+const G = 1024;
+eq(S.space({ totalMib: 128 * G, freeMib: 90 * G }), { value: 38, part: 38 / 128, of: "of 128 GB" });
+eq(S.space({ totalMib: 4 * G, freeMib: 4 * G - 900 }), { value: 900, part: 900 / (4 * G), of: "MB of 4 GB" });
+eq(S.space({ totalMib: 0, freeMib: 0 }).part, 0);
+eq(S.plugged([{ mount: "/", totalMib: 9 }, { mount: "/opt/tool", totalMib: 9 }, { mount: "/run/media/me/My Disk", totalMib: 9 }, { mount: "/mnt/card", totalMib: 9 }, { mount: "/mnt/empty", totalMib: 0 }]).map(p => p.name), ["My Disk", "card"]);
 
 // ── mmcli ────────────────────────────────────────────────────────────────────
 const modem = (generic, g3) => S.modem(JSON.stringify({ modem: { generic, "3gpp": g3 } }), 0);
@@ -85,7 +89,7 @@ eq(S.parts("nonsense", {}), null, "unreadable is not an empty phone");
 eq(S.parts(said, {}).map(p => p.tone), ["found", "off", "unknown", "found"], "a driver is never 'works'");
 const judged = S.parts(said, { a: { works: true }, b: { works: true }, d: { works: false } });
 eq(judged.map(p => p.tone), ["good", "off", "unknown", "bad"], "no driver outranks an old answer");
-eq(S.summary(judged), "1 of 4 confirmed working, 1 not working, 1 with no driver, 1 not known");
+eq(S.summary(judged), "1 of 4 works. 1 doesn’t, 1 has no driver, 1 not known.");
 eq(S.access({ native: true, id: "any native application", controllable: 0 }, "").name, "Apps that came with the system");
 eq(["Files", ""].map(name => S.access({ native: false, id: "org.x.Y", controllable: 1 }, name)),
    [{ name: "Files", detail: "1 permission you can turn off" }, { name: "org.x.Y", detail: "1 permission you can turn off" }]);
