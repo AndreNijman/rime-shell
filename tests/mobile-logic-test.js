@@ -155,6 +155,8 @@ console.log("── long lists ──");
 is("one group an app, the newest first, the quiet ones apart",
    L.byApp([{ app: "b", name: "B" }, { app: "a", name: "A" }, { app: "B", name: "B" }, { app: "c", name: "C", quiet: true }]),
    { groups: [{ key: "app:b", name: "B", at: [0, 2] }, { key: "app:a", name: "A", at: [1] }], quiet: [3] });
+is("what waits for an answer is first, with its app",
+   L.byApp([{ app: "a", name: "A" }, { app: "b", name: "B" }, { app: "b", name: "B", asks: true }]).groups.map(g => [g.name, g.at]), [["B", [2, 1]], ["A", [0]]]);
 is("many titles as one", [["Mum", "Mum"], ["Run 6 failed", "Run 5 failed", "Run #4 failed"], ["Run 2 failed", "Run 1 passed"], ["Hello", "Bye"], ["Track 1 is on", "Track 2 is on"]].map(L.sumUp),
    ["Mum", "3 runs failed", "2 updates", "2 updates", "2 updates"]);
 is("the button that says yes", [["Not now", "Allow once"], ["Reply", "Mark as read"], ["Allow once", "Allow always"], ["Okra"], ["OK"]].map(L.mainOf), [1, -1, -1, -1, 0]);

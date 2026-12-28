@@ -3,13 +3,15 @@
 // apps by letter. Plain functions, asked by node too (tests/mobile-logic-test.js).
 // ─────────────────────────────────────────────────────────────────────────────
 
-// notes: [{ app, name, quiet }], the newest first. One group an app, the app with
-// the newest first; those that asked for no attention are apart. `at` are places
-// in `notes`.
+// notes: [{ app, name, quiet, asks }], the newest first. One group an app, the app
+// with the newest first; those that asked for no attention are apart, and one that
+// waits for an answer (`asks`) comes before all others, in its app's group and with
+// its app. `at` are places in `notes`.
 function byApp(notes) {
-    var groups = [], quiet = [], seen = {};
-    for (var i = 0; i < notes.length; i++) {
-        var n = notes[i], key = "app:" + (n.app || "").toLowerCase();
+    var groups = [], quiet = [], seen = {}, order = notes.map(function (n, i) { return i; });
+    order = order.filter(function (i) { return notes[i].asks; }).concat(order.filter(function (i) { return !notes[i].asks; }));
+    for (var j = 0; j < order.length; j++) {
+        var i = order[j], n = notes[i], key = "app:" + (n.app || "").toLowerCase();
         if (n.quiet) { quiet.push(i); continue; }
         if (seen[key] === undefined) { seen[key] = groups.length; groups.push({ key: key, name: n.name, at: [] }); }
         groups[seen[key]].at.push(i);

@@ -173,7 +173,8 @@ Item {
                         required property var modelData
                         required property int index
                         says: modelData.text; main: index === root.main
-                        onTapped: { modelData.invoke(); root.gone() }
+                        // The card goes with its answer.
+                        onTapped: { const a = modelData; root.gone(); a.invoke() }
                     }
                 }
                 Choice {

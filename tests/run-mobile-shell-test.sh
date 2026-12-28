@@ -495,6 +495,13 @@ if command -v gdbus >/dev/null; then
     # tell <app> <summary> <urgency> [ms]
     tell() { gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
         --method org.freedesktop.Notifications.Notify "$1" 0 "" "$2" "Its text" "[]" "{'urgency': <byte $3>}" "${4:-8000}" >/dev/null 2>&1; }
+    gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+        --method org.freedesktop.Notifications.Notify "Alpha" 0 "" "May I?" "It waits" "['yes', 'Allow once', 'no', 'Not now']" "{'x-rime-asks': <true>}" 8000 >/dev/null 2>&1
+    tell Gamma News 1; want "a question and some news" "s['notifications'] == 2 and s['cards'] == 2"
+    t swipe 540 900 540 1700 200; want "the shade" "s['shade'] == 1"; sleep 0.3; shot asks
+    t tap $(u 355) $(u 333); want "what waits for an answer is not cleared with the rest" "s['notifications'] == 1"
+    t tap 300 $(u 203); want "it goes with its answer" "s['notifications'] == 0"
+    back_; want "home" "s['view'] == 'home' and s['shade'] == 0"
     tell Gamma One 1; tell Beta One 1; tell Beta Two 1; tell Beta Three 1; tell Alpha Hush 0
     want "one card an app, the quiet ones apart" "s['notifications'] == 5 and s['cards'] == 2 and s['quiet'] == 1"
     t swipe 540 900 540 1700 200; want "the shade" "s['shade'] == 1"; shot notes

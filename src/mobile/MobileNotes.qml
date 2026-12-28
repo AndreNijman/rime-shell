@@ -22,9 +22,14 @@ Singleton {
 
     readonly property var _sorted: Lists.byApp(NotificationService.list.map(n => {
         const e = root.entryFor(n)
-        return { app: e ? e.id : n.appName, name: root.nameFor(n), quiet: n.urgency === NotificationUrgency.Low }
+        return { app: e ? e.id : n.appName, name: root.nameFor(n), quiet: n.urgency === NotificationUrgency.Low, asks: root.asks(n) }
     }))
-    // The newest app's first; in each, the newest first.
+    // Something stands still until it is answered.
+    function asks(n) { return n.hints["x-rime-asks"] === true && n.actions.length > 0 }
+    // What "Clear all" takes: a question nobody has answered yet is not hidden by it.
+    readonly property var clearable: NotificationService.list.filter(n => !root.asks(n))
+    function clear() { for (const n of root.clearable.slice()) n.dismiss() }
+    // Questions first, then the newest app's; in each, the same.
     readonly property var groups: root._sorted.groups.map(g => ({ key: g.key, name: g.name, notes: g.at.map(i => NotificationService.list[i]) }))
     readonly property var keys: root.groups.map(g => g.key)
     readonly property var quiet: root._sorted.quiet.map(i => NotificationService.list[i])

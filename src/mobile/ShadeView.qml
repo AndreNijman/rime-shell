@@ -140,13 +140,13 @@ Item {
                         // Under them all, what can wait.
                         footer: Column {
                             width: stack.width
-                            visible: NotificationService.count > 1 || MobileNotes.quiet.length > 0
+                            visible: MobileNotes.clearable.length > 0 && NotificationService.count > 1 || MobileNotes.quiet.length > 0
                             height: visible ? implicitHeight : 0
                             Item {
                                 width: parent.width; height: Phone.touch
                                 Quiet { visible: MobileNotes.quiet.length > 0; says: MobileNotes.quiet.length + " quiet"; sign: MobileNotes.quietOpen ? "up" : "down"
                                         onTapped: MobileNotes.quietOpen = !MobileNotes.quietOpen }
-                                Quiet { anchors.right: parent.right; says: "Clear all"; onTapped: NotificationService.dismissAll() }
+                                Quiet { anchors.right: parent.right; visible: MobileNotes.clearable.length > 0; says: "Clear all"; onTapped: MobileNotes.clear() }
                             }
                             Repeater {
                                 model: MobileNotes.quietOpen ? MobileNotes.quiet : []
@@ -238,7 +238,7 @@ Item {
                         y: controls.wideY; width: controls.two; height: controls.stacked ? (controls.high - controls.gap) / 2 : controls.low
                         more: "wifi"; enabled: Radios.wifi !== null
                         sign: "wifi"; label: "Wi-Fi"; on: Radios.wifiOn
-                        detail: Radios.wifi === null ? "None here" : !on ? "Off" : Radios.network ? Radios.network.name : "Not connected"
+                        detail: Radios.wifi === null ? "Not working" : !on ? "Off" : Radios.network ? Radios.network.name : "Not connected"
                         onToggled: Radios.toggleWifi()
                     }
                     QuickTile {
@@ -246,7 +246,7 @@ Item {
                         y: controls.stacked ? height + controls.gap : controls.wideY; height: controls.stacked ? (controls.high - controls.gap) / 2 : controls.low
                         more: "bluetooth"; enabled: Radios.bluetooth !== null
                         sign: Earbuds.connected ? "buds" : "bt"; label: Earbuds.connected ? "Earbuds" : "Bluetooth"; on: Radios.bluetoothOn
-                        detail: Radios.bluetooth === null ? "None here" : !on ? "Off" : Earbuds.brief || Radios.connected || "Nothing connected"
+                        detail: Radios.bluetooth === null ? "Not working" : !on ? "Off" : Earbuds.brief || Radios.connected || "Nothing connected"
                         onToggled: Radios.toggleBluetooth()
                     }
 
