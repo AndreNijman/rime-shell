@@ -3,12 +3,14 @@ import Quickshell
 import "../"
 import "../../"
 import "../../services"
-import "../earbuds.js" as Buds
+import "../../services/earbuds/earbuds.js" as Buds
+import "../../components"
 
 Column {
     id: root
     width: parent ? parent.width : 0
 
+    ServiceRef { service: Earbuds }
     SetSwitch {
         visible: Radios.bluetooth !== null
         label: "Bluetooth"; on: Radios.bluetoothOn
@@ -25,11 +27,12 @@ Column {
     // What has a page of its own.
     SetGroup {
         title: "Yours"
-        visible: Earbuds.connected || WatchService.available
+        visible: Earbuds.shown || WatchService.available
         SetRow {
-            visible: Earbuds.connected
+            visible: Earbuds.shown
             label: Earbuds.name; arrow: true
-            detail: Buds.batteries(Earbuds.state).map(b => b.part + " " + b.level + "%").join(", ")
+            detail: !Earbuds.connected ? Earbuds.moving ? "Connecting" : Earbuds.elsewhere || Earbuds.problem
+                  : Buds.batteries(Earbuds.state).map(b => b.part + " " + b.level + "%").join(", ")
             onTapped: PhoneSettings.page = "earbuds"
         }
         SetRow {
