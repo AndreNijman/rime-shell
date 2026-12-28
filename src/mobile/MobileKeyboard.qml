@@ -32,6 +32,9 @@ PanelWindow {
     Item { id: whole; anchors.fill: parent }
     Connections { target: OskService; function onFieldChanged() { pane.reset() } }
 
+    // An app has given up this place while the keys are on their way: its own
+    // colour goes on behind them, or there would be black.
+    Rectangle { anchors.fill: parent; visible: MobileState.view === "app" && !MobileState.stageUp; color: Strips.bottom }
     Rectangle {
         id: board
         width: parent.width; height: parent.height; y: height * (1 - Math.min(1, up.value))
