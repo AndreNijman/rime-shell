@@ -8,7 +8,7 @@ var PAGES = [
     { id: "network", title: "Network", sub: "Wi-Fi, mobile data, VPN", glyph: "󰤨", file: "NetworkPage.qml",
       items: ["Wi-Fi|wireless internet password", "Airplane mode|flight radio", "Mobile data|sim cellular 4g 5g modem carrier", "VPN|wireguard tunnel"] },
     { id: "devices", title: "Connected devices", sub: "Bluetooth, your computers", glyph: "󰂯", file: "DevicesPage.qml",
-      items: ["Bluetooth|headphones buds car speaker pair", "Visible to other devices|discoverable", "Watch|galaxy wear find ring notifications calls music pair", "Computers|pair laptop remote katana"] },
+      items: ["Bluetooth|headphones buds car speaker pair", "Visible to other devices|discoverable", "Earbuds|noise cancelling ambient equaliser battery sony headphones", "Watch|galaxy wear find ring notifications calls music pair", "Computers|pair laptop remote katana"] },
     { id: "display", title: "Display", sub: "Brightness, colour, size", glyph: "󰃠", file: "DisplayPage.qml",
       items: ["Brightness|backlight", "Dark theme|light mode night", "Night light|warm blue", "App icons|icon style tinted colour monochrome theme", "Size of everything|scale zoom larger text big small", "Screen off after|timeout sleep lock idle"] },
     { id: "touch", title: "Touch and gestures", sub: "Back, bar, motion", glyph: "󰆽", file: "TouchPage.qml",
