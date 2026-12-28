@@ -136,6 +136,8 @@ const some = n => ({ id: n }), home = { dock: [some("p"), null, null, null], cel
 const d = P.defaults(["Zed", "Firefox", "Camera", "Phone", "Chatty", "WhatsApp"].map(n => ({ id: n, name: n })));
 is("a new phone's dock", d.dock.map(x => x.id), ["Phone", "Chatty", "Firefox", "Camera"]);
 is("and its first places are down the thumb's side", d.cells, [{ c: 3, r: 0, item: some("WhatsApp") }, { c: 3, r: 1, item: some("Zed") }]);
+is("a tool and what runs in a terminal are not put there", P.defaults([{ id: "gammastep-indicator", name: "Gammastep Indicator" }, { id: "nvim", name: "Neovim", terminal: true }, { id: "org.rimeos.Settings", name: "Rime Settings" }]),
+   { dock: [some("org.rimeos.Settings"), null, null, null], cells: [] });
 is("moved to a free place", P.move(home, { c: 3, r: 0 }, { c: 0, r: 4 }).cells, [{ c: 2, r: 0, item: some("b") }, { c: 0, r: 4, item: some("a") }]);
 is("on another app: a folder", P.move(home, { c: 3, r: 0 }, { c: 2, r: 0 }).cells, [{ c: 2, r: 0, item: { name: "", apps: ["b", "a"] } }]);
 is("on one in the dock: they change places", P.move(home, { c: 3, r: 0 }, { dock: 0 }), { dock: [some("a"), null, null, null], cells: [{ c: 2, r: 0, item: some("b") }, { c: 3, r: 0, item: some("p") }] });
