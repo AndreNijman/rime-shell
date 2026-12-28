@@ -15,18 +15,24 @@ virtual keyboard (zwp_virtual_keyboard_v1).
 stdin, one command per line:
     text <json string>          type it
     key <Name> [ctrl|alt|shift|super ...]
+    words <0|1>                 whether to say `word`; not until asked
+    swap <json [old, new]>      what is before the cursor becomes something else
 stdout, one event per line:
     ready <im 0|1> <vk 0|1>     bound; which protocols this compositor has
     active <hint> <purpose>     a text field took focus (text-input-v3 numbers)
     inactive                    it lost it
+    word <json string>          the word that ends at the cursor, "" for none.
+                                Never of a password, a PIN or a field marked
+                                sensitive
     unavailable                 another input method owns this seat
 
-What is typed is never written anywhere but the Wayland socket: not to stdout,
-stderr or a file.
+What is typed is never written anywhere but the Wayland socket, and that one
+word to the shell that started this: not to stderr or a file.
 """
 import array
 import json
 import os
+import re
 import select
 import socket
 import struct
@@ -50,6 +56,11 @@ for row, first in (("!@#$%^&*()_+", 2), ("QWERTYUIOP{}", 16), ('ASDFGHJKL:"~', 3
     for i, c in enumerate(row):
         CHARS[c] = (first + i, True)
 CHARS.update({" ": (57, False), "\n": (28, False), "\t": (15, False)})
+
+# A word from its first letter on: "0" stands for what is not known, and what
+# follows it may be the end of a word.
+WORD = re.compile(r"(?<![\w'’-])[^\W\d_](?:[^\W\d_]|['’-])*\Z")
+UNKNOWN = ("0", "")
 
 SPARE = 194      # KEY_F24, <FK24>: carries a character the US layout lacks
 
@@ -90,6 +101,13 @@ class Osk:
         self.told = None                # the last state printed
         self.hint = self.purpose = 0
         self.spare = None
+        self.words = False
+        self.around = ("", "")          # the text before the cursor, and after it
+        self.past = []                  # what it was before what was just typed
+        self.heard = None               # the same as the app says it, until `done`
+        self.word_told = ""
+        self.typed_at = self.keyed_at = -9.0
+        self.unanswered = 0             # what was typed and the app has not answered yet
         self.t0 = time.monotonic()
 
     # ── the wire ────────────────────────────────────────────────────────────
@@ -175,8 +193,16 @@ class Osk:
         if op == 0:                      # activate: a fresh field
             self.pending, self.hint, self.purpose = True, 0, 0
             self.told = None
+            self.heard, self.word_told = None, ""
+            self.around, self.past, self.unanswered = ("", ""), [], 0
         elif op == 1:
             self.pending = False
+        elif op == 2:
+            n, = struct.unpack("<I", body[:4])
+            text = body[4:4 + max(0, n - 1)]
+            cursor, anchor = struct.unpack("<II", body[4 + (n + 3) // 4 * 4:][:8])
+            self.heard = (text[:cursor].decode("utf-8", "replace"), text[cursor:].decode("utf-8", "replace")) \
+                if cursor == anchor else UNKNOWN
         elif op == 4:
             self.hint, self.purpose = struct.unpack("<II", body[:8])
         elif op == 5:                    # done: the state above takes effect
@@ -186,9 +212,51 @@ class Osk:
             if now != self.told:
                 self.told = now
                 say(now)
+            self.reconcile()
         elif op == 6:
             self.im, self.active = 0, False
             say("unavailable")
+
+    # ── the word being typed ────────────────────────────────────────────────
+    # Kept here as it is typed, because an app does not always tell: Qt says
+    # nothing of a field that was empty, and leaves out what it is too busy for.
+    # What it does tell is the truth, unless it is only behind.
+    def reconcile(self):
+        heard, self.heard = self.heard, None
+        answer = self.unanswered > 0 and time.monotonic() - self.typed_at < 3
+        if answer:
+            self.unanswered -= 1
+        if heard is not None:
+            if not answer or heard not in self.past:
+                self.around, self.past = heard, []
+        elif not answer:
+            # Changed by itself, and not how: a tap in the text, most likely.
+            self.around, self.past = UNKNOWN, []
+        self.say_word()
+
+    def typed(self, before, between=()):
+        """`before` is what is before the cursor now; between: what it was on the way there."""
+        now = time.monotonic()
+        self.unanswered = (self.unanswered if now - self.typed_at < 3 else 0) + 1 + len(between)
+        self.typed_at = now
+        after = self.around[1]
+        self.past = (self.past + [self.around] + [(b, after) for b in between])[-100:]
+        self.around = (before, after)
+        self.say_word()
+
+    def word(self):
+        if self.purpose in (8, 9) or self.hint & 0xC0:
+            return ""
+        before, after = self.around
+        m = WORD.search(before)
+        # In the middle of one, a new ending is not what is wanted.
+        return m.group() if m and not after[:1].isalpha() else ""
+
+    def say_word(self):
+        w = self.word()
+        if self.words and self.active and w != self.word_told:
+            self.word_told = w
+            say("word " + json.dumps(w))
 
     # ── typing ──────────────────────────────────────────────────────────────
     def set_keymap(self, char):
@@ -219,7 +287,10 @@ class Osk:
             self.send(self.vk, 2, struct.pack("<IIII", 0, 0, 0, 0))
 
     def text(self, s):
-        if self.active:
+        self.typed(self.around[0] + s)
+        # Keys and text reach an app by two roads: right behind a key, text goes
+        # as keys too, or it could get there first.
+        if self.active and time.monotonic() - self.keyed_at > 0.4:
             # commit_string carries at most 4000 bytes.
             while s:
                 part = s[:1000]
@@ -227,6 +298,9 @@ class Osk:
                 self.send(self.im, 0, wl_string(part))
                 self.send(self.im, 3, struct.pack("<I", self.serial))
             return
+        self.keyed(s)
+
+    def keyed(self, s):
         if not self.vk:
             return
         for c in s:
@@ -238,9 +312,26 @@ class Osk:
                     self.set_keymap(c)
                 self.press(SPARE)
 
+    def swap(self, old, new):
+        """As keys, one after the other. An app can be asked to delete what is
+        before its cursor, but Qt counts back from where it last said it was."""
+        before = self.around[0]
+        if not self.active or not self.vk or not before.endswith(old):
+            return
+        kept = before[:len(before) - len(old)]
+        self.typed(kept + new, [kept + old[:i] for i in range(len(old) - 1, -1, -1)] + [kept + new[:i] for i in range(1, len(new))])
+        for _ in old:
+            self.press(KEYS["BackSpace"])
+        self.keyed(new)
+        self.keyed_at = time.monotonic()
+
     def key(self, name, mods):
         if not self.vk:
             return
+        before = self.around[0]
+        self.typed(before[:-1] if name == "BackSpace" and before != UNKNOWN[0] and not mods else
+                   before + "\n" if name == "Return" else before + " " if name == "space" else UNKNOWN[0])
+        self.keyed_at = time.monotonic()
         bits = 0
         for m in mods:
             bits |= MODS[m][0] if m in MODS else 0
@@ -252,10 +343,17 @@ class Osk:
 
     def command(self, line):
         verb, _, rest = line.partition(" ")
-        if verb == "text":
+        if verb == "words":
+            self.words, self.word_told = rest == "1", ""
+            self.say_word()
+        elif verb in ("text", "swap"):
             try:
                 s = json.loads(rest)
             except ValueError:
+                return
+            if verb == "swap":
+                if isinstance(s, list) and len(s) == 2 and all(isinstance(x, str) and "\0" not in x and len(x) < 1000 for x in s):
+                    self.swap(*s)
                 return
             if isinstance(s, str) and "\0" not in s:
                 self.text(s)

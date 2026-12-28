@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Widgets
 import "../"
+import "../services"
 
 // The open apps as cards, the last used first, older ones to the left. The same
 // strip is the app itself leaving the screen under a finger (lift 0 .. 1).
@@ -14,6 +15,8 @@ Item {
     readonly property real size: 1 - 0.3 * MobileState.lift
     readonly property real cardW: Phone.width
     readonly property real cardH: Phone.height - Phone.statusHeight - Phone.navHeight
+
+    function step(by) { MobileState.centreOn(MobileState.index + by); MobileState.settleSlide() }
 
     // Sideways through the cards; let go, the nearest one takes the middle.
     MouseArea {
@@ -139,15 +142,25 @@ Item {
         enabled: root.choosing
         visible: opacity > 0
         TouchButton {
-            width: root.theme.px(132)
+            visible: SettingsService.navButtons; enabled: MobileState.index < MobileState.recents.length - 1
+            fill: Theme.surfaceHigh; glyph: "󰅁"; name: "Older app"
+            onTapped: root.step(1)
+        }
+        TouchButton {
+            width: root.theme.px(SettingsService.navButtons ? 112 : 132)
             fill: Theme.surfaceHigh; label: "Close"
             name: MobileState.recents[MobileState.index] ? "Close " + MobileState.nameFor(MobileState.recents[MobileState.index]) : "Close"
             onTapped: { const c = cards.itemAt(MobileState.index); if (c) c.away() }
         }
         TouchButton {
-            width: root.theme.px(132)
+            width: root.theme.px(SettingsService.navButtons ? 112 : 132)
             fill: Theme.surfaceHigh; label: "Close all"
             onTapped: { for (const t of MobileState.recents.slice()) t.close() }
+        }
+        TouchButton {
+            visible: SettingsService.navButtons; enabled: MobileState.index > 0
+            fill: Theme.surfaceHigh; glyph: "󰅂"; name: "Newer app"
+            onTapped: root.step(-1)
         }
     }
 }

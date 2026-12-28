@@ -27,7 +27,7 @@
 #      a right PIN is not even asked about during it, that nothing typed on the
 #      lock reaches an app, and that the power key locks
 #    * back, from either edge
-#    * the same phone at compositor scale 1
+#    * the same phone at compositor scale 1, and with buttons instead of swipes
 #
 #  SHOTS=<dir> keeps a picture of every screen.
 #  PART=apps|system|restart runs one part; none needs another, and they may run
@@ -179,6 +179,10 @@ const width = 1080 - 2 * px(3), height = rows * px(52), keys = L.place(page, pur
 const key = keys.find(k => k.label === want) || keys.find(k => k.kind === want);
 const top = 2400 - px(28) - (rows * px(52) + px(8) + px(6)) + px(4);
 console.log(Math.round(px(3) + key.x + key.width / 2), Math.round(top + key.y + key.height / 2));' "$root" "$SCALE" "$@"; }
+# offer <0 left, 1 middle, 2 right>: one of the words above the keys
+offer() { sleep 0.3; t tap $(( 180 + 360 * $1 )) $((2400 - $(u 28) - 4 * $(u 52) - $(u 8) - $(u 6) - $(u 22))); }
+typedlast() { until_ 3 eval 'tail -c +$(( ${at['"$1"']} + 1 )) "$W/'"$1"'.log" | grep -qE "\"text\":\"([^\"]* )?'"$2"'\""'; }
+words="$HOME/.config/rime-shell/src/user_data/mobile-words.json"
 key() { local x y; read -r x y <<<"$(k "$@")"; t tap "$x" "$y"; sleep 0.04; }
 typed() { local i; for ((i = 0; i < ${#1}; i++)); do key "${1:i:1}"; done; }
 # pin <digits>: on the lock's pad ("<" backspace, ">" enter)
@@ -225,7 +229,7 @@ shot app
 echo "── the keyboard ──"
 mark Alpha; t tap 500 $FIELD
 want "a text field brings the keyboard" "s['keyboard']"
-heard "and the app makes room for it" Alpha "{\"size\":[$(room 52 52 52 52 8 6)]}"
+heard "and the app makes room for it" Alpha "{\"size\":[$(room 52 52 52 52 8 6 44)]}"
 typed "hey"
 heard "taps type" Alpha '{"text":"hey"}'
 # shellcheck disable=SC2046
@@ -262,8 +266,16 @@ mark Alpha; t swipe "$x" "$y" "$x" $((y + $(u 110))) 150; want "a finger down ac
 sleep 0.2; if said Alpha '{"text":'; then bad "and typed on its way"; else ok "and types nothing"; fi
 t tap 965 $((2400 - NAV / 2)); want "back once more" "s['keyboard']"
 
+echo "── the words above the keys ──"
+mark Alpha; key space; typed "teh"; shot words; offer 1
+if typedlast Alpha "the "; then ok "a slip is put right with one tap, and a space after it"; else bad "teh became: $(grep PROBE "$W/Alpha.log" | tail -2 | tr '\n' ' ')"; fi
+key .; if typedlast Alpha "the\. "; then ok "a full stop goes up against the word"; else bad "the full stop: $(grep PROBE "$W/Alpha.log" | tail -2 | tr '\n' ' ')"; fi
+for _ in 1 2; do typed "zorbla"; key space; sleep 0.1; done; typed "zor"; offer 1
+if typedlast Alpha "zorbla zorbla zorbla "; then ok "a word typed twice is offered"; else bad "zorbla: $(grep PROBE "$W/Alpha.log" | tail -2 | tr '\n' ' ')"; fi
+
 echo "── back ──"
 mark Alpha; back_; want "from the side, with the keyboard up: the keyboard goes" "not s['keyboard'] and s['view'] == 'app'"
+if until_ 3 grep -q '"zorbla":3' "$words" && [ "$(stat -c %a "$words")" = 600 ]; then ok "what it learned is kept, for this person only"; else bad "the learned words: $(ls -l "$words"; cat "$words")"; fi
 sleep 0.3; if said Alpha '{"alt":'; then bad "and the app was told to go back as well"; else ok "and that is all"; fi
 mark Alpha; back_; heard "again: the app is told to go back" Alpha '{"alt":"left"}'
 mark Alpha; back_ 1075 700; heard "from the other side too" Alpha '{"alt":"left"}'
@@ -318,7 +330,7 @@ home_; want "home again" "s['view'] == 'home'"
 t hold 887 2077 700; want "a held icon offers more" "s['sheet'] == 'app'"; shot appsheet
 t tap 400 600; want "a tap outside puts that away" "s['sheet'] == ''"
 tile 3; want "an app with no window shows its card" "s['launching']"
-sleep 4.2; t tap 540 $((2400 - NAV - $(u 28) - $(u 24))); want "which can be cancelled" "not s['launching'] and s['view'] == 'home'"
+sleep 5; t tap 540 $((2400 - NAV - $(u 28) - $(u 24))); want "which can be cancelled" "not s['launching'] and s['view'] == 'home'"
 
 echo "── a film ──"
 call mobile turn landscape >/dev/null; is "not s['turned']" && ok "the home screen is not turned" || bad "home turned"
@@ -480,6 +492,9 @@ mark Gamma; t tap "$(cx 0)" "$(cy 4)"; want "an app is where the layout's file p
 if until_ 3 said Gamma '{"size":[1080,'; then ok "the app is laid out at scale 1"; else bad "the app's size at scale 1"; fi
 t tap 500 $((BAR + 270)); want "its field brings the keyboard" "s['keyboard']"
 typed "ok"; heard "which types" Gamma '{"text":"ok"}'; shot scale1keyboard
+key space; typed "wnat"; offer 1; heard "in a field that was empty a word is put right as well" Gamma '{"text":"ok what "}'
+typed "his"; t tap 170 500; sleep 0.5; t tap 540 $((2400 - NAV - 4 * $(u 52) - $(u 36))); sleep 0.4
+if said Gamma '{"text":"ok what his"}' && ! said Gamma '{"text":"ok what his ' && ! said Gamma '{"text":"his '; then ok "with the cursor put elsewhere, no word is changed"; else bad "a word was changed after the cursor moved"; fi
 back_; want "back from the left puts the keyboard away" "not s['keyboard']"
 mark Gamma; back_ 1075 700; sleep 0.3
 if said Gamma '{"alt":'; then bad "back from the right, though it is switched off"; else ok "back from the right is switched off"; fi
@@ -504,6 +519,40 @@ back_; want "closed" "s['shade'] == 0"; home_; want "home" "s['view'] == 'home'"
 t tap 540 $((2400 - NAV - $(u 30))); want "Search" "s['drawer'] == 1 and s['keyboard']"; still "the drawer, with its cursor in Search"
 call mobile power; want "locked" "s['locked'] and s['secure']"; still "the lock's clock"
 ask_; still "the PIN pad"
+
+echo "── buttons instead of swipes ──"
+SCALE=2.5; read -r BAR NAV <<<"$(u 40 28)"      # the shell set its own scale as it reloaded
+pin "2580>"; want "unlocked" "not s['locked']"
+call phonesettings open touch >/dev/null; want "Settings, at touch" "s['front'] == 'org.rimeos.Settings'"; sleep 0.8
+call phonesettings where Buttons >/dev/null; sleep 0.2; read -r x y <<<"$(call phonesettings where Buttons)"
+mark Gamma; t tap $((x * 5 / 2)) $((y * 5 / 2 + BAR)); sleep 0.6
+read -r NAV <<<"$(u 68)"
+# nav <0 back, 1 home, 2 apps, 3 controls, 4 keys>
+nav() { t tap $(( 130 + 205 * $1 )) $((2400 - NAV / 2)); }
+nav 1; want "Home" "s['view'] == 'home'"; still "home, with its buttons"; shot buttonshome
+t tap 928 $((2400 - NAV - $(u 30))); want "the grid beside Search is all the apps, with no keyboard" "s['drawer'] == 1 and not s['keyboard']"
+nav 0; want "Back closes them" "s['drawer'] == 0"
+mark Gamma; t tap "$(cx 0)" $(( $(cy 4) - NAV + $(u 28) )); want "an app" "s['front'] == 'Gamma'"
+want "its field still has the keyboard" "s['keyboard']"; mark Gamma; nav 4; want "Keys puts it away" "not s['keyboard']"
+heard "the app has the space above the buttons" Gamma "{\"size\":[$(room 40)]}"
+nav 4; want "and brings it" "s['keyboard']"; nav 0; want "Back puts it away first" "not s['keyboard']"
+mark Gamma; nav 0; heard "Back is the app's own key" Gamma '{"escape":true}'
+back_; sleep 0.3; [ "$(grep -c 'PROBE Gamma {"escape":true}' <(tail -c +$(( ${at[Gamma]} + 1 )) "$W/Gamma.log"))" -eq 1 ] && ok "the edge is the app's again" || bad "the edge still goes back"
+t swipe 540 $((2400 - NAV / 2)) 540 1300 120; want "a swipe up from the buttons does nothing" "s['front'] == 'Gamma'"
+nav 3; want "Controls" "s['shade'] == 1"; shot buttonsshade; nav 3; want "and away" "s['shade'] == 0"
+nav 2; want "Apps is the switcher" "s['view'] == 'switcher'"; sleep 0.4; shot buttonsapps
+[ -n "$(find "$XDG_RUNTIME_DIR/rime-shell" -name 'card-*.ppm' -size +0 2>/dev/null)" ] && ok "with the app's picture" || bad "no picture of the app left by a button"
+t tap 126 $((2400 - NAV - $(u 52))); want "the arrow goes to an older card" "s['index'] == 1"
+nav 2; want "and Apps opens the one in the middle" "s['view'] == 'app' and s['front'] != 'Gamma'"
+nav 1; want "home again" "s['view'] == 'home'"; sleep 0.4
+t tap 928 $((2400 - NAV - $(u 30))); want "all the apps" "s['drawer'] == 1"; t tap 408 $((BAR + $(u 60))); want "the second of them" "s['front'] == 'Beta'"; sleep 0.5
+# With the keyboard up the buttons stay, over a film too, and its field may have
+# been left in use by an earlier part.
+t tap 500 $FIELD; until_ 3 is "s['keyboard']"; nav 4; want "Keys, before the film" "not s['keyboard']"; sleep 0.3
+mark Beta; t tap 950 1080; heard "a film has the whole screen" Beta '{"size":[432,960]}'; want "as the shell sees" "s['film']"; sleep 0.3; shot buttonsfilm
+nav 1; sleep 0.4; want "where the buttons were, a touch is the film's" "s['film']"
+t tap 540 $EDGE; sleep 0.4; shot buttonspeek; nav 1; want "a tap on the pill brings them, and Home leaves it" "s['view'] == 'home'"
+until_ 3 grep -q '"navButtons":true' "$HOME/.config/rime-shell/src/user_data/settings.json" && ok "it is kept" || bad "the choice was not saved"
 fi
 
 echo
