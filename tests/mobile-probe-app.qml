@@ -34,7 +34,9 @@ ShellRoot {
                 onTextChanged: root.say({ text: text })
                 onActiveFocusChanged: root.say({ field: activeFocus })
                 onAccepted: root.say({ enter: text })
-                Keys.onPressed: e => { if (e.modifiers & Qt.ControlModifier) root.say({ ctrl: e.key }) ; e.accepted = false }
+                Keys.onPressed: e => { if (e.modifiers & Qt.ControlModifier) root.say({ ctrl: e.key })
+                                       if (e.modifiers & Qt.AltModifier && e.key === Qt.Key_Left) root.say({ alt: "left" })
+                                        e.accepted = false }
             }
         }
     }
