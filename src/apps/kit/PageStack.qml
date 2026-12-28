@@ -21,6 +21,8 @@ FocusScope {
     signal bottomed()
     // How many there are, with one on its way out.
     readonly property int depth: pages.count
+    // Whether the first page is open to be read: what covers it has all but gone.
+    readonly property bool bare: app.topIndex === 0 && (stack.count < 2 || stack.itemAt(1) === null || stack.itemAt(1).off > 0.96)
     // The names of the pages, the one in front last.
     function names() { const out = []; for (let i = 0; i < pages.count; i++) if (!pages.get(i).leaving) out.push(pages.get(i).name); return out }
     function moving() { for (let i = 0; i < stack.count; i++) { const o = stack.itemAt(i); if (o && o.off > 0) return true } return false }
@@ -110,8 +112,7 @@ FocusScope {
             onLeavingChanged: if (leaving) glide.run(1)
             onFrontChanged: if (holder.front) holder.covered = false
             Rectangle { anchors.fill: parent; color: PhoneLook.page }
-            // Nothing falls through to the page beneath.
-            MouseArea { anchors.fill: parent }
+            MouseArea { anchors.fill: parent }          // nothing falls through to the page beneath
             Loader {
                 id: loader
                 anchors.fill: parent
@@ -124,13 +125,12 @@ FocusScope {
                     item.back.connect(app.back)
                 }
             }
-            // Nor is a page that isn't in front pressed. It keeps its looks: turned
-            // off, its buttons would go grey as it slides. The way back is still one
-            // while its page goes: two quick taps are two pages.
+            // A page that is not in front takes no taps, and looks no different for
+            // it. The way back is still one while its page goes: two quick taps
+            // are two pages.
             MouseArea {
-                anchors.fill: parent
-                enabled: !holder.front
-                onClicked: event => { if (holder.leaving && loader.item && loader.item.onBack && loader.item.onBack(event.x + holder.x, event.y)) app.back() }
+                anchors.fill: parent; visible: !holder.front
+                onClicked: event => { if (holder.leaving && loader.item && loader.item.onBack && loader.item.onBack(event.x, event.y)) app.back() }
             }
         }
     }

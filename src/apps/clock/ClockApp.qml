@@ -23,7 +23,7 @@ FocusScope {
     // On a phone held upright an editor is a page that slides over the others.
     readonly property bool paged: !app.wide && !Phone.desk
     // While one does, what it changed waits to be seen.
-    readonly property bool sliding: phone.item !== null && phone.item.depth > 1
+    readonly property bool sliding: phone.item !== null && !phone.item.bare
     readonly property bool moving: phone.item !== null && phone.item.moving()
     // How much of a page's foot lies under what floats there.
     property real covered: 0
