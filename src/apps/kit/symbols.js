@@ -1,6 +1,6 @@
 .pragma library
-// Rime's line drawings for the phone's own apps: a 24 unit square, lines 2
-// wide with round ends. Drawn for Rime. `currentColor` where a part is filled.
+// Rime's line drawings for the phone's own apps: a 24 unit square, lines with
+// round ends. Drawn for Rime.
 const PATHS = {
     back: '<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>',
     next: '<path d="m9.5 6 6 6-6 6"/>',

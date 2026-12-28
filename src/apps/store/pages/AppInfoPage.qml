@@ -73,6 +73,8 @@ AppPage {
                     onStatusChanged: if (status === Image.Error) pictures.lost++
                     onShapeChanged: if (status === Image.Ready) pictures.shapes = Object.assign({}, pictures.shapes, { [place.index]: shape })
                 }
+                // A white one would have no end on a white page.
+                Rectangle { anchors.fill: parent; radius: root.theme.px(10); color: "transparent"; border { width: 1; color: PhoneLook.pageDivider } }
             }
             Accessible.role: Accessible.Graphic; Accessible.name: "Picture " + (index + 1) + " of " + root.info.name
         }
@@ -143,7 +145,7 @@ AppPage {
                 x: going.edge; width: parent.width - 2 * x; height: root.theme.px(42)
                 Line { anchors { left: parent.left; right: stop.left; rightMargin: root.theme.px(12); verticalCenter: parent.verticalCenter }
                        text: Words.step(root.job) + (root.job && root.job.step === "downloading" && root.job.size > 0 ? " of " + Words.size(root.job.size) : "")
-                       weight: 700; color: root.now === "failed" ? PhoneLook.appAccent : PhoneLook.pageInk; maximumLineCount: 2; elide: Text.ElideRight }
+                       weight: 700; maximumLineCount: 2; elide: Text.ElideRight }
                 PillButton { id: stop; anchors { right: parent.right; verticalCenter: parent.verticalCenter } plain: true; label: root.now === "failed" ? "OK" : "Cancel"; onTapped: Store.act("cancel", root.info) }
             }
             Progress { x: going.edge; width: parent.width - 2 * x; visible: root.now === "job"; value: root.job ? root.job.done : 0 }

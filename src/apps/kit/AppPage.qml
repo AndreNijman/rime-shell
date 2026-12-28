@@ -62,6 +62,14 @@ Item {
                   bottom: foot.top; bottomMargin: foot.height > 0 ? root.theme.px(12) : 0 }
     }
 
+    // What goes on below ends softly over what is pressed, not through a line of words.
+    Rectangle {
+        visible: view.visible && foot.height > 0 && !view.atYEnd
+        anchors { bottom: view.bottom; left: parent.left; right: parent.right }
+        height: root.theme.px(16)
+        gradient: Gradient { GradientStop { position: 0; color: Qt.alpha(PhoneLook.page, 0) } GradientStop { position: 1; color: PhoneLook.page } }
+    }
+
     // What has scrolled goes under this.
     Item {
         width: parent.width; height: root.strip; visible: !root.bare

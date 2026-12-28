@@ -23,5 +23,6 @@ Item {
         onStatusChanged: if (status === Image.Error) root.lost()
         MouseArea { anchors.fill: parent; onClicked: root.tapped() }
     }
+    Rectangle { x: -root.side; y: root.tall - 1; width: root.width + 2 * root.side; height: 1; color: PhoneLook.pageDivider }
     AppRow { id: row; y: root.tall + Phone.theme.px(8); width: parent.width; app: root.app; cover: true; first: true; onTapped: root.tapped() }
 }
