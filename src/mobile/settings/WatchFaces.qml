@@ -35,7 +35,7 @@ Column {
                 Accessible.onPressAction: root.watch.setFace(face.modelData.id)
                 Rectangle {
                     width: parent.width; height: width; radius: width / 2
-                    color: "#000000"
+                    color: "transparent"
                     border { width: root.theme.px(3); color: face.picked ? Theme.active : "transparent" }
                     scale: area.pressed ? 0.95 : 1
                     Behavior on scale { NumberAnimation { duration: Motion.pressIn } }

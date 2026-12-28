@@ -72,6 +72,8 @@ SetGroup {
         onTapped: root.watch.find(!root.watch.finding)
     }
 
+    WatchComputers { visible: root.watch.paired; width: parent.width }
+
     // ── The watch itself, while it is here to answer ────────────────────────
     WatchFaces { visible: root.watch.connected && root.watch.faces.length > 0 }
     Column {
