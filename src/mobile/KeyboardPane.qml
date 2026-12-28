@@ -17,6 +17,7 @@ Item {
     property var sticky: []             // ctrl and alt, for the next key
     signal typed(string text)
     signal key(string name, var mods)
+    signal pushedDown()                 // a finger down across the keys: enough of them
 
     readonly property int rowHeight: root.theme.px(52)
     implicitHeight: (root.control ? 5 : 4) * root.rowHeight + root.theme.px(8)
@@ -66,10 +67,10 @@ Item {
     MultiPointTouchArea {
         id: area
         anchors.fill: parent
-        // point id → { i: the key, k: it, x: where it began, used, cursor }
+        // point id → { i: the key, k: it, x0, y0: where it began, x, used, cursor, pushed }
         property var held: ({})
 
-        function show() { root.down = Object.values(held).filter(h => !h.cursor).map(h => h.i) }
+        function show() { root.down = Object.values(held).filter(h => !h.cursor && !h.pushed).map(h => h.i) }
         function finish(id) {
             const h = held[id]
             if (!h) return
@@ -78,6 +79,10 @@ Item {
                 const c = root.alts.chars[root.alts.at]
                 root.alts = null
                 root.send(c)
+            } else if (h.pushed) {
+                // Only now that it is up: a window that goes from under a finger
+                // never hears of its end, and the next touch is lost.
+                root.pushedDown()
             } else if (!h.used) root.act(h.k)
         }
         onPressed: points => {
@@ -87,7 +92,7 @@ Item {
                 const i = Layout.keyAt(root.keys, p.x, p.y)
                 if (i < 0) continue
                 const k = root.keys[i]
-                held[p.pointId] = { i: i, k: k, x: p.x, used: false, cursor: false, page: root.page }
+                held[p.pointId] = { i: i, k: k, x: p.x, x0: p.x, y0: p.y, used: false, cursor: false, pushed: false, page: root.page }
                 if (k.kind === "backspace") { root.special("BackSpace"); held[p.pointId].used = true; repeat.interval = 400; repeat.restart() }
                 else hold.restart()
             }
@@ -97,9 +102,12 @@ Item {
             for (const p of points) {
                 const h = held[p.pointId]
                 if (!h) continue
+                h.pushed = false
                 if (root.alts && root.alts.id === String(p.pointId)) {
                     const n = root.alts.chars.length
                     root.alts = Object.assign({}, root.alts, { at: Math.max(0, Math.min(n - 1, Math.floor((p.x - root.alts.x) / root.alts.w))) })
+                } else if (!h.cursor && p.y - h.y0 > root.theme.px(68) && p.y - h.y0 > 2 * Math.abs(p.x - h.x0)) {
+                    h.pushed = true
                 } else if (h.k.kind === "space") {
                     // Slid along the space bar, the finger moves the cursor.
                     const step = root.theme.px(10)
@@ -133,12 +141,10 @@ Item {
         onTriggered: {
             for (const id of Object.keys(area.held)) {
                 const h = area.held[id]
-                if (h.used || h.k.kind !== "char" || h.k.alts === "") continue
-                const chars = (root.upper ? h.k.alts.toUpperCase() : h.k.alts).split("")
-                const w = root.theme.px(42), all = w * chars.length
-                const x = Math.max(root.theme.px(6), Math.min(root.width - all - root.theme.px(6), h.k.x + h.k.width / 2 - w / 2))
-                root.alts = { id: id, chars: chars, x: x, w: w, y: Math.max(0, h.k.y - root.rowHeight),
-                              at: Math.max(0, Math.min(chars.length - 1, Math.floor((h.k.x + h.k.width / 2 - x) / w))) }
+                if (h.used || h.pushed || h.k.kind !== "char" || h.k.alts === "") continue
+                const w = root.theme.px(42)
+                const fan = Layout.fan(root.upper ? h.k.alts.toUpperCase() : h.k.alts, h.k.x + h.k.width / 2, w, root.width, root.theme.px(6))
+                root.alts = { id: id, chars: fan.chars, x: fan.x, w: w, y: Math.max(0, h.k.y - root.rowHeight), at: fan.at }
                 return
             }
         }
@@ -175,6 +181,12 @@ Item {
                     color: cap.pressed || cap.on || cap.kind === "enter" ? Theme.onAccent : Theme.textPrimary
                     font.family: glyph !== "" ? Theme.fontIcon : Theme.fontUi
                     font.pixelSize: cap.char || glyph !== "" ? root.theme.fs(22) : root.theme.fs(14)
+                }
+                Text {
+                    visible: text !== ""
+                    anchors { right: parent.right; top: parent.top; rightMargin: root.theme.px(4); topMargin: root.theme.px(1) }
+                    text: cap.modelData.digit; color: cap.pressed ? Theme.onAccent : Theme.textSecondary
+                    font.family: Theme.fontUi; font.pixelSize: root.theme.fs(11)
                 }
             }
         }

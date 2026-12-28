@@ -49,7 +49,8 @@ function rows(page, purpose) {
             bottomRow(page, purpose)
         ];
     return [
-        chars("qwertyuiop"),
+        // Held, the top row is the digits; the accents are beside them.
+        chars("qwertyuiop").map(function (k, i) { k.digit = "1234567890"[i]; k.alts = k.digit + k.alts; return k; }),
         [gap(0.5)].concat(chars("asdfghjkl"), [gap(0.5)]),
         [special("shift", "", 1.5)].concat(chars("zxcvbnm"), [special("backspace", "", 1.5)]),
         bottomRow(page, purpose)
@@ -71,7 +72,7 @@ function place(page, purpose, control, width, height) {
         row.forEach(function (k) {
             var w = width * k.w / units;
             if (k.kind !== "gap")
-                out.push({ kind: k.kind, label: k.label, upper: k.upper, alts: k.alts,
+                out.push({ kind: k.kind, label: k.label, upper: k.upper, alts: k.alts, digit: k.digit || "",
                            x: x, y: r * h, width: w, height: h });
             x += w;
         });
@@ -94,6 +95,16 @@ function keyAt(keys, x, y) {
     return best;
 }
 
+// A held key's choices, w wide each, between `edge` and width - edge: the first
+// of them under the finger, at x, and the others around it in their order.
+function fan(alts, x, w, width, edge) {
+    var all = alts.split("");
+    var left = Math.max(edge, Math.min(width - edge - w * all.length, x - w / 2));
+    var at = Math.max(0, Math.min(all.length - 1, Math.floor((x - left) / w)));
+    all.splice(at, 0, all.shift());
+    return { chars: all, x: left, at: at };
+}
+
 // text-input-v3 content purposes that change the keyboard.
 // A terminal drawn by Qt, which has no word for one, asks with the hints Latin
 // and multi-line (0x100, 0x200: Qt.ImhLatinOnly | Qt.ImhMultiLine) instead.
@@ -108,5 +119,5 @@ function isSecret(hint, purpose) { return purpose === 8 || purpose === 9 || (hin
 function startPage(purpose) { return purpose === "digits" || purpose === "phone" ? "pad" : "letters"; }
 
 if (typeof module !== "undefined")
-    module.exports = { rows: rows, place: place, keyAt: keyAt, purposeName: purposeName,
+    module.exports = { rows: rows, place: place, keyAt: keyAt, fan: fan, purposeName: purposeName,
                        isSecret: isSecret, startPage: startPage };
