@@ -24,6 +24,9 @@ if [ $# -eq 0 ]; then
         # What says the last one was applied: the shell applies this one then.
         if [ -L "$HOME/.curr_wall" ]; then rm -f "$HOME/.curr_wall"; fi
     fi
+    # Where apps put themselves (Android's, web apps). The shell watches the
+    # folders there are as it starts: made later, this one would not be seen.
+    mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/applications" 2>/dev/null || :
     # With no GPU, Qt's own painter: it draws only what changed, where OpenGL by
     # the processor (llvmpipe) fills the whole screen every frame. Set, even to
     # nothing, the variable stays as it is.

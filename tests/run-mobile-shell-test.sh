@@ -256,9 +256,11 @@ t tap 540 1200; want "and a touch wakes it" "s['screen'] == 'awake' and s['locke
               PATH="$W/rate:$PATH" RIME_SHELL_QUICKSHELL=panel rime-shell-mobile; }
     modes ", current" ""; modes "" " (current)"
     [ "$(tr '\n' ';' < "$W/panel")" = "--output DSI-1 --mode 1080x2400@90.000000Hz;shell;shell;" ] || { echo "the panel: $(cat "$W/panel")"; exit 1; }
+    # Where apps put themselves is there before the shell looks for it.
+    ( unset XDG_DATA_HOME; start ); [ -d "$HOME/.local/share/applications" ] || { echo "no folder for new apps"; exit 1; }
     echo '{"currentWall":"/old/rime-shell-default-0.png"}' > "$u"; start; grep -q mobile/wallpaper.jpg "$u" || exit 1
     echo '{"currentWall":"/mine.jpg"}' > "$u"; start; grep -q /mine.jpg "$u"
-) && ok "the old default gives way to it, a chosen one stays; no GPU is Qt's own painter; the loop that is not late; the panel at its best before that" || bad "which wallpaper gives way, or what draws"
+) && ok "the old default gives way to it, a chosen one stays; no GPU is Qt's own painter; the loop that is not late; the panel at its best before that, and a folder for new apps" || bad "which wallpaper gives way, or what draws"
 sleep 0.7; ask_; pin "2580>"; want "the PIN lets it in" "not s['locked'] and not s['secure']"; : > "$tree/pam.d/received"
 # Before any app has had the keyboard.
 sleep 0.7; t swipe 540 1300 540 600 180; want "every app, first thing" "s['drawer'] == 1"
