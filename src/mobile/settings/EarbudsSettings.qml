@@ -36,7 +36,7 @@ Column {
         Switch { setting: "speak-to-chat"; label: "Speak-to-Chat"; detail: "Music pauses while you talk" }
         SetRow {
             label: root.more ? "Fewer earbud settings" : "More earbud settings"
-            detail: root.more ? "" : "Equaliser, touch, devices, power"
+            detail: root.more ? "" : "Equaliser, devices, touch, power"
             onTapped: root.more = !root.more
             Text { text: root.more ? "󰅃" : "󰅀"; color: Theme.textSecondary; font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(20) }
         }
@@ -63,6 +63,24 @@ Column {
             }
         }
         SetGroup {
+            title: "Devices"
+            visible: Earbuds.has("multipoint") || (root.state?.devices ?? []).length > 0
+            Switch { setting: "multipoint"; label: "Two devices at once"; detail: "A change reconnects the earbuds" }
+            Repeater {
+                model: root.state?.devices ?? []
+                SetRow {
+                    required property var modelData
+                    readonly property string setting: modelData.connected ? "play-from" : "connect-device"
+                    enabled: root.usable && !Earbuds.waiting(setting)
+                    tappable: !modelData.playing
+                    strong: modelData.playing
+                    glyph: modelData.kind === "phone" ? "󰄜" : modelData.kind === "computer" ? "󰌢" : "󰂯"
+                    label: modelData.name; detail: Buds.deviceDetail(modelData)
+                    onTapped: Earbuds.set(setting, modelData.address)
+                }
+            }
+        }
+        SetGroup {
             title: "Touch and wearing"
             Choice { setting: "touch-left"; label: "Taps on the left"; options: root.taps }
             Choice { setting: "touch-right"; label: "Taps on the right"; options: root.taps }
@@ -82,24 +100,6 @@ Column {
             visible: Earbuds.has("sidetone") || Earbuds.has("voice-volume")
             Switch { setting: "sidetone"; label: "Hear your own voice in calls" }
             Choice { setting: "voice-volume"; label: "Voice guidance volume"; columns: 5; options: [-2, -1, 0, 1, 2].map(v => ({ value: v, label: Buds.gain(v) })) }
-        }
-        SetGroup {
-            title: "Devices"
-            visible: Earbuds.has("multipoint") || (root.state?.devices ?? []).length > 0
-            Switch { setting: "multipoint"; label: "Two devices at once"; detail: "A change reconnects the earbuds" }
-            Repeater {
-                model: root.state?.devices ?? []
-                SetRow {
-                    required property var modelData
-                    readonly property string setting: modelData.connected ? "play-from" : "connect-device"
-                    enabled: root.usable && !Earbuds.waiting(setting)
-                    tappable: !modelData.playing
-                    strong: modelData.playing
-                    glyph: modelData.kind === "phone" ? "󰄜" : modelData.kind === "computer" ? "󰌢" : "󰂯"
-                    label: modelData.name; detail: Buds.deviceDetail(modelData)
-                    onTapped: Earbuds.set(setting, modelData.address)
-                }
-            }
         }
         SetGroup {
             title: "Power"

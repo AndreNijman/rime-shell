@@ -13,6 +13,12 @@ Singleton {
     property var state: null
     readonly property bool connected: Buds.connected(root.state)
     readonly property string name: root.connected ? root.state.device.name || root.state.model || "Earbuds" : ""
+    readonly property var device: {     // the same earbuds, as BlueZ has them
+        if (root.connected && Radios.bluetooth)
+            for (const d of Radios.bluetooth.devices.values)
+                if (d.address === root.state.device.address) return d
+        return null
+    }
     readonly property string trouble: Buds.trouble(root.state)
     // Why the last change was not made.
     property string problem: ""

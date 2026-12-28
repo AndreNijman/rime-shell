@@ -20,7 +20,18 @@ Column {
         color: Theme.textSecondary; font.family: Theme.fontUi; font.pixelSize: root.theme.fs(14)
     }
 
-    Words { visible: root.named; text: Earbuds.name; color: Theme.textPrimary; font.pixelSize: root.theme.fs(17); font.weight: Font.DemiBold }
+    Item {
+        width: root.width; height: Phone.touch; visible: root.named
+        Words { anchors.verticalCenter: parent.verticalCenter; width: root.width - leave.width - root.theme.px(8); text: Earbuds.name
+                color: Theme.textPrimary; font.pixelSize: root.theme.fs(17); font.weight: Font.DemiBold }
+        TouchButton {
+            id: leave
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            visible: Earbuds.device !== null
+            label: "Disconnect"; name: "Disconnect " + Earbuds.name; fill: Theme.surfaceHigh
+            onTapped: Earbuds.device.disconnect()
+        }
+    }
     Flow {
         width: root.width; spacing: root.theme.px(14)
         Repeater {
@@ -72,6 +83,9 @@ Column {
             visible: root.range !== null && Earbuds.value("auto-ambient") !== true
             width: parent.width; name: label; glyph: "󰟅"
             opacity: enabled ? 1 : 0.4
+            // Softer than a picked button, which a full bar would look like.
+            fill: Qt.tint(Theme.surfaceHigh, Qt.alpha(Theme.active, 0.26)); ink: Theme.textPrimary
+            says: visible ? Buds.barToLevel(shown, root.range) : ""
             value: visible ? Buds.levelToBar(Earbuds.value("ambient-level") ?? root.range[0], root.range) : 0
             // Not one change for every pixel: where the finger rests.
             property int put: -1

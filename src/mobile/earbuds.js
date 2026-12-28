@@ -15,7 +15,8 @@ function parse(line) {
 
 function connected(s) { return !!(s && s.daemon && s.device && s.device.connected); }
 
-// [{ part, text, level, charging, low }], with a pair that is level said once.
+// [{ part, text, level, charging, low }]. The case speaks through an earbud that
+// is in it: with both worn, what it said last is what it had then.
 function batteries(s) {
     if (!connected(s)) return [];
     var one = function (part, c) {
@@ -25,7 +26,7 @@ function batteries(s) {
     var b = s.battery || {}, out = [];
     if (b.left) out.push(one("Left", b.left));
     if (b.right) out.push(one("Right", b.right));
-    if (b.case) out.push(one("Case", b.case));
+    if (b.case) out.push(s.wearing && s.wearing.left && s.wearing.right ? one("Case was", { level: b.case.level, charging: false }) : one("Case", b.case));
     if (out.length === 0 && typeof s.device.bluez_battery === "number")
         out.push(one("Earbuds", { level: s.device.bluez_battery, charging: false }));
     return out;
