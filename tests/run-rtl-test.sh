@@ -711,7 +711,9 @@ win_mirrored="$(grep -rlE '^\s*PanelWindow\b|^\s*FloatingWindow\b' "$root/src" 2
 # 28 the same day: the phone's Settings (src/mobile/settings/SettingsWindow.qml),
 # an ordinary window.
 # 29 the same day: the card while an alarm rings (src/mobile/AlarmScreen.qml).
-WIN_TOTAL_EXPECT=29
+# 28 since 2026-12-29: the phone's notification and its volume are one window now,
+# what grows out of the camera (src/mobile/MobileNotch.qml).
+WIN_TOTAL_EXPECT=28
 WIN_MIRRORED_EXPECT=0
 [ "$win_total" -eq "$WIN_TOTAL_EXPECT" ] \
     && ok "the shell paints from $WIN_TOTAL_EXPECT window roots — counted $win_total" \

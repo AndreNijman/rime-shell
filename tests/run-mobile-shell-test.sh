@@ -499,8 +499,8 @@ if command -v gdbus >/dev/null; then
         --method org.freedesktop.Notifications.Notify "Alpha" 0 "" "May I?" "It waits" "['yes', 'Allow once', 'no', 'Not now']" "{'x-rime-asks': <true>}" 8000 >/dev/null 2>&1
     tell Gamma News 1; want "a question and some news" "s['notifications'] == 2 and s['cards'] == 2"
     t swipe 540 900 540 1700 200; want "the shade" "s['shade'] == 1"; sleep 0.3; shot asks
-    t tap $(u 355) $(u 333); want "what waits for an answer is not cleared with the rest" "s['notifications'] == 1"
-    t tap 300 $(u 203); want "it goes with its answer" "s['notifications'] == 0"
+    t tap "$(u 355)" "$(u 333)"; want "what waits for an answer is not cleared with the rest" "s['notifications'] == 1"
+    t tap 300 "$(u 203)"; want "it goes with its answer" "s['notifications'] == 0"
     back_; want "home" "s['view'] == 'home' and s['shade'] == 0"
     tell Gamma One 1; tell Beta One 1; tell Beta Two 1; tell Beta Three 1; tell Alpha Hush 0
     want "one card an app, the quiet ones apart" "s['notifications'] == 5 and s['cards'] == 2 and s['quiet'] == 1"
@@ -516,7 +516,7 @@ if command -v gdbus >/dev/null; then
         --method org.freedesktop.Notifications.Notify "Beta" 0 "" "Sam" "Are you there?" "['inline-reply', 'Reply', 'read', 'Mark as read']" "{'x-kde-reply-placeholder-text': <'Reply to Sam'>}" 8000 >/dev/null 2>&1
     want "a message" "s['notifications'] == 1"; sleep 0.3
     t swipe 540 $((BAR + 60)) 540 $((BAR + 400)) 150; want "pulled down, it is open in the shade" "s['shade'] == 1"; sleep 0.3; shot reply1
-    t tap 300 $(u 203); want "Reply brings the keyboard" "s['keyboard'] and s['shade'] == 1"; sleep 0.3; shot reply2
+    t tap 300 "$(u 203)"; want "Reply brings the keyboard" "s['keyboard'] and s['shade'] == 1"; sleep 0.3; shot reply2
     typed "yes"; sleep 0.3; shot reply3; key enter
     until_ 3 grep -q "NotificationReplied.*yes" "$W/replied.log" && ok "Enter sends it to the app" || bad "the reply: $(tail -3 "$W/replied.log")"
     want "and the keyboard goes, the shade stays" "not s['keyboard'] and s['shade'] == 1"; shot reply4
