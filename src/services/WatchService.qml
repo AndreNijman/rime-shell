@@ -22,7 +22,10 @@ QtObject {
     property string name:    ""
     property int  battery:   -1            // percent, -1 while not known
     property bool charging:  false
-    property bool notify:    true          // notifications go to the watch
+    // What goes to the watch: notifications, calls, and what is playing.
+    property bool notify:    true
+    property bool calls:     true
+    property bool media:     true
     property bool finding:   false         // the watch is ringing
     property bool ringing:   false         // the watch is making the phone ring
 
@@ -37,6 +40,8 @@ QtObject {
 
     function find(on)      { root.send({ t: "find", on: on }) }
     function setNotify(on) { root.send({ t: "notify", on: on }) }
+    function setCalls(on)  { root.send({ t: "calls", on: on }) }
+    function setMedia(on)  { root.send({ t: "media", on: on }) }
     function stopRinging() { root.send({ t: "quiet" }) }
     function pair()        { root.send({ t: "pair" }) }
     function confirm(ok)   { root.send({ t: "confirm", ok: ok }) }
@@ -58,6 +63,8 @@ QtObject {
             root.battery   = m.battery ?? -1
             root.charging  = m.charging
             root.notify    = m.notify
+            root.calls     = m.calls
+            root.media     = m.media
             root.finding   = m.finding
             root.ringing   = m.ringing
         } else if (m.t === "pairing") {

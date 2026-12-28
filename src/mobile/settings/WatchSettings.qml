@@ -53,6 +53,18 @@ SetGroup {
         on: root.watch.notify
         onToggled: root.watch.setNotify(!on)
     }
+    SetSwitch {
+        visible: root.watch.paired
+        glyph: "󰏲"; label: "Calls on the watch"; detail: "It rings, and you can answer there"
+        on: root.watch.calls
+        onToggled: root.watch.setCalls(!on)
+    }
+    SetSwitch {
+        visible: root.watch.paired
+        glyph: "󰝚"; label: "Music on the watch"; detail: "What is playing, with its controls"
+        on: root.watch.media
+        onToggled: root.watch.setMedia(!on)
+    }
     SetRow {
         visible: root.watch.paired; enabled: root.watch.connected
         glyph: "󰂞"; label: root.watch.finding ? "Stop ringing the watch" : "Ring the watch"
