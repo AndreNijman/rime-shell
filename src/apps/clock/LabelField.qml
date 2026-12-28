@@ -9,6 +9,7 @@ Rectangle {
     height: Phone.theme.px(56); radius: Phone.theme.px(20); color: Theme.surfaceHigh
     TextInput {
         id: input
+        activeFocusOnTab: Phone.desk
         anchors { fill: parent; leftMargin: Phone.theme.px(18); rightMargin: Phone.theme.px(18) }
         verticalAlignment: TextInput.AlignVCenter; clip: true
         maximumLength: 60

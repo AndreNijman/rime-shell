@@ -12,7 +12,9 @@ Rectangle {
     property string more
     default property alias body: under.data
 
-    width: parent ? parent.width : 0
+    // Cards.qml says where, and how wide.
+    onHeightChanged: parent?.settle()
+    onVisibleChanged: parent?.settle()
     height: stack.height + 2 * card.theme.px(18)
     radius: card.theme.px(24); color: Theme.surfaceRaised
     Accessible.role: Accessible.StaticText

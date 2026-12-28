@@ -8,17 +8,18 @@ Item {
     id: root
     property var app: null
     readonly property ThemeSet theme: Phone.theme
+    readonly property bool wide: root.app !== null && root.app.wide
 
     ListView {
         id: list
         objectName: "alarms"
-        anchors { fill: parent; leftMargin: root.theme.px(12); rightMargin: root.theme.px(12); bottomMargin: add.height + root.theme.px(20) }
+        anchors { fill: parent; leftMargin: root.theme.px(12); rightMargin: root.theme.px(12); bottomMargin: root.wide ? 0 : add.height + root.theme.px(20) }
         clip: true
         spacing: root.theme.px(8)
         boundsBehavior: Flickable.StopAtBounds
         model: ClockService.alarms
         // A few sit at the bottom, within reach.
-        header: Item { width: 1; height: Math.max(0, list.height - list.count * (root.theme.px(88) + list.spacing)) }
+        header: Item { width: 1; height: root.wide ? 0 : Math.max(0, list.height - list.count * (root.theme.px(88) + list.spacing)) }
         delegate: Rectangle {
             id: row
             required property var modelData
@@ -28,8 +29,10 @@ Item {
             Accessible.role: Accessible.Button
             Accessible.name: "Change the alarm at " + hour.text + " " + half.text
             Accessible.onPressAction: root.app.change(modelData)
-            Rectangle { anchors.fill: parent; radius: parent.radius; color: Theme.textPrimary; opacity: area.pressed ? 0.08 : 0 }
-            MouseArea { id: area; anchors.fill: parent; onClicked: root.app.change(row.modelData) }
+            Rectangle { anchors.fill: parent; radius: parent.radius; color: Theme.textPrimary; opacity: area.pressed ? 0.08 : area.containsMouse && Phone.desk ? 0.04 : 0 }
+            activeFocusOnTab: Phone.desk; Keys.onReturnPressed: root.app.change(modelData); Keys.onSpacePressed: root.app.change(modelData)
+            border.width: Phone.desk && activeFocus ? root.theme.px(2) : 0; border.color: Theme.active
+            MouseArea { id: area; anchors.fill: parent; hoverEnabled: Phone.desk; onClicked: root.app.change(row.modelData) }
             Words {
                 id: hour
                 x: root.theme.px(20); y: root.theme.px(12)
@@ -56,18 +59,19 @@ Item {
     }
     Words {
         visible: list.count === 0
-        anchors { bottom: add.top; bottomMargin: root.theme.px(28); horizontalCenter: parent.horizontalCenter }
+        anchors { bottom: add.top; bottomMargin: root.wide ? parent.height / 2 : root.theme.px(28); horizontalCenter: parent.horizontalCenter }
         width: parent.width - 2 * Phone.edge; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
         quiet: true
-        text: ClockService.available ? "No alarms yet. They ring with this app closed, and on your watch too."
+        text: ClockService.available ? "No alarms yet. They ring with this app closed" + (Phone.desk ? "." : ", and on your watch too.")
                                      : "The alarm service isn't running, so alarms can't ring."
     }
     TouchButton {
         id: add
+        visible: !root.wide
         anchors { bottom: parent.bottom; bottomMargin: root.theme.px(12); right: parent.right; rightMargin: root.theme.px(12) }
         width: root.theme.px(150); height: root.theme.px(60); radius: root.theme.px(22)
         enabled: ClockService.available
         glyph: "󰐕"; label: "Alarm"; name: "Add an alarm"; fill: Theme.active; ink: Theme.onAccent
-        onTapped: root.app.add()
+        onTapped: root.app.add("alarm")
     }
 }

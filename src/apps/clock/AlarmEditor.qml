@@ -19,6 +19,7 @@ Item {
         label.text = a ? a.label : ""
         hour.set(a ? a.hour : 7)
         minute.set(a ? a.minute : 0)
+        if (Phone.desk) hour.forceActiveFocus()
     }
     function save() {
         ClockService.setAlarm(root.alarm ? root.alarm.id : "", hour.value, minute.value, root.days, label.text.trim())
@@ -33,7 +34,7 @@ Item {
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: root.theme.px(6)
-            Wheel { id: hour; many: 24; name: "Hour"; words: i => root.h24 ? String(i).padStart(2, "0") : String(i % 12 || 12) }
+            Wheel { id: hour; many: 24; name: "Hour"; typed: n => root.h24 || n > 12 ? n : n % 12 + (value >= 12 ? 12 : 0); words: i => root.h24 ? String(i).padStart(2, "0") : String(i % 12 || 12) }
             Words { anchors.verticalCenter: parent.verticalCenter; text: ":"; numbers: true; size: 44 }
             Wheel { id: minute; many: 60; name: "Minute" }
             TouchButton {

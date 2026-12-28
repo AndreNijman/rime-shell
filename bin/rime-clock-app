@@ -1,6 +1,6 @@
 #!/bin/sh
 # ─────────────────────────────────────────────────────────────────────────────
-#  rime-clock-app: the phone's Clock app (app-clock.qml).
+#  rime-clock-app: Rime's Clock app (app-clock.qml).
 #
 #  With arguments, they go to the running one:
 #
@@ -12,5 +12,7 @@
 shellDir="${RIME_SHELL_DIR:-/usr/share/rime-shell}"
 qs="${RIME_CLOCK_QUICKSHELL:-quickshell}"
 app="$shellDir/app-clock.qml"
+# The phone shell says it is one, and starts this. Anywhere else it is an ordinary window.
+[ -n "${RIME_PHONE:-}" ] || export RIME_DESK=1
 if [ $# -gt 0 ]; then exec "$qs" -p "$app" "$@"; fi
 QS_APP_ID=org.rimeos.Clock exec "$qs" -n -p "$app"

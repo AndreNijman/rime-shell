@@ -14,7 +14,16 @@ Item {
     Accessible.name: root.name
     Accessible.checked: root.on
     Accessible.onPressAction: root.toggled()
+    activeFocusOnTab: Phone.desk
+    Keys.onSpacePressed: root.toggled()
+    Keys.onReturnPressed: root.toggled()
     Rectangle {
+        anchors { fill: knob; margins: -root.theme.px(4) }
+        visible: Phone.desk && root.activeFocus
+        radius: height / 2; color: "transparent"; border.width: root.theme.px(2); border.color: Theme.active
+    }
+    Rectangle {
+        id: knob
         anchors.centerIn: parent
         width: root.theme.px(52); height: root.theme.px(32); radius: height / 2
         color: root.on ? Theme.active : Theme.surfaceSelected

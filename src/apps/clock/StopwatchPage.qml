@@ -7,11 +7,13 @@ import "../../components"
 import "clock.js" as Fmt
 
 // The seconds while it runs, and the hundredths once it is stopped: nobody reads those as they fly past, and drawing
-// them would keep the phone busy. It goes on with the app closed, because all it keeps is when it started.
+// them would keep the machine busy. It goes on with the app closed, because all it keeps is when it started.
 Item {
     id: root
     property var app: null
     readonly property ThemeSet theme: Phone.theme
+    // Beside the others it reads from the top: the time, its buttons, the laps.
+    readonly property bool wide: root.app !== null && root.app.wide
     property real since: 0              // running since, 0 when stopped
     property real held: 0               // from before that
     property var laps: []               // the whole time at each, the first first
@@ -39,15 +41,18 @@ Item {
 
     Row {
         id: face
-        anchors { horizontalCenter: parent.horizontalCenter; bottom: laps.top; bottomMargin: root.theme.px(24) }
-        Words { id: big; text: Fmt.count(root.shown, true); numbers: true; size: 72 }
-        Words { anchors.baseline: big.baseline; visible: !root.running && root.held > 0; text: Fmt.hundredths(root.held); numbers: true; size: 32; quiet: true }
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: root.wide ? root.theme.px(24) : laps.y - root.theme.px(24) - height
+        Words { id: big; text: Fmt.count(root.shown, true); numbers: true; size: root.wide ? 52 : 72 }
+        Words { anchors.baseline: big.baseline; visible: !root.running && root.held > 0; text: Fmt.hundredths(root.held); numbers: true; size: root.wide ? 24 : 32; quiet: true }
     }
     ListView {
         id: laps
-        anchors { left: parent.left; right: parent.right; leftMargin: Phone.edge; rightMargin: Phone.edge; bottom: foot.top; bottomMargin: root.theme.px(24) }
-        height: Math.min(count, 6) * root.theme.px(44)
-        clip: true; interactive: count > 6; boundsBehavior: Flickable.StopAtBounds
+        anchors { left: parent.left; right: parent.right; leftMargin: Phone.edge; rightMargin: Phone.edge }
+        readonly property real under: foot.y + foot.height + root.theme.px(16)
+        y: root.wide ? under : foot.y - root.theme.px(24) - height
+        height: root.wide ? parent.height - under : Math.min(count, 6) * root.theme.px(44)
+        clip: true; interactive: contentHeight > height; boundsBehavior: Flickable.StopAtBounds
         // The newest on top.
         model: root.laps.map((at, i) => ({ n: i + 1, at: at, took: at - (i ? root.laps[i - 1] : 0) })).reverse()
         delegate: Item {
@@ -61,16 +66,17 @@ Item {
     }
     Row {
         id: foot
-        anchors { bottom: parent.bottom; bottomMargin: root.theme.px(12); left: parent.left; right: parent.right; leftMargin: root.theme.px(12); rightMargin: root.theme.px(12) }
+        y: root.wide ? face.y + face.height + root.theme.px(24) : parent.height - height - root.theme.px(12)
+        anchors { left: parent.left; right: parent.right; leftMargin: root.theme.px(12); rightMargin: root.theme.px(12) }
         spacing: root.theme.px(8)
         TouchButton {
-            width: (foot.width - foot.spacing) / 2; height: root.theme.px(76); radius: root.theme.px(24)
+            width: (foot.width - foot.spacing) / 2; height: root.theme.px(root.wide ? 60 : 76); radius: root.theme.px(24)
             enabled: root.running || root.held > 0
             label: root.running ? "Lap" : "Reset"; fill: Theme.surfaceHigh
             onTapped: root.lap()
         }
         TouchButton {
-            width: (foot.width - foot.spacing) / 2; height: root.theme.px(76); radius: root.theme.px(24)
+            width: (foot.width - foot.spacing) / 2; height: root.theme.px(root.wide ? 60 : 76); radius: root.theme.px(24)
             label: root.running ? "Stop" : "Start"; fill: Theme.active; ink: Theme.onAccent
             onTapped: root.toggle()
         }

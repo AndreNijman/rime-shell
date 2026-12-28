@@ -3,8 +3,10 @@
 
     health-readings.py          a month from an Android phone, and today from a watch
     health-readings.py watch    from a watch alone
+    health-readings.py peer     what another machine with a watch sent: yesterday whole, and how the watch is
 """
 import json
+import math
 import os
 import sys
 from datetime import datetime, timedelta
@@ -44,7 +46,28 @@ def phone(day, n):
     (d / f"{out['day']}.json").write_text(json.dumps(out))
 
 
+def peer(day):
+    here = home / "peer/0123456789abcdef"
+    here.mkdir(parents=True, exist_ok=True)
+    lines = [{"kind": "asleep", "start": ms(day, -70), "end": ms(day, -70), "value": 1.0},
+             {"kind": "asleep", "start": ms(day, 380), "end": ms(day, 380), "value": 0.0}]
+    for m in range(0, 1440, 5):
+        if not 780 <= m < 850:          # off the wrist after lunch
+            busy = 70 if 420 <= m < 462 else 0
+            lines.append({"kind": "heart_rate", "start": ms(day, m), "end": ms(day, m), "value": (50 if m < 380 else 72) + busy + round(6 * math.sin(m / 17))})
+    lines += [{"kind": "steps", "start": ms(day, h * 60 + 5), "end": ms(day, h * 60 + 20), "value": n * 100.0} for h, n in enumerate([0] * 7 + [42, 9, 4, 6, 3, 11, 2, 0, 8, 5, 14, 7, 3, 2, 1])]
+    for s in lines:
+        utc = datetime.utcfromtimestamp(s["start"] / 1000).date()
+        with open(here / f"{utc}.jsonl", "a") as f:
+            f.write(json.dumps(s) + "\n")
+    at = int(datetime.now().timestamp() * 1000) - 3 * 60000 - 5000
+    (here / "watch.json").write_text(json.dumps({"name": "Galaxy Watch Ultra", "battery": 81, "charging": False, "at": at}))
+
+
 home.mkdir(parents=True, exist_ok=True)
+if sys.argv[1:] == ["peer"]:
+    peer(today - timedelta(days=1))
+    sys.exit()
 watch(today)
 if sys.argv[1:] != ["watch"]:
     for n in range(30):

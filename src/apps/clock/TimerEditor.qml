@@ -10,7 +10,7 @@ Item {
     readonly property ThemeSet theme: Phone.theme
     readonly property int length: ((hour.value * 60 + minute.value) * 60 + second.value) * 1000
 
-    onAppChanged: minute.set(5)
+    onAppChanged: { minute.set(5); if (Phone.desk) minute.take() }
     function start(ms) { ClockService.startTimer(ms, label.text.trim()); root.app.back() }
 
     Words { x: Phone.edge; y: root.theme.px(14); text: "New timer"; size: 28; strong: true }
@@ -26,6 +26,7 @@ Item {
                 property alias value: wheel.value
                 property alias name: unit.text
                 function set(i) { wheel.set(i) }
+                function take() { wheel.forceActiveFocus() }
                 Wheel { id: wheel; name: unit.text }
                 Words { id: unit; anchors.horizontalCenter: parent.horizontalCenter; quiet: true; size: 13 }
             }

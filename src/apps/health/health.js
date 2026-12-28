@@ -43,3 +43,26 @@ function oxygen(list) {
     const all = list.map(r => r[1])
     return { low: Math.round(Math.min(...all)), mean: Math.round(all.reduce((a, b) => a + b, 0) / all.length) }
 }
+
+// The lines behind a chart: round numbers, three or four of them, around what there is to show.
+function scale(values, fromZero) {
+    const low = fromZero ? 0 : Math.min(...values), high = Math.max(...values, fromZero ? 1 : low + 1)
+    const rough = (high - low) / 3, ten = Math.pow(10, Math.floor(Math.log10(rough)))
+    const step = Math.max(1, [1, 2, 5, 10].map(n => n * ten).find(n => n >= rough))
+    const from = Math.floor(low / step) * step, to = Math.ceil(high / step) * step, ticks = []
+    for (let at = from; at <= to; at += step) ticks.push(at)
+    return { from: from, to: to, ticks: ticks }
+}
+
+// Readings as lines, broken where the watch was off for more than twenty minutes.
+function runs(points) {
+    const out = []
+    points.forEach((p, i) => { if (i && p[0] - points[i - 1][0] <= 20) out[out.length - 1].push(p); else out.push([p]) })
+    return out
+}
+function hours(list) { return list.map((n, i) => [i * 60, n]).filter(p => p[1] > 0) }
+
+function ago(ms) {
+    const min = Math.floor(ms / 60000)
+    return min < 1 ? "just now" : min < 60 ? min + " min ago" : min < 1440 ? Math.floor(min / 60) + " h ago" : Math.floor(min / 1440) + (min < 2880 ? " day ago" : " days ago")
+}

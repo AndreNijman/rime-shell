@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """The health readings on this machine, a day at a time, for app-health.qml.
 
-    rime-health.py [DAYS]      one JSON list on stdout, the oldest day first
+    rime-health.py [DAYS]
 
-Two feeds end in the same folder (rime-os, docs/nixos/watch.md): a watch joined
-to this phone writes its own readings as they come, one line each in
-<UTC day>.jsonl, and an Android phone sends whole days of its health record to
+One JSON object on stdout: "days", the oldest first; "watch", how a watch
+joined to another of this person's machines was when that one last said; and
+"peers", those machines.
+
+Three feeds end in the same folder (rime-os, docs/nixos/watch.md): a watch joined
+to this machine writes its own readings as they come, one line each in
+<UTC day>.jsonl; a paired machine with a watch sends the same files to
+peer/<computer>/; and an Android phone sends whole days of its health record to
 phone/<device>/<day>.json. The record knows more and is corrected later, so it
 leads; the watch fills in what the record does not have yet.
 """
@@ -38,7 +43,7 @@ def watch(first):
     out = {}
     asleep = None
     # The files are cut at midnight UTC, the days here are not.
-    names = sorted(p for p in HERE.glob("*.jsonl") if p.stem >= (first - timedelta(days=2)).isoformat())
+    names = sorted(p for p in [*HERE.glob("*.jsonl"), *HERE.glob("peer/*/*.jsonl")] if p.stem >= (first - timedelta(days=2)).isoformat())
     samples = []
     for path in names:
         for line in path.read_text().splitlines():
@@ -58,16 +63,40 @@ def watch(first):
             continue
         day = out.setdefault(local_day(start), {})
         if kind == "heart_rate":
-            day.setdefault("beats", []).append(value)
+            day.setdefault("beats", []).append((start, value))
         else:
             name = {"steps": "steps", "distance_m": "metres", "calories": "kcal"}.get(kind)
             if name:
                 day[name] = day.get(name, 0) + value
+            if name == "steps":
+                day.setdefault("hours", [0] * 24)[datetime.fromtimestamp(start / 1000).hour] += value
     for day in out.values():
         beats = day.pop("beats", None)
         if beats:
-            day["heart"] = [round(min(beats)), round(sum(beats) / len(beats)), round(max(beats))]
+            rates = [rate for _, rate in beats]
+            day["heart"] = [round(min(rates)), round(sum(rates) / len(rates)), round(max(rates))]
+            day["pulse"] = pulse(beats)
     return out
+
+
+def pulse(beats):
+    """The heart rate across the day: [minute, average] for every five minutes that have one."""
+    spans = {}
+    for at, rate in beats:
+        when = datetime.fromtimestamp(at / 1000)
+        spans.setdefault((when.hour * 60 + when.minute) // 5 * 5, []).append(rate)
+    return [[minute, round(sum(rates) / len(rates))] for minute, rates in sorted(spans.items())]
+
+
+def joined():
+    """The watch as the machine it is joined to last described it."""
+    found = []
+    for path in HERE.glob("peer/*/watch.json"):
+        try:
+            found.append(json.loads(path.read_text()))
+        except ValueError:
+            print(f"rime-health: {path} is damaged", file=sys.stderr)
+    return max(found, key=lambda w: w.get("at", 0), default=None)
 
 
 def merged(day, sent, seen):
@@ -76,7 +105,7 @@ def merged(day, sent, seen):
         both = [x[name] for x in (sent, seen) if name in x]
         if both:
             sent[name] = round(max(both))
-    for name in ("kcal", "sleep"):
+    for name in ("kcal", "sleep", "pulse", "hours"):
         if name not in sent and name in seen:
             sent[name] = seen[name]
     if "heart" in seen:
@@ -91,7 +120,9 @@ def main():
     first = today - timedelta(days=count - 1)
     seen = watch(first)
     days = [(first + timedelta(days=i)).isoformat() for i in range(count)]
-    json.dump([merged(d, record(d), seen.get(d, {})) for d in days], sys.stdout, separators=(",", ":"))
+    out = {"days": [merged(d, record(d), seen.get(d, {})) for d in days], "watch": joined(),
+           "peers": sorted(p.name for p in HERE.glob("peer/*") if p.is_dir())}
+    json.dump(out, sys.stdout, separators=(",", ":"))
 
 
 main()
