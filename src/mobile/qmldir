@@ -10,6 +10,8 @@ singleton HomeLayout 1.0 HomeLayout.qml
 singleton RingLight 1.0 RingLight.qml
 singleton PhoneTurn 1.0 PhoneTurn.qml
 singleton Radios 1.0 Radios.qml
+singleton Earbuds 1.0 Earbuds.qml
+EarbudsCard 1.0 EarbudsCard.qml
 singleton PhoneScale 1.0 PhoneScale.qml
 singleton PhoneIdle 1.0 PhoneIdle.qml
 singleton WatchNotes 1.0 WatchNotes.qml
