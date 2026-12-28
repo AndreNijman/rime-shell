@@ -35,6 +35,8 @@ Singleton {
 
     // A field took focus: the keyboard starts again at its first page.
     signal fieldChanged()
+    // The word that ends at the cursor changed (rime-osk.py).
+    signal wordTold(string word)
 
     function show() { root.dismissed = false; root.manual = true }
     function hide() { root.dismissed = true; root.manual = false }
@@ -42,6 +44,8 @@ Singleton {
 
     function type(s) { root._send("text " + JSON.stringify(s)) }
     function key(name, mods) { root._send("key " + name + (mods && mods.length ? " " + mods.join(" ") : "")) }
+    function words(on) { root._send("words " + (on ? 1 : 0)) }
+    function swap(was, now) { root._send("swap " + JSON.stringify([was, now])) }
     function _send(line) { if (_proc.running) _proc.write(line + "\n") }
 
     function _event(line) {
@@ -56,6 +60,8 @@ Singleton {
             root.fieldActive = true
             root.dismissed = false
             root.fieldChanged()
+        } else if (w[0] === "word") {
+            root.wordTold(JSON.parse(line.slice(5)))
         } else if (w[0] === "inactive") {
             _left.restart()
         } else if (w[0] === "unavailable") {

@@ -26,7 +26,7 @@ Item {
     readonly property int most: 4       // rows; the rest are a number
     readonly property var buttons: root.n ? root.n.actions.filter(a => a.identifier !== "default" && a.text !== "").slice(0, 3) : []
     // A single short one has nothing more to show.
-    readonly property bool hasMore: root.many > 1 || root.buttons.length > 0 || said.truncated || root.open && said.lineCount > 1
+    readonly property bool hasMore: root.many > 1 || root.buttons.length > 0 || SettingsService.navButtons || said.truncated || root.open && said.lineCount > 1
 
     height: body.implicitHeight + root.theme.px(24)
     Behavior on height { enabled: root.foldable && MobileState.shadeOpen; NumberAnimation { duration: Motion.notificationShift; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.emphasizedDecel } }
@@ -129,6 +129,11 @@ Item {
                 visible: root.open && root.many > root.most
                 text: "and " + (root.many - root.most) + " more"; color: Theme.textSecondary
                 font.family: Theme.fontUi; font.pixelSize: root.theme.fs(13)
+            }
+            TouchButton {
+                visible: SettingsService.navButtons && root.open
+                label: "Dismiss"; name: "Dismiss " + root.name; fill: Theme.surfaceHigh
+                onTapped: { slide.to = face.width * 1.1; slide.away = true; slide.start() }
             }
             Row {
                 visible: root.open && root.buttons.length > 0

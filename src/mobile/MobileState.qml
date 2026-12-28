@@ -204,8 +204,11 @@ Singleton {
     readonly property bool cards: root.launching === null && root.recents.length > 0
                                   && (root.view !== "app" || root.gesturing || root._going)
 
+    signal leaving()
+    function _leave() { if (root.view === "app" && !root.gesturing && root.launching === null) root.leaving() }
     function goHome(up) {
         root._commit()
+        root._leave()
         root.closeSheet()
         root.setDrawer(false)
         root.setShade(false)
@@ -215,10 +218,15 @@ Singleton {
     function openSwitcher(up) {
         root._commit()
         if (root.recents.length === 0) { root.goHome(); return }
+        root._leave()
         root.setDrawer(false)
         root.setShade(false)
         OskService.hide()
         root._go("switcher", up)
+    }
+    function toggleSwitcher() {
+        if (root.view === "switcher" && root.recents[root.index]) root.openApp(root.recents[root.index])
+        else root.openSwitcher()
     }
     function openApp(top) { root._commit(); root._open(top) }
     // The app `by` cards along: older ones are ahead, newer behind.
@@ -322,6 +330,8 @@ Singleton {
     function setShade(open, speed) { _shade.run(open ? 1 : 0, speed === undefined ? undefined : speed / root.shadeReach)
                                Popups.notificationsOpen = open
                                if (open) OskService.hide() }
+    // A sheet lies over the shade: it goes first.
+    function toggleShade() { const open = root.sheet !== "" || !root.shadeOpen; root.closeSheet(); root.setShade(open) }
     function setDrawer(open, speed) { _drawer.run(open ? 1 : 0, speed === undefined ? undefined : speed / root.drawerReach)
                                if (!open) root.drawerClosed() }
     function dragShade(v)  { _shade.hold(Math.max(0, Math.min(1, v))) }
@@ -334,6 +344,7 @@ Singleton {
     readonly property bool drawerLeaving: _drawer.running && _drawer.target === 0
     signal drawerClosed()
     signal searchAsked()
+    signal settingsAsked(string page)
 
     function openSheet(name, app) { root.sheetApp = app ?? null; root.sheet = name }
     function closeSheet() { root.sheet = "" }

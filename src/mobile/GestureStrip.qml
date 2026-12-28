@@ -14,9 +14,27 @@ Item {
     height: Phone.navHeight
     property bool faint: false
     property bool inApp: false
+    // Buttons instead (Settings). Over a film they would be in its way: there
+    // the pill stays, and a tap on it brings them for a moment.
+    readonly property bool buttons: SettingsService.navButtons && (!root.faint || peek.running)
+    readonly property Item zone: root.buttons ? root : lip
+    Timer { id: peek; interval: 4000 }
+    onFaintChanged: peek.stop()
+
+    Item { id: lip; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: Phone.lip }
+    NavButtons { anchors.fill: parent; visible: root.buttons }
+    MouseArea {
+        anchors.fill: lip
+        visible: SettingsService.navButtons && !root.buttons
+        Accessible.role: Accessible.Button
+        Accessible.name: "Show the buttons"
+        Accessible.onPressAction: peek.restart()
+        onClicked: peek.restart()
+    }
 
     Rectangle {
-        anchors.centerIn: parent
+        anchors.centerIn: lip
+        visible: !root.buttons
         width: root.theme.px(124); height: root.theme.px(5); radius: height / 2
         color: Theme.textPrimary
         opacity: area.pressed ? 1 : root.faint ? 0.3 : 0.75
@@ -25,6 +43,7 @@ Item {
     MouseArea {
         id: area
         anchors.fill: parent
+        visible: !SettingsService.navButtons
         preventStealing: true
         Accessible.role: Accessible.Button
         Accessible.name: "Home"
@@ -94,7 +113,7 @@ Item {
     // Where nothing asked for a keyboard, it is one tap away; up, the same
     // place puts it away.
     TouchButton {
-        visible: OskService.ready && !root.faint && (root.inApp || OskService.open)
+        visible: !SettingsService.navButtons && OskService.ready && !root.faint && (root.inApp || OskService.open)
         anchors { right: parent.right; rightMargin: root.theme.px(14); verticalCenter: parent.verticalCenter }
         width: Phone.touch; height: parent.height
         glyph: OskService.open ? "󰅀" : "󰌌"
