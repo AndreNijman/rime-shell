@@ -173,8 +173,8 @@ class Renderer final : public QQuickRhiItemRenderer
             f.mirror = false; f.rotate = (l.rotate + recorder->turn()) % 360;
             const QSize size(recorder->width(), recorder->height());
             film.make(rhi_, QRhiTexture::RGBA8, size);
-            luma.make(rhi_, QRhiTexture::R8, size, QRhiTexture::UsedAsTransferSource);
-            chroma.make(rhi_, QRhiTexture::RG8, size / 2, QRhiTexture::UsedAsTransferSource);
+            luma.make(rhi_, QRhiTexture::RGBA8, QSize(size.width() / 4, size.height()), QRhiTexture::UsedAsTransferSource);
+            chroma.make(rhi_, QRhiTexture::RGBA8, QSize(size.width() / 4, size.height() / 2), QRhiTexture::UsedAsTransferSource);
             prepare(filmed, "live.frag", film.to.get(), in, false);
             prepare(y, "luma.frag", luma.to.get(), { film.texture.get() }, false, false);
             prepare(uv, "chroma.frag", chroma.to.get(), { film.texture.get() }, false, false);

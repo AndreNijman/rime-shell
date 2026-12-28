@@ -113,7 +113,13 @@ public:
                 for (int y = 0; y < s.h; y++) for (int x = 0; x < s.w; x++) for (int q = 0; q < 4; q++) {
                     const int px = x * 2 + q % 2, py = y * 2 + q / 2, c = b.colour(px, py);
                     float v = std::max((float(f.raw.at(px, py)) - b.black[size_t(q)]) / (b.white - b.black[size_t(q)]), 0.f) * (c == 1 ? 0.5f : 1);
-                    if (!b.shading.gains.empty()) { const int i2 = std::min(x * b.shading.w / s.w, b.shading.w - 1), j2 = std::min(y * b.shading.h / s.h, b.shading.h - 1); v *= b.shading.gains[size_t((j2 * b.shading.w + i2) * 4 + (c == 0 ? 0 : c == 1 ? 1 : 3))]; }
+                    if (!b.shading.gains.empty()) {
+                        const float gx = (float(x) + 0.5f) / float(s.w) * float(b.shading.w - 1), gy = (float(y) + 0.5f) / float(s.h) * float(b.shading.h - 1);
+                        const int i2 = std::min(int(gx), b.shading.w - 2), j2 = std::min(int(gy), b.shading.h - 2);
+                        const auto at = [&](int i, int j) { return b.shading.gains[size_t((j * b.shading.w + i) * 4 + (c == 0 ? 0 : c == 1 ? 1 : 3))]; };
+                        const float tx = gx - float(i2), ty = gy - float(j2);
+                        v *= (1 - ty) * ((1 - tx) * at(i2, j2) + tx * at(i2 + 1, j2)) + ty * ((1 - tx) * at(i2, j2 + 1) + tx * at(i2 + 1, j2 + 1));
+                    }
                     p[size_t(c)].at(x, y) += v;
                 }
                 s.light = 1 / (f.exposureUs * f.gain);
