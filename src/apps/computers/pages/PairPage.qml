@@ -10,10 +10,12 @@ AppPage {
     property var app: null
     title: "Pair a computer"
     function pair() {
-        Link.ask("pair", { code: code.text.trim() }, (ok, m) => {
+        Link.ask("pair", { code: code.text.trim() }, (ok, m, e) => {
             if (!ok) return root.say(m, true)
             code.text = ""
-            root.app.back()
+            // The other half of having it: a second code, which can wait.
+            if (e.computer) root.app.swap("JoinPage", { computer: e.computer })
+            else root.app.back()
         })
     }
     Card {

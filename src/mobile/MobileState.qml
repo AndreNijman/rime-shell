@@ -30,6 +30,7 @@ Singleton {
     property string view: "home"
     readonly property real lift: Math.max(0, _lift.value)
     readonly property real home: Math.max(0, Math.min(1, _home.value))
+    readonly property real homeSize: 0.94 + 0.06 * root.home
     readonly property real slide: _slide.value      // the cards' sideways offset under a finger, px
     readonly property real shade:  Math.max(0, Math.min(1, _shade.value))
     readonly property real drawer: Math.max(0, Math.min(1, _drawer.value))
@@ -204,11 +205,21 @@ Singleton {
     readonly property bool cards: root.launching === null && root.recents.length > 0
                                   && (root.view !== "app" || root.gesturing || root._going)
 
+    // The icon an app goes into on its way home, and comes out of: { top, x, y,
+    // size }, or null for one that has none on the home screen.
+    property var landing: null
+    property var iconOf: null       // HomeView: an entry's icon there, or null
+    function _aim(top) {
+        const at = top && root.iconOf && root.drawer === 0 ? root.iconOf(root.entryFor(top)) : null
+        root.landing = at ? { top: top, entry: root.entryFor(top), x: at.x, y: at.y, size: at.width } : null
+    }
+
     signal leaving()
     function _leave() { if (root.view === "app" && !root.gesturing && root.launching === null) root.leaving() }
     function goHome(up) {
         root._commit()
         root._leave()
+        if (root.view !== "home") root._aim(root.view === "app" && root.launching === null ? root.current : null)
         root.closeSheet()
         root.setDrawer(false)
         root.setShade(false)
@@ -219,6 +230,7 @@ Singleton {
         root._commit()
         if (root.recents.length === 0) { root.goHome(); return }
         root._leave()
+        if (root.view === "home") root._aim(root.recents[0])
         root.setDrawer(false)
         root.setShade(false)
         OskService.hide()
@@ -239,10 +251,13 @@ Singleton {
     function _open(top, up, side) {
         const i = root.recents.indexOf(top)
         if (i < 0) return
+        const out = root.view === "home"
+        if (out) root._aim(top)
         root.setDrawer(false)
         root.setShade(false)
         root.closeSheet()
         root.centreOn(i)
+        if (out && root.landing) root.dragSlide(0)      // it comes from its icon, not from the side
         if (top.minimized) top.minimized = false
         top.activate()
         root._go("app", up, side)
@@ -350,8 +365,13 @@ Singleton {
     function closeSheet() { root.sheet = "" }
 
     // ── The navigation pill's finger ────────────────────────────────────────
+    // What it moves: "app", the "shade" it pushes back up, the "drawer" it pulls
+    // out of home, or "" for nothing until it is let go.
+    property string _navOf: ""
     function navBegin() {
         if (root.launching !== null) return
+        root._navOf = root.sheet !== "" ? "" : root.shade > 0 && !root.shadeLeaving ? "shade" : root.view === "app" ? "app"
+                    : root.view === "home" && root.drawer < 1 && !root.drawerOpen ? "drawer" : ""
         _lift.hold(root.lift)
         _home.hold(root.home)
         root.dragSlide(root.slide)
@@ -359,17 +379,28 @@ Singleton {
         root.gesturing = true
     }
     function navMove(up, side) {
-        if (!root.gesturing || root.view !== "app") return
+        if (!root.gesturing) return
+        // Never quite shut under a finger: the window would let go of it.
+        if (root._navOf === "shade") root.dragShade(Math.max(0.01, 1 - up / root.shadeReach))
+        else if (root._navOf === "drawer") root.dragDrawer(up / root.drawerReach)
+        if (root._navOf !== "app") return
         _lift.hold(Math.max(0, Math.min(1.15, up / root.liftReach)))
         // With no app on that side it only gives a little.
         root.dragSlide((root.recents[root.index + (side > 0 ? 1 : -1)] ? side : side * 0.2) * Phone.width)
+    }
+    // It stopped on its way up. From home that is the switcher, so the drawer it
+    // was pulling goes back at once.
+    function navPaused() {
+        if (root._navOf !== "drawer" || root.recents.length === 0) return
+        root._navOf = ""
+        root.setDrawer(false)
     }
     readonly property real liftReach: 0.3
     function navEnd(verdict, up, side) {
         if (!root.gesturing) return
         if (root.sheet !== "")    { root.gesturing = false; if (verdict !== "stay") root.closeSheet(); return }
         // The last of its way out is not it being open: the finger means what is under it.
-        if (root.shade > 0 && !root.shadeLeaving) { root.gesturing = false; if (verdict !== "stay") root.setShade(false); return }
+        if (root.shade > 0 && !root.shadeLeaving) { root.gesturing = false; root.setShade(verdict === "stay", -up); return }
         switch (verdict) {
         case "home":     root.goHome(up); break
         case "switcher": root.openSwitcher(up); break
@@ -378,7 +409,8 @@ Singleton {
                          break
         case "older":    root._beside(1, up, side); break
         case "newer":    root._beside(-1, up, side); break
-        default:         root.stay(up, side)
+        default:         if (root._navOf === "drawer") root.setDrawer(false, up)
+                         root.stay(up, side)
         }
     }
 
@@ -421,7 +453,7 @@ Singleton {
             shade: Math.round(root.shade * 100) / 100, drawer: Math.round(root.drawer * 100) / 100,
             sheet: root.sheet, apps: root.recents.map(t => t.appId), index: root.index,
             front: root.view === "app" && root.current ? root.current.appId : "",
-            launching: root.launching !== null, keyboard: OskService.open, keyboardReady: OskService.ready,
+            launching: root.launching !== null, icon: root.landing !== null, keyboard: OskService.open, keyboardReady: OskService.ready,
             notifications: NotificationService.count, cards: MobileNotes.keys.length, quiet: MobileNotes.quiet.length,
             screen: IdleDimService.idleState, film: root.film, turned: PhoneTurn.turned, dnd: ShellState.dnd,
             locked: LockState.locked, secure: LockState.lockSecure, notice: root.notice

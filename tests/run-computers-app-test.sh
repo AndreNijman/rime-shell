@@ -129,7 +129,18 @@ press "Settings"; page "settings" SettingsPage; sleep 0.3; shot settings
 fresh; press "Lock now"; asked "locks" "v['do'] == 'lock'"; page "and only the passcode is left" LockPage; shot locked
 press "Passcode"; typed "not this one"; press "Unlock"; sleep 0.4; shot wrong; want "a wrong one opens nothing" "s['vault'] == 'locked'"
 press "Passcode"; typed "correct horse"; press "Unlock"; page "the right one does" ListPage
-press "Pair a computer"; page "pairing" PairPage; sleep 0.3; shot pair; press "Back"; page "back" ListPage
+press "Pair a computer"; page "pairing" PairPage; sleep 0.3; shot pair
+press "Pairing code"; typed "apex-remote:x"; press "Pair"; asked "the line goes to the helper" "v['do'] == 'pair' and v['code'] == 'apex-remote:x'"
+page "paired, it offers the second code" JoinPage; want "in the place of the first" "s['pages'] == ['ListPage', 'JoinPage']"
+fresh; press "Six digits"; typed "12345"; wtype -s 120 -k Return; never "five digits are not sent" "v['do'] == 'join'"
+typed "7"; sleep 0.2; shot join; press "Pair"; asked "six are" "v['do'] == 'join' and v['computer'] == 'k' and v['code'] == '123457'"
+sleep 0.4; shot join-wrong; page "a wrong one stays, to try a new one" JoinPage
+press "Not now"; page "and can wait" ListPage; share="Share with katana, Earbuds, copies and files between the two"
+press "katana, 2 agents, 1 waiting for you"; press "More about this computer"; asked "its page asks if it is one already" "v['do'] == 'look_here'"
+press "$share"; page "and offers it again" JoinPage
+press "Six digits"; typed "123 456"; press "Pair"; page "the right one is done" AccessPage
+sleep 0.4; [ -z "$(place "$share")" ] && ok "and is not offered any more" || bad "still offered once paired"
+press "Back"; press "Back"; page "the first page again" ListPage
 
 echo "── the log ──"
 if grep -E "TypeError|ReferenceError|is not a type|Binding loop|Unable to assign|Cannot (read|assign|call)|src/apps/.*(WARN|rror)" "$W/qs.log"; then bad "QML complaints (above)"; else ok "no QML complaint in the whole run"; fi

@@ -33,6 +33,7 @@ approvals = [{
     "summary": "Push the finished branch", "scopes": ["process.exec"], "reasons": ["Asks before it runs a command"], "expires": None,
     "session": "s", "native": False, "deciding": None}]
 term = None
+joined = False
 
 
 def session(i, name, tone, label, needs=False, live=True, **more):
@@ -49,10 +50,10 @@ SESSIONS = [session(3, "Fix the lid sleep bug", "info", "working"),
 def state():
     computers = [] if vault != "open" else [
         {"id": "k", "name": "katana", "phase": "up", "detail": "", "relay": False, "known": True, "live": 2, "needs": 1 + len(approvals),
-         "can": CAN, "status": {"battery": None, "charging": False, "locked": False, "update": None}},
+         "can": CAN, "status": {"battery": None, "charging": False, "locked": False, "update": None}, "joined": joined},
         {"id": "l", "name": "L16", "phase": "up", "detail": "", "relay": True, "known": True, "live": 0, "needs": 0,
-         "can": CAN, "status": {"battery": 81, "charging": False, "locked": False, "update": None}}]
-    say(ev="state", vault=vault, computers=computers, pairing=False)
+         "can": CAN, "status": {"battery": 81, "charging": False, "locked": False, "update": None}, "joined": None}]
+    say(ev="state", vault=vault, computers=computers, pairing=False, joining=False)
     if vault == "open":
         say(ev="sessions", computer="k", list=SESSIONS)
         say(ev="sessions", computer="l", list=[])
@@ -119,6 +120,12 @@ for line in sys.stdin:
     elif do in ("approve", "deny"):
         approvals.clear()
         done(True, "Allowed." if do == "approve" else "Denied."); state()
+    elif do == "pair":
+        done(True, "Paired with katana.", computer="k")
+    elif do == "join":
+        joined = v["code"] == "123456"
+        done(joined, "This phone and katana are paired as Rime computers." if joined else "The code did not match; that code is now used up, so show a new one.")
+        state()
     elif do == "reply":
         done(True, "Sent.")
     elif do == "start":

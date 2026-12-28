@@ -308,7 +308,10 @@ for n in 0 1 0 1 0 1; do
 done
 [ -z "$lost" ] && ok "home and straight into the next app, six times over, loses no tap" || bad "lost taps:$lost (state: $(state))"
 [ "$a" = Beta ] && { home_; sleep 0.15; tile 0; want "the first again" "s['front'] == 'Alpha'"; }
-home_; want "home" "s['view'] == 'home'"
+t hold 540 $EDGE 500; want "the pill held over an app: the shade" "s['shade'] == 1"; sleep 0.4
+t drag 540 $EDGE 540 $((EDGE - 500)) 200; want "up from the pill, the shade follows" "0.2 < s['shade'] < 0.9"; t up
+want "and goes, with the app where it was" "s['shade'] == 0 and s['view'] == 'app' and not s['stage']"
+home_; want "home, into its icon" "s['view'] == 'home' and s.get('icon')"
 tile 2; want "a third app" "s['apps'] == ['Gamma', 'Alpha', 'Beta']"
 switcher_; want "three cards" "s['view'] == 'switcher'"; shot switcher3
 t swipe 300 1100 800 1100 250; want "sideways moves through them" "s['index'] == 1"
@@ -321,6 +324,9 @@ t tap 729 $((2400 - NAV - $(u 28) - $(u 24))); want "Close all closes the rest, 
 echo "── the drawer ──"
 t hold 540 $EDGE 500; want "the pill held: quick settings, from below" "s['shade'] == 1"
 back_; want "back closes them" "s['shade'] == 0 and s['view'] == 'home'"
+t drag 540 $EDGE 540 $((EDGE - 500)) 200; want "up from the pill, the drawer follows" "0.2 < s['drawer'] < 0.9"; t up; want "and opens" "s['drawer'] == 1"
+back_; want "and closes" "s['drawer'] == 0"
+t swipe 540 1300 540 1150 40 300; sleep 0.6; want "a quick start that stops is no flick" "s['drawer'] == 0"
 t swipe 540 1300 540 600 180; want "up from home: every app" "s['drawer'] == 1"; shot drawer
 t swipe 540 900 540 1700 200; want "pulled down, it goes" "s['drawer'] == 0"
 t tap 540 $((2400 - NAV - $(u 30))); want "Search opens it with the keyboard" "s['drawer'] == 1 and s['keyboard']"
