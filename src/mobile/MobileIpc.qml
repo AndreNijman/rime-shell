@@ -45,6 +45,10 @@ Singleton {
         // As a tap on its icon, for a command that is to be seen: what is only
         // started opens behind home. By its desktop entry's id.
         function open(id: string): bool { return MobileState.openById(id) }
+        // For an app that something else is about to start: its opening card, if
+        // the person is still waiting for it or doing nothing else (rime-os,
+        // nix/mobile/android/rest).
+        function waitFor(id: string): bool { return MobileState.waitFor(id) }
         // With the camera in front they are its shutter.
         function volume(way: string): void {
             if (MobileState.view === "app" && MobileState.current?.appId === "org.rimeos.Camera" && !LockState.locked) Quickshell.execDetached(["rime-camera-app", "ipc", "call", "camera", "press"])

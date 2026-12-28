@@ -143,6 +143,9 @@ Singleton {
     function _opened(top) {
         // A dialog belongs to its app's card.
         if (top.parent) return
+        // Android measures the screen with a window of its own as it starts, and
+        // closes it again. It is nobody's app, unless it was asked for by name.
+        if (top.appId === "Waydroid" && root.launching?.entry.id !== "Waydroid") return
         // labwc takes a window of a fixed size for a dialog, and leaves it small.
         if (!top.maximized && !top.fullscreen) top.maximized = true
         // An app that opens itself while the person is elsewhere waits in the
@@ -421,7 +424,7 @@ Singleton {
         root.notice = ""
         root._late = null
         root._grow(entry, from)
-        _launchCap.restart()
+        root._cap(entry)
         if (due) return
         LauncherState.recordLaunch(entry.id)
         root._due = { entry: entry, until: Date.now() + _launchCap.interval }
@@ -431,6 +434,24 @@ Singleton {
         // In this very process: its program would only find that out, in three starts.
         else if (entry.id === "org.rimeos.Settings") root.settingsAsked("")
         else if (!DesktopExec.launch(entry)) root._launchFailed()
+    }
+    // The first Android app starts Android, which takes 15 s on the 7a by itself.
+    function _cap(entry) { _launchCap.interval = entry.id.startsWith("waydroid.") ? 45000 : 15000; _launchCap.restart() }
+    // Android starts again after its screen was lost, and the app that was in
+    // front, or was just tapped, comes back with it. Whoever starts it asks here
+    // first: false once the person has gone on to something else.
+    function waitFor(id) {
+        const e = DesktopEntries.byId(id)
+        if (!e || LockState.locked) return false
+        if (root.launching === null) {
+            if (root._elsewhere || root.runningFor(e) !== null) return false
+            root._late = null
+            root.notice = ""
+            root._grow(e)
+        } else if (root.launching.entry !== e || root._drawn || _reveal.running) return false
+        root._cap(e)
+        root._due = { entry: e, until: Date.now() + _launchCap.interval }
+        return true
     }
     // Out of what was tapped, or its icon on home.
     function _grow(entry, from) {
