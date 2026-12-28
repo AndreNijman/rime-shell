@@ -15,7 +15,18 @@ const PATHS = {
     paste: '<path d="M8.5 5.5H7a1.8 1.8 0 0 0-1.8 1.8v11.4A1.8 1.8 0 0 0 7 20.5h10a1.8 1.8 0 0 0 1.8-1.8V7.3A1.8 1.8 0 0 0 17 5.5h-1.5"/><rect x="8.5" y="3.5" width="7" height="4" rx="1.2"/>',
     x: '<path d="m6.5 6.5 11 11m0-11-11 11"/>',
     grid: '<path d="M6 6h.01M12 6h.01M18 6h.01M6 12h.01M12 12h.01M18 12h.01M6 18h.01M12 18h.01M18 18h.01" stroke-width="3.4"/>',
-    compass: '<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/>'
+    compass: '<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/>',
+    flip: '<path d="M19.6 10.2A8 8 0 0 0 5.6 7.4L4 9.2M4.4 13.8a8 8 0 0 0 14 2.8l1.6-1.8"/><path d="M4 5v4.2h4.2M20 19v-4.2h-4.2"/>',
+    timer: '<circle cx="12" cy="13.5" r="7"/><path d="M12 10v3.5l2.3 1.6M10 3.5h4M12 3.5v3"/>',
+    sliders: '<path d="M4 8h8.5M17.5 8H20M4 16h2.5M11.5 16H20"/><circle cx="15" cy="8" r="2.4"/><circle cx="9" cy="16" r="2.4"/>',
+    looks: '<circle cx="12" cy="8.8" r="4.8"/><circle cx="8.4" cy="15" r="4.8"/><circle cx="15.6" cy="15" r="4.8"/>',
+    lock: '<rect x="5.5" y="11" width="13" height="8.8" rx="2.4"/><path d="M8.5 11V8.2a3.5 3.5 0 0 1 7 0V11"/>',
+    mic: '<rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5.8 11.5a6.2 6.2 0 0 0 12.4 0M12 17.7v2.8"/>',
+    ears: '<path d="M7 4.5a3.3 3.3 0 0 1 2 6v8a1.6 1.6 0 0 1-3.2 0V11a3.3 3.3 0 0 1 1.2-6.5ZM17 4.5a3.3 3.3 0 0 0-2 6v8a1.6 1.6 0 0 0 3.2 0V11A3.3 3.3 0 0 0 17 4.5Z"/>',
+    play: '<path d="M8.2 5.6v12.8a.6.6 0 0 0 .9.5l10-6.4a.6.6 0 0 0 0-1l-10-6.4a.6.6 0 0 0-.9.5Z" fill="currentColor"/>',
+    bin: '<path d="M4.8 7h14.4M9.5 7V5.2a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7M6.6 7l.8 11.4a1.6 1.6 0 0 0 1.6 1.4h6a1.6 1.6 0 0 0 1.6-1.4L17.4 7M10.3 10.8v5M13.7 10.8v5"/>',
+    sun: '<circle cx="12" cy="12" r="3.8"/><path d="M12 3.5v1.7M12 18.8v1.7M3.5 12h1.7M18.8 12h1.7M6 6l1.2 1.2M16.8 16.8 18 18M18 6l-1.2 1.2M7.2 16.8 6 18"/>',
+    picture: '<rect x="4" y="5" width="16" height="14" rx="3"/><path d="m4.5 16 4.3-4.2 3.6 3.4 2.4-2.2 4.7 4.2"/><path d="M15.5 9.2h.01" stroke-width="3"/>'
 }
 
 function has(name) { return PATHS[name] !== undefined }

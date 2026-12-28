@@ -167,6 +167,9 @@ jobs:
       - name: What Rime Computers says and the keys it names
         run: node tests/computers-app-logic-test.js
 
+      - name: What the Camera app works out by itself
+        run: node tests/camera-app-logic-test.js
+
       - name: What Rime Apps says about an app
         run: node tests/store-app-logic-test.js
 
@@ -3492,6 +3495,38 @@ jobs:
             ./tests/run-health-app-test.sh 2>&1 | tee health.log
           grep -qx 'run-health-app-test: passed=16 failed=0' health.log
 
+      # The Camera app with its real plugin on made-up cameras: photos are
+      # developed, films encoded, and left and right are recorded from a made-up
+      # pair of earbuds. A SKIP fails.
+      - name: The phone's Camera app, driven by touch
+        timeout-minutes: 25
+        run: |
+          set -o pipefail
+          export PATH_JPEG; PATH_JPEG=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#libjpeg_turbo.dev)
+          PATH_FFMPEG=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#ffmpeg-headless.bin); export PATH_FFMPEG
+          # shellcheck disable=SC2016  # the inner shell's
+          nix develop --inputs-from "$RIME_OS_FLAKE" nixpkgs#quickshell -c sh -ec '
+            export PKG_CONFIG_PATH="$PATH_JPEG/lib/pkgconfig:$PKG_CONFIG_PATH" PATH="$PATH_FFMPEG/bin:$PATH"
+            lib=$(pkg-config --variable=libexecdir Qt6Core)
+            src/native/camera/build-camera.sh "$RUNNER_TEMP/camera" "$lib/moc" "$lib/rcc" "$(command -v qsb)"
+            src/native/camera/build-photo.sh "$RUNNER_TEMP/rime-photo"
+            ./tests/run-camera-test.sh' 2>&1 | tee camera-parts.log
+          grep -qx 'run-camera-test: passed=3 failed=0' camera-parts.log
+          out=$(readlink -f result)
+          args=(); for p in quickshell labwc wlr-randr grim nodejs dbus glib gawk coreutils findutils python3 mesa wtype ffmpeg-headless pipewire wireplumber; do args+=("nixpkgs#$p"); done
+          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
+          dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+            RIME_CAMERA_IMPORTS="$RUNNER_TEMP/camera" RIME_PHOTO="$RUNNER_TEMP/rime-photo" \
+            RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/camera-shots" RIME_CAPTURE_BUS=private \
+            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
+            ./tests/run-camera-app-test.sh 2>&1 | tee camera.log
+          grep -qx 'run-camera-app-test: passed=55 failed=0' camera.log
+          if grep -E '^ *SKIP' camera.log; then exit 1; fi
+
       # Both apps again as windows on a desktop, with a mouse and a keyboard. A SKIP fails.
       - name: Clock and Health on a desktop
         timeout-minutes: 15
@@ -3542,6 +3577,8 @@ jobs:
             "bin/rime-shell-mobile"
             "app-clock.qml"
             "bin/rime-clock-app"
+            "app-camera.qml"
+            "bin/rime-camera-app"
             "app-health.qml"
             "bin/rime-health-app"
             "app-computers.qml"

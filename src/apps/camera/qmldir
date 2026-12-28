@@ -1,0 +1,15 @@
+# The Camera app (app-camera.qml).
+CameraApp 1.0 CameraApp.qml
+Choice 1.0 Choice.qml
+Finder 1.0 Finder.qml
+Levels 1.0 Levels.qml
+Looks 1.0 Looks.qml
+Manual 1.0 Manual.qml
+Mask 1.0 Mask.qml
+Options 1.0 Options.qml
+Posters 1.0 Posters.qml
+Round 1.0 Round.qml
+Ruler 1.0 Ruler.qml
+Settings 1.0 Settings.qml
+Shutter 1.0 Shutter.qml
+Viewer 1.0 Viewer.qml

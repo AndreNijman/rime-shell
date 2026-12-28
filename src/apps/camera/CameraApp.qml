@@ -1,0 +1,237 @@
+import QtQuick
+import Qt.labs.folderlistmodel
+import Quickshell
+import Quickshell.Io
+import Rime.Camera
+import "../../"
+import "../../mobile"
+import "../kit"
+import "camera.js" as Cam
+
+// The Camera app: the live picture on a card, and under it, where a thumb is,
+// the looks or the settings of the way of taking pictures that is chosen, those
+// ways, and the shutter. The camera is let go of whenever nobody is looking.
+FocusScope {
+    id: app
+    readonly property ThemeSet theme: Phone.theme
+    property bool inFront: true
+    readonly property alias camera: cam
+    readonly property alias finder: finder
+    readonly property alias options: options
+    readonly property alias viewer: viewer
+    readonly property bool film: cam.mode === "video"
+    // Not bindings on the camera: they would change it while what is shown is still being worked out from it.
+    onFilmChanged: Qt.callLater(() => { cam.hearing = app.film })
+    readonly property bool moving: options.moving || viewer.moving || shape.running
+    property string tray: "usual"       // or "looks", where they are not what is usual, or "strength"
+    property int count: 0               // seconds until the photo
+
+    function back() {
+        if (options.open) options.close()
+        else if (viewer.open) viewer.open = false
+        else if (app.count > 0) app.count = 0
+        else if (app.tray !== "usual") app.tray = "usual"
+        else return false
+        return true
+    }
+    function say(text) { words.text = text; notice.opacity = 1; hide.interval = 2200 + text.length * 45; hide.restart() }
+    function go(mode) {
+        if (cam.filming || app.count > 0 || mode === cam.mode) return
+        // What was set for one picture ends there, by hand or by a touch.
+        cam.shutter = 0; cam.iso = 0; cam.kelvin = 0; cam.distance = -1
+        finder.around()
+        Haptics.play("tick")
+        app.tray = "usual"; cam.mode = mode
+    }
+    function press() {
+        if (cam.filming) { Haptics.play("click"); return cam.stopFilm() }
+        if (app.count > 0) { app.count = 0; return }
+        if (!cam.ready || viewer.open || cam.progress >= 0) return
+        options.close()
+        if (keep.timer > 0) { app.count = keep.timer; return }
+        app.take()
+    }
+    function take() { Haptics.play("click"); if (app.film) cam.startFilm(); else cam.shoot() }
+    Timer { interval: 1000; repeat: true; running: app.count > 0; onTriggered: { app.count--; if (app.count === 0) app.take(); else Haptics.play("tick") } }
+    onInFrontChanged: if (!app.inFront) app.count = 0
+
+    Camera {
+        id: cam
+        active: app.inFront && !viewer.open
+        counting: keep.counts
+        onTook: finder.blink()
+        onFailed: why => app.say(why)
+        onSaved: (path, kind) => {
+            if (kind === "film") posters.again(path.split("/").pop())
+            if (kind === "film" && cam.late > 0) app.say("Saved. " + cam.late + " pictures of it came too late.")
+        }
+    }
+    // Kept from one day to the next. What is set by hand for one picture is not.
+    Settings { id: keep; camera: cam }
+    FolderListModel {
+        id: files
+        folder: "file://" + cam.folder; nameFilters: ["*.jpg", "*.mp4"]; showDirs: false; sortField: FolderListModel.Name; sortReversed: true
+        // A folder that isn't there is not looked at again by itself.
+    }
+    Connections { target: cam; function onSaved() { if (files.count === 0) { files.folder = "file:///"; files.folder = "file://" + cam.folder } } }
+    Posters { id: posters; folder: cam.folder }
+
+    Shortcut { sequences: ["Alt+Left", "Back", "Escape"]; context: Qt.ApplicationShortcut; onActivated: app.back() }
+    Shortcut { sequences: ["Space", "Return", "Camera"]; autoRepeat: false; onActivated: app.press() }
+
+    Rectangle { anchors.fill: parent; color: PhoneLook.page }
+
+    Item {
+        id: page
+        // A window on a desktop is wider than a phone; the app is not.
+        readonly property real most: app.theme.px(480)
+        width: Math.min(parent.width, most); height: parent.height; anchors.horizontalCenter: parent.horizontalCenter
+
+        // ── Above the picture ───────────────────────────────────────────────
+        Item {
+            id: top
+            z: 1
+            width: parent.width; height: app.theme.px(56)
+            Round { x: app.theme.px(PhoneLook.edge) - app.theme.px(6); anchors.verticalCenter: parent.verticalCenter; visible: !cam.filming; height: app.theme.px(48); turn: cam.turn; plain: true; glyph: "timer"; name: "Timer, " + (keep.timer > 0 ? keep.timer + " seconds" : "off"); label: keep.timer > 0 ? keep.timer : ""; width: implicitWidth
+                    onTapped: { Haptics.play("tick"); keep.timer = Cam.next(Cam.TIMERS, keep.timer) } }
+            Round { anchors { right: parent.right; rightMargin: app.theme.px(PhoneLook.edge); verticalCenter: parent.verticalCenter } visible: !cam.filming; plain: true; turn: cam.turn; glyph: "sliders"; name: "Settings"; width: implicitWidth; onTapped: options.about = "all" }
+            // How long the film is, or what is out of the ordinary.
+            Rectangle {
+                visible: cam.filming; anchors.centerIn: parent; width: long_.width + 2 * app.theme.px(18); height: app.theme.px(40); radius: height / 2; color: PhoneLook.block
+                Line { id: long_; anchors.centerIn: parent; text: Cam.time(cam.filmed); weight: 600; color: PhoneLook.blockInk; font.features: ({ "tnum": 1 }) }
+            }
+            Line {
+                visible: !cam.filming; anchors.centerIn: parent; size: PhoneLook.text.small; quiet: true
+                text: [app.film && cam.lapse > 1 ? "Time lapse " + cam.lapse + "×" : "", !app.film && cam.raw ? "Raw too" : "", cam.mode === "photo" && cam.ready && cam.now.dark ? "Dark: try Night" : ""].filter(s => s).join("  ·  ")
+            }
+        }
+
+        // ── The picture ─────────────────────────────────────────────────────
+        Item {
+            id: room
+            anchors { top: top.bottom; left: parent.left; right: parent.right; bottom: app.film || cam.aspect === "16:9" ? modes.top : tray.top; bottomMargin: app.theme.px(PhoneLook.gap) }
+        }
+        Finder {
+            id: finder
+            readonly property real tall: app.film || cam.aspect === "16:9" ? 16 / 9 : cam.aspect === "1:1" ? 1 : 4 / 3
+            readonly property real wide: Math.min(room.width - 2 * app.theme.px(PhoneLook.edge), room.height / tall)
+            // It becomes another shape in one movement, and is there at once the first time.
+            property real w: wide
+            property real h: wide * tall
+            Behavior on w { enabled: app._laid && !Motion.reduced; Soft { id: shape; duration: Motion.softTab } }
+            Behavior on h { enabled: app._laid && !Motion.reduced; Soft { duration: Motion.softTab } }
+            width: w; height: h
+            x: (room.width - w) / 2; y: room.y + (Math.max(0, room.height - h)) / 2
+            camera: cam; turn: cam.turn; grid: keep.grid; counts: keep.counts; zebra: keep.zebra; peaking: keep.peaking
+            onSideways: by => app.go(Cam.beside(cam.mode, by))
+            covered: tray.over && tray.visible ? Math.max(0, y + h - tray.y + app.theme.px(PhoneLook.gap)) : 0
+            onMic: options.about = "mic"
+
+            // The look's own button, where the row of them is not there anyway.
+            PillButton {
+                id: look
+                visible: app.tray !== "looks" && !cam.filming && cam.ready && (tray.over || cam.mode === "long" || cam.mode === "pro")
+                anchors { right: parent.right; bottom: parent.bottom; margins: app.theme.px(PhoneLook.edge) }
+                height: app.theme.px(48); width: height; rotation: -cam.turn; fill: cam.look !== "" ? PhoneLook.pageButton : PhoneLook.page; ink: cam.look !== "" ? PhoneLook.pageButtonInk : PhoneLook.pageInk
+                glyph: "looks"; name: "Looks"; onTapped: app.tray = "looks"
+            }
+            Text {
+                anchors.centerIn: parent; visible: app.count > 0; text: app.count
+                font.family: PhoneLook.font; font.weight: 600; font.pixelSize: app.theme.fs(140); color: PhoneLook.overPicture; style: Text.Outline; styleColor: PhoneLook.wordEdge
+                rotation: -cam.turn
+            }
+        }
+
+        // ── Under it: looks, or what this way of taking pictures needs ──────
+        Rectangle {
+            id: tray
+            z: 1
+            // Over the picture where that is tall.
+            readonly property bool over: app.film || cam.aspect === "16:9"
+            readonly property string what: cam.filming || app.count > 0 ? "" : app.tray === "strength" ? "strength" : app.tray === "looks" ? "looks" : cam.mode === "pro" ? "pro" : cam.mode === "long" ? "long" : tray.over ? "" : "looks"
+            anchors { bottom: modes.top; bottomMargin: tray.over ? app.theme.px(PhoneLook.gap) : 0; left: parent.left; right: parent.right }
+            height: app.theme.px(118); color: tray.over ? PhoneLook.page : "transparent"
+            visible: tray.what !== ""
+            MouseArea { anchors.fill: parent }
+            Looks {
+                id: looks
+                onVisibleChanged: Qt.callLater(() => { cam.tiles = looks.visible })
+                Component.onCompleted: cam.tiles = looks.visible
+                visible: tray.what === "looks"; anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                camera: cam
+                onStrength: app.tray = "strength"
+                onMore: options.about = "looks"
+            }
+            Manual { visible: tray.what === "pro"; anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter } camera: cam }
+            Column {
+                visible: tray.what === "long"; anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                Choice { anchors.horizontalCenter: parent.horizontalCenter; options: [{ value: false, name: "Smooth water" }, { value: true, name: "Light trails" }]; value: cam.trails; onChosen: v => { Haptics.play("tick"); cam.trails = v } }
+                Choice { anchors.horizontalCenter: parent.horizontalCenter; options: Cam.SECONDS.map(n => ({ value: n, name: n + (n === cam.seconds ? " s" : "") })); value: cam.seconds; onChosen: v => { Haptics.play("tick"); cam.seconds = v } }
+            }
+            Item {
+                id: strong
+                visible: tray.what === "strength"; anchors { fill: parent; leftMargin: app.theme.px(PhoneLook.edge); rightMargin: app.theme.px(PhoneLook.edge) }
+                readonly property var look: cam.looks.find(l => l.id === cam.look) || { name: "", own: false }
+                PillButton { id: done; anchors.verticalCenter: said.verticalCenter; small: true; label: "Done"; onTapped: app.tray = tray.over || cam.mode === "long" || cam.mode === "pro" ? "looks" : "usual" }
+                Line { id: said; y: app.theme.px(14); anchors.horizontalCenter: parent.horizontalCenter; text: strong.look.name + ", " + Math.round(cam.strength * 100) + "%"; wrapMode: Text.NoWrap }
+                PillButton { visible: strong.look.own; anchors { right: parent.right; verticalCenter: said.verticalCenter } small: true; glyph: "bin"; name: "Take this look away"; onTapped: { cam.removeLook(cam.look); app.tray = "usual" } }
+                Ruler { anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: app.theme.px(PhoneLook.tight) } name: "How strong the look is"; steps: Cam.STRENGTHS; value: cam.strength; onMoved: v => cam.strength = v }
+            }
+        }
+
+        Item {
+            id: modes
+            z: 1
+            width: parent.width; height: app.theme.px(48); anchors { bottom: foot.top }
+            opacity: cam.filming || app.count > 0 ? 0 : 1; enabled: opacity > 0.5
+            Behavior on opacity { NumberAnimation { duration: Motion.state } }
+            Choice { anchors.horizontalCenter: parent.horizontalCenter; options: Cam.MODES.map(m => ({ value: m.id, name: m.name })); value: cam.mode; onChosen: v => app.go(v) }
+        }
+
+        // ── The shutter, the last picture, the other side ───────────────────
+        Item {
+            id: foot
+            width: parent.width; height: app.theme.px(108); anchors.bottom: parent.bottom
+            Shutter { anchors.centerIn: parent; film: app.film; going: cam.filming || app.count > 0; progress: cam.progress; enabled: cam.ready; onTapped: app.press() }
+            Item {
+                id: last
+                anchors { left: parent.left; leftMargin: app.theme.px(PhoneLook.section); verticalCenter: parent.verticalCenter }
+                width: app.theme.px(60); height: width
+                visible: files.count > 0 && !cam.filming
+                readonly property string file: files.count > 0 ? files.get(0, "fileName") : ""
+                scale: open.pressed && !Motion.reduced ? 0.96 : 1
+                Behavior on scale { Soft { duration: open.pressed ? Motion.softPress : Motion.softLift } }
+                Rectangle { anchors.fill: parent; color: PhoneLook.pageRaised }
+                Image {
+                    anchors.fill: parent; rotation: -cam.turn
+                    source: last.file === "" ? "" : Cam.film(last.file) ? posters.of(last.file) : "file://" + cam.folder + "/" + last.file
+                    asynchronous: true; retainWhileLoading: true; autoTransform: true; fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(240, 240)
+                }
+                Mask { corner: last.width / 2 }
+                Rectangle { anchors { fill: parent; margins: -app.theme.px(4) } radius: width / 2; color: "transparent"; visible: cam.developing > 0; border { width: app.theme.px(2); color: PhoneLook.pageSecond } }
+                Accessible.role: Accessible.Button; Accessible.name: "The last picture" + (cam.developing > 0 ? ", one is being made" : ""); Accessible.onPressAction: viewer.open = true
+                MouseArea { id: open; anchors { fill: parent; margins: -app.theme.px(6) } onClicked: { app.count = 0; viewer.open = true } }
+            }
+            Round {
+                anchors { right: parent.right; rightMargin: app.theme.px(PhoneLook.section); verticalCenter: parent.verticalCenter }
+                height: app.theme.px(60); solid: true; turn: cam.turn; visible: !cam.filming; glyph: "flip"; name: cam.front ? "Use the back camera" : "Use the front camera"
+                onTapped: { Haptics.play("tick"); if (!cam.front && cam.zoom < 1) cam.zoom = 1; cam.front = !cam.front }
+            }
+        }
+    }
+    property bool _laid: false
+    Timer { interval: 300; running: true; onTriggered: app._laid = true }
+
+    Rectangle {
+        id: notice
+        x: app.theme.px(PhoneLook.edge); y: app.theme.px(PhoneLook.tight); width: parent.width - 2 * x; height: words.height + 2 * app.theme.px(PhoneLook.pad); radius: app.theme.px(PhoneLook.corner.note)
+        color: PhoneLook.pageHigh; opacity: 0; visible: opacity > 0; z: 2
+        Behavior on opacity { NumberAnimation { duration: Motion.fadeIn } }
+        Line { id: words; x: app.theme.px(PhoneLook.pad); y: x; width: parent.width - 2 * x }
+        Timer { id: hide; onTriggered: notice.opacity = 0 }
+        MouseArea { anchors.fill: parent; onClicked: notice.opacity = 0 }
+        Accessible.role: Accessible.AlertMessage; Accessible.name: words.text
+    }
+    Viewer { id: viewer; anchors.fill: parent; files: files; posters: posters; onSay: w => app.say(w) }
+    Options { id: options; anchors.fill: parent; camera: cam; keep: keep }
+}
