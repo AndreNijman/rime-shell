@@ -15,6 +15,8 @@ const PATHS = {
     paste: '<path d="M8.5 5.5H7a1.8 1.8 0 0 0-1.8 1.8v11.4A1.8 1.8 0 0 0 7 20.5h10a1.8 1.8 0 0 0 1.8-1.8V7.3A1.8 1.8 0 0 0 17 5.5h-1.5"/><rect x="8.5" y="3.5" width="7" height="4" rx="1.2"/>',
     x: '<path d="m6.5 6.5 11 11m0-11-11 11"/>',
     grid: '<path d="M6 6h.01M12 6h.01M18 6h.01M6 12h.01M12 12h.01M18 12h.01M6 18h.01M12 18h.01M18 18h.01" stroke-width="3.4"/>',
+    bell: '<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 1.7H5Z"/><path d="M10 20.6h4"/>',
+    calendars: '<rect x="4" y="5.2" width="16" height="15" rx="3"/><path d="M4 10.2h16M8.3 3.2v3.6M15.7 3.2v3.6"/>',
     compass: '<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/>'
 }
 
