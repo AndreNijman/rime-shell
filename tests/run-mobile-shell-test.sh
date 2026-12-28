@@ -106,7 +106,7 @@ ln -s "$tree/bin/rime-shell-mobile" "$W/bin/rime-shell-mobile"
 export XDG_DATA_DIRS="$W/none" LC_ALL=C.UTF-8
 apps="$XDG_DATA_HOME/applications"; mkdir -p "$apps"
 for a in Alpha Beta Gamma; do
-    printf '#!/bin/sh\nPROBE_NAME=%s QS_APP_ID=%s exec quickshell -p "%s/mobile-probe-app.qml" >> "%s/%s.log" 2>&1\n' "$a" "$a" "$here" "$W" "$a" > "$W/bin/$a"
+    printf '#!/bin/sh\n[ ! -e "%s/slow" ] || sleep 17\nPROBE_NAME=%s QS_APP_ID=%s exec quickshell -p "%s/mobile-probe-app.qml" >> "%s/%s.log" 2>&1\n' "$W" "$a" "$a" "$here" "$W" "$a" > "$W/bin/$a"
     chmod +x "$W/bin/$a"; : > "$W/$a.log"
     printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s\n' "$a" "$W/bin/$a" > "$apps/$a.desktop"
 done
@@ -430,6 +430,11 @@ t tap 887 2077 "then" wait 60 "then" swipe 540 $EDGE 540 1500 60; want "a flick 
 tile 3; sleep 0.8; t drag 540 $EDGE 540 $((EDGE - 300)) 150; want "the pill takes hold of an app that is opening" "s['launching'] and s['drawer'] == 0"
 t on 540 $((EDGE - 300)) 540 $EDGE 200 "then" up; sleep 0.4; want "back down, it still opens" "s['launching'] and s['view'] == 'home'"
 back_; want "back gives it up" "not s['launching'] and s['view'] == 'home' and s['drawer'] == 0"
+is "'Gamma' not in s['apps']" || bad "the third app is still there"
+: > "$W/slow"; tile 2; want "an app that is slow to start" "s['launching']"
+until_ 17 is "not s['launching'] and s['notice'] == 'Gamma has not opened yet'" && ok "is said to be late" || bad "after 15 s (state: $(state))"
+until_ 8 is "s['view'] == 'app' and s['front'] == 'Gamma' and not s['notice']" && ok "and opens when it comes" || bad "its late window (state: $(state))"
+rm "$W/slow"; switcher_; t swipe 540 1100 540 300 150; want "closed again" "'Gamma' not in s['apps']"; home_; want "home" "s['view'] == 'home'"
 
 fi
 

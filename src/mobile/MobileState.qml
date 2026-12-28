@@ -115,6 +115,7 @@ Singleton {
         // switcher instead of taking the screen.
         root._commit()
         if (root._due !== null && root.entryFor(top) === root._due.entry) root._due = null
+        if (root._late !== null && root.entryFor(top) === root._late.entry) root._arrivedLate()
         const taking = root.launching !== null || root.view === "app"
         root.recents = taking || root.recents.length === 0
             ? [top].concat(root.recents)
@@ -282,6 +283,9 @@ Singleton {
     property real _held: 1          // how far it was as the pill took it
     // Started and not seen yet: tapped again, the same one is waited for.
     property var _due: null         // { entry, until }
+    // Given up on by the shell, not by the person: if its window comes after all
+    // and nothing else was done since, it opens as it would have.
+    property var _late: null        // { entry, from, until }
 
     // Rime Apps, where the phone has it, and a way in: "show", kind, id, or
     // "search", words.
@@ -301,6 +305,7 @@ Singleton {
         const back = root.closing !== null && root.closing.entry === entry && !root.closing.fades ? root.closing : null
         OskService.hide()
         root.notice = ""
+        root._late = null
         _reveal.stop()
         root.cover = 1
         root._drawn = false
@@ -318,9 +323,33 @@ Singleton {
     function say(text) { root.notice = text; _notice.restart() }
     function _launchFailed() {
         if (root.launching === null) return
-        root.say(root.launching.entry.name + " did not open")
+        const l = root.launching
         root.cancelLaunch()
+        root.say(l.entry.name + " did not open")
     }
+    function _launchSlow() {
+        if (root.launching === null) return
+        const l = root.launching
+        root.cancelLaunch()
+        root.say(l.entry.name + " has not opened yet")
+        root._late = { entry: l.entry, from: l.from, until: Date.now() + 60000 }
+    }
+    function _arrivedLate() {
+        const l = root._late
+        root._late = null
+        root.notice = ""
+        if (Date.now() > l.until || root.view !== "home" || root.launching !== null || LockState.locked) return
+        _reveal.stop()
+        root.cover = 1
+        root._drawn = false
+        root.closing = null
+        _grow.hold(0)
+        root.launching = { entry: l.entry, from: l.from, fades: false }
+        _grow.run(1, 4)
+    }
+    // The person has gone on to something else.
+    readonly property bool _elsewhere: root.touching || root.gesturing || root.drawer > 0 || root.shade > 0 || root.sheet !== "" || root.view !== "home"
+    on_ElsewhereChanged: if (root._elsewhere) root._late = null
     // Given up: tapped again, it is started again.
     function cancelLaunch() { root._due = null; root._putBack(); root.goHome() }
     function _putBack(up) {
@@ -357,7 +386,7 @@ Singleton {
         ScriptAction { script: root.launching = null }
     }
     // An app that shows nothing: some have no window at all.
-    readonly property Timer _launchCap: Timer { interval: 15000; onTriggered: root._launchFailed() }
+    readonly property Timer _launchCap: Timer { interval: 15000; onTriggered: root._launchSlow() }
     readonly property Timer _notice: Timer { interval: 4000; onTriggered: root.notice = "" }
 
     // ── Shade, drawer, sheets ───────────────────────────────────────────────
