@@ -2,4 +2,3 @@
 # again if it ever goes: a phone whose shell died has no way to start anything,
 # and one that died on the lock screen comes back locked (LockKeeper.qml).
 ( while kill -0 "$LABWC_PID" 2>/dev/null; do rime-shell-mobile; sleep 1; done ) &
-hypridle -c /usr/share/rime-shell/dots-extra/mobile/hypridle.conf &

@@ -27,6 +27,7 @@ Singleton {
             if (s.height > s.width) return s
         return all.length > 0 ? all[0] : null
     }
+    readonly property bool portrait: root.screen !== null && root.screen.height > root.screen.width
     readonly property real width:  root.screen ? root.screen.width : 1080
     readonly property real height: root.screen ? root.screen.height : 2400
 

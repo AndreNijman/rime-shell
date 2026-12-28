@@ -6,6 +6,8 @@ singleton MobileIpc 1.0 MobileIpc.qml
 singleton MobileVolume 1.0 MobileVolume.qml
 singleton MobileApps 1.0 MobileApps.qml
 singleton Radios 1.0 Radios.qml
+singleton PhoneScale 1.0 PhoneScale.qml
+singleton PhoneIdle 1.0 PhoneIdle.qml
 MobileStage 1.0 MobileStage.qml
 AppShot 1.0 AppShot.qml
 MobileStatusBar 1.0 MobileStatusBar.qml
