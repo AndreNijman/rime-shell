@@ -52,7 +52,7 @@ real_labwc="$(command -v labwc)"
 headless_begin
 W="$HEADLESS_W"
 qs=""
-cleanup() { [ -n "$qs" ] && kill "$qs" 2>/dev/null; headless_cleanup; }
+cleanup() { [ -n "$qs" ] && kill "$qs" 2>/dev/null; pkill -f "^/bin/sh $W/bin/hypridle" 2>/dev/null; headless_cleanup; }
 trap cleanup EXIT INT TERM
 
 # ── a touchscreen ────────────────────────────────────────────────────────────
@@ -81,6 +81,7 @@ chmod +x "$W/bin/labwc"
 # ── the shell under test: this tree, with a private PAM directory ────────────
 tree="$W/tree"; mkdir -p "$tree/pam.d"
 cp -r "$root/src" "$root/shell-mobile.qml" "$root/bin" "$tree/"
+mkdir -p "$tree/dots-extra"; cp -r "$root/dots-extra/mobile" "$tree/dots-extra/"
 cat > "$tree/pam.d/check-pw" <<CHECK
 #!/bin/sh
 pw="\$(head -c 512 | tr -d '\\000\\n')"
@@ -539,6 +540,7 @@ PY
 # A shell killed while it held the lock locks again when it starts.
 RIME_LEDS_DIR="$W/leds" WAYLAND_DEBUG=client rime-shell-mobile > "$W/qs2.log" 2>&1 & qs=$!
 until_ 20 is "s['ready'] and s['secure']" && ok "a shell killed on the lock comes back locked" || bad "restart while locked (state: $(state))"
+until_ 5 eval '[ "$(pgrep -fc "^/bin/sh $W/bin/hypridle")" = 1 ]' && ok "with one idle timer, not the killed shell's as well" || bad "idle timers: $(pgrep -fa "$W/bin/hypridle" | tr '\n' ' ')"
 "$rr" --output HEADLESS-1 --scale 1; sleep 1; SCALE=1; read -r BAR NAV <<<"$(u 40 28)"; ask_
 pin "2580>"; want "unlocked, at scale 1" "not s['locked']"
 sleep 0.5; shot scale1
