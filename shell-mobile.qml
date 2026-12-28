@@ -82,6 +82,7 @@ ShellRoot {
             // Singletons with work to do before anything asks them for it.
             property var _ipc:   MobileIpc
             property var _osk:   OskService
+            property var _feel:  Haptics
             property var _idle:  IdleDimService
             property var _notes: NotificationService
             property var _ring:  RingLight

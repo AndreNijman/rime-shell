@@ -56,7 +56,13 @@ Item {
         property bool paused: false
         TouchSpeed {
             id: finger
-            onStopped: { area.paused = area.up > Gestures.LIFTED && MobileState.view !== "switcher"; if (area.paused) MobileState.navPaused() }
+            onStopped: {
+                const was = area.paused
+                area.paused = area.up > Gestures.LIFTED && MobileState.view !== "switcher"
+                if (!area.paused) return
+                if (!was && MobileState.recents.length > 0 && MobileState.sheet === "" && !MobileState.shadeOpen) Haptics.play("click")
+                MobileState.navPaused()
+            }
             onLifted: (vx, vy) => {
                 MobileState.touching = false
                 if (!MobileState.gesturing) return
@@ -87,6 +93,7 @@ Item {
             onTriggered: {
                 if (MobileState.gesturing || MobileState.sheet !== "" || MobileState.launching !== null) return
                 area.held = true
+                Haptics.play("click")
                 MobileState.setShade(!MobileState.shadeOpen)
             }
         }

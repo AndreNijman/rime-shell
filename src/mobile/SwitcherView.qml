@@ -28,7 +28,9 @@ Item {
             id: finger
             onLifted: vx => {
                 const by = (MobileState.slide + vx * 0.18) / MobileState.pitch
+                const was = MobileState.index
                 MobileState.centreOn(MobileState.index + Math.round(by))
+                if (MobileState.index !== was) Haptics.play("tick")
                 MobileState.settleSlide(vx)
             }
         }

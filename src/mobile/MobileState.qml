@@ -247,6 +247,7 @@ Singleton {
         const top = root.recents[root.index + by]
         if (!top) { root.stay(up, side); return }
         _order.restart()
+        Haptics.play("tick")
         root._open(top, up, side)
     }
     function _open(top, up, side) {

@@ -12,6 +12,7 @@ Item {
     readonly property alias zone: area
     readonly property real pulled: area.pressed ? Math.max(0, area.inward) : 0
     readonly property bool armed: Gestures.backRelease(root.pulled / root.theme.px(1), 0)
+    onArmedChanged: if (root.armed) Haptics.play("click")
     width: Phone.backReach
 
     MouseArea {

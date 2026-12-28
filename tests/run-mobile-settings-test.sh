@@ -99,6 +99,9 @@ echo test_touch > "$hw/sys/class/input/event0/device/name"
 for c in "abs 60000000000000" "key 400 0 0 0 0 0" "ff 0"; do echo "${c#* }" > "$hw/sys/class/input/event0/device/capabilities/${c%% *}"; done
 echo Battery > "$hw/sys/class/power_supply/battery/type"; echo 83 > "$hw/sys/class/power_supply/battery/capacity"; echo Discharging > "$hw/sys/class/power_supply/battery/status"
 export RIME_HW_ROOT="$hw"
+# The motor: it writes down what would be felt.
+printf '#!/bin/sh\necho ready\nexec cat >> "%s/felt.log"\n' "$W" > "$W/bin/motor"; chmod +x "$W/bin/motor"; : > "$W/felt.log"
+export RIME_HAPTICS="$W/bin/motor"
 
 export RIME_SHELL_DIR="$root" XDG_DATA_DIRS="$W/none" LC_ALL=C.UTF-8
 ln -s "$root/bin/rime-shell-mobile" "$root/bin/rime-settings" "$W/bin/"
@@ -204,6 +207,10 @@ press "Suggest words"; kept "no words above the keys" suggestWords false
 press "Suggest words"; kept "and again" suggestWords true
 echo '{"zorbla":3}' > "${settings%/*}/mobile-words.json"; press "Forget my words"
 if until_ 3 grep -qx '{}' "${settings%/*}/mobile-words.json"; then ok "what the keyboard learned is forgotten"; else bad "still there: $(cat "${settings%/*}/mobile-words.json")"; fi
+press "Light"; kept "lighter ticks" haptics '"light"'; sleep 0.3; [ "$(tail -1 "$W/felt.log")" = "16 28" ] && ok "felt as it is chosen" || bad "felt: $(tail -1 "$W/felt.log")"
+press "Strong"; kept "stronger" haptics '"strong"'; sleep 0.3; [ "$(tail -1 "$W/felt.log")" = "16 99" ] && ok "and that one" || bad "felt: $(tail -1 "$W/felt.log")"
+press "Keys and digits too"; kept "not for keys" keyHaptics false
+press "Keys and digits too"; kept "and again" keyHaptics true
 press "Reduce motion"; kept "reduce motion" reduceMotion true
 press "Reduce motion"; kept "and off" reduceMotion false
 press "Snappy"; kept "animation speed" motionSpeed '"snappy"'

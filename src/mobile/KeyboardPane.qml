@@ -92,6 +92,7 @@ Item {
                 const i = Layout.keyAt(root.keys, p.x, p.y)
                 if (i < 0) continue
                 const k = root.keys[i]
+                Haptics.play("key")
                 held[p.pointId] = { i: i, k: k, x: p.x, x0: p.x, y0: p.y, used: false, cursor: false, pushed: false, page: root.page }
                 if (k.kind === "backspace") { root.special("BackSpace"); held[p.pointId].used = true; repeat.interval = 400; repeat.restart() }
                 else hold.restart()
@@ -144,6 +145,7 @@ Item {
                 if (h.used || h.pushed || h.k.kind !== "char" || h.k.alts === "") continue
                 const w = root.theme.px(42)
                 const fan = Layout.fan(root.upper ? h.k.alts.toUpperCase() : h.k.alts, h.k.x + h.k.width / 2, w, root.width, root.theme.px(6))
+                Haptics.play("tick")
                 root.alts = { id: id, chars: fan.chars, x: fan.x, w: w, y: Math.max(0, h.k.y - root.rowHeight), at: fan.at }
                 return
             }

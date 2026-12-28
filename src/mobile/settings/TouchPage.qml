@@ -63,6 +63,23 @@ Column {
         }
     }
     SetGroup {
+        title: "Vibration"
+        visible: Haptics.present
+        SetChoice {
+            label: "Ticks under your finger"; detail: "For a hold, a swipe that has gone far enough, a switch"
+            columns: 4
+            value: SettingsService.haptics
+            options: [{ value: "off", label: "None" }, { value: "light", label: "Light" }, { value: "medium", label: "Medium" }, { value: "strong", label: "Strong" }]
+            onChosen: v => { SettingsService.set("haptics", v); if (v !== "off") Haptics.sample() }
+        }
+        SetSwitch {
+            glyph: "󰌌"; label: "Keys and digits too"
+            enabled: SettingsService.haptics !== "off"
+            on: SettingsService.keyHaptics
+            onToggled: { SettingsService.set("keyHaptics", !on); Haptics.play("key") }
+        }
+    }
+    SetGroup {
         title: "Motion"
         SetSwitch {
             glyph: "󰗘"; label: "Reduce motion"; detail: "Panels appear at once, without sliding"

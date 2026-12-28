@@ -58,9 +58,9 @@ Item {
     MouseArea {
         id: area
         anchors.fill: parent
-        onClicked: root.toggled()
+        onClicked: { Haptics.play("tick"); root.toggled() }
         pressAndHoldInterval: 450
-        onPressAndHold: if (root.more !== "") MobileState.openSheet(root.more); else root.toggled()
+        onPressAndHold: { Haptics.play("click"); if (root.more !== "") MobileState.openSheet(root.more); else root.toggled() }
     }
     TouchButton {
         id: arrow
