@@ -133,7 +133,7 @@ FocusScope {
         anchors.centerIn: parent
         width: app.wide ? app.theme.px(420) : parent.width
         height: app.wide ? Math.min(parent.height - app.theme.px(24), app.theme.px(app.editing === "timer" ? 590 : 540)) : parent.height
-        source: app.editing === "alarm" ? "AlarmEditor.qml" : app.editing === "timer" ? "TimerEditor.qml" : ""
+        source: app.editing === "" ? "" : (app.editing === "timer" ? "TimerEditor" : "AlarmEditor") + (Phone.desk ? "" : "Phone") + ".qml"
         onLoaded: item.app = app
     }
 

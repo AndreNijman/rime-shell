@@ -9,6 +9,9 @@ function length(ms) {
     return h && m ? h + " h " + m + " min" : h ? h + " h" : m + " min"
 }
 function grouped(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ",") }
+// How many steps one block of the week's chart is, so that the best day takes no more than BLOCKS of them.
+const BLOCKS = 6
+function block(most) { return [2000, 3000, 4000, 5000, 10000, 20000].find(n => most <= n * BLOCKS) ?? Math.ceil(most / BLOCKS / 10000) * 10000 }
 function distance(metres) { return metres >= 1000 ? (metres / 1000).toFixed(1) + " km" : Math.round(metres) + " m" }
 function kind(k) { const s = k.replace(/_/g, " "); return s.charAt(0).toUpperCase() + s.slice(1) }
 function empty(day) { return !day || Object.keys(day).every(k => k === "day") }

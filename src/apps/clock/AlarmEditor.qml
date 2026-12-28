@@ -4,7 +4,7 @@ import "../../mobile"
 import "../../services"
 import "clock.js" as Fmt
 
-// A new alarm, or a changed one.
+// A new alarm, or a changed one, in a window. AlarmEditorPhone.qml has a phone's.
 Item {
     id: root
     property var app: null
@@ -19,7 +19,7 @@ Item {
         label.text = a ? a.label : ""
         hour.set(a ? a.hour : 7)
         minute.set(a ? a.minute : 0)
-        if (Phone.desk) hour.forceActiveFocus()
+        hour.forceActiveFocus()
     }
     function remove() { ClockService.remove(root.alarm.id); root.app.back() }
     function save() {
@@ -27,24 +27,22 @@ Item {
         root.app.back()
     }
 
-    Heading { y: root.theme.px(Phone.desk ? (root.app && root.app.wide ? 14 : 46) : 68); text: root.alarm ? "Change alarm" : "New alarm" }
-    Back { visible: !Phone.desk; onTapped: root.app.back() }
+    Heading { y: root.theme.px(root.app && root.app.wide ? 14 : 46); text: root.alarm ? "Change alarm" : "New alarm" }
 
     Column {
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: root.theme.px(12); bottomMargin: root.theme.px(Phone.desk ? 12 : 4) }
-        spacing: root.theme.px(Phone.desk ? 18 : 20)
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: root.theme.px(12) }
+        spacing: root.theme.px(18)
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: root.theme.px(6)
             Wheel { id: hour; many: 24; name: "Hour"; typed: n => root.h24 || n > 12 ? n : n % 12 + (value >= 12 ? 12 : 0); words: i => root.h24 ? String(i).padStart(2, "0") : String(i % 12 || 12) }
-            Words { visible: Phone.desk; anchors.verticalCenter: parent.verticalCenter; text: ":"; numbers: true; size: 44 }
-            Digits { visible: !Phone.desk; anchors.verticalCenter: parent.verticalCenter; height: root.theme.px(62); text: ":" }
+            Words { anchors.verticalCenter: parent.verticalCenter; text: ":"; numbers: true; size: 44 }
             Wheel { id: minute; many: 60; name: "Minute" }
             TouchButton {
                 visible: !root.h24
                 anchors.verticalCenter: parent.verticalCenter
-                width: root.theme.px(68); height: root.theme.px(60); radius: Phone.desk ? root.theme.px(20) : height / 2
-                label: Fmt.meridiem(hour.value, false); fill: Phone.desk ? Look.raised : Look.group; ink: Look.ink
+                width: root.theme.px(68); height: root.theme.px(60); radius: root.theme.px(PhoneLook.corner.answer)
+                label: Fmt.meridiem(hour.value, false); fill: Look.raised; ink: Look.ink
                 onTapped: hour.set((hour.value + 12) % 24)
             }
         }
@@ -57,10 +55,10 @@ Item {
                     required property string modelData
                     required property int index
                     readonly property bool on: root.days >> index & 1
-                    width: (week.width - 6 * week.spacing) / 7; height: Phone.desk ? root.theme.px(52) : width
-                    radius: Phone.desk ? root.theme.px(18) : height / 2
+                    width: (week.width - 6 * week.spacing) / 7; height: root.theme.px(52)
+                    radius: root.theme.px(18)
                     label: modelData.slice(0, 1); name: modelData + (on ? ", on" : ", off")
-                    fill: on ? Look.main : Phone.desk ? Look.raised : Look.group; ink: on ? Look.mainInk : Look.ink
+                    fill: on ? Look.main : Look.raised; ink: on ? Look.mainInk : Look.ink
                     onTapped: root.days ^= 1 << index
                 }
             }
@@ -73,10 +71,9 @@ Item {
         Row {
             id: foot
             width: parent.width; spacing: root.theme.px(8)
-            readonly property int shown: 1 + (Phone.desk ? 1 : 0) + (root.alarm ? 1 : 0)
-            readonly property int each: (width - spacing * (shown - 1)) / shown
-            Press { visible: Phone.desk; width: foot.each; label: "Cancel"; onTapped: root.app.back() }
-            Press { visible: root.alarm !== null; width: foot.each; label: "Delete"; ink: Phone.desk ? Theme.danger : Look.ink; onTapped: root.remove() }
+            readonly property int each: (width - spacing * (gone.visible ? 2 : 1)) / (gone.visible ? 3 : 2)
+            Press { width: foot.each; label: "Cancel"; onTapped: root.app.back() }
+            Press { id: gone; visible: root.alarm !== null; width: foot.each; label: "Delete"; ink: Theme.danger; onTapped: root.remove() }
             Press { width: foot.each; main: true; label: "Save"; onTapped: root.save() }
         }
     }

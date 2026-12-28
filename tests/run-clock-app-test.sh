@@ -8,7 +8,8 @@
 #  tests/clock-fake.py stands in for rime-clock and writes down every request,
 #  which is what this asserts. rime-os tests rime-clock itself.
 #
-#    * an alarm made with the wheels, on chosen days; changed; off; deleted
+#    * an alarm made by turning its digits, on chosen days; named; changed; off;
+#      deleted
 #    * a timer from one tap, paused and removed; its seconds stop being counted
 #      when nobody can see them
 #    * the stopwatch goes on with the app closed
@@ -136,7 +137,8 @@ fresh; tap "$at  "; asked "its switch turns it off" "v == {'t': 'on', 'id': 'p1'
 tap "Change the alarm at $at "; want "a tap opens it" "s['editing'] == 'alarm'"
 shot change
 fresh; tap "Mon, on"; tap Save; asked "a change keeps the alarm it is" "v['t'] == 'alarm' and v['id'] == 'p1' and v['days'] == 2 and v['hour'] == 8"
-tap "Add an alarm"; tap Save; want "a second alarm" "len(s['alarms']) == 2"; shot alarms-two
+tap "Add an alarm"; tap Name; sleep 0.8; wtype -s 150 Bins; shot naming; fresh; tap Save; asked "a name, with the keyboard up" "v['label'] == 'Bins' and v['hour'] == 7"
+want "a second alarm" "len(s['alarms']) == 2"; shot alarms-two
 fresh; tap "$at  "; asked "the next one, in its block, goes off" "v == {'t': 'on', 'id': 'p1', 'on': False}"; shot alarm-off
 fresh; tap "$at  "; asked "and stays there, so a second tap turns the same one on again" "v == {'t': 'on', 'id': 'p1', 'on': True}"
 tap "Change the alarm at 07:00 "; fresh; tap Delete; asked "the second one is deleted" "v == {'t': 'remove', 'id': 'p2'}"

@@ -121,8 +121,9 @@ FocusScope {
             columns: Math.max(1, Math.min(3, Math.floor(width / app.theme.px(400))))
             Card {
                 visible: app.day?.steps !== undefined || !app.wide
-                main: true; glyph: "󰄨"; name: "Steps"; none: app.day?.steps === undefined; value: none ? "" : Read.grouped(app.day.steps)
-                more: [app.day?.metres ? Read.distance(app.day.metres) : "", app.day?.kcal ? Read.grouped(app.day.kcal) + " kcal" : ""].filter(t => t).join(", ")
+                main: true; glyph: "󰄨"; name: "Steps"; none: app.day?.steps === undefined; value: none ? "" : Read.grouped(app.day.steps); unit: flat ? "steps" : ""
+                more: [app.day?.metres ? Read.distance(app.day.metres) : "", app.day?.kcal ? Read.grouped(app.day.kcal) + " kcal" : "",
+                       flat && Read.block(app.most) !== 2000 ? "a block is " + Read.grouped(Read.block(app.most)) + " steps" : ""].filter(t => t).join(", ")
                 Loader {
                     width: parent.width; height: active ? app.chart : 0; active: app.wide && app.day?.hours !== undefined
                     sourceComponent: DayChart { columns: true; points: Read.hours(app.day?.hours ?? []); unit: "steps"; clock: app.minute }
@@ -149,7 +150,7 @@ FocusScope {
                 readonly property var h: app.day?.heart ?? null
                 visible: h !== null || !app.wide
                 none: h === null
-                glyph: "󰋕"; name: "Heart rate"; value: none ? "" : app.lately ? app.pulse[1] + " now" : h[1] + (flat ? " bpm" : " bpm on average")
+                glyph: "󰋕"; name: "Heart rate"; value: none ? "" : (app.lately ? app.pulse : h)[1]; unit: !flat ? "" : app.lately ? "now" : "bpm"
                 more: none ? "" : !flat ? "From " + h[0] + " to " + h[2] : app.lately ? h[0] + " to " + h[2] + " today" : "Average, from " + h[0] + " to " + h[2]
                 Loader {
                     width: parent.width; height: active ? app.chart : 0; active: (app.day?.pulse ?? []).length > 1
@@ -170,7 +171,7 @@ FocusScope {
             }
             Card {
                 visible: app.day?.weight !== undefined
-                name: "Weight"; value: app.day?.weight ? Read.last(app.day.weight)[1] + " kg" : ""
+                name: "Weight"; value: app.day?.weight ? Read.last(app.day.weight)[1] + (flat ? "" : " kg") : ""; unit: flat ? "kg" : ""
                 more: app.day?.fat ? Read.last(app.day.fat)[1] + "% body fat" : ""
             }
         }

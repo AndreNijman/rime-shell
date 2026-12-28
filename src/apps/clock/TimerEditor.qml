@@ -10,15 +10,14 @@ Item {
     readonly property ThemeSet theme: Phone.theme
     readonly property int length: ((hour.value * 60 + minute.value) * 60 + second.value) * 1000
 
-    onAppChanged: { minute.set(5); if (Phone.desk) minute.take() }
+    onAppChanged: { minute.set(5); minute.take() }
     function start(ms) { ClockService.startTimer(ms, label.text.trim()); root.app.back() }
 
-    Heading { y: root.theme.px(Phone.desk ? (root.app && root.app.wide ? 14 : 46) : 68); text: "New timer" }
-    Back { visible: !Phone.desk; onTapped: root.app.back() }
+    Heading { y: root.theme.px(root.app && root.app.wide ? 14 : 46); text: "New timer" }
 
     Column {
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: root.theme.px(12); bottomMargin: root.theme.px(Phone.desk ? 12 : 4) }
-        spacing: root.theme.px(Phone.desk ? 18 : 20)
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: root.theme.px(12) }
+        spacing: root.theme.px(18)
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: root.theme.px(6)
@@ -29,7 +28,7 @@ Item {
                 function set(i) { wheel.set(i) }
                 function take() { wheel.forceActiveFocus() }
                 Wheel { id: wheel; name: unit.text }
-                Words { id: unit; anchors.horizontalCenter: parent.horizontalCenter; quiet: true; size: 13 }
+                Words { id: unit; anchors.horizontalCenter: parent.horizontalCenter; quiet: true; size: PhoneLook.text.label }
             }
             Part { id: hour; many: 24; name: "hours" }
             Part { id: minute; many: 60; name: "minutes" }
@@ -43,8 +42,8 @@ Item {
                 model: [1, 3, 5, 10, 15, 20, 30, 60]
                 TouchButton {
                     required property int modelData
-                    width: (usual.width - 3 * usual.spacing) / 4; height: root.theme.px(Phone.desk ? 52 : 48); radius: Phone.desk ? root.theme.px(18) : height / 2
-                    label: Fmt.length(modelData * 60000); name: "Start " + label; fill: Phone.desk ? Look.raised : Look.group; ink: Look.ink
+                    width: (usual.width - 3 * usual.spacing) / 4; height: root.theme.px(52); radius: root.theme.px(18)
+                    label: Fmt.length(modelData * 60000); name: "Start " + label; fill: Look.raised; ink: Look.ink
                     onTapped: root.start(modelData * 60000)
                 }
             }
@@ -53,8 +52,8 @@ Item {
         Row {
             id: foot
             width: parent.width; spacing: root.theme.px(8)
-            Press { visible: Phone.desk; width: (foot.width - foot.spacing) / 2; label: "Cancel"; onTapped: root.app.back() }
-            Press { width: Phone.desk ? (foot.width - foot.spacing) / 2 : foot.width; main: true; label: "Start"; enabled: root.length > 0; onTapped: root.start(root.length) }
+            Press { width: (foot.width - foot.spacing) / 2; label: "Cancel"; onTapped: root.app.back() }
+            Press { width: (foot.width - foot.spacing) / 2; main: true; label: "Start"; enabled: root.length > 0; onTapped: root.start(root.length) }
         }
     }
 }
