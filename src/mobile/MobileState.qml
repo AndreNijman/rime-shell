@@ -391,16 +391,31 @@ Singleton {
 
     // ── Shade, drawer, sheets ───────────────────────────────────────────────
     // speed: screens per second, towards open.
-    readonly property real shadeReach: 0.55
+    readonly property real shadeReach: Phone.theme.px(Gestures.SHADE_PULL) / Phone.height
     readonly property real drawerReach: 0.5
-    function setShade(open, speed) { _shade.run(open ? 1 : 0, speed === undefined ? undefined : speed / root.shadeReach)
+    readonly property real _tall: Phone.height / Phone.theme.scale
+    property bool shadeLow: false           // it grew out of the bottom edge, where it was held
+    function setShade(open, speed) { if (open && root.shade === 0) root.shadeLow = false
+                               _shade.run(open ? 1 : 0, speed === undefined ? undefined : speed / root.shadeReach)
                                Popups.notificationsOpen = open
                                if (open) OskService.hide() }
     // A sheet lies over the shade: it goes first.
-    function toggleShade() { const open = root.sheet !== "" || !root.shadeOpen; root.closeSheet(); root.setShade(open) }
+    function toggleShade() {
+        const open = root.sheet !== "" || !root.shadeOpen
+        const low = root.shade === 0 || root.shadeLow
+        root.closeSheet(); root.setShade(open)
+        root.shadeLow = low
+    }
+    // Pushed back up by this many screens: its edge stays with the finger.
+    function pushShade(up) {
+        root.shadeLow = false
+        // Never quite shut under a finger: the window would let go of it.
+        root.dragShade(Math.max(0.01, Gestures.shadeAt(root._tall * (1 - Math.max(0, up)), root._tall)))
+    }
+    function letShade(open, speed) { root.setShade(open, speed * root._tall / Gestures.shadeSlope(root.shade, root._tall) * root.shadeReach) }
     function setDrawer(open, speed) { _drawer.run(open ? 1 : 0, speed === undefined ? undefined : speed / root.drawerReach)
                                if (!open) root.drawerClosed() }
-    function dragShade(v)  { _shade.hold(Math.max(0, Math.min(1, v))) }
+    function dragShade(v)  { if (root.shade === 0) root.shadeLow = false; _shade.hold(Math.max(0, Math.min(1, v))) }
     function dragDrawer(v) { _drawer.hold(Math.max(0, Math.min(1, v))) }
     readonly property bool shadeOpen:  _shade.target === 1
     readonly property bool drawerOpen: _drawer.target === 1
@@ -444,8 +459,7 @@ Singleton {
     }
     function navMove(up, side) {
         if (!root.gesturing) return
-        // Never quite shut under a finger: the window would let go of it.
-        if (root._navOf === "shade") root.dragShade(Math.max(0.01, 1 - up / root.shadeReach))
+        if (root._navOf === "shade") root.pushShade(up)
         else if (root._navOf === "drawer") root.dragDrawer(up / root.drawerReach)
         else if (root._navOf === "launch") _grow.hold(root._held * (1 - 0.6 * Math.max(0, Math.min(1.15, up / root.liftReach))))
         if (root._navOf !== "app") return
@@ -476,7 +490,7 @@ Singleton {
         }
         if (root.sheet !== "")    { root.gesturing = false; if (verdict !== "stay") root.closeSheet(); return }
         // The last of its way out is not it being open: the finger means what is under it.
-        if (root.shade > 0 && !root.shadeLeaving) { root.gesturing = false; root.setShade(verdict === "stay", -up); return }
+        if (root.shade > 0 && !root.shadeLeaving) { root.gesturing = false; if (up === undefined) root.setShade(verdict === "stay"); else root.letShade(verdict === "stay", -up); return }
         switch (verdict) {
         case "home":     root.goHome(up); break
         case "switcher": root.openSwitcher(up); break

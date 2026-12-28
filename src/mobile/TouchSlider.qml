@@ -12,6 +12,7 @@ Item {
     property string name: ""
     property real floor: 0
     property string says: ""            // the value, at the right end
+    property color track: Theme.surfaceHigh
     property color fill: Theme.active
     property color ink: Theme.onAccent
     height: root.theme.px(52)
@@ -29,7 +30,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        radius: height / 2; color: Theme.surfaceHigh
+        radius: height / 2; color: root.track
         Rectangle {
             width: parent.height + (parent.width - parent.height) * root.shown; height: parent.height
             radius: height / 2; color: root.fill

@@ -325,6 +325,25 @@ key .; if typedlast Alpha "the\. "; then ok "a full stop goes up against the wor
 for _ in 1 2; do typed "zorbla"; key space; sleep 0.1; done; typed "zor"; offer 1
 if typedlast Alpha "zorbla zorbla zorbla "; then ok "a word typed twice is offered"; else bad "zorbla: $(grep PROBE "$W/Alpha.log" | tail -2 | tr '\n' ' ')"; fi
 
+echo "── whole words, slid away ──"
+# In the seconds after a slip the finger brings them back itself.
+typed "one"; key space; typed "two"; key space; typed "three"; sleep 0.3
+read -r x y <<<"$(k backspace)"; w=$(u 26)
+mark Alpha; still; t press "$x" "$y" 60 "then" on "$x" "$y" $((x - w * 5 / 2)) "$y" 200 "then" wait 150 "then" up
+if typedlast Alpha "one "; then ok "slid left on Backspace, a word goes for each step"; else bad "slid left: $(grep PROBE "$W/Alpha.log" | tail -3 | tr '\n' ' ')"; fi
+felt "each of them felt" "8 30,10 40,10 40"; shot undo
+mark Alpha; offer 1
+if typedlast Alpha "three"; then ok "Undo has every letter back"; else bad "Undo: $(grep PROBE "$W/Alpha.log" | tail -3 | tr '\n' ' ')"; fi
+mark Alpha; t press "$x" "$y" 60 "then" on "$x" "$y" $((x - w * 5 / 2)) "$y" 200 "then" wait 100 "then" on $((x - w * 5 / 2)) "$y" $((x - w * 3 / 2)) "$y" 200 "then" wait 100 "then" up
+if typedlast Alpha "two "; then ok "slid back, the last one returns"; else bad "slid back: $(grep PROBE "$W/Alpha.log" | tail -3 | tr '\n' ' ')"; fi
+mark Alpha; key a; offer 1; sleep 0.3
+if tail -c +$(( ${at[Alpha]} + 1 )) "$W/Alpha.log" | grep -q "three"; then bad "Undo stayed after a new letter"; else ok "a new letter ends what Undo can bring back"; fi
+
+read -r x y <<<"$(k f)"
+above() { grim -g "$(python3 -c 'import sys; s, x, y = map(float, sys.argv[1:]); print("%d,%d 40x20" % (x / s - 20, y / s))' "$SCALE" "$x" $((y - $(u 62))))" -t ppm - | md5sum; }
+sleep 0.3; was=$(above); t press "$x" "$y" 120; [ "$(above)" != "$was" ] && ok "a pressed letter shows above the finger" || bad "no letter above the finger"; shot popup
+t up; sleep 0.3; [ "$(above)" = "$was" ] && ok "and goes with it" || bad "the letter stayed"
+
 echo "── back ──"
 mark Alpha; back_; want "from the side, with the keyboard up: the keyboard goes" "not s['keyboard'] and s['view'] == 'app'"
 if until_ 3 grep -q '"zorbla":3' "$words" && [ "$(stat -c %a "$words")" = 600 ]; then ok "what it learned is kept, for this person only"; else bad "the learned words: $(ls -l "$words"; cat "$words")"; fi
@@ -362,7 +381,7 @@ done
 [ -z "$lost" ] && ok "home and straight into the next app, six times over, loses no tap" || bad "lost taps:$lost (state: $(state))"
 [ "$a" = Beta ] && { home_; sleep 0.15; tile 0; want "the first again" "s['front'] == 'Alpha'"; }
 t hold 540 $EDGE 700; want "the pill held over an app: the shade" "s['shade'] == 1"; sleep 0.4
-t drag 540 $EDGE 540 $((EDGE - 500)) 200; want "up from the pill, the shade follows" "0.2 < s['shade'] < 0.9"; t up
+t drag 540 $EDGE 540 $((EDGE - 500)) 200; want "up from the pill, the shade follows" "0.2 < s['shade'] < 0.97"; t up
 want "and goes, with the app where it was" "s['shade'] == 0 and s['view'] == 'app' and not s['stage']"
 home_; want "home, into its icon" "s['view'] == 'home' and s.get('icon')"
 tile 2; want "a third app" "s['apps'] == ['Gamma', 'Alpha', 'Beta']"
@@ -454,13 +473,17 @@ carry 139 2057 "$(cx 0)" "$(cy 0)"; t tap "$(cx 0)" "$(cy 0)"; want "and be take
 echo "── the shade ──"
 t swipe 540 900 540 1700 200; want "down from home: quick settings" "s['shade'] == 1"; shot shade
 t swipe 540 $EDGE 540 1700 150; want "the pill closes it" "s['shade'] == 0 and s['view'] == 'home'"
+t swipe 139 1950 139 2170 90; want "a short flick is enough, on an icon too" "s['shade'] == 1"
+t swipe 155 $((2400 - $(u 67))) 155 1500 150; want "and up from one of its switches" "s['shade'] == 0 and s['view'] == 'home' and not s['dnd']"
 tile 1; want "an app in front" "s['view'] == 'app'"
 t swipe 300 20 300 1200 200; want "down from the status bar, over the app" "s['shade'] == 1 and s['view'] == 'app'"
-# The small switches stand on the grip; "Do not disturb" is in the row above them.
-read -r GRIP TILE MINI GAP <<<"$(u 36 60 52 8)"
-dnd=$((2400 - NAV - GRIP - MINI - GAP - TILE / 2))
-t tap 300 $dnd; want "a tile is a switch" "s['dnd']"
-t tap 300 $dnd; want "both ways" "not s['dnd']"
+# With no torch "Do not disturb" is the first of the round switches, 34 from the bottom.
+dnd=$((2400 - $(u 67)))
+t tap 155 $dnd; want "a tile is a switch" "s['dnd']"
+t tap 155 $dnd; want "both ways" "not s['dnd']"
+t swipe 900 $dnd 250 $dnd 120; sleep 0.5; t tap 155 $dnd; sleep 0.3; want "a swipe along them brings the next four" "s['shade'] == 1 and not s['dnd']"
+t swipe 250 $dnd 900 $dnd 120; sleep 0.5; t tap 155 $dnd; want "and the first four back" "s['shade'] == 1 and s['dnd']"
+t tap 155 $dnd; want "off again" "not s['dnd']"
 t swipe 540 2280 540 1200 200; want "its lower edge pushes it up, and the app is there" "s['shade'] == 0 and s['view'] == 'app' and not s['stage']"
 home_; want "home" "s['view'] == 'home'"
 if command -v gdbus >/dev/null; then
@@ -475,16 +498,29 @@ if command -v gdbus >/dev/null; then
     tell Gamma One 1; tell Beta One 1; tell Beta Two 1; tell Beta Three 1; tell Alpha Hush 0
     want "one card an app, the quiet ones apart" "s['notifications'] == 5 and s['cards'] == 2 and s['quiet'] == 1"
     t swipe 540 900 540 1700 200; want "the shade" "s['shade'] == 1"; shot notes
-    low=$((2400 - NAV - GRIP - MINI - GAP * 3 - TILE * 2 - $(u 40)))
-    t swipe 300 $low 900 $low 150; want "thrown sideways, an app's card takes all of its own" "s['notifications'] == 2 and s['cards'] == 1"
-    t tap 720 $((BAR + $(u 28))); want "Clear takes the rest" "s['notifications'] == 0"
+    # The first card stands 120 down; what clears them all is under the last.
+    card=$(u 150); clear="$(u 355) $(u 211)"
+    t swipe 300 $card 900 $card 150; want "thrown sideways, an app's card takes all of its own" "s['notifications'] == 2 and s['cards'] == 1"
+    t tap $clear; want "Clear takes the rest" "s['notifications'] == 0"
+    back_; want "home" "s['view'] == 'home' and s['shade'] == 0"
+    echo "── an answer in the card ──"
+    gdbus monitor --session --dest org.freedesktop.Notifications >"$W/replied.log" 2>&1 & said_=$!
+    gdbus call --session --dest org.freedesktop.Notifications --object-path /org/freedesktop/Notifications \
+        --method org.freedesktop.Notifications.Notify "Beta" 0 "" "Sam" "Are you there?" "['inline-reply', 'Reply', 'read', 'Mark as read']" "{'x-kde-reply-placeholder-text': <'Reply to Sam'>}" 8000 >/dev/null 2>&1
+    want "a message" "s['notifications'] == 1"; sleep 0.3
+    t swipe 540 $((BAR + 60)) 540 $((BAR + 400)) 150; want "pulled down, it is open in the shade" "s['shade'] == 1"; sleep 0.3; shot reply1
+    t tap 300 $(u 203); want "Reply brings the keyboard" "s['keyboard'] and s['shade'] == 1"; sleep 0.3; shot reply2
+    typed "yes"; sleep 0.3; shot reply3; key enter
+    until_ 3 grep -q "NotificationReplied.*yes" "$W/replied.log" && ok "Enter sends it to the app" || bad "the reply: $(tail -3 "$W/replied.log")"
+    want "and the keyboard goes, the shade stays" "not s['keyboard'] and s['shade'] == 1"; shot reply4
+    kill "$said_"
     back_; want "home" "s['view'] == 'home' and s['shade'] == 0"
     call idle screenOff; want "the screen off" "s['screen'] == 'off'"
     tell Gamma News 1; sleep 0.4; is "s['screen'] == 'off'" && ok "an ordinary notification leaves it off" || bad "an ordinary notification lit the screen"
     tell Gamma Call 2 0; want "one that rings turns it on" "s['screen'] == 'awake'"
     until_ 2 grep -q -- '--what=idle' "$W/inhibit.log" && ok "and keeps it on" || bad "nothing holds the screen on"
     t swipe 540 900 540 1700 200; want "the shade" "s['shade'] == 1"
-    t tap 720 $((BAR + $(u 28))); want "both cleared" "s['notifications'] == 0"
+    t tap $clear; want "both cleared" "s['notifications'] == 0"
     until_ 2 eval '! pgrep -f "sh $W/bin/systemd-inhibit|why=Something is ringing" >/dev/null' && ok "and once it is gone nothing holds the screen" || bad "the screen is still held on"
     back_; want "home" "s['view'] == 'home' and s['shade'] == 0"
 else echo "  SKIP  notifications: no gdbus"; fi

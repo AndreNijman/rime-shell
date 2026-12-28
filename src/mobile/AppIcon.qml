@@ -10,7 +10,8 @@ Item {
     id: root
     property var entry: null
     property string fallback: ""
-    readonly property string source: { IconService.revision; return IconService.forEntry(root.entry) }
+    property string given: ""           // a picture that came with it, where there is no app
+    readonly property string source: { IconService.revision; return root.entry || root.given === "" ? IconService.forEntry(root.entry) : root.given }
     readonly property string title: (root.entry ? root.entry.name : root.fallback) || "?"
     readonly property bool tinted: SettingsService.iconStyle === "tinted"
     readonly property bool lettered: image.status !== Image.Ready

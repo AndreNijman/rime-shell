@@ -2,37 +2,36 @@ import QtQuick
 import "../"
 import "gestures.js" as Gestures
 
-// A finger on this pulls the shade down (or, on the open shade, pushes it back
-// up). A tap opens it too: not everyone can drag.
+// A finger on this pulls Controls down, or, on them, pushes them back up. A tap
+// does it too: not everyone can drag.
 MouseArea {
     id: root
 
     property real y0: 0
-    property real from: 0
+    property bool was: false            // open, as the finger came
     property bool moved: false
     TouchSpeed {
         id: finger
         onLifted: (vx, vy) => {
-            if (!root.moved) { MobileState.setShade(root.from < 0.5); return }
-            const speed = vy / Phone.height
-            MobileState.setShade(Gestures.panelRelease(MobileState.shade, speed, root.from > 0.5), speed)
+            if (!root.moved) { MobileState.setShade(!root.was); return }
+            const speed = vy / Phone.height, open = Gestures.panelRelease(MobileState.shade, speed, root.was)
+            if (root.was) MobileState.letShade(open, speed); else MobileState.setShade(open, speed)
         }
     }
-    readonly property real reach: Phone.height * MobileState.shadeReach
 
     preventStealing: true
     Accessible.role: Accessible.Button
-    Accessible.name: MobileState.shadeOpen ? "Close quick settings" : "Open quick settings"
+    Accessible.name: MobileState.shadeOpen ? "Close Controls" : "Open Controls"
     Accessible.onPressAction: MobileState.setShade(!MobileState.shadeOpen)
 
-    // On the glass, not on this item: it may be on the shade it is moving.
+    // On the glass, not on this item: it may be on what it is moving.
     function at(m) { return root.mapToItem(null, m.x, m.y).y }
-    onPressed: m => { finger.mine = true; y0 = at(m); from = MobileState.shade; moved = false }
+    onPressed: m => { finger.mine = true; y0 = at(m); was = MobileState.shade > 0.5; moved = false }
     onPositionChanged: m => {
-        const y = at(m)
-        if (!moved && Math.abs(y - y0) < Phone.theme.px(6)) return
+        const by = (at(m) - y0) / Phone.height
+        if (!moved && Math.abs(by) * Phone.height < Phone.theme.px(6)) return
         moved = true
-        MobileState.dragShade(from + (y - y0) / reach)
+        if (root.was) MobileState.pushShade(-by); else MobileState.dragShade(by / MobileState.shadeReach)
     }
-    onCanceled: { finger.mine = false; MobileState.setShade(from > 0.5) }
+    onCanceled: { finger.mine = false; MobileState.setShade(was) }
 }

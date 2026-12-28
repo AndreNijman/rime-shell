@@ -31,15 +31,40 @@ Singleton {
     function group(key) { return root.groups.find(g => g.key === key) ?? null }
     function waitingFor(entry) { return entry !== null && root.keys.indexOf("app:" + entry.id.toLowerCase()) >= 0 }
 
-    // The card nearest the thumb is open, unless a finger said otherwise since
-    // the shade was opened.
+    // The newest and its buttons are on every card. The older ones, and all of a
+    // long text, for as long as Controls stays open.
     property var _chosen: ({})
-    function isOpen(key) { return root._chosen[key] ?? key === root.keys[0] }
+    function isOpen(key) { return root._chosen[key] ?? false }
     function toggle(key) { const c = Object.assign({}, root._chosen); c[key] = !root.isOpen(key); root._chosen = c }
     property bool quietOpen: false
     readonly property Connections _shade: Connections {
         target: MobileState
-        function onShadeOpenChanged() { if (!MobileState.shadeOpen) { root._chosen = ({}); root.quietOpen = false } }
+        function onShadeOpenChanged() { if (!MobileState.shadeOpen) { if (root.replyTo) OskService.hide(); root._chosen = ({}); root.quietOpen = false; root.replyTo = null } }
+    }
+    // Pulled down from its arrival, its card is the open one.
+    function show(n) {
+        const g = root.groups.find(g => g.notes.indexOf(n) >= 0)
+        if (g) { const c = {}; c[g.key] = true; root._chosen = c }
+        else root.quietOpen = true
+        MobileState.setShade(true)
+    }
+
+    // ── A reply, written in the card ────────────────────────────────────────
+    property var replyTo: null
+    property var _draft: null           // { note, text }: left unsent, it is there again
+    function draftFor(n) { return root._draft && root._draft.note === n ? root._draft.text : "" }
+    function keep(n, text) { root._draft = text.trim() === "" ? null : { note: n, text: text } }
+    function reply(n, text) {
+        if (text.trim() === "") return
+        root._draft = null; root.replyTo = null
+        n.sendInlineReply(text)
+    }
+    readonly property Connections _notes: Connections {
+        target: NotificationService
+        function onListChanged() {
+            if (root.replyTo && NotificationService.list.indexOf(root.replyTo) < 0) root.replyTo = null
+            if (root._draft && NotificationService.list.indexOf(root._draft.note) < 0) root._draft = null
+        }
     }
 
     // What the app meant by a tap on it; without that, the app itself.

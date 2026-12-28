@@ -98,7 +98,7 @@ Item {
                 if (MobileState.gesturing || MobileState.sheet !== "" || MobileState.launching !== null) return
                 area.held = true
                 Haptics.play("click")
-                MobileState.setShade(!MobileState.shadeOpen)
+                MobileState.toggleShade()
             }
         }
         onPressed: m => {

@@ -32,6 +32,13 @@ function batteries(s) {
     return out;
 }
 
+// Both in a few words, for a switch: "92%, quiet". The emptier one counts.
+function brief(s) {
+    var b = connected(s) && s.battery || {}, l = [b.left, b.right].filter(function (c) { return c; }).map(function (c) { return c.level; });
+    var mode = ({ nc: "quiet", ambient: "ambient" })[connected(s) && value(s, "noise")];
+    return [l.length > 0 ? Math.min.apply(null, l) + "%" : "", mode || ""].filter(function (w) { return w; }).join(", ");
+}
+
 // Why the controls cannot be used, or "". The earbuds ignore a noise change
 // while neither is worn, so that is said and not tried.
 function trouble(s) {
@@ -85,6 +92,6 @@ function gain(g) { return (g > 0 ? "+" : "") + g; }
 function deviceDetail(d) { return d.playing ? "Playing" : d.connected ? "Connected, tap to play from it" : "Tap to connect"; }
 
 if (typeof module !== "undefined")
-    module.exports = { parse: parse, connected: connected, batteries: batteries, trouble: trouble, notWorn: notWorn, levelToBar: levelToBar,
+    module.exports = { parse: parse, connected: connected, batteries: batteries, brief: brief, trouble: trouble, notWorn: notWorn, levelToBar: levelToBar,
                        barToLevel: barToLevel, value: value, same: same, args: args, problem: problem, presets: presets, editable: editable,
                        BANDS: BANDS, gain: gain, deviceDetail: deviceDetail };

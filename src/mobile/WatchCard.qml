@@ -22,7 +22,7 @@ SheetRow {
         enabled: root.here
         label: WatchService.finding ? "Stop" : "Find"
         name: WatchService.finding ? "Stop ringing the watch" : "Ring the watch"
-        fill: WatchService.finding ? Theme.active : Theme.surfaceHigh; ink: WatchService.finding ? Theme.onAccent : Theme.textPrimary
+        fill: WatchService.finding ? root.tones.on : root.tones.off; ink: WatchService.finding ? root.tones.inkOn : root.tones.ink
         onTapped: WatchService.find(!WatchService.finding)
     }
 }

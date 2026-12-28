@@ -90,6 +90,14 @@ is("a flick opens it, however short", G.panelRelease(0.05, 1, false), true);
 is("a flick closes it, however far open", G.panelRelease(0.95, -1, true), false);
 is("a third of the way opens it", G.panelRelease(0.35, 0, false), true);
 is("less does not", G.panelRelease(0.25, 0, false), false);
+const near = (a, b) => Math.abs(a - b) < 0.01;
+is("Controls start as the camera's notch", G.shadeDepth(0, 913), 34);
+is("and end at the other edge", near(G.shadeDepth(1, 913), 913), true);
+is("on its side too, where that is nearer", near(G.shadeDepth(1, 411), 411), true);
+is("pushed back, the edge is where the finger is", [100, 300, 456, 800].every(d => near(G.shadeDepth(G.shadeAt(d, 913), 913), d)), true);
+is("it only ever gets deeper", [0.1, 0.3, 0.5, 0.9].every(p => G.shadeSlope(p, 913) > 0 && G.shadeSlope(p, 380) > 0), true);
+is("the notch widens first", G.notchWidth(1 / 1.8, 411, 1.8), 411);
+is("from the camera's own width", G.notchWidth(0, 411, 1.8), 118);
 is("open, a small push springs back", G.panelRelease(0.8, 0, true), true);
 is("open, a third of the way closes it", G.panelRelease(0.65, 0, true), false);
 

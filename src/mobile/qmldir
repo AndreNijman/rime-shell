@@ -37,10 +37,10 @@ MobileStatusBar 1.0 MobileStatusBar.qml
 MobileNavBar 1.0 MobileNavBar.qml
 MobileKeyboard 1.0 MobileKeyboard.qml
 MobileLock 1.0 MobileLock.qml
-MobileToast 1.0 MobileToast.qml
+MobileNotch 1.0 MobileNotch.qml
+NotchShape 1.0 NotchShape.qml
 AlarmCard 1.0 AlarmCard.qml
 AlarmScreen 1.0 AlarmScreen.qml
-VolumeOsd 1.0 VolumeOsd.qml
 ShadePull 1.0 ShadePull.qml
 StatusRow 1.0 StatusRow.qml
 GestureStrip 1.0 GestureStrip.qml
@@ -57,7 +57,9 @@ ShadeView 1.0 ShadeView.qml
 QuickTile 1.0 QuickTile.qml
 MiniTile 1.0 MiniTile.qml
 PlayerBar 1.0 PlayerBar.qml
+ReplyField 1.0 ReplyField.qml
 TouchSlider 1.0 TouchSlider.qml
+TallSlider 1.0 TallSlider.qml
 TouchButton 1.0 TouchButton.qml
 NotificationCard 1.0 NotificationCard.qml
 BottomSheet 1.0 BottomSheet.qml

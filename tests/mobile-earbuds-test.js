@@ -25,6 +25,10 @@ eq(B.batteries(but(s => { s.battery = { left: null, right: null, case: null }; }
 eq(B.batteries(but(s => { s.battery = { left: null, right: null, case: null }; s.device.bluez_battery = null; })), []);
 eq(B.batteries(null), []);
 
+eq(B.brief(s), "18%, quiet", "the emptier one, and what they do about noise");
+eq(B.brief(but(s => { s.battery = {}; s.noise.mode = "off"; })), "");
+eq(B.brief(null), "");
+
 eq(B.trouble(s), "");
 eq(B.trouble(but(s => { s.link = "closed"; })), "", "a channel at rest is no trouble");
 eq(B.trouble(but(s => { s.link = "busy"; })) !== "", true);

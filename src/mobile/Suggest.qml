@@ -19,7 +19,7 @@ Singleton {
     id: root
 
     readonly property bool offering: SettingsService.suggestWords && OskService.open && OskService.fieldActive && !OskService.control
-                                     && OskService.purpose === "text" && !OskService.secret && MobileState.view === "app"
+                                     && OskService.purpose === "text" && !OskService.secret && (MobileState.view === "app" || MobileNotes.replyTo !== null)
     property string word: ""
     property var list: []
 

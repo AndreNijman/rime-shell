@@ -6,6 +6,7 @@ import "../"
 // The networks in reach. It scans only while it is open.
 Column {
     id: root
+    property var tones: PhoneLook.paper      // or PhoneLook.panel
     readonly property ThemeSet theme: Phone.theme
     property var asking: null       // the network whose password is being typed
     property string problem: ""
@@ -47,12 +48,12 @@ Column {
     Component.onCompleted: if (Radios.wifi) Radios.wifi.scannerEnabled = true
     Component.onDestruction: if (Radios.wifi) Radios.wifi.scannerEnabled = false
 
-    SheetTitle { width: parent.width; text: "Wi-Fi"; switchable: true; on: Radios.wifiOn; onToggled: Radios.toggleWifi() }
+    SheetTitle { tones: root.tones; width: parent.width; text: "Wi-Fi"; switchable: true; on: Radios.wifiOn; onToggled: Radios.toggleWifi() }
     Text {
         visible: text !== ""
         width: parent.width; wrapMode: Text.Wrap
         text: root.problem !== "" ? root.problem : !Radios.wifiOn ? "Wi-Fi is off" : root.networks.length === 0 ? "Looking for networks" : ""
-        color: root.problem !== "" ? Theme.danger : Theme.textSecondary
+        color: root.problem !== "" ? Theme.danger : root.tones.second
         font.family: PhoneLook.font; font.pixelSize: root.theme.fs(14)
     }
 
@@ -62,18 +63,18 @@ Column {
         spacing: root.theme.px(10)
         Text {
             text: root.asking ? "Password for " + root.asking.name : ""; textFormat: Text.PlainText
-            color: Theme.textPrimary; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(15)
+            color: root.tones.ink; font.family: PhoneLook.font; font.pixelSize: root.theme.fs(15)
         }
         Rectangle {
-            width: parent.width; height: root.theme.px(52); radius: root.theme.px(16); color: Theme.surfaceRaised
-            border.width: psk.activeFocus ? root.theme.px(2) : 0; border.color: Theme.active
+            width: parent.width; height: root.theme.px(52); radius: root.theme.px(16); color: root.tones.off
+            border.width: psk.activeFocus ? root.theme.px(2) : 0; border.color: root.tones.on
             TextInput {
                 id: psk
                 anchors { fill: parent; leftMargin: root.theme.px(16); rightMargin: root.theme.px(16) }
                 verticalAlignment: TextInput.AlignVCenter; clip: true
                 echoMode: TextInput.Password
                 inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
-                color: Theme.textPrimary; selectionColor: Theme.active; selectedTextColor: Theme.onAccent
+                color: root.tones.ink; selectionColor: root.tones.on; selectedTextColor: root.tones.inkOn
                 font.family: PhoneLook.font; font.pixelSize: root.theme.fs(16)
                 Accessible.role: Accessible.EditableText
                 Accessible.name: "Wi-Fi password"
@@ -85,7 +86,7 @@ Column {
             anchors.right: parent.right
             spacing: root.theme.px(8)
             TouchButton { label: "Cancel"; onTapped: root.asking = null }
-            TouchButton { label: "Join"; enabled: psk.text.length >= 8; fill: Theme.active; ink: Theme.onAccent; onTapped: root.join() }
+            TouchButton { label: "Join"; enabled: psk.text.length >= 8; fill: root.tones.on; ink: root.tones.inkOn; onTapped: root.join() }
         }
     }
 
@@ -96,6 +97,7 @@ Column {
         clip: true
         model: ScriptModel { values: root.networks }
         delegate: SheetRow {
+            tones: root.tones
             required property var modelData
             width: ListView.view.width
             strong: modelData.connected

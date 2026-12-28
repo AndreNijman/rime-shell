@@ -78,6 +78,29 @@ function panelRelease(at, speed, wasOpen) {
     return wasOpen ? at > 0.7 : at > 0.3;
 }
 
+// ── Controls grow out of the camera ─────────────────────────────────────────
+// All in units of a 411th of the screen's shorter side; `tall` is the screen's height.
+var CAMERA = { wide: 118, deep: 34 };       // the notch before anything grows out of it
+var SHADE_PULL = 380;                       // how far a finger pulls it open
+
+// How far down it is at p (0 closed, 1 open): a little ahead of the finger that
+// pulls it at first, and past it to the bottom edge by the end.
+function shadeDepth(p, tall) { return CAMERA.deep + (SHADE_PULL - CAMERA.deep) * p + (tall - SHADE_PULL) * p * p * p; }
+function shadeSlope(p, tall) { return SHADE_PULL - CAMERA.deep + 3 * (tall - SHADE_PULL) * p * p; }
+
+// The p that has its edge there: it is under the finger that pushes it back up.
+function shadeAt(depth, tall) {
+    var a = 0, b = 1;
+    for (var i = 0; i < 24; i++) { var m = (a + b) / 2; if (shadeDepth(m, tall) < depth) a = m; else b = m; }
+    return (a + b) / 2;
+}
+
+// It widens first and deepens after: all of `full` by the time p is 1 / quick.
+function notchWidth(p, full, quick) {
+    var left = 1 - Math.min(1, Math.max(0, p) * quick);
+    return CAMERA.wide + (full - CAMERA.wide) * (1 - left * left);
+}
+
 // How long the lock screen refuses another try after `fails` wrong ones in a
 // row, in seconds. A PIN is short; without this it can be guessed by hand.
 function lockoutSeconds(fails) {
@@ -91,4 +114,4 @@ function middle(list) {
 }
 
 if (typeof module !== "undefined")
-    module.exports = { navRelease: navRelease, backRelease: backRelease, backKey: backKey, readBackKeys: readBackKeys, panelRelease: panelRelease, lockoutSeconds: lockoutSeconds, middle: middle };
+    module.exports = { navRelease: navRelease, backRelease: backRelease, backKey: backKey, readBackKeys: readBackKeys, panelRelease: panelRelease, CAMERA: CAMERA, SHADE_PULL: SHADE_PULL, shadeDepth: shadeDepth, shadeSlope: shadeSlope, shadeAt: shadeAt, notchWidth: notchWidth, lockoutSeconds: lockoutSeconds, middle: middle };

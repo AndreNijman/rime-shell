@@ -19,6 +19,7 @@ Singleton {
                 if (d.address === root.state.device.address) return d
         return null
     }
+    readonly property string brief: Buds.brief(root.state)
     readonly property string trouble: Buds.trouble(root.state)
     // Why the last change was not made.
     property string problem: ""
