@@ -13,6 +13,8 @@ flags="$(pkg-config --cflags Qt6Quick libpipewire-0.3) -I$gui/$version -I$gui/$v
     echo '<RCC><qresource prefix="/rime/camera">'
     for s in "$here"/shaders/*.vert "$here"/shaders/*.frag; do
         "$qsb" --glsl "300 es,330" -o "$tmp/$(basename "$s").qsb" "$s"
+        # A number named like a GLSL function is renamed on the way, and Qt then leaves it 0 without a word.
+        if "$qsb" -d "$tmp/$(basename "$s").qsb" | grep -E '^ +(vec[234]|float|mat[34]) _[a-z]+;' >&2; then echo "$s: give that another name" >&2; exit 1; fi
         echo "<file alias=\"$(basename "$s").qsb\">$tmp/$(basename "$s").qsb</file>"
     done
     echo '</qresource></RCC>'

@@ -83,6 +83,29 @@ int main()
     for (size_t i = 12; i < path.size(); i++) for (size_t k = 0; k < 4; k++) (k < 2 ? shake : left) += std::fabs(path[i][k] - 2 * path[i - 3][k] + path[i - 6][k]);
     std::printf("steady: %.0f%% of the shake is left\n", 100 * left / shake);
     CHECK(left < 0.6 * shake, "the picture is not steadier: %.2f", left / shake);
+
+    // The same in the dark, where noise must not be taken for a hand, and must itself be known.
+    ::setenv("RIME_CAMERA_FAKE_DARK", "60", 1);
+    const auto dim = makeFakeSource("scene");
+    dim->start(1); dim->expose({ 16000, 32 });
+    Steady dark; Raw last; Steady::Shift was; double off = 0, went = 0, spread = 0; int n = 0;
+    while (n < 60) {
+        const Raw r = dim->next(200);
+        if (!r || r.number < 6) continue;
+        dark.next(measure(r.view, {}), 0.04f);
+        const Steady::Shift at = dark.place();
+        if (last) {
+            const auto hand = [](double sec) { return -(5 * std::sin(sec * 1.7) + 1.3 * std::sin(sec * 9.1)) / 526; };
+            const double real = hand(r.number / 60.0) - hand(last.number / 60.0);
+            off += std::pow(double(at.x - was.x) - real, 2); went += real * real; spread += double(noise(last.view, r.view)); n++;
+        }
+        last = r; was = at;
+    }
+    std::printf("dark: movement is out by %.0f%%, noise %.3f\n", 100 * std::sqrt(off / went), spread / n);
+    CHECK(off < 0.25 * went, "noise is taken for movement: %.2f", std::sqrt(off / went));
+    // A shot noise of 2.2e-4 times the gain is half its root in the square root of the light.
+    const double expected = 0.5 * std::sqrt(2.2e-4 * 32);
+    CHECK(std::fabs(spread / n / expected - 1) < 0.35, "the noise is %.3f, and was measured as %.3f", expected, spread / n);
     if (!failures) std::printf("ok\n");
     return failures != 0;
 }

@@ -16,6 +16,7 @@ int64_t now() { timespec t; ::clock_gettime(CLOCK_MONOTONIC, &t); return int64_t
 struct Scene {
     int w = 0, h = 0;                 // one value of each colour for every four pixels
     std::vector<std::array<Rgb, 1>> sharp;      // from sharp to blurred
+    std::vector<Rgb> taken;           // the frames of a real burst, when there are several
     double light = 1;                 // full at 1 microsecond and gain 1 if this were 1
     LensInfo info;
     int best = 1800;                  // where this scene is in focus
@@ -76,7 +77,7 @@ class Fake final : public Source {
     struct Pending { uint32_t from; Exposure e; int focus; };
     std::deque<Pending> pending;
     int width = 0, height = 0;
-    bool still = false;
+    bool still = false, moving = false;
     double fps = 30;
 
     static LensInfo info(size_t i)
@@ -93,11 +94,13 @@ public:
     explicit Fake(const std::string &what)
     {
         if (const char *s = std::getenv("RIME_CAMERA_FAKE_STILL")) still = *s == '1';
+        if (const char *s = std::getenv("RIME_CAMERA_FAKE_MOVING")) moving = *s == '1';
         if (const char *s = std::getenv("RIME_CAMERA_FAKE_FPS")) fps = std::clamp(std::atof(s), 1.0, 60.0);
         for (size_t i = 0; i < 3; i++) {
             Scene s; s.info = info(i);
             if (what == "scene") {
                 s.w = 526; s.h = 384; s.light = 1 / 9000.0;
+                if (const char *d = std::getenv("RIME_CAMERA_FAKE_DARK")) s.light /= std::max(std::atof(d), 1.0);
                 Rgb p = drawn(s.w, s.h, int(i));
                 // Drawn as the back cameras lie; the front one lies the other way up.
                 if (s.info.rotate == 270) for (Image &plane : p) std::reverse(plane.v.begin(), plane.v.end());
@@ -109,27 +112,33 @@ public:
                 const std::string dir = what + "/" + s.info.role;
                 if (!std::filesystem::exists(dir)) continue;
                 Burst b = readBurst(dir);
-                Frame &f = b.frames.front(); readFrame(b, f);
                 s.w = b.width / 2; s.h = b.height / 2;
-                Rgb p{ Image(s.w, s.h), Image(s.w, s.h), Image(s.w, s.h) };
-                for (int y = 0; y < s.h; y++) for (int x = 0; x < s.w; x++) for (int q = 0; q < 4; q++) {
-                    const int px = x * 2 + q % 2, py = y * 2 + q / 2, c = b.colour(px, py);
-                    float v = std::max((float(f.raw.at(px, py)) - b.black[size_t(q)]) / (b.white - b.black[size_t(q)]), 0.f) * (c == 1 ? 0.5f : 1);
-                    if (!b.shading.gains.empty()) {
-                        const float gx = (float(x) + 0.5f) / float(s.w) * float(b.shading.w - 1), gy = (float(y) + 0.5f) / float(s.h) * float(b.shading.h - 1);
-                        const int i2 = std::min(int(gx), b.shading.w - 2), j2 = std::min(int(gy), b.shading.h - 2);
-                        const auto at = [&](int i, int j) { return b.shading.gains[size_t((j * b.shading.w + i) * 4 + (c == 0 ? 0 : c == 1 ? 1 : 3))]; };
-                        const float tx = gx - float(i2), ty = gy - float(j2);
-                        v *= (1 - ty) * ((1 - tx) * at(i2, j2) + tx * at(i2 + 1, j2)) + ty * ((1 - tx) * at(i2, j2 + 1) + tx * at(i2 + 1, j2 + 1));
+                // Several pictures are shown one after the other, there and back, with the hand and the noise they have.
+                for (Frame &f : b.frames) {
+                    readFrame(b, f);
+                    Rgb p{ Image(s.w, s.h), Image(s.w, s.h), Image(s.w, s.h) };
+                    for (int y = 0; y < s.h; y++) for (int x = 0; x < s.w; x++) for (int q = 0; q < 4; q++) {
+                        const int px = x * 2 + q % 2, py = y * 2 + q / 2, c = b.colour(px, py);
+                        float v = std::max((float(f.raw.at(px, py)) - b.black[size_t(q)]) / (b.white - b.black[size_t(q)]), 0.f) * (c == 1 ? 0.5f : 1);
+                        if (!b.shading.gains.empty()) {
+                            const float gx = (float(x) + 0.5f) / float(s.w) * float(b.shading.w - 1), gy = (float(y) + 0.5f) / float(s.h) * float(b.shading.h - 1);
+                            const int i2 = std::min(int(gx), b.shading.w - 2), j2 = std::min(int(gy), b.shading.h - 2);
+                            const auto at = [&](int i, int j) { return b.shading.gains[size_t((j * b.shading.w + i) * 4 + (c == 0 ? 0 : c == 1 ? 1 : 3))]; };
+                            const float tx = gx - float(i2), ty = gy - float(j2);
+                            v *= (1 - ty) * ((1 - tx) * at(i2, j2) + tx * at(i2 + 1, j2)) + ty * ((1 - tx) * at(i2, j2 + 1) + tx * at(i2 + 1, j2 + 1));
+                        }
+                        p[size_t(c)].at(x, y) += v;
                     }
-                    p[size_t(c)].at(x, y) += v;
+                    s.light = 1 / (f.exposureUs * f.gain);
+                    f.raw = {};
+                    s.taken.push_back(std::move(p));
                 }
-                s.light = 1 / (f.exposureUs * f.gain);
                 s.info.ccm = b.ccm; s.info.rotate = b.rotate; s.info.mirror = b.mirror;
                 // This light, and what others would be on the same sensor.
                 for (const Illuminant &l : std::vector<Illuminant>{ { 2600, 0.60f, 1.66f }, { 4000, 0.85f, 1.19f }, { 5000, 1, 1 }, { 6500, 1.14f, 0.85f }, { 8000, 1.23f, 0.77f } })
                     s.info.whites.push_back({ l.kelvin, b.wb[0] * l.r, b.wb[2] * l.b });
-                s.sharp.push_back({ std::move(p) });
+                s.sharp.push_back({ s.taken.front() });
+                if (s.taken.size() < 2) s.taken.clear();
             }
             for (int r : { 1, 3, 6, 12 }) s.sharp.push_back({ blurred(s.sharp[0][0], r) });
             scenes.push_back(std::move(s));
@@ -162,13 +171,16 @@ public:
         const Scene &s = scenes[which];
         const double blur = s.info.focuses ? std::fabs(lens - s.best) / 180.0 : 0;
         const size_t soft = blur < 0.5 ? 0 : blur < 1.6 ? 1 : blur < 4 ? 2 : blur < 8 ? 3 : 4;
-        const Rgb &p = s.sharp[soft][0];
+        const bool real = soft == 0 && !s.taken.empty();
+        const size_t there = real ? number % std::max<size_t>(2 * s.taken.size() - 2, 1) : 0;
+        const Rgb &p = real ? s.taken[std::min(there, 2 * s.taken.size() - 2 - there)] : s.sharp[soft][0];
+        const bool still = this->still || real;
         // A hand: slow drifts and a quick tremble.
         const double sec = double(number) / fps;
         const double hx = still ? 0 : 5 * std::sin(sec * 1.7) + 1.3 * std::sin(sec * 9.1), hy = still ? 0 : 4 * std::sin(sec * 1.3 + 1) + 1.1 * std::sin(sec * 8.3);
         const int stride = ((width / 4 * 5) + 63) / 64 * 64;
         std::shared_ptr<uint8_t> data(new uint8_t[size_t(stride) * size_t(height)], std::default_delete<uint8_t[]>());
-        const float k = float(s.light * set.light()), shot = float(2.2e-4 * set.gain), read = float(3e-7 * set.gain * set.gain + 1e-7);
+        const float k = float(s.light * set.light()), shot = real ? 0 : float(2.2e-4 * set.gain), read = real ? 0 : float(3e-7 * set.gain * set.gain + 1e-7);
         const uint32_t seed = number * 2654435761u;
         parallel(height, [&](int from, int to) {
             std::vector<uint16_t> line(static_cast<size_t>(width));
@@ -182,6 +194,8 @@ public:
                     const float a = c.at(x0, y0) + fx * (c.at(x1, y0) - c.at(x0, y0)), b = c.at(x0, y1) + fx * (c.at(x1, y1) - c.at(x0, y1));
                     float v = (a + fy * (b - a)) * k;
                     r = r * 1664525u + 1013904223u;
+                    // Something bright goes by, from top to bottom of the upright picture.
+                    if (moving && std::abs(y - height / 2) < 60 && std::abs(x - int(number * 12 % uint32_t(width))) < 40) v = 0.5f * float(set.light() * s.light);
                     v += hiss[r >> 16] * std::sqrt(shot * v + read);
                     line[size_t(x)] = uint16_t(std::clamp(int(v * 959 + 64.5f), 0, 1023));
                 }

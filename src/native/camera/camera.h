@@ -18,7 +18,7 @@
 #include <thread>
 
 namespace rime {
-struct Shown { Raw raw; Live live; uint32_t serial = 0; };
+struct Shown { Raw raw; Live live; uint32_t serial = 0; float noise = 0; Steady::Shift place; };
 }
 
 class RimeCamera : public QObject

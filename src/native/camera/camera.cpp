@@ -413,6 +413,11 @@ void RimeCamera::run()
             l.rotate = lens.rotate; l.mirror = lens.mirror;
             l.crop = cropOf(w, lens, r.view.width, r.view.height, room);
             const Steady::Shift shift = steady.next(m, 0.05f);
+            s->place = steady.place();
+            // As it was measured last, where two frames were not taken alike.
+            const float gained = before ? float(std::sqrt(r.taken.gain / before->raw.taken.gain)) : 1;
+            const float fresh = before && about(r.taken.us, before->raw.taken.us, 0.01) && about(r.taken.gain, before->raw.taken.gain, 0.01) ? noise(before->raw.view, r.view) : 0;
+            s->noise = !before ? fresh : fresh > 0 ? (before->noise > 0 ? before->noise + 0.2f * (fresh - before->noise) : fresh) : before->noise * gained;
             restless += 0.1 * (std::hypot(shift.x, shift.y) - restless);
             if (room > 0) { l.crop.x = std::clamp(l.crop.x + shift.x, 0.f, 1 - l.crop.w); l.crop.y = std::clamp(l.crop.y + shift.y, 0.f, 1 - l.crop.h); }
             double toneEv = ev;

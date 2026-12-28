@@ -48,16 +48,21 @@ Measured measure(const RawView &v, const Box &focus)
     // What noise alone would give is taken off: it grows with the light, and is there however blurred the picture.
     m.detail = float(std::max(square / n - 2 * (0.25 * mean + 3), 0.0) / (mean * mean));
 
-    // Lines of brightness: greens, from every place along a side and 64 across it.
-    constexpr int kAcross = 64;
+    // Lines of brightness: greens, from every place along a side and 128 across it. Four at each, for the noise of a dark
+    // picture must not look like a hand that moves.
+    constexpr int kAcross = 128;
     const int green = v.cfa[0] == 1 ? 0 : 1;
+    const auto greens = [&](const uint8_t *line, int x) {
+        const uint8_t *here = line + x / 4 * 5, *under = here + v.stride;
+        return float(here[green] + here[green + 2] + under[1 - green] + under[3 - green]);
+    };
     for (int j = 0; j < kAcross; j++) {
-        const uint8_t *line = v.data + size_t((j * v.height / kAcross) & ~1) * size_t(v.stride) + green;
-        for (int i = 0; i < Measured::kLine; i++) m.columns[size_t(i)] += line[i * v.width / Measured::kLine / 4 * 5];
+        const uint8_t *line = v.data + size_t((j * v.height / kAcross) & ~1) * size_t(v.stride);
+        for (int i = 0; i < Measured::kLine; i++) m.columns[size_t(i)] += greens(line, i * v.width / Measured::kLine);
     }
     for (int i = 0; i < Measured::kLine; i++) {
-        const uint8_t *line = v.data + size_t((i * v.height / Measured::kLine) & ~1) * size_t(v.stride) + green;
-        for (int j = 0; j < kAcross; j++) m.rows[size_t(i)] += line[j * v.width / kAcross / 4 * 5];
+        const uint8_t *line = v.data + size_t((i * v.height / Measured::kLine) & ~1) * size_t(v.stride);
+        for (int j = 0; j < kAcross; j++) m.rows[size_t(i)] += greens(line, j * v.width / kAcross);
     }
     return m;
 }
@@ -259,6 +264,27 @@ static float slip(const std::array<float, Measured::kLine> &a, const std::array<
         up += g * (da[size_t(i)] - db[size_t(i + whole)]); down += g * g;
     }
     return (float(whole) + std::clamp(up / down, -1.f, 1.f)) / float(n);
+}
+
+float noise(const RawView &a, const RawView &b)
+{
+    if (a.width != b.width || a.height != b.height || a.stride != b.stride) return 0;
+    // One pixel of every 40 x 24: a few thousand.
+    std::vector<float> d;
+    d.reserve(size_t(a.width / 40 + 1) * size_t(a.height / 24 + 1));
+    const float scale = 1 / (a.white - a.black);
+    for (int y = 13; y < a.height; y += 24) for (int x = 20; x < a.width; x += 40) {
+        const size_t at = size_t(y) * size_t(a.stride) + size_t(x / 4) * 5;
+        const auto light = [&](const RawView &v) { return (float(v.data[at] << 2 | (v.data[at + 4] & 3)) - v.black) * scale; };
+        const float p = light(a), q = light(b);
+        // Black and what is too bright have none that shows.
+        if (p + q < 0.004f || p > 0.9f || q > 0.9f) continue;
+        d.push_back(std::fabs(std::sqrt(std::max(p, 0.f) + 0.004f) - std::sqrt(std::max(q, 0.f) + 0.004f)));
+    }
+    if (d.size() < 64) return 0;
+    const auto quarter = d.begin() + std::ptrdiff_t(d.size() / 4);
+    std::nth_element(d.begin(), quarter, d.end());
+    return *quarter / 0.3186f / std::sqrt(2.f);
 }
 
 Steady::Shift Steady::next(const Measured &m, float room)

@@ -25,6 +25,9 @@ struct Measured {
     std::array<float, kLine> columns{}, rows{};      // brightness along each side, for the steady picture
 };
 Measured measure(const RawView &v, const Box &focus);
+// How much two frames taken alike differ by noise alone: its spread in the square root of the light, where it is about the
+// same in the bright and in the dark. Movement hardly counts, as most of a picture has no edges.
+float noise(const RawView &a, const RawView &b);
 
 struct Range { double minUs = 30, maxUs = 33000, maxGain = 16; };
 struct Exposure { double us = 10000, gain = 1; double light() const { return us * gain; } };
@@ -87,6 +90,7 @@ class Steady {
 public:
     struct Shift { float x = 0, y = 0; };      // parts of the picture
     Shift next(const Measured &m, float room);
+    Shift place() const { return { px, py }; }      // where the picture has got to, all the movements together
     void reset() { have = false; sx = sy = px = py = 0; }
 private:
     bool have = false;

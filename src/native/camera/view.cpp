@@ -45,6 +45,9 @@ class Renderer final : public QQuickRhiItemRenderer
     std::unique_ptr<QRhiSampler> linear, nearest;
     std::unique_ptr<QRhiTexture> raw, around, look;
     Target light, film, luma, chroma;
+    // The picture without its noise: one is made from the other, by turns.
+    Target calm[2]; Pass calming[2]; int latest = -1;
+    Steady::Shift place; double brightness = 0;
     Pass unpack, whole, screen, filmed, y, uv;
     bool wasWhole = false;
     std::shared_ptr<const Shown> now;
@@ -87,6 +90,27 @@ class Renderer final : public QQuickRhiItemRenderer
         cb->setShaderResources(p.binds.get());
         cb->draw(3);
         cb->endPass(after);
+    }
+    // Little noise needs no cure, and costs no battery then.
+    void soothe(QRhiCommandBuffer *cb, QRhiResourceUpdateBatch *&up)
+    {
+        const QSize size = light.texture->pixelSize();
+        if (now->noise < (latest >= 0 ? 0.008f : 0.010f) || !rhi_->isTextureFormatSupported(QRhiTexture::RGBA16F, QRhiTexture::RenderTarget)) { latest = -1; return; }
+        const bool known = latest >= 0 && calm[latest].texture->pixelSize() == size;
+        const int to = known ? 1 - latest : 0;
+        for (Target &t : calm) t.make(rhi_, QRhiTexture::RGBA16F, size);
+        const double bright = now->raw.taken.light();
+        prepare(calming[to], "calm.frag", calm[to].to.get(), { light.texture.get(), calm[1 - to].texture.get() }, false);
+        Block b{};
+        // More than was measured, which is the quietest quarter's; the dark and the corners have more.
+        const float variance = 2.2f * now->noise * now->noise;
+        const float v[] = { 1, 0, 0, 0, float(size.width()), float(size.height()), 1.f / float(size.width()), 1.f / float(size.height()),
+                            variance, known ? float(std::sqrt(bright / brightness)) : 1, known ? 1.f : 0.f, 0, now->place.x - place.x, now->place.y - place.y, 0, 0 };
+        std::memcpy(b.v, v, sizeof v);
+        up->updateDynamicBuffer(calming[to].block.get(), 0, sizeof b, &b);
+        run(cb, calming[to], calm[to].to.get(), up);
+        up = rhi_->nextResourceUpdateBatch();
+        latest = to; place = now->place; brightness = bright;
     }
     static void fill(Block &b, const Live &l, float flip, int marks, QSize size)
     {
@@ -157,6 +181,7 @@ class Renderer final : public QQuickRhiItemRenderer
             run(cb, p, light.to.get(), up);
             up = rhi_->nextResourceUpdateBatch();
             wasWhole = all;
+            soothe(cb, up);
         }
         if (!look || lookIn != l.look) {
             lookIn = l.look;
@@ -166,7 +191,7 @@ class Renderer final : public QQuickRhiItemRenderer
             const std::vector<uint32_t> a = any ? atlas(lookIn->cube) : std::vector<uint32_t>{ 0xff000000u };
             up->uploadTexture(look.get(), QRhiTextureUploadEntry(0, 0, QRhiTextureSubresourceUploadDescription(a.data(), quint32(a.size() * 4))));
         }
-        const QList<QRhiTexture *> in{ light.texture.get(), around.get(), look.get() };
+        const QList<QRhiTexture *> in{ latest >= 0 ? calm[latest].texture.get() : light.texture.get(), around.get(), look.get() };
 
         if (recorder && fresh) {
             Live f = l;
