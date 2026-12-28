@@ -14,8 +14,9 @@ MouseArea {
         id: finger
         onLifted: (vx, vy) => {
             if (!root.moved) { MobileState.setShade(!root.was); return }
-            const speed = vy / Phone.height, open = Gestures.panelRelease(MobileState.shade, speed, root.was)
-            if (root.was) MobileState.letShade(open, speed); else MobileState.setShade(open, speed)
+            const speed = vy / Phone.height
+            if (root.was) MobileState.letShade(speed)
+            else MobileState.setShade(Gestures.panelRelease(MobileState.shade, speed / MobileState.shadeReach), speed)
         }
     }
 

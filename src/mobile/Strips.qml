@@ -18,8 +18,10 @@ Singleton {
 
     property var _seen: ({})        // app id: { top, bottom }, "" where it has no one colour
     readonly property var _of: MobileState.current ? root._seen[MobileState.current.appId] : undefined
-    readonly property color top:    root._of && root._of.top    ? root._of.top    : Theme.surfaceBase
-    readonly property color bottom: root._of && root._of.bottom ? root._of.bottom : Theme.surfaceBase
+    readonly property color top:    root._of && root._of.top    ? root._of.top    : PhoneLook.page
+    readonly property color bottom: root._of && root._of.bottom ? root._of.bottom : PhoneLook.page
+    // For a card, which may not be the app in front.
+    function of(app) { const c = app ? root._seen[app.appId] : undefined; return { top: c && c.top ? c.top : PhoneLook.page, bottom: c && (c.bottom || c.top) || PhoneLook.page } }
     readonly property color topInk:    root.inkOn(root.top)
     readonly property color bottomInk: root.inkOn(root.bottom)
     function inkOn(c) {
@@ -35,12 +37,14 @@ Singleton {
         ignoreUnknownSignals: true
         function onTitleChanged() { if (root._still) _soon.restart() }
     }
+    // The keyboard lay over its foot; the app has it back now.
+    Connections { target: OskService; function onDrawnChanged() { if (!OskService.drawn && root._still) _soon.restart() } }
     // The app may still be drawing itself.
     Timer { id: _soon; interval: 250; onTriggered: root._read() }
     function _read() {
         if (!root._still || read.running) return
         read.app = MobileState.current.appId
-        read.foot = !OskService.open
+        read.foot = !OskService.drawn
         const row = y => Phone.screen.x + "," + (Phone.screen.y + y) + " " + Phone.width + "x1"
         read.command = ["sh", "-c", 'for at in "$2" "$3"; do grim -s 1 -g "$at" -t ppm - | tail -c "$1" | od -An -v -tu1 | tr "\\n" " "; echo; done', "sh",
                         String(Phone.width * 3), row(Phone.statusHeight + 2), row(Phone.height - Phone.navHeight - 3)]

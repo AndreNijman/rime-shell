@@ -59,7 +59,7 @@ var BASE = {
     // One swing of the "wrong password" shake. Spatial, so under Reduce Motion
     // the field does not move and its danger outline carries the message alone.
     errorShake:         62,
-    // In the phone's apps (src/apps/kit), all of them on the `soft` curve: what
+    // On the phone, all of them on the `soft` curve: what
     // a tap starts moves at once and has a long, soft finish.
     softPress:          70,     // down under a finger
     softLift:          260,     // and back
@@ -72,7 +72,9 @@ var BASE = {
     softWordIn:        220,     // and the button's new width
     softLeave:         200,     // a row that leaves
     softGap:           340,     // the others closing up behind it
-    softRoom:          300      // and making room for a new one
+    softRoom:          300,     // and making room for a new one
+    softClear:         100,     // an app's opening card, off the app
+    softWipe:          500      // day over night, or back
 };
 
 // ── Springs ─────────────────────────────────────────────────────────────────
@@ -93,6 +95,25 @@ var SPRINGS = {
     // What a finger let go of, on the phone: it left at the finger's speed, and
     // the next touch is not far behind.
     release:      { response: 0.40, damping: 1.0 },
+    // The phone's app on its way between its icon and the whole screen: three
+    // springs, for its middle across, its middle up and down, and its width.
+    appWidth:     { response: 0.38, damping: 0.97 },
+    appSide:      { response: 0.38, damping: 0.94 },
+    appRise:      { response: 0.40, damping: 0.90 },
+    landWidth:    { response: 0.42, damping: 0.97 },
+    landSide:     { response: 0.42, damping: 0.94 },
+    landRise:     { response: 0.42, damping: 0.90 },
+    // A row of open apps coming to rest on one, and their names coming in.
+    cardSide:     { response: 0.38, damping: 0.90 },
+    choice:       { response: 0.36, damping: 1.0 },
+    // Home behind an app that leaves, the keyboard, a card thrown away.
+    homeBack:     { response: 0.34, damping: 1.0 },
+    // Home making way for an app that is picked up.
+    stepAway:     { response: 0.20, damping: 1.0 },
+    // Every open app at once, and home after them.
+    clearAway:    { response: 0.30, damping: 1.0 },
+    homeAfter:    { response: 0.50, damping: 1.0 },
+    unlock:       { response: 0.48, damping: 1.0 },
     // A few words growing out of the camera, and folding back into it.
     notch:        { response: 0.52, damping: 1.0 },
     notchClose:   { response: 0.38, damping: 1.0 },

@@ -22,8 +22,8 @@ Item {
     Accessible.name: root.label + (root.detail !== "" ? ", " + root.detail : "")
     Accessible.onPressAction: root.tapped()
 
-    Rectangle { visible: !root.flat; anchors.fill: parent; radius: root.theme.px(PhoneLook.corner.row); color: root.tones.ink; opacity: area.pressed ? 0.1 : 0 }
-    Rectangle { visible: root.flat && area.pressed; x: -root.theme.px(PhoneLook.margin); width: parent.width - 2 * x; height: parent.height; color: PhoneLook.pageRaised }
+    Rectangle { visible: !root.flat; anchors.fill: parent; radius: root.theme.px(PhoneLook.corner.inner); color: root.tones.ink; opacity: area.pressed ? 0.1 : 0 }
+    Rectangle { visible: root.flat && area.pressed; x: -root.theme.px(PhoneLook.inset); width: parent.width - 2 * x; height: parent.height; color: PhoneLook.pageRaised }
     Rectangle { visible: root.lined; width: parent.width; height: 1; color: PhoneLook.pageDivider }
     Text {
         id: icon
@@ -34,9 +34,9 @@ Item {
     Column {
         anchors { left: parent.left; leftMargin: root.flat ? 0 : root.theme.px(48); right: parent.right; rightMargin: (root.flat ? 0 : root.theme.px(8)) + root.spare; verticalCenter: parent.verticalCenter }
         Text { width: parent.width; elide: Text.ElideRight; text: root.label; color: root.ink; textFormat: Text.PlainText
-               font.family: PhoneLook.font; font.pixelSize: root.theme.fs(root.flat ? PhoneLook.text.row : PhoneLook.text.entry); font.weight: root.strong ? Font.DemiBold : root.flat ? 550 : Font.Normal }
+               font.family: PhoneLook.font; font.pixelSize: root.theme.fs(root.flat ? PhoneLook.text.row : PhoneLook.text.row); font.weight: root.strong ? Font.DemiBold : root.flat ? 550 : Font.Normal }
         Text { visible: text !== ""; width: parent.width; elide: Text.ElideRight; text: root.detail; color: root.tones.second
-               font.family: PhoneLook.font; font.pixelSize: root.theme.fs(root.flat ? PhoneLook.text.detail : PhoneLook.text.label) }
+               font.family: PhoneLook.font; font.pixelSize: root.theme.fs(root.flat ? PhoneLook.text.small : PhoneLook.text.label) }
     }
     MouseArea { id: area; anchors.fill: parent; onClicked: root.tapped(); pressAndHoldInterval: 450; onPressAndHold: root.held() }
 }

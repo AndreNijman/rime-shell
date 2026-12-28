@@ -93,7 +93,7 @@ QtObject {
     readonly property int notificationShift: spatial(M.BASE.notificationShift)
     readonly property int hero:     spatial(M.BASE.hero)      // the one signature transition; also the ceiling
     readonly property int valueFollow: spatial(M.BASE.valueFollow) // an indicator catching up with its value
-    // What a tap starts in the phone's apps, on the `soft` curve (motion.js).
+    // What a tap starts on the phone, on the `soft` curve (motion.js).
     readonly property int softPress:   spatial(M.BASE.softPress)
     readonly property int softLift:    spatial(M.BASE.softLift)
     readonly property int softSwitch:  spatial(M.BASE.softSwitch)
@@ -106,6 +106,8 @@ QtObject {
     readonly property int softLeave:   spatial(M.BASE.softLeave)
     readonly property int softGap:     spatial(M.BASE.softGap)
     readonly property int softRoom:    spatial(M.BASE.softRoom)
+    readonly property int softClear:   effect(M.BASE.softClear)
+    readonly property int softWipe:    spatial(M.BASE.softWipe)
     readonly property int errorShake:  spatial(M.BASE.errorShake)  // one swing of a rejected-input shake
     readonly property int staggerStep: spatial(M.BASE.staggerStep) // one step of a group arriving/leaving
     readonly property int staggerCap:  spatial(M.BASE.staggerCap)  // the most a group's stagger may add

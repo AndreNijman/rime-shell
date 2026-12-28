@@ -50,22 +50,24 @@ is("and no Shift is none", K.mods("Tab", ["alt"], "", true), ["alt"]);
 console.log("── the pill ──");
 //                                                        up    side  upV  sideV view     older newer paused
 is("a short flick up is home",          G.navRelease(0.02, 0,    2,   0, "app",      1, 0, false), "home");
-is("still going up, it is home from any height",
-   [0.05, 0.2, 0.6].map(up =>           G.navRelease(up,   0,    0.2, 0, "app",      1, 0, false)), ["home", "home", "home"]);
+is("still going up, it is home from a tenth on",
+   [0.1, 0.2, 0.6].map(up =>           G.navRelease(up,   0,    0.2, 0, "app",      1, 0, false)), ["home", "home", "home"]);
 is("up and stopped is the switcher from any height",
    [0.05, 0.2, 0.6].map(up =>           G.navRelease(up,   0,    0,   0, "app",      1, 0, true)), ["switcher", "switcher", "switcher"]);
 is("a drift after the stop is still the switcher", G.navRelease(0.3, 0, 0.3, 0, "app", 1, 0, true), "switcher");
 is("a flick after the stop is home",    G.navRelease(0.3,  0,    2,   0, "app",      1, 0, true), "home");
 is("thrown back down stays",            G.navRelease(0.3,  0,   -2,   0, "app",      1, 0, true), "stay");
 is("a nudge stays",                     G.navRelease(0.02, 0,    0.2, 0, "app",      1, 0, false), "stay");
-is("right is the app before",           G.navRelease(0.01, 0.3,  0,   0, "app",      1, 0, false), "older");
-is("a flick right too",                 G.navRelease(0,    0.05, 0,   2, "app",      1, 0, false), "older");
-is("left comes back",                   G.navRelease(0.01, -0.3, 0,   0, "app",      1, 1, false), "newer");
-is("a flick left too",                  G.navRelease(0,   -0.05, 0,  -2, "app",      1, 1, false), "newer");
+is("and one that goes back down",       G.navRelease(0.4,  0,   -0.3, 0, "app",      1, 0, false), "stay");
+is("let go high up it is home, moving or not", G.navRelease(0.3, 0, 0, 0, "app",     1, 0, false), "home");
+is("right is the app before",           G.navRelease(0.01, 0.4,  0,   0, "app",      1, 0, false), "older");
+is("a flick right too",                 G.navRelease(0,    0.1,  0,   3, "app",      1, 0, false), "older");
+is("left comes back",                   G.navRelease(0.01, -0.4, 0,   0, "app",      1, 1, false), "newer");
+is("a flick left too",                  G.navRelease(0,   -0.1,  0,  -3, "app",      1, 1, false), "newer");
 is("with no app on that side, nothing",
-   [G.navRelease(0.01, 0.3, 0, 0, "app", 0, 1, false), G.navRelease(0.01, -0.3, 0, 0, "app", 1, 0, false)], ["stay", "stay"]);
+   [G.navRelease(0.01, 0.5, 0, 0, "app", 0, 1, false), G.navRelease(0.01, -0.5, 0, 0, "app", 1, 0, false)], ["stay", "stay"]);
 is("turned back before letting go, nothing",
-   [G.navRelease(0.01, 0.3, 0, -2, "app", 1, 1, false), G.navRelease(0.01, -0.3, 0, 2, "app", 1, 1, false)], ["stay", "stay"]);
+   [G.navRelease(0.01, 0.5, 0, -2, "app", 1, 1, false), G.navRelease(0.01, -0.5, 0, 2, "app", 1, 1, false)], ["stay", "stay"]);
 is("up from home is the drawer",        G.navRelease(0.2,  0,    1,   0, "home",     2, 0, false), "drawer");
 is("up and stopped there, the switcher", G.navRelease(0.2, 0,    0,   0, "home",     0, 0, true), "switcher");
 is("or the drawer, with no app open",   G.navRelease(0.2,  0,    0,   0, "home",    -1, 0, true), "drawer");
@@ -86,10 +88,8 @@ is("a listed app has its own; its name goes before a beginning, the longest firs
 is("a list that is none is refused", [null, [], "x"].map(o => { try { G.readBackKeys(o); return false } catch (e) { return true } }), [true, true, true]);
 
 console.log("── a panel that follows the finger ──");
-is("a flick opens it, however short", G.panelRelease(0.05, 1, false), true);
-is("a flick closes it, however far open", G.panelRelease(0.95, -1, true), false);
-is("a third of the way opens it", G.panelRelease(0.35, 0, false), true);
-is("less does not", G.panelRelease(0.25, 0, false), false);
+is("let go past the middle it opens, before it it goes back", [G.panelRelease(0.51, 0), G.panelRelease(0.49, 0)], [true, false]);
+is("it is where it was on its way to that counts", [G.panelRelease(0.2, 3), G.panelRelease(0.8, -3)], [true, false]);
 const near = (a, b) => Math.abs(a - b) < 0.01;
 is("Controls start as the camera's notch", G.shadeDepth(0, 913), 34);
 is("and end at the other edge", near(G.shadeDepth(1, 913), 913), true);
@@ -98,8 +98,14 @@ is("pushed back, the edge is where the finger is", [100, 300, 456, 800].every(d 
 is("it only ever gets deeper", [0.1, 0.3, 0.5, 0.9].every(p => G.shadeSlope(p, 913) > 0 && G.shadeSlope(p, 380) > 0), true);
 is("the notch widens first", G.notchWidth(1 / 1.8, 411, 1.8), 411);
 is("from the camera's own width", G.notchWidth(0, 411, 1.8), 118);
-is("open, a small push springs back", G.panelRelease(0.8, 0, true), true);
-is("open, a third of the way closes it", G.panelRelease(0.65, 0, true), false);
+
+console.log("── an app under the finger ──");
+is("not moved, it is the screen", G.cardUnder(0, 0, true), { x: 0, y: 0, size: 1 });
+is("it gets smaller all the way up", [50, 200, 400, 900].map(a => G.cardUnder(a, 0, true).size).every((v, i, l) => v < (l[i - 1] ?? 1) && v > 0.4), true);
+is("sideways it goes with the finger, with an app there", G.cardUnder(0, 100, true).x, 100);
+is("and only a little without", G.cardUnder(0, 100, false).x, 20);
+is("there is no step between sideways and up", [true, false].every(b => near(G.cardUnder(59.999, 100, b).x, G.cardUnder(60.001, 100, b).x)), true);
+is("past an end it gives less and less, and never more than its most", [G.give(10, 90) < 10, G.give(1000, 90) < 90, G.give(-1000, 90) > -90, G.give(0, 90)], [true, true, true, 0]);
 
 console.log("── the wait after wrong PINs ──");
 is("seconds after 0 to 9 wrong ones", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(G.lockoutSeconds),
@@ -178,7 +184,7 @@ console.log("── the home screen ──");
 const some = n => ({ id: n }), home = { dock: [some("p"), null, null, null], cells: [{ c: 3, r: 0, item: some("a") }, { c: 2, r: 0, item: some("b") }] };
 const d = P.defaults(["Zed", "Firefox", "Camera", "Phone", "Chatty", "WhatsApp"].map(n => ({ id: n, name: n })));
 is("a new phone's dock", d.dock.map(x => x.id), ["Phone", "Chatty", "Firefox", "Camera"]);
-is("and its first places are down the thumb's side", d.cells, [{ c: 3, r: 0, item: some("WhatsApp") }, { c: 3, r: 1, item: some("Zed") }]);
+is("and the lowest row fills first, from the thumb's side", d.cells, [{ c: 3, r: 0, item: some("WhatsApp") }, { c: 2, r: 0, item: some("Zed") }]);
 is("a tool and what runs in a terminal are not put there", P.defaults([{ id: "gammastep-indicator", name: "Gammastep Indicator" }, { id: "nvim", name: "Neovim", terminal: true }, { id: "org.rimeos.Settings", name: "Rime Settings" }]),
    { dock: [some("org.rimeos.Settings"), null, null, null], cells: [] });
 is("moved to a free place", P.move(home, { c: 3, r: 0 }, { c: 0, r: 4 }).cells, [{ c: 2, r: 0, item: some("b") }, { c: 0, r: 4, item: some("a") }]);
@@ -188,11 +194,16 @@ is("back on itself, nothing", P.move(home, { dock: 0 }, { dock: 0 }), home);
 const fold = P.move(home, { c: 3, r: 0 }, { c: 2, r: 0 });
 is("a folder with one app left is that app", P.remove(fold, "a").cells, [{ c: 2, r: 0, item: some("b") }]);
 is("a folder is not put in a folder", P.move(P.add(fold, "x"), { c: 2, r: 0 }, { c: 3, r: 0 }).cells.map(x => [x.c, x.item.apps || x.item.id]), [[3, ["b", "a"]], [2, "x"]]);
-is("added nearest the thumb, once", [P.add(home, "n").cells[2], P.add(home, "a") === home], [{ c: 3, r: 1, item: some("n") }, true]);
+is("added nearest the thumb, once", [P.add(home, "n").cells[2], P.add(home, "a") === home], [{ c: 1, r: 0, item: some("n") }, true]);
 is("the file and back", P.fromFile(P.toFile(fold)), fold);
 is("rows count from the top in the file", P.toFile(home).items[0], { row: 5, col: 3, app: "b" });
 is("what is not a layout is left out", P.fromFile({ dock: "x", items: [null, 3, { row: 9, col: 1, app: "a" }, { row: 1, col: 1 }, { row: 1.5, col: 1, app: "a" }, { row: 1, col: 1, app: "a" }, { row: 1, col: 1, app: "b" }] }),
    { dock: [null, null, null, null], cells: [{ c: 0, r: 4, item: some("a") }] });
+const taken = (...at) => at.map(([c, r]) => ({ c: c, r: r }));
+is("the stack: over the icons, across", P.stackAt(taken([3, 0], [2, 0], [3, 1])), { c: 0, r: 2, wide: 4 });
+is("with the top row and one side full, beside them", P.stackAt(taken([0, 4], [1, 4], [2, 4], [3, 4], [3, 3], [3, 2], [3, 1], [3, 0])), { c: 0, r: 2, wide: 3 });
+is("on the other side as well", P.stackAt(taken([0, 0], [0, 1], [0, 2], [0, 3], [0, 4])), { c: 1, r: 3, wide: 3 });
+is("and nowhere on a full screen", P.stackAt(taken([1, 0], [1, 1], [1, 2], [1, 3], [1, 4])), null);
 is("and what is not a file at all is none", [null, 3, {}, []].map(P.fromFile), [null, null, null, null]);
 is("names become ids where they are known", P.resolve(home, n => n === "a" ? "org.a" : null).cells[0].item, some("org.a"));
 
@@ -203,6 +214,14 @@ is("with a button on it, still", S.edge(px(14, "255 255 255") + " " + px(6, "0 0
 is("a picture has none", S.edge(px(10, "255 0 0") + " " + px(10, "0 0 255")), "");
 is("nor has half an answer", ["", "1 2 3", px(20, "1 2 x")].map(S.edge), ["", "", ""]);
 is("dark writing on white and yellow, light on black and blue", [[1, 1, 1], [1, 0.9, 0.2], [0, 0, 0], [0.12, 0.3, 0.5]].map(c => S.light(...c)), [true, true, false, false]);
+
+// ── Somebody's own wallpaper (dimming.js) ────────────────────────────────────
+const D = require(path.join(SRC, "mobile", "dimming.js"));
+const flat = (v, w, h) => { const d = []; for (let i = 0; i < w * h; i++) d.push(v, v, v, 255); return d; };
+const lit = D.edges(flat(255, 6, 30), 6, 30), left = 255 * (1 - lit[0]);
+is("white is brought down to where white words stand out 3 to 1", 1.05 / (D.luminance(left, left, left) + 0.05) >= 2.99 && lit[0] < 0.45, true);
+is("behind the words, and not in the middle", [lit.length, lit[6] > 0, lit[7], lit[8], lit[9] > 0], [D.BANDS + 1, true, 0, 0, true]);
+is("what is dark enough is left as it is", D.edges(flat(120, 6, 30), 6, 30).every(e => e === 0), true);
 
 console.log("mobile-logic-test: passed=" + passed + " failed=" + failed);
 process.exit(failed ? 1 : 0);

@@ -30,7 +30,7 @@ Item {
         anchors.centerIn: parent
         on: root.on
         lit: root.onBlock ? Look.blockInk : Look.main; litInk: root.onBlock ? PhoneLook.navLit : Look.mainInk
-        off: root.onBlock ? Look.blockBar : Look.chosen; offInk: root.onBlock ? PhoneLook.navLit : Look.knob
+        off: root.onBlock ? Look.blockBar : Look.off; offInk: root.onBlock ? PhoneLook.navLit : Look.knob
     }
     MouseArea { anchors.fill: parent; onClicked: root.toggled() }
 }
