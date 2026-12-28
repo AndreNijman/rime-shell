@@ -14,7 +14,7 @@ QtObject {
     readonly property color divider:    desk ? Theme.hairline        : PhoneLook.pageDivider
     readonly property color ink:        desk ? Theme.textPrimary     : PhoneLook.pageInk
     readonly property color second:     desk ? Theme.textSecondary   : PhoneLook.pageSecond
-    readonly property color faint:      desk ? Theme.textTertiary    : Qt.alpha(PhoneLook.pageSecond, 0.35)     // a bar not chosen
+    readonly property color faint:      desk ? Theme.textTertiary    : PhoneLook.pageBar     // a bar not chosen
     readonly property color accent:     desk ? Theme.active          : PhoneLook.appAccent
     readonly property color accentText: desk ? Theme.accentText      : PhoneLook.appAccent
     readonly property color main:       desk ? Theme.active          : PhoneLook.pageButton      // the one filled button, a switch that is on
