@@ -9,7 +9,7 @@ Item {
     id: root
     property var app: null
     readonly property var entry: root.app && root.app.icon === "" && (root.app["with"] || root.app.kind === "android") ? Store.entry(root.app) : null
-    AppIcon { anchors.fill: parent; entry: root.entry; fallback: root.app ? root.app.name : ""; visible: picture.status !== Image.Ready; behind: PhoneLook.page }
+    AppIcon { anchors.fill: parent; entry: root.entry; fallback: root.app ? root.app.name : ""; visible: picture.status !== Image.Ready }
     Image {
         id: picture
         readonly property string at: root.app ? root.app.icon : ""

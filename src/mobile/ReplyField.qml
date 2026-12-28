@@ -32,7 +32,7 @@ Rectangle {
         verticalAlignment: TextInput.AlignVCenter
         clip: true
         color: PhoneLook.panel.ink; selectionColor: PhoneLook.panel.on; selectedTextColor: PhoneLook.panel.inkOn
-        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.entry)
+        font.family: PhoneLook.font; font.pixelSize: root.theme.fs(PhoneLook.text.row)
         Accessible.role: Accessible.EditableText
         Accessible.name: hint.text
         onTextEdited: MobileNotes.keep(root.note, text)

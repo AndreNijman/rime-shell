@@ -147,7 +147,7 @@ mkdir -p "$XDG_DATA_HOME/applications"
 printf '[Desktop Entry]\nType=Application\nName=Fractal\nExec=/usr/bin/flatpak run --branch=stable --file-forwarding org.gnome.Fractal @@u %%U @@\n' > "$XDG_DATA_HOME/applications/org.gnome.Fractal.desktop"
 phone_shell_start "$root/dots-extra/store-app/org.rimeos.Apps.desktop"
 press() { phone_press "$1"; }
-shot phone-home; p tap 139 2057
+shot phone-home; p tap 134 2195
 if until_ 15 phone "s['view'] == 'app' and s['apps'] == ['org.rimeos.Apps'] and not s['moving']"; then ok "its icon opens it, under its own name"; else bad "the icon (the shell: $("$root/bin/rime-shell-mobile" ipc call mobile status 2>/dev/null))"; fi
 page "on its first page" HomePage; until_ 4 place "Podcasts" >/dev/null; sleep 0.5; shot phone-app
 still "which draws nothing while nothing changes"
@@ -164,11 +164,11 @@ p swipe 5 1200 400 1200 150; page "and back with a swipe from the side" HomePage
 p swipe 5 1200 400 1200 150; sleep 0.4; want "which stays on the first page" "s['pages'] == ['HomePage']"
 echo "── from the shell ──"
 drawer() { until_ 5 phone "s['view'] == 'app' and not s['moving']"; sleep 0.3; p swipe 540 2385 540 1300 120; until_ 5 phone "s['view'] == 'home' and not s['moving']"; sleep 0.4; p swipe 540 1500 540 500 150; until_ 4 phone "s['drawer'] == 1"; sleep 0.4; }
-drawer; p hold 350 350 700; until_ 3 phone "s['sheet'] == 'app'"; sleep 0.4; shot phone-sheet
+drawer; p hold 392 376 700; until_ 3 phone "s['sheet'] == 'app'"; sleep 0.4; shot phone-sheet
 p tap 540 2150; page "an app that came from here is updated or removed here" AppInfoPage
 want "on its own page" "s['pages'] == ['HomePage', 'AppInfoPage']"; sleep 0.5; shot phone-sheet-app
-drawer; p tap 540 2210; until_ 4 phone "s['keyboard']"; sleep 0.4; for c in z e b r a; do key "$c"; done; sleep 0.4; shot phone-drawer-none
-fresh; p tap 540 1480; asked "what the drawer has not got is looked for here" "v['do'] == 'search' and v['text'].lower() == 'zebra'"
+drawer; p tap 540 2195; until_ 4 phone "s['keyboard']"; sleep 0.4; for c in z e b r a; do key "$c"; done; sleep 0.4; shot phone-drawer-none
+fresh; p tap 540 1459; asked "what the drawer has not got is looked for here" "v['do'] == 'search' and v['text'].lower() == 'zebra'"
 page "in the search" HomePage; sleep 0.4; shot phone-drawer-search
 fi
 phone_app_end
