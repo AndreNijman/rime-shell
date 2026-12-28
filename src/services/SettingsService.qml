@@ -119,6 +119,24 @@ QtObject {
     // PhoneClipboardService does not watch the clipboard at all.
     property bool   phoneClipboard:     false
 
+    // ── Rime on a phone (2026-12-28) ─────────────────────────────────────────
+    // Read by the phone shell only (src/mobile/), set in its Settings app.
+    // appScale: the compositor's scale on the phone's panel (PhoneScale).
+    // screenTimeout: seconds without a touch until the screen locks and goes
+    // dark (PhoneIdle). backLeft/backRight: whether a swipe in from that side is
+    // Back, and backEdge how wide its strip is, in 1/411 of the screen; an app
+    // gets no touch there. pillHoldMs: how long the bottom bar is held for quick
+    // settings, 0 for never. lockNotifications: what the lock screen says of
+    // them: the app and how many, everything, or nothing.
+    property real   appScale:           2.5
+    property int    screenTimeout:      60
+    property bool   backLeft:           true
+    property bool   backRight:          true
+    property int    backEdge:           12
+    property int    pillHoldMs:         350
+    property string lockNotifications:  "hidden"   // "hidden" | "all" | "none"
+    property string iconStyle:          "colour"   // "colour" | "tinted"
+
     /// A path a person typed, made absolute: "~" and "$HOME" expanded.
     function expandPath(p) {
         let d = String(p || "").trim()
@@ -147,7 +165,9 @@ QtObject {
         "nightLightTemp",
         "showVolumePercent", "showBatteryPercent", "clockFormat", "recordingDir", "avatarPath",
         "windowLayout", "openReleaseNotes", "phoneFocus", "phoneClipboard",
-        "clockSeconds", "clockShowDate", "declutterShell"
+        "clockSeconds", "clockShowDate", "declutterShell",
+        "appScale", "screenTimeout", "backLeft", "backRight", "backEdge", "pillHoldMs",
+        "lockNotifications", "iconStyle"
     ]
     readonly property var _defaults: ({
         cornerRadius: 17, borderWidth: 6, notchRadius: 15, notchHeight: 40,
@@ -165,7 +185,10 @@ QtObject {
         phoneFocus: false,
         phoneClipboard: false,
         clockSeconds: false, clockShowDate: false,
-        declutterShell: false
+        declutterShell: false,
+        appScale: 2.5, screenTimeout: 60,
+        backLeft: true, backRight: true, backEdge: 12, pillHoldMs: 350,
+        lockNotifications: "hidden", iconStyle: "colour"
     })
 
     // Bounds used by the UI sliders AND clamped on load so a hand-edited file
@@ -184,7 +207,13 @@ QtObject {
         // 1000K is the warmest either tool will take and 6500K is neutral.
         // Above neutral both start ADDING blue, which is the opposite of what
         // a control called Night Light is for.
-        nightLightTemp:    [1000, 6500]
+        nightLightTemp:    [1000, 6500],
+        // Below 2 an app on the phone is too small to touch, above 3.5 it no
+        // longer fits; under 15 s the screen goes while it is being read.
+        appScale:          [2.0, 3.5],
+        screenTimeout:     [15, 1800],
+        backEdge:          [12, 32],
+        pillHoldMs:        [0, 700]
     })
 
     readonly property bool isDefault: {
@@ -197,7 +226,7 @@ QtObject {
 
     // Keys whose value is a real rather than a whole number. Without this
     // scaleManual would be parseInt'd and 1.25 would silently become 1.
-    readonly property var _realKeys: ["scaleManual", "motionScale"]
+    readonly property var _realKeys: ["scaleManual", "motionScale", "appScale"]
 
     // String settings that only take one of a fixed set. Anything else — a
     // hand-edited typo — falls back to the default instead of reaching Motion
@@ -205,6 +234,8 @@ QtObject {
     readonly property var _choices: ({
         motionSpeed: ["snappy", "balanced", "relaxed"],
         clockFormat: ["system", "12", "24"],
+        lockNotifications: ["hidden", "all", "none"],
+        iconStyle: ["colour", "tinted"],
         windowLayout: ["", "dwindle", "master", "monocle", "scrolling"]
     })
     function _choice(k, v) {
@@ -274,6 +305,14 @@ QtObject {
     onPhoneFocusChanged:        _scheduleSave()
     onPhoneClipboardChanged:    _scheduleSave()
     onDeclutterShellChanged:    _scheduleSave()
+    onAppScaleChanged:          _scheduleSave()
+    onScreenTimeoutChanged:     _scheduleSave()
+    onBackLeftChanged:          _scheduleSave()
+    onBackRightChanged:         _scheduleSave()
+    onBackEdgeChanged:          _scheduleSave()
+    onPillHoldMsChanged:        _scheduleSave()
+    onLockNotificationsChanged: _scheduleSave()
+    onIconStyleChanged:         _scheduleSave()
 
     function _scheduleSave() { if (_loaded) _saveTimer.restart() }
 
