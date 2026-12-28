@@ -211,6 +211,7 @@ console.log("── the strips ──");
 const px = (n, c) => Array(n).fill(c).join(" ");
 is("an edge in one colour", S.edge(px(20, "32 80 128") + "\n"), "#205080");
 is("with a button on it, still", S.edge(px(14, "255 255 255") + " " + px(6, "0 0 0")), "#ffffff");
+is("a card nearly as wide as the page is not the page", S.edge(px(12, "21 21 21") + " " + px(400, "34 34 34") + " " + px(12, "21 21 21")), "#151515");
 is("a picture has none", S.edge(px(10, "255 0 0") + " " + px(10, "0 0 255")), "");
 is("nor has half an answer", ["", "1 2 3", px(20, "1 2 x")].map(S.edge), ["", "", ""]);
 is("dark writing on white and yellow, light on black and blue", [[1, 1, 1], [1, 0.9, 0.2], [0, 0, 0], [0.12, 0.3, 0.5]].map(c => S.light(...c)), [true, true, false, false]);

@@ -122,6 +122,7 @@ mkdir -p "$W/leds/white:torch"; echo 0 > "$W/leds/white:torch/brightness"; echo 
 # The motor: it writes down what would be felt.
 printf '#!/bin/sh\necho ready\nexec cat >> "%s/felt.log"\n' "$W" > "$W/bin/motor"; chmod +x "$W/bin/motor"; : > "$W/felt.log"
 export RIME_HAPTICS="$W/bin/motor"
+printf '#!/bin/sh\necho "$*" >> "%s/rime.log"\n' "$W" > "$W/bin/rime"; chmod +x "$W/bin/rime"; : > "$W/rime.log"
 printf '[Desktop Entry]\nType=Application\nName=Never\nExec=true\n' > "$apps/Never.desktop"
 # As many as a phone in use has. None is one the dock is made for, so its four are the first four.
 for a in Oak Pine Quince Rowan Spruce Teak Umbra Vine Willow Xylem Yew Zinnia; do
@@ -276,6 +277,7 @@ if part apps; then
 echo "── an app ──"
 mark Alpha; tile 0
 want "a tap on its icon opens the app" "s['view'] == 'app' and s['apps'] == ['Alpha']"; front "and it is named as the one in front" Alpha
+if [ "$(grep -cx "ui boost 1200" "$W/rime.log")" = 1 ]; then ok "the processor is asked to hurry for it, once"; else bad "asked of rime: $(cat "$W/rime.log")"; fi
 heard "it is given the space between the strips" Alpha "{\"size\":[$(room)]}"
 want "the full-screen layer is unmapped behind it" "not s['stage']"
 t tap 500 1000
@@ -283,6 +285,9 @@ heard "a touch reaches it, where it was" Alpha "{\"touch\":[$(app 500 $((1000 - 
 strips_() { [ "$(for y in 2 950; do grim -s 1 -g "6,$y 1x1" -t ppm - | tail -c 3 | od -An -tu1; done | tr -s ' \n' ' ')" = "$1" ]; }
 until_ 5 strips_ " 32 80 128 32 80 128 " && ok "the strips over and under it take its colour" || bad "the strips' colour"
 shot app
+t tap 175 1380; heard "it opens a dialog in a window of its own" Alpha '{"dialog":true}'; sleep 0.6; shot dialog
+want "which is no app of its own" "s['view'] == 'app' and s['apps'] == ['Alpha']"
+heard "and goes again" Alpha '{"dialog":false}'; want "back to the app" "s['view'] == 'app' and s['apps'] == ['Alpha']"
 
 echo "── the keyboard ──"
 mark Alpha; t tap 500 $FIELD
