@@ -23,16 +23,20 @@ Item {
         grabPermissions: PointerHandler.CanTakeOverFromAnything
         onActiveTranslationChanged: {
             if (!active) return
-            const dy = activeTranslation.y
-            if (dy < 0) { MobileState.dragDrawer(-dy / (Phone.height * MobileState.drawerReach)); MobileState.dragShade(0) }
-            else { MobileState.dragShade(dy / (Phone.height * MobileState.shadeReach)); MobileState.dragDrawer(0) }
+            const at = from + activeTranslation.y / Phone.height
+            if (at < 0) { MobileState.dragDrawer(-at / MobileState.drawerReach); MobileState.dragShade(0) }
+            else { MobileState.dragShade(at / MobileState.shadeReach); MobileState.dragDrawer(0) }
         }
         function lifted(speed) {
             if (MobileState.shade > 0) MobileState.setShade(Gestures.panelRelease(MobileState.shade, speed, false), speed)
             else if (MobileState.drawer > 0) MobileState.setDrawer(Gestures.panelRelease(MobileState.drawer, -speed, false), -speed)
         }
         // Lifted, the finger's own speed decides; taken away, where it was.
-        onActiveChanged: if (active) pace.mine = true; else Qt.callLater(() => { if (pace.mine) { pace.mine = false; drag.lifted(0) } })
+        // One of them may still be on its way out: it is taken from there. In
+        // screens, the shade down and the drawer up.
+        property real from: 0
+        onActiveChanged: if (active) { pace.mine = true; from = MobileState.shade > 0 ? MobileState.shade * MobileState.shadeReach : -MobileState.drawer * MobileState.drawerReach }
+            else Qt.callLater(() => { if (pace.mine) { pace.mine = false; drag.lifted(0) } })
     }
     TouchSpeed { id: pace; onLifted: (vx, vy) => drag.lifted(vy / Phone.height) }
 

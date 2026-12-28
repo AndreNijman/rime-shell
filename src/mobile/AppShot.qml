@@ -19,6 +19,7 @@ Item {
     id: root
 
     property var app: null
+    property var early: null        // the app this finger has the picture of already
     readonly property bool taking: root.app !== null
     readonly property int patience: 250
     // What a card shows at rest.
@@ -29,8 +30,14 @@ Item {
     Connections {
         target: MobileState
         function onLeaving() { root.take() }      // by a button, with no finger on its way
+        // From the moment the pill is touched: by the time the finger has moved
+        // enough to mean something, the picture is there and moves with it.
+        function onTouchingChanged() {
+            if (!MobileState.touching) root.early = null
+            else if (MobileState.view === "app" && MobileState.launching === null) { root.take(); if (root.taking) root.early = root.app }
+        }
         function onGesturingChanged() {
-            if (MobileState.gesturing && MobileState.view === "app") root.take()
+            if (MobileState.gesturing && MobileState.view === "app" && root.early !== MobileState.current) root.take()
         }
     }
     function take() {

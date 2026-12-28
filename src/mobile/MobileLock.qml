@@ -90,7 +90,7 @@ WlSessionLock {
         // 0 the clock and what has arrived, 1 the way in. A swipe up, or a tap.
         readonly property real asked: Math.max(0, Math.min(1, ask.value))
         readonly property real reach: Phone.height * 0.3
-        Glide { id: ask }
+        Glide { id: ask; role: "release"; epsilon: 0.001 }
         Connections {
             target: IdleDimService
             function onScreenIsOffChanged() { if (IdleDimService.screenIsOff) { ask.hold(0); surface.password = ""; surface.errorText = "" } }
