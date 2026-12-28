@@ -31,14 +31,19 @@ QtObject {
         return "file://" + (root.own ? wall.replace(/\.jpg$/, (name ? "-" + name : "") + (root.dark ? "-dark" : "") + (ending ?? ".jpg")) : wall)
     }
 
-    readonly property color backdrop: !root.own ? Theme.background     : root.dark ? "#232a56" : "#2b66ad"
-    readonly property color surface:  !root.own ? Theme.surfaceRaised  : root.dark ? "#363e71" : "#1c4a87"
-    readonly property color raised:   !root.own ? Theme.surfaceHigh    : root.dark ? "#4c558f" : "#366fb3"
+    // Over another picture by night: a palette's near-greys take the picture's own hue.
+    function hued(c) {
+        return !root.dark || c.hslSaturation >= 0.2 || Theme.active.hslHue < 0 ? c : Qt.hsla(Theme.active.hslHue, 0.35, c.hslLightness, c.a)
+    }
+
+    readonly property color backdrop: !root.own ? root.hued(Theme.background) : root.dark ? "#232a56" : "#2b66ad"
+    readonly property color surface:  !root.own ? root.hued(Theme.surfaceRaised) : root.dark ? "#363e71" : "#1c4a87"
+    readonly property color raised:   !root.own ? root.hued(Theme.surfaceHigh) : root.dark ? "#4c558f" : "#366fb3"
     readonly property color ink:      root.own ? "#ffffff" : Theme.textPrimary
     readonly property color second:   !root.own ? Theme.textSecondary  : root.dark ? "#c5cae8" : "#dce9f9"
     // On, and what is written on it.
-    readonly property color lit:      root.own ? "#ffffff" : Theme.active
-    readonly property color litInk:    root.own ? root.surface : Theme.onAccent
+    readonly property color lit:      root.own || root.dark ? "#ffffff" : Theme.active
+    readonly property color litInk:    root.own || root.dark ? root.surface : Theme.onAccent
 
     // The one accent: the clock's minutes, the PIN's shapes, a ring's charge: the photo's
     // own sunset by night.
@@ -49,15 +54,24 @@ QtObject {
     // An app's own page: the photo's night, deeper than the shell's own
     // panels, and paper by day. Rows stand on it
     // with a line between them, not in cards.
-    readonly property color page:        !root.own ? Theme.background     : root.dark ? "#0c0f22" : "#fafafa"
-    readonly property color pageRaised:  !root.own ? Theme.surfaceRaised  : root.dark ? "#171b37" : "#eceef1"      // the tab bar, a field, a block
-    readonly property color pageHigh:    !root.own ? Theme.surfaceHigh    : root.dark ? "#2a3059" : "#e2e5ea"      // a second button, a switch that is off, a slider's track
+    readonly property color page:        !root.own ? root.hued(Theme.background) : root.dark ? "#0c0f22" : "#fafafa"
+    readonly property color pageRaised:  !root.own ? root.hued(Theme.surfaceRaised) : root.dark ? "#171b37" : "#eceef1"      // the tab bar, a field, a block
+    readonly property color pageHigh:    !root.own ? root.hued(Theme.surfaceHigh) : root.dark ? "#2a3059" : "#e2e5ea"      // a second button, a switch that is off, a slider's track
     readonly property color pageDivider: !root.own ? Theme.outlineSoft    : root.dark ? "#262b4d" : "#dcdfe4"
     readonly property color pageInk:     !root.own ? Theme.textPrimary    : root.dark ? "#ffffff" : "#17191d"
     readonly property color pageSecond:  !root.own ? Theme.textSecondary  : root.dark ? "#b4bbdd" : "#5c636f"
-    readonly property color pageButton:  !root.own ? Theme.active         : root.dark ? "#ffffff" : "#1c4a87"      // the page's one filled button, a switch that is on
-    readonly property color pageButtonInk: !root.own ? Theme.onAccent     : root.dark ? "#0c0f22" : "#ffffff"
+    readonly property color pageButton:  root.dark ? "#ffffff" : !root.own ? Theme.active : "#1c4a87"      // the page's one filled button, a switch that is on
+    readonly property color pageButtonInk: root.dark ? root.page : !root.own ? Theme.onAccent : "#ffffff"
     readonly property color appAccent:   !root.own ? Theme.active         : root.dark ? "#ffb48f" : "#1c4a87"
+
+    // Letters on a colour taken from a picture, always a dark one, and what dims
+    // the screen behind a sheet.
+    readonly property color overArt: "#ffffff"
+    readonly property color veil:    "#000000"
+
+    // The same roles by the same names, for what is on a panel here and on a page there.
+    readonly property var panel: ({ ink: root.ink, second: root.second, off: root.raised, on: root.lit, inkOn: root.litInk, strong: root.ink })
+    readonly property var paper: ({ ink: root.pageInk, second: root.pageSecond, off: root.pageHigh, on: root.pageButton, inkOn: root.pageButtonInk, strong: root.appAccent })
 
     // Figtree, one file a weight: Qt picks between files, not along a variable one.
     readonly property var _faces: ["Regular", "Medium", "SemiBold", "Bold", "ExtraBold"].map(w => _face.createObject(root, { source: Qt.resolvedUrl("../mobile/fonts/Figtree-" + w + ".ttf") }))
