@@ -3,6 +3,7 @@ import Quickshell
 import "../../"
 import "../../mobile"
 import "../../services"
+import "../kit"
 import "clock.js" as Fmt
 
 // The phone's alarms: the next one to ring as the page's coloured block, the others as rows in a card under it.
@@ -10,11 +11,19 @@ Item {
     id: root
     property var app: null
     readonly property ThemeSet theme: Phone.theme
+    // As they were while an editor lies over the page or slides away: what it changed is then seen to change.
+    property var alarms: []
+    readonly property var latest: ClockService.alarms
+    readonly property bool still: root.app === null || !root.app.sliding
+    onLatestChanged: root.take()
+    onStillChanged: root.take()
+    Component.onCompleted: root.take()
+    function take() { if (root.still) root.alarms = root.latest }
     // Switched off in the block, an alarm stays there while the page is open: a second tap turns the same one back on.
     property string held: ""
-    readonly property var front: ClockService.alarms.find(a => a.id === root.held)
-                              ?? ClockService.alarms.filter(a => a.next > 0).sort((a, b) => a.next - b.next)[0] ?? null
-    readonly property var others: ClockService.alarms.filter(a => a.id !== root.front?.id)
+    readonly property var front: root.alarms.find(a => a.id === root.held)
+                              ?? root.alarms.filter(a => a.next > 0).sort((a, b) => a.next - b.next)[0] ?? null
+    readonly property var others: root.alarms.filter(a => a.id !== root.front?.id)
 
     // What is there when the page opens is simply there; what changes after that moves.
     property bool live: false
@@ -41,7 +50,7 @@ Item {
                 visible: height > 0
                 width: parent.width; height: root.front ? block.height : 0
                 clip: height < block.height
-                Behavior on height { enabled: root.moves; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.soft } }
+                Behavior on height { enabled: root.moves; Soft {} }
                 Rectangle {
                     id: block
                     anchors.bottom: parent.bottom
@@ -98,8 +107,8 @@ Item {
                     enabled: root.moves
                     SequentialAnimation {
                         // After what leaves has gone.
-                        PauseAnimation { duration: root.others.length < rows.count ? 200 : 0 }
-                        NumberAnimation { duration: 340; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.soft }
+                        PauseAnimation { duration: root.others.length < rows.count ? Motion.softLeave : 0 }
+                        Soft { duration: Motion.softGap }
                     }
                 }
                 radius: root.theme.px(30); color: Look.group
@@ -109,23 +118,22 @@ Item {
                     y: root.theme.px(3); width: parent.width; height: parent.height - 2 * y
                     interactive: false; clip: true
                     cacheBuffer: 100000
-                    component Soft: NumberAnimation { easing.type: Easing.BezierSpline; easing.bezierCurve: Look.soft }
                     add: Transition {
                         enabled: root.moves
-                        Soft { property: "opacity"; from: 0; to: 1; duration: 300 }
-                        Soft { property: "y"; from: ViewTransition.destination.y - root.theme.px(14); duration: 300 }
+                        Soft { property: "opacity"; from: 0; to: 1 }
+                        Soft { property: "y"; from: ViewTransition.destination.y - root.theme.px(14) }
                     }
                     // One that was still coming ends whole.
-                    addDisplaced: Transition { enabled: root.moves; Soft { property: "y"; duration: 300 } Soft { property: "opacity"; to: 1; duration: 300 } }
+                    addDisplaced: Transition { enabled: root.moves; Soft { property: "y" } Soft { property: "opacity"; to: 1 } }
                     remove: Transition {
                         enabled: root.moves
-                        Soft { property: "x"; to: root.theme.px(90); duration: 200 }
-                        Soft { property: "opacity"; to: 0; duration: 200 }
+                        Soft { property: "x"; to: root.theme.px(90); duration: Motion.softLeave }
+                        Soft { property: "opacity"; to: 0; duration: Motion.softLeave }
                     }
                     removeDisplaced: Transition {
                         enabled: root.moves
-                        SequentialAnimation { PauseAnimation { duration: 200 } Soft { property: "y"; duration: 340 } }
-                        Soft { property: "opacity"; to: 1; duration: 200 }
+                        SequentialAnimation { PauseAnimation { duration: Motion.softLeave } Soft { property: "y"; duration: Motion.softGap } }
+                        Soft { property: "opacity"; to: 1; duration: Motion.softLeave }
                     }
                     model: ScriptModel { values: root.others.map(a => a.id) }       // by id, so that a change moves nothing
                     delegate: Rectangle {
@@ -133,7 +141,7 @@ Item {
                         required property string modelData
                         // One on its way out keeps what it said.
                         property var alarm: ({ hour: 0, minute: 0, days: 0, label: "", next: 0 })
-                        readonly property var now: ClockService.alarms.find(a => a.id === modelData) ?? null
+                        readonly property var now: root.alarms.find(a => a.id === modelData) ?? null
                         onNowChanged: if (now) alarm = now
                         Component.onCompleted: if (now) alarm = now
                         required property int index
@@ -168,7 +176,7 @@ Item {
         }
     }
     Words {
-        visible: ClockService.alarms.length === 0
+        visible: root.alarms.length === 0
         anchors { verticalCenter: parent.verticalCenter; verticalCenterOffset: -root.theme.px(60); horizontalCenter: parent.horizontalCenter }
         width: parent.width - 2 * root.theme.px(22); horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
         quiet: true

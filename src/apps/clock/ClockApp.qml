@@ -2,12 +2,14 @@ import QtQuick
 import "../../"
 import "../../mobile"
 import "../../services"
+import "../kit"
 import "clock.js" as Clock
 
 // The Clock app: alarms, timers and a stopwatch. What is pressed often is along the bottom, where a thumb is; a window
 // with the room for it shows all three side by side. The alarms are rime-clock's (ClockService): they ring with this closed.
 FocusScope {
     id: app
+    readonly property Item clock: app       // where a name of its own is `app` already
     readonly property ThemeSet theme: Phone.theme
     // Whether a person is looking at the app. Nothing counts on the screen otherwise.
     property bool inFront: true
@@ -18,9 +20,13 @@ FocusScope {
 
     readonly property var names: ({ alarms: "Alarms", timers: "Timers", stopwatch: "Stopwatch" })
     readonly property var pages: ({ alarms: "AlarmsPage.qml", timers: "TimersPage.qml", stopwatch: "StopwatchPage.qml" })
-    readonly property Item editor: edit.item
-    // How much of a page's foot lies under the tabs and the button over them.
-    readonly property real covered: tabs.height + tabs.over + app.theme.px(16)
+    // On a phone held upright an editor is a page that slides over the others.
+    readonly property bool paged: !app.wide && !Phone.desk
+    // While one does, what it changed waits to be seen.
+    readonly property bool sliding: phone.item !== null && phone.item.depth > 1
+    readonly property bool moving: phone.item !== null && phone.item.moving()
+    // How much of a page's foot lies under what floats there.
+    property real covered: 0
 
     function go(page) { app.back(); app.page = page }
     function change(alarm) { app.alarm = alarm; app.editing = "alarm" }
@@ -29,7 +35,7 @@ FocusScope {
     function say(text) { words.text = text; notice.opacity = 1; hide.restart() }
 
     Connections { target: ClockService; function onRefused(why) { app.say(why) } }
-    Shortcut { sequences: ["Alt+Left", "Back"]; context: Qt.ApplicationShortcut; onActivated: app.back() }
+    Shortcut { sequences: ["Alt+Left", "Back"]; enabled: !app.paged; context: Qt.ApplicationShortcut; onActivated: app.back() }
     Shortcut { sequences: ["Escape"]; enabled: app.editing !== ""; onActivated: app.back() }
     Shortcut { sequences: [StandardKey.New]; enabled: ClockService.available && app.editing === ""; onActivated: app.add("alarm") }
     Item { id: nowhere; focus: true }
@@ -90,31 +96,29 @@ FocusScope {
     }
 
     // ── A phone, or a narrow window ─────────────────────────────────────────
-    Item {
+    Loader {
+        id: phone
         anchors.fill: parent
-        visible: !app.wide && app.editing === ""
-        Heading { id: title; text: app.names[app.page] }
-        Loader {
-            anchors { top: title.bottom; topMargin: app.theme.px(20); bottom: parent.bottom; left: parent.left; right: parent.right }
-            source: app.wide ? "" : ({ alarms: "AlarmsPhone.qml", timers: "TimersPhone.qml" })[app.page] ?? app.pages[app.page]
-            onLoaded: item.app = app
+        active: app.paged
+        sourceComponent: PageStack {
+            folder: "../clock"; owner: app; inFront: app.inFront
+            Component.onCompleted: { reset("ClockTabs"); app.turned() }
+            // Gone back by its own button or a swipe.
+            onTopIndexChanged: if (topIndex === 0 && depth > 1) app.editing = ""
         }
-        Tabs {
-            id: tabs
-            over: add.visible ? add.height + app.theme.px(12) : 0
-            tabs: [{ id: "alarms", label: "Alarms", glyph: "bell" }, { id: "timers", label: "Timers", glyph: "timer" }, { id: "stopwatch", label: "Stopwatch", glyph: "play" }]
-            at: app.page
-            onChosen: id => app.go(id)
-        }
-        Press {
-            id: add
-            readonly property bool alarm: app.page === "alarms"
-            visible: alarm || app.page === "timers" && ClockService.timers.length === 0
-            anchors { bottom: tabs.top; bottomMargin: app.theme.px(10); left: parent.left; right: parent.right; leftMargin: app.theme.px(12); rightMargin: app.theme.px(12) }
-            enabled: ClockService.available
-            main: true; glyph: "󰐕"; label: alarm ? "New alarm" : "New timer"; name: alarm ? "Add an alarm" : "Add a timer"
-            onTapped: app.add(alarm ? "alarm" : "timer")
-        }
+    }
+    onEditingChanged: app.turned()
+    function turned() {
+        const pages = phone.item
+        if (!pages) return
+        if (app.editing !== "") pages.go(app.editing === "timer" ? "TimerEditorPhone" : "AlarmEditorPhone")
+        else if (pages.topIndex > 0) pages.back()
+    }
+    Loader {
+        anchors.fill: parent
+        active: !app.wide && !app.paged
+        visible: app.editing === ""
+        sourceComponent: ClockTabs { app: clock }
     }
     Rectangle {
         anchors.fill: parent
@@ -133,7 +137,7 @@ FocusScope {
         anchors.centerIn: parent
         width: app.wide ? app.theme.px(420) : parent.width
         height: app.wide ? Math.min(parent.height - app.theme.px(24), app.theme.px(app.editing === "timer" ? 590 : 540)) : parent.height
-        source: app.editing === "" ? "" : (app.editing === "timer" ? "TimerEditor" : "AlarmEditor") + (Phone.desk ? "" : "Phone") + ".qml"
+        source: app.editing === "" || app.paged ? "" : (app.editing === "timer" ? "TimerEditor" : "AlarmEditor") + (Phone.desk ? "" : "Phone") + ".qml"
         onLoaded: item.app = app
     }
 

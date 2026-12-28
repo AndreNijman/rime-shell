@@ -1,6 +1,7 @@
 import QtQuick
 import "../../"
 import "../../mobile"
+import "../kit"
 
 // A number in Rime's tall digits that a finger turns: a drag up counts on, a tap in the lower half goes one further and
 // in the upper half one back. Only the number itself is there at rest.
@@ -29,7 +30,7 @@ Item {
     }
     // Shows that it turns: the number comes from the one before it.
     function arrive(i) { root.at = Motion.reduced ? i : i - 1; root.turnTo(i, 420) }
-    NumberAnimation { id: turn; target: root; property: "at"; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.soft }
+    Soft { id: turn; target: root; property: "at" }
 
     Accessible.role: Accessible.SpinBox
     Accessible.name: root.name + ", " + root.words(root.value)

@@ -15,6 +15,8 @@ Flickable {
     Column {
         id: column
         x: root.theme.px(22); width: root.width - 2 * x
+        topPadding: root.theme.px(44)
+        Heading { x: 0; text: "Sharing"; bottomPadding: root.theme.px(12) }
         SetGroup {
             title: "From"
             SetRow {

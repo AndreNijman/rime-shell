@@ -8,6 +8,8 @@ import "clock.js" as Fmt
 Item {
     id: root
     property var app: null
+    property bool shown: false
+    signal back()
     readonly property ThemeSet theme: Phone.theme
     readonly property int length: ((hour.value * 60 + minute.value) * 60 + second.value) * 1000
 
@@ -15,7 +17,7 @@ Item {
     function start(ms) { ClockService.startTimer(ms, label.text.trim()); root.app.back() }
 
     Heading { id: title; y: root.theme.px(68); text: "New timer" }
-    Back { onTapped: root.app.back() }
+    Back { onTapped: root.back() }
 
     Row {
         id: time
@@ -63,7 +65,7 @@ Item {
     }
     Press {
         id: start
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: root.theme.px(12); bottomMargin: root.theme.px(4) }
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: root.theme.px(12); bottomMargin: root.theme.px(PhoneLook.tight) }
         main: true; label: "Start"; enabled: root.length > 0
         onTapped: root.start(root.length)
     }

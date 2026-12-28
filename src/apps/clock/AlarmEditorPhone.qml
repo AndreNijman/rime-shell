@@ -2,6 +2,7 @@ import QtQuick
 import "../../"
 import "../../mobile"
 import "../../services"
+import "../kit"
 import "clock.js" as Fmt
 
 // A new alarm, or a changed one, on a phone: the time as large as the page is wide, and under it what else there is to
@@ -9,6 +10,8 @@ import "clock.js" as Fmt
 Item {
     id: root
     property var app: null
+    property bool shown: false
+    signal back()
     readonly property ThemeSet theme: Phone.theme
     readonly property var alarm: root.app ? root.app.alarm : null
     property int days: 0
@@ -32,7 +35,7 @@ Item {
     }
 
     Heading { id: title; y: root.theme.px(68); text: root.alarm ? "Change alarm" : "New alarm" }
-    Back { onTapped: root.app.back() }
+    Back { onTapped: root.back() }
 
     Row {
         id: time
@@ -76,7 +79,7 @@ Item {
         Ruled {
             height: root.days ? root.theme.px(76) : 0
             visible: height > 0; clip: true
-            Behavior on height { enabled: root.live && !Motion.reduced; NumberAnimation { duration: 300; easing.type: Easing.BezierSpline; easing.bezierCurve: Look.soft } }
+            Behavior on height { enabled: root.live && !Motion.reduced; Soft {} }
             Row {
                 id: week
                 anchors { bottom: parent.bottom; bottomMargin: root.theme.px(16) }
@@ -101,7 +104,7 @@ Item {
 
     Row {
         id: foot
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: root.theme.px(12); bottomMargin: root.theme.px(4) }
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: root.theme.px(12); bottomMargin: root.theme.px(PhoneLook.tight) }
         spacing: root.theme.px(10)
         readonly property real each: root.alarm ? (width - spacing) / 2 : width
         Press { visible: root.alarm !== null; width: foot.each; label: "Delete"; onTapped: root.remove() }

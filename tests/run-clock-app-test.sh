@@ -110,10 +110,12 @@ p = json.load(sys.stdin)
 if not p: sys.exit(1)
 print(p[0] * 2.5, p[1] * 2.5 + float(sys.argv[1]))' "$BAR"; }
 there() { place "$1" > "$W/place" 2>/dev/null; }
-tap()   { until_ 5 there "$1" || { bad "\"$1\" is not on the screen"; return; }
+# Nothing is tapped while its page slides, or while it still makes its way to its place.
+rests() { app "not s['moving']" && there "$1" && cp "$W/place" "$W/place.was" && sleep 0.05 && there "$1" && cmp -s "$W/place" "$W/place.was"; }
+tap()   { until_ 5 rests "$1" || { bad "\"$1\" is not on the screen"; return; }
           local x y; read -r x y < "$W/place"; t tap "$x" "$y"; sleep 0.25; }
 # turn <wheel> <by>: that many rows further, a row at a time
-turn()  { local x y i; until_ 5 there "$1" || { bad "no wheel \"$1\""; return; }; read -r x y < "$W/place"
+turn()  { local x y i; until_ 5 rests "$1" || { bad "no wheel \"$1\""; return; }; read -r x y < "$W/place"
           for ((i = 0; i < $2; i++)); do t tap "$x" "$(python3 -c "print($y + 88 * 1080 / 411)")"; sleep 0.35; done; }
 
 echo "── alarms ──"

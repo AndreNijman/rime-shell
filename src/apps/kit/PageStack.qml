@@ -19,6 +19,8 @@ FocusScope {
     property bool inFront: true
     // Back was asked for on the first page.
     signal bottomed()
+    // How many there are, with one on its way out.
+    readonly property int depth: pages.count
     // The names of the pages, the one in front last.
     function names() { const out = []; for (let i = 0; i < pages.count; i++) if (!pages.get(i).leaving) out.push(pages.get(i).name); return out }
     function moving() { for (let i = 0; i < stack.count; i++) { const o = stack.itemAt(i); if (o && o.off > 0) return true } return false }
@@ -108,16 +110,11 @@ FocusScope {
             onLeavingChanged: if (leaving) glide.run(1)
             onFrontChanged: if (holder.front) holder.covered = false
             Rectangle { anchors.fill: parent; color: PhoneLook.page }
-            // Nothing falls through to the page beneath. The way back is still
-            // one while its page goes: two quick taps are two pages.
-            MouseArea {
-                anchors.fill: parent
-                onClicked: event => { if (holder.leaving && loader.item && loader.item.onBack && loader.item.onBack(event.x + holder.x, event.y)) app.back() }
-            }
+            // Nothing falls through to the page beneath.
+            MouseArea { anchors.fill: parent }
             Loader {
                 id: loader
                 anchors.fill: parent
-                enabled: holder.front
                 Component.onCompleted: setSource(app.folder + "/" + holder.name + ".qml", JSON.parse(holder.args))
                 // Built first, then moved.
                 onStatusChanged: if (status !== Loader.Loading && status !== Loader.Null && holder.index > 0) Qt.callLater(() => { if (!holder.leaving) glide.run(0) })
@@ -126,6 +123,14 @@ FocusScope {
                     item.shown = Qt.binding(() => holder.front && app.inFront)
                     item.back.connect(app.back)
                 }
+            }
+            // Nor is a page that isn't in front pressed. It keeps its looks: turned
+            // off, its buttons would go grey as it slides. The way back is still one
+            // while its page goes: two quick taps are two pages.
+            MouseArea {
+                anchors.fill: parent
+                enabled: !holder.front
+                onClicked: event => { if (holder.leaving && loader.item && loader.item.onBack && loader.item.onBack(event.x + holder.x, event.y)) app.back() }
             }
         }
     }

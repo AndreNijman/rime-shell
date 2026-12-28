@@ -12,6 +12,10 @@ Item {
     property int current: 0
     property var counts: []             // what waits in each, if anything
     signal chosen(int index)
+    property color ground: PhoneLook.nav
+    property color ink: PhoneLook.navInk
+    property color lit: PhoneLook.navLit
+    property color litInk: PhoneLook.navLitInk
 
     readonly property real _around: root.theme.px(8)
     readonly property real _one: (width - 2 * root._around) / Math.max(1, root.tabs.length + 0.7)
@@ -20,11 +24,11 @@ Item {
 
     height: root.theme.px(72)
     Accessible.role: Accessible.PageTabList
-    Rectangle { anchors.fill: parent; radius: height / 2; color: PhoneLook.nav }
+    Rectangle { anchors.fill: parent; radius: height / 2; color: root.ground }
     Rectangle {
         x: root._at(root.current); y: root._around
         width: root._one * 1.7; height: parent.height - 2 * y; radius: height / 2
-        color: PhoneLook.navLit
+        color: root.lit
         Behavior on x { Soft { duration: Motion.softTab } }
     }
     Repeater {
@@ -35,7 +39,7 @@ Item {
             required property var modelData
             readonly property bool on: tab.index === root.current
             readonly property int count: root.counts[tab.index] || 0
-            readonly property color ink: tab.on ? PhoneLook.navLitInk : PhoneLook.navInk
+            readonly property color ink: tab.on ? root.litInk : root.ink
             x: root._at(tab.index); y: root._around
             width: root._one * (tab.on ? 1.7 : 1); height: parent.height - 2 * y
             Behavior on x { Soft { duration: Motion.softTab } }
@@ -48,6 +52,7 @@ Item {
             }
             Accessible.role: Accessible.PageTab
             Accessible.name: tab.modelData.label + (tab.count > 0 ? ", " + tab.count + " to update" : "")
+            Accessible.selected: tab.on
             Accessible.onPressAction: root.chosen(tab.index)
             Row {
                 anchors.centerIn: parent

@@ -24,3 +24,4 @@ NameRow 1.0 NameRow.qml
 AlarmEditorPhone 1.0 AlarmEditorPhone.qml
 TimerEditorPhone 1.0 TimerEditorPhone.qml
 AlarmsPhone 1.0 AlarmsPhone.qml
+ClockTabs 1.0 ClockTabs.qml

@@ -21,18 +21,16 @@ QtObject {
     readonly property color accentText: desk ? Theme.accentText      : PhoneLook.pageInk
     readonly property color main:       desk ? Theme.active          : PhoneLook.lit             // the one filled button, a switch that is on
     readonly property color mainInk:    desk ? Theme.onAccent        : PhoneLook.litInk
-    readonly property color knob:       desk ? Theme.textSecondary   : Theme.fixedLight          // of a switch that is off
+    readonly property color knob:       desk ? Theme.textSecondary   : PhoneLook.navLit         // of a switch that is off
     readonly property color block:       desk ? Theme.surfaceRaised  : PhoneLook.block
     readonly property color blockInk:    desk ? Theme.textPrimary    : PhoneLook.blockInk
     readonly property color blockSecond: desk ? Theme.textSecondary  : PhoneLook.blockSecond
     readonly property color blockBar:    desk ? Theme.textTertiary   : Qt.alpha(PhoneLook.blockInk, 0.26)
     // The bar of an app's parts; the open one is a pill of its own.
     readonly property color nav:       desk ? Theme.surfaceRaised   : PhoneLook.nav
-    readonly property color navInk:    desk ? Theme.textSecondary   : Theme.fixedLight
-    readonly property color navOn:     desk ? Theme.active          : Theme.fixedLight
-    readonly property color navOnInk:  desk ? Theme.onAccent        : PhoneLook.navOnInk
+    readonly property color navInk:    desk ? Theme.textSecondary   : PhoneLook.navInk
+    readonly property color navLit:    desk ? Theme.active          : PhoneLook.navLit
+    readonly property color navLitInk:  desk ? Theme.onAccent        : PhoneLook.navLitInk
     readonly property string font:      desk ? Theme.fontUi          : PhoneLook.font
     readonly property string numbers:   desk ? Theme.fontMono        : PhoneLook.font
-    // What moves on a page after a tap: off at once, then a long soft landing.
-    readonly property var soft: [0.22, 0.9, 0.26, 1, 1, 1]
 }
