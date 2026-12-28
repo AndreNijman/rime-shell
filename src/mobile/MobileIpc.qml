@@ -66,7 +66,7 @@ Singleton {
         target: IdleDimService
         function onScreenIsOffChanged() {
             if (IdleDimService.screenIsOff) root._pressWoke = true
-            else root._wokeAt = Date.now()
+            else { root._wokeAt = Date.now(); Time.refresh() }      // before it is drawn: the lock is black until now
             // logind puts the phone to sleep once its session is idle, and this
             // is where every way of turning the screen off or on comes past.
             Quickshell.execDetached(["busctl", "--system", "call", "org.freedesktop.login1",
@@ -81,13 +81,31 @@ Singleton {
         if (woke && Date.now() - root._wokeAt < 5000) return
         LockState.lock()
         IdleDimService.screenOff()
-        _off.running = true
+        _off.go(true)
     }
     Process {
         id: _off
-        command: ["bash", Quickshell.shellDir + "/src/scripts/DpmsControl.sh", "off"]
+        // One that is dark already, whatever the shell took it for, is lit by the
+        // key: nobody presses it to turn off what is off.
+        function go(byKey) {
+            _off.command = ["bash", "-c", (byKey ? 'now=$(wlopm 2>/dev/null) && [ -n "$now" ] && ! grep -q " on$" <<<"$now" && exit 3; ' : "") + 'exec bash "$0" off',
+                            Quickshell.shellDir + "/src/scripts/DpmsControl.sh"]
+            _off.running = true
+        }
         stderr: SplitParser { onRead: line => console.warn("rime-mobile: " + line) }
-        // A screen that did not go off must not be taken for one that did.
-        onExited: code => { if (code !== 0) IdleDimService.wake() }
+        // A screen that did not go off must not be taken for one that did. And
+        // someone who came back meanwhile has it on, whichever was done last.
+        onExited: code => { if (code !== 0) IdleDimService.wake(); else if (!IdleDimService.keepsDark) _on.running = true }
+    }
+    Process { id: _on; command: ["bash", Quickshell.shellDir + "/src/scripts/DpmsControl.sh", "on"] }
+
+    // The compositor makes the output anew when it had lost the seat (a sleep that
+    // changes the console), and a new one is lit. Nobody asked for that.
+    Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            Time.refresh()
+            if (IdleDimService.keepsDark && Quickshell.screens.length > 0 && !_off.running) _off.go(false)
+        }
     }
 }

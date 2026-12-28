@@ -3414,7 +3414,8 @@ jobs:
           nix develop --inputs-from "$RIME_OS_FLAKE" nixpkgs#labwc -c sh -ec '
             wl=$(pkg-config --list-all | sed -n "s/^\(wlroots-0[^ ]*\).*/\1/p" | head -n 1)
             $CC -shared -fPIC -O1 -DWLR_USE_UNSTABLE -o "$RUNNER_TEMP/touch-shim.so" \
-              tests/mobile-touch-shim.c $(pkg-config --cflags --libs "$wl" wayland-server pixman-1) -ldl'
+              tests/mobile-touch-shim.c $(pkg-config --cflags --libs "$wl" wayland-server pixman-1) -ldl
+            $CC -shared -fPIC -O1 -o "$RUNNER_TEMP/clock-shim.so" tests/clock-shim.c'
           # Rime.Frames, with the Qt this quickshell is linked to.
           # shellcheck disable=SC2016  # the inner shell's
           nix develop --inputs-from "$RIME_OS_FLAKE" nixpkgs#quickshell -c sh -ec '
@@ -3429,7 +3430,7 @@ jobs:
             QML_IMPORT_PATH="$RUNNER_TEMP/frames:$out/lib/qt-6/qml" \
             __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
             LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
-            RIME_FRAMES_IMPORTS="$RUNNER_TEMP/frames" RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/mobile" RIME_CAPTURE_BUS=private \
+            RIME_FRAMES_IMPORTS="$RUNNER_TEMP/frames" RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" RIME_CLOCK_SHIM="$RUNNER_TEMP/clock-shim.so" SHOTS="$RUNNER_TEMP/mobile" RIME_CAPTURE_BUS=private \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
             sh -c './tests/run-mobile-shell-test.sh 2>&1 | tee mobile.log; ./tests/run-mobile-settings-test.sh 2>&1 | tee mobile-settings.log; ./tests/run-computers-app-test.sh 2>&1 | tee computers.log; ./tests/run-store-app-test.sh 2>&1 | tee store.log; ./tests/run-frames-test.sh 2>&1 | tee frames.log'
           grep -qx 'run-frames-test: passed=5 failed=0' frames.log
