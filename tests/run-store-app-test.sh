@@ -23,8 +23,8 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/.." && pwd)"
 . "$here/lib/headless.sh"
 headless_require quickshell labwc wlr-randr python3 wtype node
-# shellcheck disable=SC2034  # the rig reads these
 app=rime-apps target=store suite=run-store-app-test
+# shellcheck source=tests/lib/phone-app.sh
 . "$here/lib/phone-app.sh"
 phone_app_begin
 

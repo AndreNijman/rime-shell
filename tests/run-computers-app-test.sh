@@ -30,8 +30,8 @@ root="$(cd "$here/.." && pwd)"
 . "$here/lib/headless.sh"
 headless_require quickshell labwc wlr-randr python3 wtype node
 
-# shellcheck disable=SC2034  # the rig reads these
 app=rime-computers target=computers suite=run-computers-app-test
+# shellcheck source=tests/lib/phone-app.sh
 . "$here/lib/phone-app.sh"
 phone_app_begin
 
