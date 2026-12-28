@@ -30,11 +30,11 @@ AppPage {
         up.stop(); down.stop()
         if (root.week) { cards.active = true; root.others = 0; up.start() } else down.start()
     }
-    Soft { id: up; target: root; property: "lift"; to: 1; duration: Motion.spatial(380) }
+    Soft { id: up; target: root; property: "lift"; to: 1; duration: Motion.page }
     ParallelAnimation {
         id: down
-        Soft { target: root; property: "lift"; to: 0; duration: Motion.spatial(380) }
-        Soft { target: root; property: "others"; to: 1; duration: Motion.spatial(320) }
+        Soft { target: root; property: "lift"; to: 0; duration: Motion.page }
+        Soft { target: root; property: "others"; to: 1; duration: Motion.softGap }
     }
     function open(day) { root.app.show(day); root.app.week = true }
 

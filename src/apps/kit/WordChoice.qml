@@ -36,7 +36,7 @@ Row {
                 x: word.before; anchors.verticalCenter: parent.verticalCenter
                 text: word.modelData.label; size: root.size; weight: 500; wrapMode: Text.NoWrap
                 color: word.on || root.asks ? PhoneLook.pageInk : PhoneLook.pageSecond
-                Behavior on color { ColorAnimation { duration: Motion.effect(200) } }
+                Behavior on color { ColorAnimation { duration: Motion.state } }
             }
             // Half the way to the words beside it.
             MouseArea { x: word.before - root._air - (word.index > 0 ? slash.width / 2 : 0); width: parent.width - x + root._air + slash.width / 2; height: parent.height; onClicked: root.chosen(word.modelData.id) }
