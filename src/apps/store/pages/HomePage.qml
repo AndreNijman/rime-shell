@@ -11,8 +11,8 @@ import "../words.js" as Words
 AppPage {
     id: root
     property var app: null
-    readonly property bool searching: field.text.trim() !== ""
-    readonly property bool typing: field.input.activeFocus
+    property Field field: null          // the search field, which is over this page and not in it
+    readonly property bool searching: root.field.text.trim() !== ""
     readonly property string catalog: Store.state.catalog
     property var home: ({ shelves: [], categories: [] })
     property var found: []
@@ -36,16 +36,15 @@ AppPage {
             else Store.ask("app", { kind: app.kind, id: app.id }, (ok, m, e) => { root.cover = ok && (e.app.shots || []).length > 0 ? { app: app, shot: e.app.shots[0] } : null })
         })
     }
-    // From another page's search field.
-    function begin() { field.input.forceActiveFocus() }
-    function end() { field.text = ""; root.app.rest() }
+    function end() { root.field.text = ""; root.app.rest() }
     readonly property string filled: root.catalog + Store.state.count + " " + (Store.android.count || 0)
     onFilledChanged: root.fill()
     Component.onCompleted: root.fill()
-    Connections { target: root.app; function onSearched(text) { field.text = text } }
+    Connections { target: root.app; function onSearched(text) { root.field.text = text } }
+    Connections { target: root.field; function onTextChanged() { root.look() } }
 
     // `searching` may not have caught up with the text yet.
-    function look() { const t = field.text; if (t.trim() !== "") Store.ask("search", { text: t }, (ok, m, e) => { if (ok && t === field.text) { root.found = e.apps; root.foundFor = t; hits.positionViewAtBeginning() } }) }
+    function look() { const t = root.field.text; if (t.trim() !== "") Store.ask("search", { text: t }, (ok, m, e) => { if (ok && t === root.field.text) { root.found = e.apps; root.foundFor = t; hits.positionViewAtBeginning() } }) }
     onSearchingChanged: if (!root.searching) { root.found = []; root.foundFor = "" }
     function show(card) { root.app.rest(); root.app.go("AppInfoPage", { card: card }) }
 
@@ -120,7 +119,7 @@ AppPage {
         },
         Note {
             anchors { bottom: parent.bottom; bottomMargin: root.theme.px(24); horizontalCenter: parent.horizontalCenter }
-            visible: root.found.length === 0 && root.foundFor !== "" && root.foundFor === field.text
+            visible: root.found.length === 0 && root.foundFor !== "" && root.foundFor === root.field.text
             text: "No app matches that"
         }
     ]
@@ -130,13 +129,6 @@ AppPage {
             label: Store.gone ? "Start again" : root.catalog === "ask" ? "Get it now" : "Try again"
             onTapped: if (Store.gone) Store.restart(); else Store.ask("refresh", {}, (ok, m) => { if (!ok) root.say(m, true) })
         },
-        Field {
-            id: field
-            visible: root.ready
-            width: parent.width; hint: "Search apps"; search: true
-            input.inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
-            onTextChanged: root.look()
-            onAccepted: if (root.found.length > 0) root.show(root.found[0])
-        }
+        Item { visible: root.ready; width: parent.width; height: root.field.height }
     ]
 }
