@@ -1,9 +1,17 @@
 # What the phone's own apps are built from (src/apps/*): pages that slide over
-# each other, rows, cards, fields and buttons, on the phone shell's theme.
+# each other, groups of rows, cards, fields, buttons and tabs, in the look of
+# src/theme/PhoneLook.qml.
 PageStack 1.0 PageStack.qml
 AppPage 1.0 AppPage.qml
+PageTitle 1.0 PageTitle.qml
+TabBar 1.0 TabBar.qml
+Group 1.0 Group.qml
+RowGround 1.0 RowGround.qml
+Row2 1.0 Row2.qml
+Section 1.0 Section.qml
+Note 1.0 Note.qml
+Chevron 1.0 Chevron.qml
 Card 1.0 Card.qml
 Line 1.0 Line.qml
-Row2 1.0 Row2.qml
 Field 1.0 Field.qml
 PillButton 1.0 PillButton.qml

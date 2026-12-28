@@ -7,8 +7,8 @@ import "../../mobile"
 Rectangle {
     id: root
     property real value: 0
-    height: Phone.theme.px(6); radius: height / 2
-    color: Theme.surfaceHigh
-    Rectangle { width: Math.max(parent.height, parent.width * Math.min(1, root.value)); height: parent.height; radius: height / 2; color: Theme.active }
+    height: Phone.theme.px(8); radius: height / 2
+    color: PhoneLook.pageRaised
+    Rectangle { width: Math.max(parent.height, parent.width * Math.min(1, root.value)); height: parent.height; radius: height / 2; color: PhoneLook.appAccent }
     Accessible.role: Accessible.ProgressBar
 }

@@ -5,43 +5,61 @@ import "../../../"
 import "../../../mobile"
 import "../words.js" as Words
 
-// What is on the phone that did not come with Rime, and what of it is old.
+// Yours: what is on the phone that did not come with Rime, the old of it first.
 AppPage {
     id: root
     property var app: null
     property bool checking: false
-    title: "Your apps"
-    subtitle: Words.size(Store.state.free) + " free"
-    readonly property var flathub: Object.keys(Store.state.installed).map(id => Object.assign({ kind: "flathub", id: id, summary: "", fit: "", "with": "" }, Store.state.installed[id]))
-    readonly property var droid: Object.keys(Store.android.installed || {}).map(id => Object.assign({ kind: "android", id: id, summary: "", fit: "", "with": "" }, Store.android.installed[id]))
-    readonly property var here: root.flathub.concat(root.droid).sort((a, b) => a.name.localeCompare(b.name))
-    readonly property var updates: Store.updates
+    title: "Yours"
+    backable: false
+    function cards(kind, all) { return Object.keys(all || {}).map(id => Object.assign({ kind: kind, id: id, summary: "", fit: "", "with": "" }, all[id])) }
     readonly property var everything: Store.state.jobs.find(j => j.id === "" && j.kind === "flathub") || null
+    readonly property var here: root.cards("flathub", Store.state.installed).concat(root.cards("android", Store.android.installed)).sort((a, b) => a.name.localeCompare(b.name))
+    readonly property var updates: Store.updates
+    readonly property var old: root.here.filter(a => Words.waits(a, Store.state))
+    readonly property var fresh: root.here.filter(a => !Words.waits(a, Store.state))
+    readonly property var parts: root.updates.find(u => u.id === "") || null
     readonly property bool busy: Store.state.jobs.some(j => j.act === "update" && j.step !== "failed")
 
     function updateAll() {
         if (Store.state.updates.length > 0) Store.ask("update", { kind: "flathub", id: "", name: "Updates" })
         for (const u of Store.android.updates || []) Store.ask("update", { kind: "android", id: u.id, name: u.name })
     }
+    function show(a) { root.app.go("AppInfoPage", { card: { kind: a.kind, id: a.id, name: a.name, icon: a.icon, summary: "", fit: "", "with": "" } }) }
+    function about(a) { return [a.version || "", Words.size(a.size)].filter(t => t !== "").join(", ") || (a.kind === "android" ? "Android app" : "") }
 
-    Column {
-        width: parent.width; visible: root.here.length === 0; spacing: root.theme.px(10); topPadding: root.theme.px(20); bottomPadding: root.theme.px(20)
-        Line { width: parent.width; horizontalAlignment: Text.AlignHCenter; size: 18; strong: true; text: "Nothing added yet" }
-        Line { width: parent.width; horizontalAlignment: Text.AlignHCenter; quiet: true; text: "Apps you get from here show up on this page. The ones that came with Rime are updated with it." }
-    }
-    Repeater {
-        model: root.here
-        AppRow { required property var modelData; width: parent.width; app: modelData; detail: [modelData.version || "", Words.size(modelData.size)].filter(t => t !== "").join(", ") || (modelData.kind === "android" ? "Android app" : "")
-                 mark: Words.standing(modelData, Store.state) === "here" ? "" : Words.mark(modelData, Store.state)
-                 onTapped: root.app.go("AppInfoPage", { card: { kind: modelData.kind, id: modelData.id, name: modelData.name, icon: modelData.icon, summary: "", fit: "", "with": "" } }) }
+    Card {
+        width: parent.width; visible: root.here.length === 0
+        Line { width: parent.width; size: 21; strong: true; text: "Nothing added yet" }
+        Line { width: parent.width; quiet: true; size: 15; text: "Apps you get from here show up on this page. The ones that came with Rime are updated with it." }
     }
     Card {
-        width: parent.width; visible: root.updates.length > 0 || root.everything !== null
-        Line { width: parent.width; strong: true; text: root.everything ? Words.step(root.everything) : root.updates.length + (root.updates.length === 1 ? " update" : " updates") }
+        width: parent.width; visible: root.everything !== null
+        Line { width: parent.width; strong: true; text: Words.step(root.everything) }
         Progress { width: parent.width; visible: root.everything !== null && root.everything.step !== "failed"; value: root.everything ? root.everything.done : 0 }
-        Line { width: parent.width; visible: text !== ""; color: Theme.danger; text: root.everything ? root.everything.error : "" }
-        Line { width: parent.width; quiet: true; size: 14; maximumLineCount: 3; elide: Text.ElideRight; text: root.updates.map(u => u.name).join(", ") }
+        Line { width: parent.width; visible: text !== ""; size: 15; color: Theme.danger; text: root.everything ? root.everything.error : "" }
     }
+    Group {
+        id: olds
+        width: parent.width
+        Repeater {
+            model: root.old
+            AppRow { required property var modelData; width: olds.width; app: modelData; detail: root.about(modelData); onTapped: root.show(modelData) }
+        }
+        Row2 { width: parent.width; visible: root.parts !== null; leads: false; glyph: "󰏖"; label: root.parts ? root.parts.name : ""; detail: "Used by several apps, updated with the rest" }
+    }
+    Section { width: parent.width; visible: root.fresh.length > 0 && root.updates.length > 0; text: "Up to date" }
+    Group {
+        id: news
+        width: parent.width
+        Repeater {
+            model: root.fresh
+            AppRow { required property var modelData; width: news.width; app: modelData; leads: true; mark: Words.standing(modelData, Store.state) === "here" ? "" : Words.mark(modelData, Store.state)
+                     detail: root.about(modelData); onTapped: root.show(modelData) }
+        }
+    }
+    Note { width: parent.width; visible: Store.state.free > 0; text: Words.size(Store.state.free) + " free" }
+
     bar: [
         PillButton {
             visible: root.updates.length > 0 || root.busy; width: parent.width; strong: !root.busy

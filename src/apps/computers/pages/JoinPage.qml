@@ -26,7 +26,7 @@ AppPage {
         width: parent.width
         Line { width: parent.width; strong: true; text: "On " + root.c.name + ", run" }
         Rectangle {
-            width: parent.width; height: cmd.height + root.theme.px(24); radius: root.theme.px(14); color: Theme.background
+            width: parent.width; height: cmd.height + root.theme.px(24); radius: root.theme.px(14); color: PhoneLook.pageRaised
             Line { id: cmd; x: root.theme.px(14); y: root.theme.px(12); width: parent.width - 2 * x; mono: true; size: 12; text: "rime remote computers add --show-code" }
         }
         Line { width: parent.width; quiet: true; text: "It shows six digits for two minutes. They work once, so a wrong digit means a new code. Both have to be on the same network." }

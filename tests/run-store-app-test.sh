@@ -31,6 +31,8 @@ phone_app_begin
 headless_rime_palette dark
 export LC_ALL=C.UTF-8 RIME_SHELL_DIR="$root"
 export FAKE_STORE_LOG="$W/asked" FAKE_STORE_SAY="$W/say"
+# A week in which the pick is Foliate.
+export RIME_APPS_NOW=1209600
 export RIME_APPS_HELPER="${RIME_APPS_HELPER:-$here/store-helper-fake.py}"
 : > "$W/asked"
 # What an app that was got starts: it says so, and ends.
@@ -52,6 +54,12 @@ sleep 0.4; shot first-ask
 never "and does not fetch it by itself" "v['do'] == 'refresh'"
 press "Get it now"; asked "a tap does" "v['do'] == 'refresh'"
 want "and the apps are there" "s['state']['catalog'] == 'ready'"; until_ 4 place "Podcasts" >/dev/null; shot home
+
+until_ 4 place "Pick of the week: Foliate" >/dev/null && ok "with one of them picked for the week" || bad "no pick"
+fresh; press "Get Shortwave"; asked "a small one is got from the list" "v['do'] == 'install' and v['id'] == 'de.haeckerfelix.Shortwave'"
+want "and there it stays" "'de.haeckerfelix.Shortwave' in s['state']['installed'] and not s['state']['jobs'] and s['pages'] == ['HomePage']"
+fresh; press "Get LocalSend"; page "a big one opens its page first" AppInfoPage; never "and is not got" "v['do'] == 'install'"
+until_ 4 place "Get, 182 MB" >/dev/null && ok "where it says how big" || bad "no size on the button"; press "Back"; page "back" HomePage
 
 echo "── an app ──"
 fresh; press "Podcasts"; page "tapped, it opens" AppInfoPage
@@ -91,22 +99,23 @@ press "Open"; until_ 4 opened org.gnome.clocks && ok "and opens its own copy" ||
 press "Back"; press "Clear"
 
 echo "── the kinds ──"
-fresh; for _ in 1 2; do swipe 216 700 216 200 150; sleep 0.4; done; shot home-kinds
+fresh; for _ in 1 2 3; do swipe 216 640 216 160 150; sleep 0.4; done; shot home-kinds
 press "Games"; page "one opens" ListPage; asked "with its apps" "v['do'] == 'list' and v['category'] == 'Games'"; sleep 0.3; shot list; press "Back"
 
 echo "── updates ──"
 say_ '{"updates":[{"id":"org.gnome.Fractal","name":"Fractal","version":"13","icon":""},{"id":"","name":"Shared parts","version":"","icon":"","parts":2}],"android":{"there":"ready","installed":{"org.example.map":{"name":"Pocket Map","icon":""}},"updates":[{"id":"org.example.map","name":"Pocket Map","version":"3","icon":""}]}}'
-press "Your apps, 3 to update"; page "what is here, and what is old" YoursPage; sleep 0.3; shot yours
+press "Yours, 3 to update"; page "what is here, and what is old" YoursPage; sleep 0.3; shot yours
 fresh; press "Update all"; asked "all of Flathub's in one go" "v['do'] == 'update' and v['id'] == '' and v['kind'] == 'flathub'"
 asked "and Android's" "v['do'] == 'update' and v['id'] == 'org.example.map' and v['kind'] == 'android'"
 until_ 3 is "any(j['step'] == 'downloading' for j in s['state']['jobs'])"; shot yours-updating
 want "and they are" "not s['state']['updates'] and not s['state']['android']['updates'] and not s['state']['jobs']"
 fresh; press "Look for updates"; asked "looking is a tap" "v['do'] == 'refresh'"
-press "Fractal"; page "each has its page" AppInfoPage; press "Back"; press "Back"; page "back" HomePage
+press "Fractal"; page "each has its page" AppInfoPage; press "Back"; page "back" YoursPage
+wtype -s 120 -M alt -k Left -m alt; page "a swipe back from there goes to Find" HomePage; press "Yours"; press "Find"; page "and so does its tab" HomePage
 
 echo "── Android ──"
 say_ '{"android":{"there":"setup"}}'
-for _ in 1 2; do swipe 216 700 216 200 150; sleep 0.6; done
+for _ in 1 2 3; do swipe 216 640 216 160 150; sleep 0.5; done
 press "Android apps, Not set up yet"; page "it says it is not there" AndroidPage; sleep 0.3; shot android-setup
 fresh; press "Set up Android"; asked "and sets it up" "v['do'] == 'android_setup'"
 say_ '{"android":{"there":"ready"}}'; until_ 4 place "Use F-Droid" >/dev/null; sleep 0.2; shot android

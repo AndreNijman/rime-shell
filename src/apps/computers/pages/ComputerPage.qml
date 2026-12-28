@@ -35,17 +35,21 @@ AppPage {
         }
     }
     Line { width: parent.width; visible: root.up && root.sessions.length === 0; quiet: true; horizontalAlignment: Text.AlignHCenter; text: "No agents have run here yet."; topPadding: root.theme.px(24); bottomPadding: root.theme.px(24) }
-    Repeater {
-        model: root.sessions.length
-        delegate: Row2 {
-            required property int index
-            readonly property var s: root.sessions[index] || ({ name: "", tone: "subtext" })
-            width: parent.width
-            glyph: s.agent === "Command" ? "󰆍" : "󰚩"
-            label: s.name; detail: Format.sessionLine(s, root.now); badge: s.needs && s.live ? 1 : 0
-            dim: !s.live || !root.up
-            detailInk: s.live && s.tone !== "subtext" && !s.paused ? Theme[s.tone] : Theme.textSecondary
-            onTapped: root.app.go("SessionPage", { computer: root.computer, session: s.id, started: s.started })
+    Group {
+        id: agents
+        width: parent.width
+        Repeater {
+            model: root.sessions.length
+            delegate: Row2 {
+                required property int index
+                readonly property var s: root.sessions[index] || ({ name: "", tone: "subtext" })
+                width: agents.width
+                glyph: s.agent === "Command" ? "󰆍" : "󰚩"
+                label: s.name; detail: Format.sessionLine(s, root.now); badge: s.needs && s.live ? 1 : 0
+                dim: !s.live || !root.up
+                detailInk: s.live && s.tone !== "subtext" && !s.paused ? Theme[s.tone] : PhoneLook.pageSecond
+                onTapped: root.app.go("SessionPage", { computer: root.computer, session: s.id, started: s.started })
+            }
         }
     }
     Repeater {
@@ -71,9 +75,9 @@ AppPage {
         }
     }
     bar: [
-        TouchButton { id: padButton; width: root.theme.px(52); height: width; glyph: "󰟸"; name: "Use this phone as its touchpad"; fill: Theme.surfaceHigh
+        TouchButton { id: padButton; width: root.theme.px(52); height: width; glyph: "󰟸"; name: "Use this phone as its touchpad"; fill: PhoneLook.pageRaised
                       enabled: root.up && root.c.can.touchpad === true; onTapped: root.app.go("PadPage", { computer: root.computer }) },
-        TouchButton { id: moreButton; width: root.theme.px(52); height: width; glyph: "󰒓"; name: "More about this computer"; fill: Theme.surfaceHigh
+        TouchButton { id: moreButton; width: root.theme.px(52); height: width; glyph: "󰒓"; name: "More about this computer"; fill: PhoneLook.pageRaised
                       onTapped: root.app.go("AccessPage", { computer: root.computer }) },
         PillButton { width: parent.width - 2 * padButton.width - 2 * parent.spacing; strong: true; enabled: root.up; label: "Start an agent"
                      onTapped: root.app.go("StartPage", { computer: root.computer }) }

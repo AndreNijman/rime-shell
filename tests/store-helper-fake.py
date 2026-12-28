@@ -141,7 +141,7 @@ for line in sys.stdin:
         else:
             ok, message = False, "That app isn’t on Flathub for this phone."
     elif do == "cost":
-        more = {"download": 182_000_000, "space": 640_000_000 if q["id"] != "org.example.Wide" else 90_000_000_000,
+        more = {"download": 182_000_000 if q["id"] != "de.haeckerfelix.Shortwave" else 24_000_000, "space": 640_000_000 if q["id"] != "org.example.Wide" else 90_000_000_000,
                 "reach": [{"what": "The internet", "strong": False}, {"what": "All your files", "strong": True}]}
     elif do == "refresh":
         if state["catalog"] != "ready":

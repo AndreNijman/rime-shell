@@ -13,7 +13,6 @@ AppPage {
     property string approval: ""
     readonly property var item: Format.waiting(Link.computers, Link.asks).find(w => w.computer === root.computer && w.ask.id === root.approval) || null
     title: "Allow this?"
-    fromTop: true
     ApprovalCard { width: parent.width; visible: root.item !== null; whole: true; item: root.item; onTold: (ok, m) => root.say(m, !ok) }
     Line { width: parent.width; visible: root.item === null; text: "This is no longer waiting for an answer."; quiet: true; horizontalAlignment: Text.AlignHCenter; topPadding: root.theme.px(80) }
 }

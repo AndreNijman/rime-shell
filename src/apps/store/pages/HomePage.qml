@@ -1,25 +1,30 @@
 import QtQuick
+import Quickshell
 import "../../kit"
 import "../"
 import "../../../"
 import "../../../mobile"
+import "../words.js" as Words
 
-// The first page: a few apps worth having, then everything by kind. Search is
+// Find: a pick, a few apps worth having, then everything by kind. Search is
 // at the bottom, and its best match is the nearest to the thumb.
 AppPage {
     id: root
     property var app: null
     readonly property bool searching: field.text.trim() !== ""
+    readonly property bool typing: field.input.activeFocus
     readonly property string catalog: Store.state.catalog
     property var home: ({ shelves: [], categories: [] })
     property var found: []
     property string foundFor: ""
-    title: "Apps"
+    // Chosen when the page is filled, so that it does not change under a finger.
+    property var pick: null
+    title: "Find"
     backable: false
-    fromTop: true
     fixed: root.searching
+    bare: root.searching
 
-    function fill() { Store.ask("home", {}, (ok, m, e) => { if (ok) root.home = e }) }
+    function fill() { Store.ask("home", {}, (ok, m, e) => { if (ok) { root.pick = Words.pick(e.shelves, Store.state, Number(Quickshell.env("RIME_APPS_NOW")) || Date.now() / 1000); root.home = e } }) }
     readonly property string filled: root.catalog + Store.state.count
     onFilledChanged: root.fill()
     Component.onCompleted: root.fill()
@@ -28,100 +33,89 @@ AppPage {
     // `searching` may not have caught up with the text yet.
     function look() { const t = field.text; if (t.trim() !== "") Store.ask("search", { text: t }, (ok, m, e) => { if (ok && t === field.text) { root.found = e.apps; root.foundFor = t; hits.positionViewAtBeginning() } }) }
     onSearchingChanged: if (!root.searching) { root.found = []; root.foundFor = "" }
+    function show(card) { root.app.rest(); root.app.go("AppInfoPage", { card: card }) }
 
     // Nothing to show yet, and why.
-    Column {
-        width: parent.width; spacing: root.theme.px(12); topPadding: root.theme.px(90)
+    Card {
+        width: parent.width
         visible: Store.gone || root.catalog !== "ready"
-        Text { anchors.horizontalCenter: parent.horizontalCenter; text: "󰀻"; color: Theme.textTertiary; font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(64) }
         Line {
-            width: parent.width; horizontalAlignment: Text.AlignHCenter; size: 18; strong: true
+            width: parent.width; size: 21; strong: true
             text: Store.gone ? "Apps stopped working" : ({ loading: "Getting the list of apps", ask: "Get the list of apps?", offline: "Can’t reach Flathub" })[root.catalog] || ""
         }
         Line {
-            width: parent.width; horizontalAlignment: Text.AlignHCenter; quiet: true
+            width: parent.width; quiet: true; size: 15; visible: text !== ""; bottomPadding: root.theme.px(4)
             text: Store.gone ? "" : ({ loading: "The first time, this takes a minute.", ask: "You’re on mobile data, and the list is about 60 MB.",
                                        offline: "The list of apps comes from there. Check the connection and try again." })[root.catalog] || ""
         }
         PillButton {
-            visible: Store.gone || root.catalog !== "loading"; strong: true; anchors.horizontalCenter: parent.horizontalCenter
+            visible: Store.gone || root.catalog !== "loading"; strong: true; width: parent.width
             label: Store.gone ? "Start again" : root.catalog === "ask" ? "Get it now" : "Try again"
             onTapped: if (Store.gone) Store.restart(); else Store.ask("refresh", {}, (ok, m) => { if (!ok) root.say(m, true) })
         }
     }
 
+    PickCard { width: parent.width; visible: root.catalog === "ready" && root.pick !== null; app: root.pick; onTapped: root.show(root.pick) }
     Repeater {
-        model: root.catalog === "ready" ? root.home.shelves : []
+        model: root.catalog === "ready" ? Words.without(root.home.shelves, root.pick) : []
         delegate: Column {
+            id: shelf
             required property var modelData
-            width: parent.width
-            Heading { text: modelData.title }
-            Repeater { model: modelData.apps; AppRow { required property var modelData; width: parent.width; app: modelData; onTapped: root.app.go("AppInfoPage", { card: modelData }) } }
+            width: parent.width; spacing: root.gap
+            Section { width: parent.width; text: shelf.modelData.title }
+            Group {
+                width: parent.width
+                Repeater { model: shelf.modelData.apps; AppRow { required property var modelData; width: shelf.width; app: modelData; onTapped: root.show(modelData) } }
+            }
         }
     }
-    Heading { visible: root.catalog === "ready"; text: "Everything on Flathub" }
-    Grid {
+    Section { width: parent.width; visible: root.catalog === "ready"; text: "Everything on Flathub" }
+    Group {
         id: kinds
-        visible: root.catalog === "ready"
-        width: parent.width; columns: 2; spacing: root.theme.px(8)
+        width: parent.width; visible: root.catalog === "ready"
         Repeater {
             model: root.home.categories
-            TouchButton {
+            Row2 {
                 required property var modelData
-                width: (kinds.width - kinds.spacing) / 2; height: root.theme.px(56); radius: root.theme.px(18)
-                fill: Theme.surfaceRaised; leading: root.theme.px(16); label: modelData.title
+                width: kinds.width; glyph: Words.kindGlyph(modelData.id); label: modelData.title; end: modelData.count
                 onTapped: root.app.go("ListPage", { title: modelData.title, category: modelData.id, count: modelData.count })
             }
         }
     }
-    Heading { visible: android.visible; text: "Android" }
-    Row2 {
+    Section { width: parent.width; visible: android.visible; text: "Android" }
+    Group {
         id: android
-        visible: Store.android.there !== "absent"
-        width: parent.width; glyph: "󰀲"; label: "Android apps"
-        detail: Store.android.there === "setup" ? "Not set up yet" : Store.android.fdroid === "ready" ? Store.android.count + " from F-Droid" : "F-Droid, Google Play and APK files"
-        onTapped: root.app.go("AndroidPage")
+        width: parent.width; visible: Store.android.there !== "absent"
+        Row2 {
+            width: parent.width; glyph: "󰀲"; label: "Android apps"
+            detail: Store.android.there === "setup" ? "Not set up yet" : Store.android.fdroid === "ready" ? Store.android.count + " from F-Droid" : "F-Droid, Google Play and APK files"
+            onTapped: root.app.go("AndroidPage")
+        }
     }
 
     middle: [
-        ListView {
+        AppList {
             id: hits
-            anchors { fill: parent; leftMargin: Phone.edge; rightMargin: Phone.edge; bottomMargin: root.theme.px(8) }
-            clip: true
+            // Only as tall as what was found, against the field.
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: root.side; rightMargin: root.side }
+            height: Math.min(contentHeight, parent.height - root.theme.px(10))
             verticalLayoutDirection: ListView.BottomToTop
-            boundsBehavior: Flickable.StopAtBounds
             model: root.found
-            delegate: AppRow { required property var modelData; width: hits.width; app: modelData; onTapped: { root.app.rest(); root.app.go("AppInfoPage", { card: modelData }) } }
+            onPicked: app => root.show(app)
         },
-        Line {
-            anchors { bottom: parent.bottom; bottomMargin: root.theme.px(40); horizontalCenter: parent.horizontalCenter }
+        Note {
+            anchors { bottom: parent.bottom; bottomMargin: root.theme.px(24); horizontalCenter: parent.horizontalCenter }
             visible: root.found.length === 0 && root.foundFor !== "" && root.foundFor === field.text
-            text: "No app matches that"; quiet: true
+            text: "No app matches that"
         }
     ]
-    bar: [
-        Field {
-            id: field
-            width: parent.width - yours.width - parent.spacing; hint: "Search apps"
-            input.inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
-            // Still: a blinking one draws twice a second.
-            input.cursorDelegate: Rectangle { width: root.theme.px(2); color: Theme.active; visible: field.input.activeFocus }
-            onTextChanged: root.look()
-            onAccepted: if (root.found.length > 0) { root.app.rest(); root.app.go("AppInfoPage", { card: root.found[0] }) }
-            TouchButton { anchors { right: parent.right; verticalCenter: parent.verticalCenter } visible: field.text !== ""; glyph: "󰅖"; name: "Clear"; onTapped: field.text = "" }
-        },
-        TouchButton {
-            id: yours
-            readonly property int waiting: Store.updates.length
-            width: root.theme.px(54); height: width; glyph: "󰏔"; fill: Theme.surfaceHigh
-            name: "Your apps" + (yours.waiting > 0 ? ", " + yours.waiting + " to update" : "")
-            onTapped: root.app.go("YoursPage")
-            Rectangle {
-                visible: yours.waiting > 0
-                anchors { right: parent.right; top: parent.top }
-                width: root.theme.px(20); height: width; radius: width / 2; color: Theme.active
-                Line { anchors.centerIn: parent; text: yours.waiting; size: 12; strong: true; color: Theme.onAccent }
-            }
-        }
-    ]
+    bar: Field {
+        id: field
+        visible: root.catalog === "ready"
+        width: parent.width; hint: "Search apps"; glyph: "󰍉"; spare: root.theme.px(52)
+        input.inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+        onTextChanged: root.look()
+        onAccepted: if (root.found.length > 0) root.show(root.found[0])
+        PillButton { anchors { right: parent.right; verticalCenter: parent.verticalCenter } width: height; visible: field.text !== ""; plain: true; ink: PhoneLook.pageSecond; glyph: "󰅖"; name: "Clear"; onTapped: field.text = "" }
+    }
 }

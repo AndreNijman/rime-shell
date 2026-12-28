@@ -15,14 +15,14 @@ Item {
     enabled: root.open
     Rectangle {
         id: shade
-        anchors.fill: parent; color: Theme.background; opacity: root.open ? 0.7 : 0
+        anchors.fill: parent; color: PhoneLook.page; opacity: root.open ? 0.7 : 0
         Behavior on opacity { NumberAnimation { duration: Motion.fadeIn } }
         MouseArea { anchors.fill: parent; onClicked: root.open = false }
     }
     Card {
         id: card
-        anchors { bottom: parent.bottom; bottomMargin: Phone.theme.px(12); horizontalCenter: parent.horizontalCenter }
-        width: parent.width - 2 * Phone.theme.px(12)
+        anchors { bottom: parent.bottom; bottomMargin: Phone.theme.px(6); horizontalCenter: parent.horizontalCenter }
+        width: parent.width - 2 * Phone.theme.px(16)
         opacity: shade.opacity / 0.7
         MouseArea { parent: card; anchors.fill: parent; z: -1 }
     }

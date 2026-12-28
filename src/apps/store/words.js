@@ -13,6 +13,35 @@ function fit(kind) {
     return ({ phone: "Made for phones", unknown: "May not fit a phone’s screen", wide: "Made for a bigger screen" })[kind] || ""
 }
 
+// Little enough to get without saying how much: the first app brings a
+// gigabyte of shared parts with it.
+function small(cost, state) { return cost.download <= 1e8 && cost.space <= state.free }
+
+// The pick of the week: one of the shelves' apps that is not on the phone yet,
+// another each Monday. And the shelves without it.
+function pick(shelves, state, seconds) {
+    const all = [].concat(...(shelves || []).map(s => s.apps)).filter(a => standing(a, state) === "")
+    return all.length > 0 ? all[Math.floor((seconds / 86400 + 3) / 7) % all.length] : null
+}
+function without(shelves, app) {
+    return (shelves || []).map(s => ({ title: s.title, apps: s.apps.filter(a => !app || a.id !== app.id) })).filter(s => s.apps.length > 0)
+}
+
+// A colour for what has none of its own, the same every time.
+function hue(id) {
+    let h = 7
+    for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 997
+    return h / 997
+}
+
+const KINDS = { Phone: "󰄜", Chat: "󰍡", Games: "󰊴", Media: "󰝚", Photos: "󰏘", News: "󰎕", Learn: "󰑴", Internet: "󰖟", Work: "󰃖", Code: "󰅩", Tools: "󰖷" }
+function kindGlyph(id) { return KINDS[id] || "󰀻" }
+// What an app may use, by the helper's words for it.
+function reachGlyph(what) {
+    const known = [[/^Run anything/, "󰒃"], [/^Talk to/, "󰒃"], [/files$/, "󰉋"], [/^Your /, "󰉋"], [/internet/, "󰖩"], [/microphone/, "󰍬"], [/^Cameras/, "󰄀"]].find(k => k[0].test(what))
+    return known ? known[1] : "󰋽"
+}
+
 const STEPS = { waiting: "Waiting", starting: "Getting ready", downloading: "Downloading", installing: "Installing", removing: "Removing" }
 function step(job) {
     if (!job) return ""
@@ -45,6 +74,9 @@ function mark(app, state) {
     }
     return ""
 }
+
+// Whether an app on the phone is waiting for an update, or getting one.
+function waits(app, state) { const j = jobOf(app, state); return standing(app, state) === "update" || (j !== null && j.act === "update") }
 
 function updates(state) { return (state.updates || []).concat((state.android || {}).updates || []) }
 

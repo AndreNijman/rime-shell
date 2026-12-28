@@ -35,7 +35,7 @@ AppPage {
         id: hold
         property string button: "left"
         height: root.theme.px(64); radius: root.theme.px(20)
-        fill: Theme.surfaceHigh
+        fill: PhoneLook.pageRaised
         enabled: root.ready
         onPressedChanged: Link.ask("pad_button", { button: hold.button, down: hold.pressed })
     }
@@ -46,7 +46,7 @@ AppPage {
         readonly property bool armed: mod.mod !== "" && root.pad.armed.indexOf(mod.mod) >= 0
         readonly property bool stuck: mod.mod !== "" && root.pad.locked.indexOf(mod.mod) >= 0
         width: (keys.width - 5 * keys.spacing) / 6; height: Phone.touch; radius: root.theme.px(16)
-        fill: stuck ? Theme.active : armed ? Theme.surfaceSelected : Theme.surfaceRaised
+        fill: stuck ? Theme.active : armed ? Theme.surfaceSelected : PhoneLook.group
         ink: stuck ? Theme.onAccent : Theme.textPrimary
         enabled: root.ready
         Line { anchors.centerIn: parent; size: 13; strong: true; text: mod.name; color: mod.ink }
@@ -57,7 +57,7 @@ AppPage {
         Rectangle {
             id: surface
             anchors { top: parent.top; bottom: keys.top; bottomMargin: root.theme.px(10); left: parent.left; right: parent.right; leftMargin: root.theme.px(12); rightMargin: root.theme.px(12) }
-            radius: root.theme.px(28); color: Theme.surfaceRaised
+            radius: root.theme.px(28); color: PhoneLook.group
             border.width: root.theme.px(2); border.color: root.pad.dragging ? Theme.active : "transparent"
             MultiPointTouchArea {
                 anchors.fill: parent
@@ -79,7 +79,7 @@ AppPage {
                 Text { anchors.horizontalCenter: parent.horizontalCenter; text: "󰟸"; color: Theme.textTertiary; font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(56); opacity: root.ready ? 0.5 : 1 }
                 Line { width: parent.width; horizontalAlignment: Text.AlignHCenter; quiet: true; visible: !root.ready; text: root.why }
                 Rectangle {
-                    visible: root.pad.command !== ""; width: parent.width; height: cmd.height + root.theme.px(24); radius: root.theme.px(14); color: Theme.background
+                    visible: root.pad.command !== ""; width: parent.width; height: cmd.height + root.theme.px(24); radius: root.theme.px(14); color: PhoneLook.pageRaised
                     Line { id: cmd; x: root.theme.px(14); y: root.theme.px(12); width: parent.width - 2 * x; mono: true; size: 13; text: root.pad.command; wrapMode: Text.Wrap }
                 }
                 PillButton { anchors.horizontalCenter: parent.horizontalCenter; visible: !root.ready && ["connecting", "paused", "lost", "unsupported"].indexOf(root.pad.phase) < 0

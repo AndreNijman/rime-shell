@@ -18,8 +18,8 @@ AppPage {
     readonly property string now: Words.standing(root.info, Store.state)
     readonly property var job: Words.jobOf(root.info, Store.state)
     readonly property var here: (root.info.kind === "android" ? Store.android.installed || {} : Store.state.installed)[root.info.id] || null
-    fromTop: true
-    gap: root.theme.px(14)
+    title: root.info.name || root.info.id
+    large: false
 
     Component.onCompleted: Store.ask("app", { kind: root.card.kind, id: root.card.id }, (ok, m, e) => { if (ok) root.info = e.app; else root.missing = m })
     // What it takes is worth knowing only before it is there.
@@ -35,85 +35,99 @@ AppPage {
     }
 
     Row {
-        width: parent.width; spacing: root.theme.px(16)
-        AppArt { id: art; app: root.info; width: root.theme.px(84); height: width }
+        x: root.theme.px(4); width: parent.width - 2 * x; spacing: root.theme.px(18); bottomPadding: root.theme.px(4)
+        AppArt { id: art; app: root.info; width: root.theme.px(96); height: width }
         Column {
-            width: parent.width - art.width - parent.spacing; anchors.verticalCenter: parent.verticalCenter; spacing: root.theme.px(3)
-            Line { width: parent.width; text: root.info.name || root.info.id; size: 24; strong: true; maximumLineCount: 2; elide: Text.ElideRight; Accessible.role: Accessible.Heading; Accessible.name: text }
-            Line { width: parent.width; visible: text !== ""; text: root.info.developer || ""; size: 14; quiet: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
-            Line { visible: root.info.verified === true; text: "Verified on Flathub"; size: 13; color: Theme.accentText }
+            width: parent.width - art.width - parent.spacing; anchors.verticalCenter: art.verticalCenter; spacing: root.theme.px(2)
+            Line { width: parent.width; text: root.title; title: true; size: 24; lineHeight: 1.05; maximumLineCount: 2; elide: Text.ElideRight; Accessible.role: Accessible.Heading; Accessible.name: text }
+            Line { width: parent.width; visible: text !== ""; text: root.info.developer || ""; size: 15; quiet: true; elide: Text.ElideRight; wrapMode: Text.NoWrap }
+            Row {
+                visible: root.info.verified === true; spacing: root.theme.px(5)
+                Text { anchors.verticalCenter: parent.verticalCenter; text: "󰄬"; color: PhoneLook.pageGood; font.family: Theme.fontIcon; font.pixelSize: root.theme.fs(17) }
+                Line { text: "Verified on Flathub"; size: 15; quiet: true; font.weight: Font.Medium; wrapMode: Text.NoWrap }
+            }
         }
     }
-    Line { width: parent.width; visible: text !== ""; text: root.info.summary; size: 17 }
-    Line { width: parent.width; visible: root.missing !== ""; text: root.missing; quiet: true }
+    Line { x: root.theme.px(6); width: parent.width - 2 * x; visible: text !== ""; text: root.info.summary }
+    Note { width: parent.width; visible: root.missing !== ""; text: root.missing }
     Flow {
-        width: parent.width; spacing: root.theme.px(8)
+        x: root.theme.px(4); width: parent.width - 2 * x; spacing: root.theme.px(8)
         Repeater {
             model: [root.info.kind === "android" ? "Android app" : "", root.info.kind === "flathub" ? Words.fit(root.info.fit) : "", Words.licence(root.info)].filter(t => t !== "")
             Rectangle {
                 required property string modelData
                 readonly property bool bad: modelData === Words.fit("wide")
-                width: tag.implicitWidth + root.theme.px(24); height: root.theme.px(32); radius: height / 2; color: Theme.surfaceRaised
-                Line { id: tag; anchors.centerIn: parent; text: parent.modelData; size: 13; color: parent.bad ? Theme.attention : Theme.textSecondary; wrapMode: Text.NoWrap }
+                width: tag.implicitWidth + root.theme.px(26); height: root.theme.px(32); radius: height / 2; color: PhoneLook.group
+                Line { id: tag; anchors.centerIn: parent; text: parent.modelData; size: 14; quiet: true; color: parent.bad ? Theme.attention : PhoneLook.pageSecond; wrapMode: Text.NoWrap }
             }
         }
     }
     ListView {
         id: pictures
-        x: -Phone.edge; width: root.width; height: root.theme.px((root.info.shots || []).some(s => s.width === 0 || s.height > s.width) ? 300 : 210)
+        x: -root.side; width: root.width; height: root.theme.px((root.info.shots || []).some(s => s.width === 0 || s.height > s.width) ? 300 : 210)
         visible: count > 0
-        orientation: ListView.Horizontal; spacing: root.theme.px(10); leftMargin: Phone.edge; rightMargin: Phone.edge
+        orientation: ListView.Horizontal; spacing: root.theme.px(11); leftMargin: root.side; rightMargin: root.side
+        boundsBehavior: Flickable.StopAtBounds
         model: root.info.shots || []
-        delegate: Rectangle {
+        delegate: RoundClip {
+            id: frame
             required property var modelData
             required property int index
             // Its own shape when that is known, and no wider than the page.
-            width: Math.min(root.width - 2 * Phone.edge, modelData.width > 0 ? height * modelData.width / modelData.height : picture.status === Image.Ready ? height * picture.implicitWidth / picture.implicitHeight : height * 0.5)
-            height: pictures.height; radius: root.theme.px(18); color: Theme.surfaceRaised; clip: true
-            Image { id: picture; anchors.fill: parent; source: modelData.url; asynchronous: true; fillMode: Image.PreserveAspectFit; smooth: true; mipmap: true }
+            width: Math.min(root.width - 2 * root.side, modelData.width > 0 ? height * modelData.width / modelData.height : picture.status === Image.Ready ? height * picture.implicitWidth / picture.implicitHeight : height * 0.5)
+            height: pictures.height; radius: root.theme.px(22); color: PhoneLook.group
+            Image { id: picture; anchors.fill: parent; source: frame.modelData.url; asynchronous: true; fillMode: Image.PreserveAspectFit; smooth: true; mipmap: true }
             Accessible.role: Accessible.Graphic; Accessible.name: "Picture " + (index + 1) + " of " + root.info.name
         }
     }
-    Line {
-        id: about
-        property bool all: false
-        // Shortened, the paragraphs close up: an empty line would waste one of the six.
-        text: about.all ? root.info.description || "" : (root.info.description || "").replace(/\n\n/g, "\n")
-        width: parent.width; visible: text !== ""; size: 15; lineHeight: 1.15
-        maximumLineCount: about.all ? 10000 : 6; elide: Text.ElideRight
-    }
-    TouchButton { visible: about.visible && (about.truncated || about.all); label: about.all ? "Less" : "Read more"; ink: Theme.accentText; leading: 0; onTapped: about.all = !about.all }
 
-    Card {
-        width: parent.width; visible: root.cost !== null && root.cost.reach !== undefined
-        Line { width: parent.width; text: "What it can reach"; strong: true }
+    Section { width: parent.width; visible: reach.visible; text: "What it can use" }
+    Group {
+        id: reach
+        readonly property var all: root.cost !== null && root.cost.reach !== undefined ? root.cost.reach : null
+        width: parent.width; visible: reach.all !== null
         Repeater {
-            model: root.cost && root.cost.reach ? root.cost.reach : []
-            Line { required property var modelData; width: parent.width; text: "• " + modelData.what; quiet: !modelData.strong; color: modelData.strong ? Theme.attention : Theme.textSecondary }
+            model: reach.all || []
+            Row2 { required property var modelData; width: reach.width; leads: false; glyph: Words.reachGlyph(modelData.what); label: modelData.what
+                   ink: modelData.strong ? Theme.attention : PhoneLook.appAccent }
         }
-        Line { width: parent.width; visible: root.cost !== null && root.cost.reach !== undefined && root.cost.reach.length === 0; quiet: true; text: "Only its own files. It can’t use the internet." }
+        Row2 { width: parent.width; visible: reach.all !== null && reach.all.length === 0; leads: false; glyph: "󰉋"; label: "Its own files only"; detail: "It can’t use the internet" }
     }
-    Card {
+    Section { width: parent.width; visible: warned.visible; text: "F-Droid’s warnings" }
+    Group {
+        id: warned
         width: parent.width; visible: (root.info.warnings || []).length > 0
-        Line { width: parent.width; text: "F-Droid warns that it"; strong: true }
-        Repeater { model: Words.warnings(root.info.warnings); Line { required property string modelData; width: parent.width; text: "• " + modelData.charAt(0).toLowerCase() + modelData.slice(1); color: Theme.attention } }
+        Repeater { model: Words.warnings(root.info.warnings); Row2 { required property string modelData; width: warned.width; leads: false; glyph: "󰀦"; ink: Theme.attention; label: modelData } }
+    }
+
+    Section { width: parent.width; visible: (root.info.description || "") !== ""; text: "About" }
+    Column {
+        width: parent.width; visible: (root.info.description || "") !== ""
+        Note {
+            id: about
+            property bool all: false
+            // Shortened, the paragraphs close up: an empty line would waste one of the six.
+            text: all ? root.info.description || "" : (root.info.description || "").replace(/\n\n/g, "\n")
+            width: parent.width; visible: root.info.description !== undefined && root.info.description !== ""; size: 15.5
+            maximumLineCount: about.all ? 10000 : 6; elide: Text.ElideRight
+        }
+        PillButton { visible: about.visible && (about.truncated || about.all); plain: true; label: about.all ? "Less" : "Read more"; onTapped: about.all = !about.all }
     }
     Column {
-        width: parent.width; spacing: root.theme.px(4); bottomPadding: root.theme.px(12)
-        Line { width: parent.width; visible: text !== ""; quiet: true; size: 14
-               text: [root.info.version ? "Version " + root.info.version : "", Words.date(root.info.date)].filter(t => t !== "").join(", ") }
-        Line { width: parent.width; visible: root.here !== null && root.here.size > 0; quiet: true; size: 14; text: root.here ? "Takes up " + Words.size(root.here.size) : "" }
-        Line { width: parent.width; visible: root.here === null && root.cost !== null && root.cost.space > 0; quiet: true; size: 14
-               color: root.tooBig ? Theme.danger : Theme.textSecondary
+        width: parent.width
+        Note { width: parent.width; visible: text !== ""; text: [root.info.version ? "Version " + root.info.version : "", Words.date(root.info.date)].filter(t => t !== "").join(", ") }
+        Note { width: parent.width; visible: root.here !== null && root.here.size > 0; text: root.here ? "Takes up " + Words.size(root.here.size) : "" }
+        Note { width: parent.width; visible: root.here === null && root.cost !== null && root.cost.space > 0
+               color: root.tooBig ? Theme.danger : PhoneLook.pageSecond
                text: root.cost ? "Takes up " + Words.size(root.cost.space) + " with the parts it needs. " + Words.size(Store.state.free) + " free." : "" }
-        TouchButton { visible: (root.info.homepage || "") !== "" && /^https?:/.test(root.info.homepage); label: "Its website"; ink: Theme.accentText; leading: 0; onTapped: Qt.openUrlExternally(root.info.homepage) }
+        PillButton { visible: (root.info.homepage || "") !== "" && /^https?:/.test(root.info.homepage); plain: true; label: "Its website"; onTapped: Qt.openUrlExternally(root.info.homepage) }
     }
 
     AskSheet {
         id: sure
         parent: root
-        Line { width: parent.width; size: 19; strong: true; text: "Remove " + root.info.name + "?" }
-        Line { width: parent.width; quiet: true; text: root.info.kind === "android" ? "Android deletes everything it kept on this phone." : "Its settings and files can stay, in case you want it back." }
+        Line { width: parent.width; size: 21; strong: true; text: "Remove " + root.info.name + "?" }
+        Line { width: parent.width; quiet: true; size: 15; text: root.info.kind === "android" ? "Android deletes everything it kept on this phone." : "Its settings and files can stay, in case you want it back." }
         Item { width: 1; height: root.theme.px(4) }
         PillButton { width: parent.width; visible: root.info.kind !== "android"; label: "Remove, keep its data"; onTapped: { sure.open = false; Store.act("remove", root.info) } }
         PillButton { width: parent.width; danger: true; label: root.info.kind === "android" ? "Remove" : "Remove everything"; onTapped: { sure.open = false; Store.act("remove", root.info, { data: true }) } }

@@ -14,8 +14,7 @@ Rectangle {
 
     height: Math.min(Math.max(edit.contentHeight, 0) + 2 * root.pad, Phone.theme.px(150))
     radius: Phone.theme.px(27)
-    color: Theme.surfaceHigh
-    border.width: edit.activeFocus ? Phone.theme.px(2) : 0; border.color: Theme.active
+    color: PhoneLook.pageRaised
     Flickable {
         id: view
         anchors { fill: parent; topMargin: root.pad; bottomMargin: root.pad; leftMargin: Phone.theme.px(20); rightMargin: Phone.theme.px(20) }
@@ -25,14 +24,16 @@ Rectangle {
         interactive: contentHeight > height
         Line {
             visible: edit.text === "" && edit.preeditText === ""
-            width: view.width; text: root.hint; size: 16; quiet: true; elide: Text.ElideRight; wrapMode: Text.NoWrap
+            width: view.width; text: root.hint; quiet: true; elide: Text.ElideRight; wrapMode: Text.NoWrap
         }
         TextEdit {
             id: edit
             width: view.width; height: Math.max(contentHeight, view.height)
             textFormat: TextEdit.PlainText; wrapMode: TextEdit.Wrap
-            color: Theme.textPrimary; selectionColor: Theme.accentContainer; selectedTextColor: Theme.textOnAccentContainer
-            font.family: Theme.fontUi; font.pixelSize: Phone.theme.fs(16)
+            color: PhoneLook.pageInk; selectionColor: PhoneLook.iconGround; selectedTextColor: PhoneLook.pageInk
+            font.family: PhoneLook.font; font.pixelSize: Phone.theme.fs(16.5); font.weight: Font.Medium
+            // Still: a blinking one draws twice a second.
+            cursorDelegate: Rectangle { width: Phone.theme.px(2); color: PhoneLook.appAccent; visible: edit.activeFocus }
             Accessible.name: root.hint
             onCursorRectangleChanged: {
                 const c = cursorRectangle
