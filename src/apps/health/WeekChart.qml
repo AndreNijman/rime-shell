@@ -37,7 +37,7 @@ ListView {
                 y: letter.y - root.theme.px(8) - index * (root.tall + root.gap) - height
                 radius: Math.min(root.theme.px(7), height / 2)
                 color: one.on ? Look.blockInk : press.pressed ? Look.blockSecond : Look.blockBar
-                Behavior on color { enabled: !Motion.reduced; ColorAnimation { duration: 200 } }
+                Behavior on color { enabled: !Motion.reduced; ColorAnimation { duration: Motion.state } }
             }
         }
         Words {
