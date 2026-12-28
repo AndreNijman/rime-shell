@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────────────────
 #  check-shaders.sh — every shader the shell loads is built from the source
-#  beside it, and speaks the interface its QML gives it.
+#  beside it, and speaks the interface its QML gives it. Those of src/native are
+#  built with their plugin, each time, and have no package here.
 #
 #  Qt 6 loads shaders as precompiled .qsb packages, so a .frag edited without
 #  rebuilding its .qsb changes NOTHING on screen, silently. And a uniform the
@@ -49,7 +50,7 @@ if [ "${1:-}" = "--update" ]; then
         printf '%s %s %s %s\n' "$frag" "$(sha256sum < "$frag" | cut -c1-64)" "$qsb_version" \
             "$(sha256sum < "$frag.qsb" | cut -c1-64)" >> "$LOCK.new"
         echo "built $frag.qsb"
-    done < <(find src -name '*.frag' | sort)
+    done < <(find src -name '*.frag' -not -path 'src/native/*' | sort)
     mv "$LOCK.new" "$LOCK"
     echo "wrote $LOCK (qsb $qsb_version)"
     exit 0
@@ -80,7 +81,7 @@ if lp.exists():
     for line in lp.read_text().split("\n"):
         f = line.split()
         if len(f) == 4: lock[f[0]] = f[1:]
-frags = sorted(str(p.relative_to(root)) for p in (root / "src").rglob("*.frag"))
+frags = sorted(str(p.relative_to(root)) for p in (root / "src").rglob("*.frag") if "native" not in p.parts)
 verdict("FOUND", len(frags) > 0, "no shaders found under src/ — this check would inspect nothing")
 verdict("LOCKED", set(frags) == set(lock), "src has %s, the lock has %s" % (sorted(frags), sorted(lock)))
 qml = {str(p.relative_to(root)): p.read_text(errors="replace") for p in (root / "src").rglob("*.qml")}

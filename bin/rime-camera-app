@@ -1,0 +1,22 @@
+#!/bin/sh
+# ─────────────────────────────────────────────────────────────────────────────
+#  rime-camera-app: Rime's Camera app (app-camera.qml).
+#
+#  With arguments, they go to the running one:
+#
+#      rime-camera-app ipc call camera status
+#
+#  QS_APP_ID makes the window's app id org.rimeos.Camera, which
+#  org.rimeos.Camera.desktop names, and -n refuses a second instance. The
+#  Rime.Camera plugin is found through QML_IMPORT_PATH, and rime-photo and ffmpeg
+#  through RIME_PHOTO and RIME_FFMPEG or PATH.
+# ─────────────────────────────────────────────────────────────────────────────
+shellDir="${RIME_SHELL_DIR:-/usr/share/rime-shell}"
+qs="${RIME_CAMERA_QUICKSHELL:-quickshell}"
+app="$shellDir/app-camera.qml"
+[ -n "${RIME_PHONE:-}" ] || export RIME_DESK=1
+if [ $# -gt 0 ]; then exec "$qs" -p "$app" "$@"; fi
+# The live picture is drawn by shaders. A shell that found no graphics card paints
+# with Qt's own painter, which has none, and says so to what it starts.
+unset QT_QUICK_BACKEND
+QS_APP_ID=org.rimeos.Camera exec "$qs" -n -p "$app"
