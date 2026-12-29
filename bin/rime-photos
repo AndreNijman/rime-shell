@@ -6,6 +6,10 @@
 #
 #      rime-photos ipc call photos status
 #
+#  A picture is opened in it, whether the app runs already or not:
+#
+#      rime-photos ~/Documents/plan.jpg
+#
 #  QS_APP_ID makes the window's app id org.rimeos.Photos, which
 #  org.rimeos.Photos.desktop names, and -n refuses a second instance. The
 #  Rime.Photos plugin is found through QML_IMPORT_PATH; rime-photos-backup and
@@ -17,6 +21,18 @@ shellDir="${RIME_SHELL_DIR:-/usr/share/rime-shell}"
 qs="${RIME_PHOTOS_QUICKSHELL:-quickshell}"
 app="$shellDir/app-photos.qml"
 [ -n "${RIME_PHONE:-}" ] || export RIME_DESK=1
+if [ $# -eq 1 ]; then
+    case "$1" in
+        file://*|/*) file="$1" ;;
+        *) if [ -f "$1" ]; then file="$PWD/$1"; else file=""; fi ;;
+    esac
+    if [ -n "$file" ]; then
+        # An address has its odd characters written as numbers; a path is made one, so the app reads both alike.
+        case "$file" in file://*) ;; *) file="file://$(printf %s "$file" | sed 's/%/%25/g')" ;; esac
+        if "$qs" -p "$app" ipc call photos open "$file" 2>/dev/null; then exit 0; fi
+        export RIME_PHOTOS_FILE="$file"; shift
+    fi
+fi
 if [ $# -gt 0 ]; then exec "$qs" -p "$app" "$@"; fi
 # Pictures are scaled and moved by the graphics card. A shell that found none
 # paints with Qt's own painter, and says so to what it starts.

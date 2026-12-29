@@ -29,8 +29,30 @@ FocusScope {
     }
     property string _came: ""
     function _show() { const i = app._came === "" ? -1 : library.indexOf(app._came); if (i < 0) return; app._came = ""; stack.home(); app.tab = 0; Qt.callLater(() => app.shows(i)) }
-    Connections { target: library; function onChanged() { app._show() } }
+    Connections { target: library; function onChanged() { app._show(); app._openFile() } }
     signal shows(int i)                 // the page of photos has the place for it
+
+    // One picture that was opened from elsewhere. It may be in none of the folders that are looked through.
+    property string _file: Quickshell.env("RIME_PHOTOS_FILE") || ""
+    function open(path) { app._file = path; app._openFile() }
+    function _openFile() {
+        if (app._file === "" || !library.ready) return
+        const path = decodeURIComponent(app._file.replace(/^file:\/\//, "")), i = library.indexOf(path)
+        app._file = ""
+        sheets.which = ""; app.chosen = ({})
+        if (i >= 0) { app._came = path; return app._show() }
+        lone.path = path
+        viewer.look({ library: lone, place: () => null, bring: () => { } }, 0)
+    }
+    QtObject {
+        id: lone
+        property string path: ""
+        readonly property int count: lone.path === "" ? 0 : 1
+        signal changed()
+        function at(i) { return { path: lone.path, raw: "", time: 0, bytes: 0, changed: 0, width: 0, height: 0, seconds: 0, film: false, isRaw: false } }
+        function indexOf(path) { return path === lone.path ? 0 : -1 }
+        function forget(paths) { if (paths.includes(lone.path)) { lone.path = ""; lone.changed() } }
+    }
 
     Component.onCompleted: stack.reset("TabsPage")
     PageStack {
@@ -60,7 +82,7 @@ FocusScope {
     property var chosen: ({})           // paths
     readonly property int many: Object.keys(app.chosen).length
     readonly property bool choosing: app.many > 0
-    property Library _of: null          // whose they are
+    property var _of: null          // whose they are
     function choose(path, library) { const c = Object.assign({}, app.chosen); if (c[path]) delete c[path]; else c[path] = true; app._of = library; app.chosen = c }
     function look(grid, i) { app.rest(); viewer.look(grid, i) }
 

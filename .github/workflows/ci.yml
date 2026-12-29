@@ -3567,7 +3567,7 @@ jobs:
             RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/photos-shots" RIME_CAPTURE_BUS=private \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
             ./tests/run-photos-app-test.sh 2>&1 | tee photos.log
-          grep -qx 'run-photos-app-test: passed=45 failed=0' photos.log
+          grep -qx 'run-photos-app-test: passed=51 failed=0' photos.log
           if grep -E '^ *SKIP' photos.log; then exit 1; fi
 
       # Both apps again as windows on a desktop, with a mouse and a keyboard. A SKIP fails.

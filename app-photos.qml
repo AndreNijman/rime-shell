@@ -32,6 +32,8 @@ ShellRoot {
 
     IpcHandler {
         target: "photos"
+        // A picture, as when one is opened from Files.
+        function open(file: string): void { app.open(file) }
         // For tests: what is going on, and where a thing with this name is.
         function status(): string { return JSON.stringify(Object.assign(app.status(), { size: [win.width, win.height] })) }
         function where(name: string): string {

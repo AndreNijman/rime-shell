@@ -104,6 +104,14 @@ press "Screenshots"; page "one opens" FolderPage; sleep 0.8; shot folder
 press "screen.png"; want "with its pictures" "s['viewer'].endswith('/screen.png')"; sleep 0.6; swipe 216 300 216 700 200; want "and back" "s['viewer'] == ''"
 press "Back"; want "to the folders" "s['pages'][-1] == 'FoldersPage'"
 
+echo "── opened from elsewhere ──"
+mkdir -p "$HOME/Documents"; cp "$HOME/Pictures/Camera/old 2.jpg" "$HOME/Documents/50% plan.jpg"
+"$root/bin/rime-photos" "$HOME/Documents/50% plan.jpg"; want "a picture from another folder" "s['viewer'].endswith('/50% plan.jpg')"; sleep 0.6; shot lone
+press "Delete"; want "deleting it asks too" "s['sheet'] == 'bin'"; press "Delete from the phone"; want "and leaves the pictures" "s['viewer'] == '' and s['total'] == 30"
+"$root/bin/rime-photos" "file://$HOME/Pictures/Camera/old%201.jpg"; want "one of the phone's own" "s['viewer'].endswith('/old 1.jpg')"; goback; want "and back" "s['viewer'] == ''"
+close_; "$root/bin/rime-photos" "$HOME/Pictures/Screenshots/screen.png" >> "$W/qs.log" 2>&1 & qs=$!
+until_ 20 is "s['viewer'].endswith('/screen.png')" && ok "or the app starts with it" || bad "it did not start with it (state: $(state))"
+
 close_
 fi
 

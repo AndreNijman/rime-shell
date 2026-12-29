@@ -12,7 +12,7 @@ Item {
     readonly property ThemeSet theme: Phone.theme
     property var app: null
     property var library: null
-    property Item grid: null
+    property var grid: null
     property bool open: false
     property bool bare: false           // nothing but the picture
     readonly property bool moving: way.running

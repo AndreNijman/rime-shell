@@ -80,10 +80,10 @@ Item {
         id: about
         name: "about"
         readonly property string took: root.one.time ? Pics.day(root.one.time, new Date()) + ", " + Pics.clock(root.one.time, root.app.h24) : ""
-        readonly property string facts: [root.one.seconds > 0 ? Pics.length(root.one.seconds) : "", root.one.width > 0 ? root.one.width + " by " + root.one.height : "", Pics.size(root.one.bytes)].filter(w => w).join(", ")
-        Line { width: parent.width; size: PhoneLook.text.card; text: about.took; Accessible.name: text }
+        readonly property string facts: [root.one.seconds > 0 ? Pics.length(root.one.seconds) : "", root.one.width > 0 ? root.one.width + " by " + root.one.height : "", root.one.bytes > 0 ? Pics.size(root.one.bytes) : ""].filter(w => w).join(", ")
+        Line { width: parent.width; size: PhoneLook.text.card; visible: text !== ""; text: about.took; Accessible.name: text }
         Line { width: parent.width; text: Pics.name(root.one.path); wrapMode: Text.WrapAnywhere }
-        Line { width: parent.width; quiet: true; size: PhoneLook.text.small; text: about.facts + (root.one.raw ? ", with its raw" : "") + "\nIn " + Pics.folder(root.one.path) }
+        Line { width: parent.width; quiet: true; size: PhoneLook.text.small; text: about.facts + (root.one.raw ? ", with its raw" : "") + (about.facts === "" ? "In " : "\nIn ") + Pics.folder(root.one.path) }
         Item { width: 1; height: root.theme.px(PhoneLook.tight) }
         Row {
             spacing: root.theme.px(PhoneLook.gap)
