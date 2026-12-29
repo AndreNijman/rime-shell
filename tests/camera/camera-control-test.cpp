@@ -72,6 +72,8 @@ int main()
     CHECK(suited(Sizes{ { 4624, 3472 }, { 4624, 2608 }, { 3840, 2160 }, { 2312, 1736 }, { 2312, 1304 }, { 1920, 1080 } }) == 3, "the main camera's size");
     CHECK(suited(Sizes{ { 4208, 3072 }, { 3840, 2160 }, { 2104, 1536 }, { 1920, 1080 } }) == 2, "the others' size");
     CHECK(suited(Sizes{ { 4624, 3472 }, { 3840, 2160 } }) == 1, "the smallest of the large ones");
+    CHECK(suited(Sizes{ { 4624, 3472 }, { 4624, 2608 }, { 3840, 2160 }, { 2312, 1736 }, { 2312, 1304 }, { 1920, 1080 } }, 3840) == 2, "a film of 4K");
+    CHECK(suited(Sizes{ { 2312, 1736 }, { 1920, 1080 } }, 3840) == 0, "a camera without 4K");
 
     // Steadiness: what is left of a shake that is known.
     cam->start(1);

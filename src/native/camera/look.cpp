@@ -1,8 +1,7 @@
 // Looks: a table from colour to colour, with the film's own habits beside it.
 #include "photo.h"
+#include <charconv>
 #include <fstream>
-#include <locale>
-#include <sstream>
 #include <stdexcept>
 
 namespace rime {
@@ -37,40 +36,50 @@ void Cube::apply(float &r, float &g, float &b) const
 }
 
 // Files come from anywhere, so every number is checked.
-Cube readCube(const std::string &path)
+Cube readCube(std::string_view text)
 {
-    std::ifstream in(path);
-    if (!in) throw std::runtime_error("the look can't be opened");
     Cube c;
-    std::string line;
-    size_t lines = 0, want = 0;
-    const auto number = [](std::istringstream &s) {
-        float v; s >> v;
-        if (!s || !std::isfinite(v) || std::fabs(v) > 1e4f) throw std::runtime_error("the look's file has something in it that is no number");
-        return v;
-    };
-    while (std::getline(in, line)) {
-        if (++lines > 400000 || line.size() > 1000) throw std::runtime_error("the look's file is too large");
-        const size_t first = line.find_first_not_of(" \t\r\xEF\xBB\xBF");
-        if (first == std::string::npos || line[first] == '#') continue;
-        line.erase(0, first);
-        std::istringstream s(line);
-        s.imbue(std::locale::classic());
-        if (std::isalpha(static_cast<unsigned char>(line[0]))) {
-            std::string word; s >> word;
-            if (word == "LUT_1D_SIZE") throw std::runtime_error("this look only changes brightness curves (a 1D LUT); a 3D one is needed");
-            if (word == "LUT_3D_SIZE") {
-                if (!(s >> c.n) || c.n < 2 || c.n > 65) throw std::runtime_error("the look's size is not one between 2 and 65");
+    size_t want = 0;
+    if (text.substr(0, 3) == "\xEF\xBB\xBF") text.remove_prefix(3);
+    const auto blank = [](char x) { return x == ' ' || x == '\t' || x == '\r'; };
+    while (!text.empty()) {
+        const size_t end = std::min(text.find('\n'), text.size());
+        std::string_view line = text.substr(0, end);
+        text.remove_prefix(std::min(end + 1, text.size()));
+        const auto word = [&] {
+            while (!line.empty() && blank(line.front())) line.remove_prefix(1);
+            size_t n = 0; while (n < line.size() && !blank(line[n])) n++;
+            const std::string_view w = line.substr(0, n);
+            line.remove_prefix(n);
+            return w;
+        };
+        const auto number = [&] {
+            std::string_view w = word();
+            if (!w.empty() && w.front() == '+') w.remove_prefix(1);
+            float v = 0;
+            const auto [stop, wrong] = std::from_chars(w.data(), w.data() + w.size(), v);
+            if (w.empty() || wrong == std::errc::invalid_argument || stop != w.data() + w.size() || !std::isfinite(v) || std::fabs(v) > 1e4f) throw std::runtime_error("the look's file has something in it that is no number");
+            return v;
+        };
+        while (!line.empty() && blank(line.front())) line.remove_prefix(1);
+        if (line.empty() || line.front() == '#') continue;
+        if (std::isalpha(static_cast<unsigned char>(line.front()))) {
+            const std::string_view w = word();
+            if (w == "LUT_1D_SIZE") throw std::runtime_error("this look only changes brightness curves (a 1D LUT); a 3D one is needed");
+            if (w == "LUT_3D_SIZE") {
+                const float n = number();
+                if (!(n >= 2 && n <= 65) || n != std::floor(n)) throw std::runtime_error("the look's size is not one between 2 and 65");
+                c.n = int(n);
                 want = size_t(c.n) * size_t(c.n) * size_t(c.n) * 3;
-                c.rgb.reserve(want);
-            } else if (word == "DOMAIN_MIN") for (float &v : c.low) v = number(s);
-            else if (word == "DOMAIN_MAX") for (float &v : c.high) v = number(s);
-            else if (word == "LUT_3D_INPUT_RANGE") { c.low.fill(number(s)); c.high.fill(number(s)); }
+                c.rgb.clear(); c.rgb.reserve(want);
+            } else if (w == "DOMAIN_MIN") for (float &v : c.low) v = number();
+            else if (w == "DOMAIN_MAX") for (float &v : c.high) v = number();
+            else if (w == "LUT_3D_INPUT_RANGE") { c.low.fill(number()); c.high.fill(number()); }
             continue;      // a title, or another program's own words
         }
         if (!want) throw std::runtime_error("this is not a .cube look");
         if (c.rgb.size() >= want) throw std::runtime_error("the look has more colours than it says");
-        for (int i = 0; i < 3; i++) c.rgb.push_back(std::clamp(number(s), 0.f, 1.f));
+        for (int i = 0; i < 3; i++) c.rgb.push_back(std::clamp(number(), 0.f, 1.f));
     }
     if (!want) throw std::runtime_error("this is not a .cube look");
     if (c.rgb.size() != want) throw std::runtime_error("the look's file is cut short");
@@ -78,74 +87,157 @@ Cube readCube(const std::string &path)
     return c;
 }
 
+Cube openCube(const std::string &path)
+{
+    std::ifstream in(path, std::ios::binary | std::ios::ate);
+    const std::streamoff size = in ? std::streamoff(in.tellg()) : -1;
+    if (size < 0) throw std::runtime_error("the look can't be opened");
+    if (size > (64 << 20)) throw std::runtime_error("the look's file is too large");
+    std::string text(size_t(size), 0);
+    in.seekg(0); in.read(text.data(), size);
+    return readCube(std::string_view(text));
+}
+
 namespace {
+// Colours are bent in Oklab, where a turn of the hue keeps its brightness. Hues are
+// given for eight of them: red, orange, yellow, green, teal, blue, violet, pink.
+using Hues = std::array<float, 8>;
+constexpr Hues kSame{ 1, 1, 1, 1, 1, 1, 1, 1 };
+struct Tint { float hue, much; };                      // a colour's direction in degrees, and how far towards it
 struct Recipe {
     const char *id, *name;
     float contrast, pivot;            // around a brightness
     float black, white;               // where they end up
-    float saturation;
-    std::array<float, 3> shadows, middle, lights;      // added, by brightness
-    std::array<float, 6> hue, amount;                  // red, yellow, green, cyan, blue, magenta: turned (in degrees), and how much colour
+    float colour, deep;               // how much of it, and how much darker strong colour is, as dye on film
+    float inDark, inLight;            // colour that is left in the shadows and in the lights
+    Tint shadows, middle, lights;
+    Hues turn, amount, bright;        // degrees, times, and brightness added where a colour is strong
     float grain, halation, fade;
-    bool mono; std::array<float, 3> mix;
+    bool mono = false; std::array<float, 3> mix{};
 };
+// Tints: 30 red, 60 orange, 80 gold, 110 yellow, 145 green, 195 teal, 250 blue, 300 violet, 350 pink.
 const Recipe kRecipes[] = {
-    // Late sun: warm lights, cool shadows, greens towards olive.
-    { "ember", "Ember", 1.12f, 0.45f, 0.025f, 0.985f, 1.02f, { -0.012f, 0.004f, 0.022f }, { 0.030f, 0.006f, -0.028f }, { 0.034f, 0.008f, -0.055f }, { -3, 4, 20, 8, 8, 0 }, { 1.05f, 1.02f, 0.78f, 0.85f, 0.88f, 0.95f }, 0.35f, 0.35f, 0, false, {} },
+    // Late sun on a print: gold lights, blue under them, greens gone to olive.
+    { "ember", "Ember", 1.16f, 0.46f, 0.030f, 0.975f, 1.04f, 0.10f, 0.85f, 0.95f, { 265, 0.012f }, { 65, 0.020f }, { 80, 0.042f },
+      { 4, 2, -10, -26, 0, -6, 0, 10 }, { 1.08f, 1.14f, 1.0f, 0.72f, 0.70f, 0.72f, 0.75f, 0.95f }, { 0, 0.02f, 0.02f, -0.03f, -0.02f, -0.03f, 0, 0 }, 0.35f, 0.35f, 0 },
+    // Print film as cinemas show it: teal shadows, warm skin, colour that is dense and never loud.
+    { "reel", "Reel", 1.26f, 0.44f, 0.020f, 0.965f, 0.98f, 0.24f, 0.90f, 0.80f, { 215, 0.034f }, { 70, 0.006f }, { 75, 0.030f },
+      { 6, -2, -14, 22, 10, -22, -20, 10 }, { 1.05f, 1.10f, 0.86f, 0.66f, 0.95f, 0.92f, 0.60f, 0.80f }, { -0.02f, 0.02f, 0, -0.04f, -0.03f, -0.05f, -0.03f, 0 }, 0.30f, 0.45f, 0 },
+    // Portrait film: open shadows, soft skin, cream in the lights, quiet greens.
+    { "linen", "Linen", 0.94f, 0.42f, 0.040f, 0.985f, 0.92f, 0.04f, 0.90f, 0.85f, { 150, 0.006f }, { 55, 0.008f }, { 85, 0.022f },
+      { 8, 4, 0, -10, 6, -10, -6, 6 }, { 0.92f, 0.98f, 0.92f, 0.70f, 0.80f, 0.78f, 0.80f, 0.90f }, { 0.03f, 0.04f, 0.02f, 0.02f, 0.02f, 0.02f, 0.02f, 0.03f }, 0.22f, 0.15f, 0.2f },
     // Slide film: deep, clean, strong.
-    { "slide", "Slide", 1.26f, 0.46f, 0.0f, 1.0f, 1.20f, { -0.004f, -0.002f, 0.006f }, { 0, 0, 0 }, { 0.004f, 0.002f, -0.004f }, { -2, -2, 6, 4, 2, 0 }, { 1.05f, 1.05f, 1.06f, 1.08f, 1.08f, 1.0f }, 0.12f, 0, 0, false, {} },
-    // Print film left in the sun: soft, pale, a little warm.
-    { "salt", "Salt", 0.86f, 0.52f, 0.075f, 0.965f, 0.78f, { 0.012f, 0.008f, 0.014f }, { 0.008f, 0.004f, -0.002f }, { 0.008f, 0.004f, -0.010f }, { 2, 3, 14, 6, 8, 4 }, { 1.0f, 0.92f, 0.75f, 0.85f, 0.9f, 0.9f }, 0.28f, 0.12f, 1, false, {} },
-    // Overcast: cool and quiet, skin left alone.
-    { "slate", "Slate", 1.08f, 0.47f, 0.015f, 0.985f, 0.74f, { -0.010f, 0.000f, 0.018f }, { -0.006f, 0.000f, 0.010f }, { -0.004f, 0.002f, 0.006f }, { 0, 2, 12, 2, 3, 0 }, { 1.12f, 0.9f, 0.62f, 0.95f, 1.0f, 0.8f }, 0.16f, 0, 0, false, {} },
-    // Street lamps: teal below, amber above.
-    { "neon", "Neon", 1.18f, 0.42f, 0.02f, 0.99f, 1.08f, { -0.045f, 0.014f, 0.050f }, { -0.006f, 0.000f, 0.012f }, { 0.045f, 0.006f, -0.030f }, { -4, 8, -14, 6, 14, 8 }, { 1.1f, 1.0f, 0.8f, 1.1f, 1.1f, 1.15f }, 0.3f, 0.75f, 0, false, {} },
-    // The bush in summer: grey greens, dry yellows, a pale sky.
-    { "gum", "Gum", 1.02f, 0.48f, 0.035f, 0.98f, 0.90f, { 0.004f, 0.008f, 0.002f }, { 0.008f, 0.006f, -0.010f }, { 0.012f, 0.008f, -0.014f }, { -4, 6, 24, 4, 10, 0 }, { 0.98f, 0.95f, 0.58f, 0.75f, 0.8f, 0.85f }, 0.25f, 0.15f, 0.4f, false, {} },
+    { "slide", "Slide", 1.34f, 0.47f, 0.0f, 1.0f, 1.30f, 0.26f, 0.95f, 0.95f, { 270, 0.006f }, { 0, 0 }, { 80, 0.004f },
+      { 2, -2, -4, 4, 4, -5, 0, 0 }, { 1.05f, 1.02f, 1.05f, 1.12f, 1.10f, 1.14f, 1.10f, 1.10f }, { 0, 0, 0, -0.02f, -0.02f, -0.04f, 0, 0 }, 0.12f, 0, 0 },
+    // A print left in the sun: soft and pale, blacks gone to plum.
+    { "salt", "Salt", 0.78f, 0.55f, 0.115f, 0.955f, 0.72f, 0, 0.75f, 0.80f, { 330, 0.020f }, { 40, 0.008f }, { 95, 0.024f },
+      { 6, 6, 4, 14, 0, -14, -10, 0 }, { 0.95f, 0.95f, 0.85f, 0.70f, 0.95f, 0.95f, 0.85f, 0.95f }, { 0.03f, 0.03f, 0.02f, 0.03f, 0.03f, 0.03f, 0.03f, 0.03f }, 0.28f, 0.12f, 1 },
+    // The bush in summer: grey greens, dry gold, a pale sky.
+    { "gum", "Gum", 1.04f, 0.47f, 0.045f, 0.970f, 0.88f, 0.08f, 0.85f, 0.75f, { 130, 0.012f }, { 85, 0.016f }, { 90, 0.026f },
+      { 8, 8, -14, 26, 20, -26, -20, 10 }, { 0.98f, 1.08f, 0.95f, 0.46f, 0.55f, 0.55f, 0.60f, 0.80f }, { 0, 0.02f, 0.02f, 0.03f, 0.02f, 0.03f, 0, 0 }, 0.25f, 0.15f, 0.4f },
+    // Sand: everything green or blue dries out, the warm half glows.
+    { "dune", "Dune", 1.14f, 0.45f, 0.035f, 0.970f, 1.00f, 0.12f, 0.95f, 0.95f, { 40, 0.022f }, { 65, 0.030f }, { 82, 0.040f },
+      { 10, 0, -24, -62, 0, 0, 40, 30 }, { 1.02f, 1.12f, 1.0f, 0.78f, 0.28f, 0.24f, 0.30f, 0.70f }, { -0.01f, 0.02f, 0.02f, 0, 0, 0.02f, 0, 0 }, 0.35f, 0.25f, 0.2f },
+    // Under the trees after rain: dark greens, cold air, skin still alive.
+    { "moss", "Moss", 1.18f, 0.40f, 0.030f, 0.925f, 0.80f, 0.18f, 0.80f, 0.60f, { 175, 0.026f }, { 150, 0.012f }, { 120, 0.018f },
+      { 4, 0, 12, 14, -14, -40, -40, 0 }, { 0.90f, 1.0f, 0.72f, 0.82f, 0.80f, 0.60f, 0.40f, 0.60f }, { 0, 0.02f, -0.04f, -0.07f, -0.05f, -0.04f, -0.03f, 0 }, 0.30f, 0.10f, 0 },
+    // Northern light: cool, clear and quiet.
+    { "fjord", "Fjord", 1.12f, 0.45f, 0.025f, 0.985f, 0.78f, 0.12f, 0.90f, 0.70f, { 245, 0.034f }, { 235, 0.018f }, { 220, 0.014f },
+      { 0, 4, 6, 24, 14, -8, -20, 0 }, { 0.95f, 0.90f, 0.62f, 0.58f, 1.05f, 1.12f, 0.85f, 0.80f }, { 0, 0.02f, 0, -0.03f, -0.02f, -0.03f, 0, 0 }, 0.18f, 0, 0 },
+    // Silver left in the print: hard, and nearly without colour.
+    { "slate", "Slate", 1.42f, 0.47f, 0.010f, 0.985f, 0.42f, 0.20f, 0.70f, 0.60f, { 240, 0.012f }, { 0, 0 }, { 95, 0.008f },
+      { 0, 0, 0, 0, 0, 0, 0, 0 }, { 1.35f, 1.10f, 0.90f, 0.70f, 0.90f, 1.0f, 0.80f, 1.0f }, { -0.02f, 0, 0, -0.02f, -0.02f, -0.03f, 0, 0 }, 0.45f, 0, 0 },
+    // The last of the light: rose above, violet below.
+    { "dusk", "Dusk", 1.00f, 0.46f, 0.055f, 0.970f, 0.92f, 0.08f, 1.0f, 0.95f, { 290, 0.040f }, { 345, 0.022f }, { 35, 0.030f },
+      { -6, -14, -26, 10, 20, 18, 10, 0 }, { 1.05f, 1.02f, 0.80f, 0.50f, 0.75f, 0.95f, 1.10f, 1.15f }, { 0.01f, 0.02f, 0.01f, 0, 0, -0.01f, 0.01f, 0.02f }, 0.28f, 0.45f, 0.3f },
+    // Street lamps in the rain: teal below, magenta and amber above.
+    { "neon", "Neon", 1.24f, 0.42f, 0.025f, 0.985f, 1.16f, 0.14f, 1.1f, 1.0f, { 210, 0.050f }, { 320, 0.012f }, { 15, 0.028f },
+      { -14, -8, -18, 40, 14, 14, 16, -6 }, { 1.12f, 1.05f, 0.90f, 0.80f, 1.20f, 1.15f, 1.20f, 1.25f }, { 0, 0, 0, -0.03f, -0.01f, -0.02f, 0.01f, 0.01f }, 0.30f, 0.75f, 0 },
     // Black and white: a yellow filter, soft shoulders.
-    { "silver", "Silver", 1.12f, 0.46f, 0.02f, 0.985f, 0, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 }, {}, { 1, 1, 1, 1, 1, 1 }, 0.4f, 0.1f, 0, true, { 0.34f, 0.56f, 0.10f } },
-    // Black and white through a red filter, pushed: dark skies, hard light.
-    { "ink", "Ink", 1.52f, 0.44f, 0.0f, 1.0f, 0, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, 0 }, {}, { 1, 1, 1, 1, 1, 1 }, 0.75f, 0, 0, true, { 0.66f, 0.36f, -0.02f } },
+    { "silver", "Silver", 1.16f, 0.45f, 0.022f, 0.985f, 0, 0, 0, 0, {}, {}, {}, {}, kSame, {}, 0.40f, 0.10f, 0, true, { 0.36f, 0.56f, 0.08f } },
+    // Through a red filter, pushed: dark skies, hard light.
+    { "ink", "Ink", 1.62f, 0.45f, 0.0f, 1.0f, 0, 0, 0, 0, {}, {}, {}, {}, kSame, {}, 0.75f, 0, 0, true, { 0.86f, 0.26f, -0.12f } },
+    // Morning haze: black and white with no black in it.
+    { "fog", "Fog", 0.80f, 0.52f, 0.130f, 0.965f, 0, 0, 0, 0, { 250, 0.010f }, { 250, 0.004f }, { 95, 0.006f }, {}, kSame, {}, 0.45f, 0.30f, 0.6f, true, { 0.28f, 0.52f, 0.20f } },
+    // An old brown print.
+    { "umber", "Umber", 1.08f, 0.47f, 0.045f, 0.955f, 0, 0, 0, 0, { 45, 0.030f }, { 62, 0.040f }, { 85, 0.034f }, {}, kSame, {}, 0.50f, 0.20f, 0.3f, true, { 0.34f, 0.54f, 0.12f } },
 };
 
-float luma(const std::array<float, 3> &c) { return 0.2126f * c[0] + 0.7152f * c[1] + 0.0722f * c[2]; }
+float linear(float v) { return v <= 0.04045f ? v / 12.92f : std::pow((v + 0.055f) / 1.055f, 2.4f); }
+float shown(float v) { return v <= 0.0031308f ? v * 12.92f : 1.055f * std::pow(v, 1 / 2.4f) - 0.055f; }
 
-std::array<float, 3> cook(const Recipe &k, std::array<float, 3> c)
+std::array<float, 3> lab(const std::array<float, 3> &c)
+{
+    const float r = linear(c[0]), g = linear(c[1]), b = linear(c[2]);
+    const float l = std::cbrt(0.4122214708f * r + 0.5363325363f * g + 0.0514459929f * b), m = std::cbrt(0.2119034982f * r + 0.6806995451f * g + 0.1073969566f * b),
+                s = std::cbrt(0.0883024619f * r + 0.2817188376f * g + 0.6299787005f * b);
+    return { 0.2104542553f * l + 0.7936177850f * m - 0.0040720468f * s, 1.9779984951f * l - 2.4285922050f * m + 0.4505937099f * s, 0.0259040371f * l + 0.7827717662f * m - 0.8086757660f * s };
+}
+std::array<float, 3> light(float y, float a, float b)
+{
+    const float l = y + 0.3963377774f * a + 0.2158037573f * b, m = y - 0.1055613458f * a - 0.0638541728f * b, s = y - 0.0894841775f * a - 1.2914855480f * b;
+    const float l3 = l * l * l, m3 = m * m * m, s3 = s * s * s;
+    return { 4.0767416621f * l3 - 3.3077115913f * m3 + 0.2309699292f * s3, -1.2684380046f * l3 + 2.6097574011f * m3 - 0.3413193965f * s3, -0.0041960863f * l3 - 0.7034186147f * m3 + 1.7076147010f * s3 };
+}
+// What a screen can't show loses colour, not brightness, and slowly at first.
+std::array<float, 3> fitted(float y, float a, float b)
+{
+    const auto fits = [&](float k) { const auto c = light(y, a * k, b * k); return std::min({ c[0], c[1], c[2] }) >= -0.0004f && std::max({ c[0], c[1], c[2] }) <= 1.0004f; };
+    float most = 2;
+    if (!fits(most)) { float no = most; most = 0; for (int i = 0; i < 14; i++) { const float k = (most + no) / 2; (fits(k) ? most : no) = k; } }
+    // 1 is wanted and `most` is there: straight up to eight tenths of it, then ever closer to it.
+    const float want = most > 1e-4f ? 1 / most : 0, k = want <= 0.8f ? 1 : most * (0.8f + 0.2f * (1 - std::exp(-(want - 0.8f) / 0.2f)));
+    std::array<float, 3> c = light(y, a * (want > 0 ? k : 0), b * (want > 0 ? k : 0));
+    for (float &v : c) v = shown(std::clamp(v, 0.f, 1.f));
+    return c;
+}
+
+float among(const Hues &of, float hue)
+{
+    constexpr Hues at{ 25, 58, 105, 145, 195, 255, 300, 345 };
+    float h = hue < at[0] ? hue + 360 : hue;
+    size_t i = 7;
+    while (i > 0 && h < at[i]) i--;
+    const float to = i == 7 ? at[0] + 360 : at[i + 1], f = (h - at[i]) / (to - at[i]), e = f * f * (3 - 2 * f);
+    return of[i] + e * (of[(i + 1) % 8] - of[i]);
+}
+
+std::array<float, 3> cook(const Recipe &k, const std::array<float, 3> &in)
 {
     // Contrast that never leaves 0 to 1: a power on each side of the pivot.
     const auto bend = [&](float v) {
         v = std::clamp(v, 0.f, 1.f);
-        const float s = v < k.pivot ? k.pivot * std::pow(v / k.pivot, k.contrast) : 1 - (1 - k.pivot) * std::pow((1 - v) / (1 - k.pivot), k.contrast);
-        return s;
+        v = v < k.pivot ? k.pivot * std::pow(v / k.pivot, k.contrast) : 1 - (1 - k.pivot) * std::pow((1 - v) / (1 - k.pivot), k.contrast);
+        return k.black + (k.white - k.black) * v;
     };
+    // Tone goes by what a screen is sent for a grey as bright; Oklab's own brightness is that grey's, bent.
+    const auto toned = [&](float y) { const float g = shown(std::clamp(y * y * y, 0.f, 1.f)); return std::cbrt(linear(bend(g))); };
+    float y, a = 0, b = 0;
     if (k.mono) {
-        const float v = bend(std::clamp(k.mix[0] * c[0] + k.mix[1] * c[1] + k.mix[2] * c[2], 0.f, 1.f));
-        const float o = k.black + (k.white - k.black) * v;
-        return { o, o, o };
+        const float g = std::clamp(k.mix[0] * in[0] + k.mix[1] * in[1] + k.mix[2] * in[2], 0.f, 1.f);
+        y = std::cbrt(linear(bend(g)));
+    } else {
+        const auto c = lab(in);
+        float much = std::hypot(c[1], c[2]), hue = std::atan2(c[2], c[1]) * float(180 / M_PI);
+        if (hue < 0) hue += 360;
+        const float strong = std::min(much / 0.15f, 1.f), sure = std::min(much / 0.03f, 1.f);
+        hue += among(k.turn, hue) * sure;
+        y = c[0] + strong * among(k.bright, hue < 0 ? hue + 360 : std::fmod(hue, 360.f)) - k.deep * 0.35f * strong * strong * c[0] * (1 - c[0]) * 2;
+        const float was = std::max(y, 0.02f);
+        y = toned(std::clamp(y, 0.f, 1.f));
+        much *= k.colour * (1 + (among(k.amount, std::fmod(hue + 360, 360.f)) - 1) * sure);
+        // Darker by the curve is less of it too, and lighter a little more: as much as the eye would want.
+        much *= std::pow(std::clamp(y / was, 0.3f, 2.f), 0.6f);
+        const float dark = std::clamp(1 - y / 0.45f, 0.f, 1.f), high = std::clamp((y - 0.72f) / 0.28f, 0.f, 1.f);
+        much *= 1 + (k.inDark - 1) * dark * dark * (3 - 2 * dark) + (k.inLight - 1) * high * high * (3 - 2 * high);
+        a = much * std::cos(hue * float(M_PI) / 180); b = much * std::sin(hue * float(M_PI) / 180);
     }
-    // Hue by sixths, blended, on the distance from grey, so greys are never touched.
-    const float hi = std::max({ c[0], c[1], c[2] }), lo = std::min({ c[0], c[1], c[2] }), d = hi - lo;
-    float turn = 0, much = 1;
-    if (d > 1e-5f) {
-        float h = hi == c[0] ? (c[1] - c[2]) / d : hi == c[1] ? 2 + (c[2] - c[0]) / d : 4 + (c[0] - c[1]) / d;
-        if (h < 0) h += 6;
-        const size_t i = size_t(h) % 6, j = (i + 1) % 6;
-        const float f = h - std::floor(h), e = f * f * (3 - 2 * f);
-        turn = k.hue[i] + e * (k.hue[j] - k.hue[i]); much = k.amount[i] + e * (k.amount[j] - k.amount[i]);
+    // Tints by brightness, and none at the very ends unless those are lifted: black stays black.
+    const float ws = std::pow(1 - y, 2.f) * 1.6f * std::min(y / 0.22f, 1.f), wl = y * y * std::min((1 - y) / 0.10f, 1.f), wm = 4 * y * (1 - y) * 0.6f;
+    for (const auto &[t, w] : { std::pair{ k.shadows, ws }, { k.middle, wm }, { k.lights, wl } }) {
+        a += w * t.much * std::cos(t.hue * float(M_PI) / 180); b += w * t.much * std::sin(t.hue * float(M_PI) / 180);
     }
-    const float y = luma(c);
-    // Turned in a plane of even brightness.
-    const float u = c[2] - y, v = c[0] - y;
-    const float r = turn * float(M_PI) / 180, s = k.saturation * much;
-    const float u2 = (u * std::cos(r) + v * std::sin(r)) * s, v2 = (v * std::cos(r) - u * std::sin(r)) * s;
-    c = { y + v2, y - (0.2126f * v2 + 0.0722f * u2) / 0.7152f, y + u2 };
-    const float after = std::clamp(luma(c), 0.f, 1.f);
-    const float ws = (1 - after) * (1 - after), wl = after * after, wm = 1 - ws - wl;
-    for (size_t i = 0; i < 3; i++) {
-        c[i] = bend(c[i] + ws * k.shadows[i] + wm * k.middle[i] + wl * k.lights[i]);
-        c[i] = k.black + (k.white - k.black) * c[i];
-    }
-    return c;
+    return fitted(y, a, b);
 }
 }
 
@@ -153,15 +245,7 @@ std::vector<Look> builtinLooks()
 {
     std::vector<Look> out;
     for (const Recipe &k : kRecipes) {
-        Look l{ k.id, k.name, {}, k.grain, k.halation, k.fade };
-        constexpr int n = 33;
-        l.cube.n = n;
-        l.cube.rgb.reserve(size_t(n * n * n) * 3);
-        for (int b = 0; b < n; b++) for (int g = 0; g < n; g++) for (int r = 0; r < n; r++) {
-            const auto c = cook(k, { float(r) / (n - 1), float(g) / (n - 1), float(b) / (n - 1) });
-            for (float v : c) l.cube.rgb.push_back(std::clamp(v, 0.f, 1.f));
-        }
-        out.push_back(std::move(l));
+        out.push_back({ k.id, k.name, {}, k.grain, k.halation, k.fade, {} });
     }
     return out;
 }
@@ -169,8 +253,19 @@ std::vector<Look> builtinLooks()
 Look findLook(const std::string &which)
 {
     if (which.empty()) return {};
-    if (which.find('/') != std::string::npos) return { which, "", readCube(which), 0, 0, 0 };
-    for (Look &l : builtinLooks()) if (l.id == which) return l;
+    if (which.find('/') != std::string::npos) return { which, "", openCube(which), 0, 0, 0, {} };
+    for (const Recipe &k : kRecipes) {
+        if (which != k.id) continue;
+        Look l{ k.id, k.name, {}, k.grain, k.halation, k.fade, {} };
+        constexpr int n = 33;
+        l.cube.n = n;
+        l.cube.rgb.reserve(size_t(n * n * n) * 3);
+        for (int b = 0; b < n; b++) for (int g = 0; g < n; g++) for (int r = 0; r < n; r++) {
+            const auto c = cook(k, { float(r) / (n - 1), float(g) / (n - 1), float(b) / (n - 1) });
+            for (float v : c) l.cube.rgb.push_back(std::clamp(v, 0.f, 1.f));
+        }
+        return l;
+    }
     throw std::runtime_error("there is no look called " + which);
 }
 

@@ -13,6 +13,7 @@ class LookTile : public QQuickItem
     Q_PROPERTY(QString look READ look WRITE setLook NOTIFY changed)
 public:
     explicit LookTile(QQuickItem *parent = nullptr) : QQuickItem(parent) { setFlag(ItemHasContents); }
+    ~LookTile() override { show(nullptr, {}); }
     RimeCamera *camera() const { return m_camera; }
     void setCamera(RimeCamera *c)
     {
@@ -20,10 +21,11 @@ public:
         if (m_camera) disconnect(m_camera, nullptr, this, nullptr);
         m_camera = c;
         if (c) connect(c, &RimeCamera::tilesChanged, this, [this] { m_fresh = true; update(); });
+        show(c, m_look);
         m_fresh = true; update(); emit changed();
     }
     QString look() const { return m_look; }
-    void setLook(const QString &l) { if (l == m_look) return; m_look = l; m_fresh = true; update(); emit changed(); }
+    void setLook(const QString &l) { if (l == m_look) return; m_look = l; show(m_camera, l); m_fresh = true; update(); emit changed(); }
 signals:
     void changed();
 protected:
@@ -46,7 +48,14 @@ protected:
         return n;
     }
 private:
-    QPointer<RimeCamera> m_camera; QString m_look; bool m_fresh = true;
+    // The camera makes the pictures that are asked for, and no others.
+    void show(RimeCamera *c, const QString &look)
+    {
+        if (m_asked) m_asked->showTile(m_askedFor, -1);
+        m_asked = c; m_askedFor = look;
+        if (c) c->showTile(look, 1);
+    }
+    QPointer<RimeCamera> m_camera, m_asked; QString m_look, m_askedFor; bool m_fresh = true;
 };
 
 class RimeCameraPlugin : public QQmlExtensionPlugin

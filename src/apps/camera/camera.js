@@ -9,6 +9,10 @@ const MODES = [
     { id: "pro", name: "Pro" }
 ]
 const TIMERS = [0, 3, 10]
+// Long side to short side. "Full" is a phone's whole screen, "Wide" what cinemas show.
+const PHOTO_SHAPES = [{ value: "4:3", name: "4:3" }, { value: "3:2", name: "3:2" }, { value: "16:9", name: "16:9" }, { value: "20:9", name: "Full" }, { value: "5:4", name: "4:5" }, { value: "1:1", name: "1:1" }]
+const FILM_SHAPES = [{ value: "16:9", name: "16:9" }, { value: "20:9", name: "Full" }, { value: "2.39:1", name: "Wide" }, { value: "5:4", name: "4:5" }, { value: "1:1", name: "1:1" }]
+function ratio(shape) { const [a, b] = shape.split(":").map(Number); return a > 0 && b > 0 ? Math.min(Math.max(a, b) / Math.min(a, b), 2.4) : 4 / 3 }
 const LAPSES = [1, 10, 30, 120]
 const SECONDS = [1, 2, 4, 8, 15, 30, 60]
 
@@ -22,6 +26,14 @@ const DISTANCES = _range(0, 100, 2).map(n => ({ value: n / 100, name: n === 0 ? 
 const EVS = _range(-12, 12, 1).map(n => ({ value: n / 3, name: ev(n / 3), whole: n % 3 === 0 }))
 const STRENGTHS = _range(0, 100, 5).map(n => ({ value: n / 100, name: n + "%", whole: n % 25 === 0 }))
 const SHIFTS = _range(-300, 300, 10).map(n => ({ value: n, name: n === 0 ? "None" : n + " ms", whole: n % 100 === 0 }))
+
+// What is known about how late the chosen microphone is.
+function matched(mics, id, lates) {
+    const m = mics.find(m => id === "" ? m.normal : m.id === id)
+    if (!m || !m.outside) return "Earbuds and other outside microphones are compared with the phone's own while you film"
+    const late = lates[m.id]
+    return late === undefined ? "Found out while you film, with the phone's own microphone" : late === 0 ? "On time in the last film" : Math.abs(late) + (late > 0 ? " ms late" : " ms early") + " in the last film, and put right"
+}
 
 function _range(from, to, by) { const out = []; for (let v = from; v <= to; v += by) out.push(v); return out }
 
@@ -47,6 +59,25 @@ function time(seconds) {
     return s >= 3600 ? Math.floor(s / 3600) + ":" + two(Math.floor(s / 60) % 60) + ":" + two(s % 60) : Math.floor(s / 60) + ":" + two(s % 60)
 }
 function zoom(z) { return z < 0.995 ? z.toFixed(1).replace(/^0/, "") : z.toFixed(1).replace(/\.0$/, "") }
+
+// The rows of looks: those that are liked, Rime's own, and a row for each pack.
+function packs(looks, liked) {
+    const out = [""]
+    for (const l of looks || []) if (l.pack && !out.includes(l.pack)) out.push(l.pack)
+    return ((liked || []).some(id => (looks || []).some(l => l.id === id)) ? [LIKED] : []).concat(out)
+}
+const LIKED = "\u2665"
+function packName(pack) { return pack === "" ? "Rime" : pack === LIKED ? "Liked" : pack }
+// One of them. The picture as it is always comes first.
+function row(looks, liked, pack) { return (looks || []).filter(l => l.id === "" || (pack === LIKED ? (liked || []).includes(l.id) : l.pack === pack)) }
+function like(liked, id) { return liked.includes(id) ? liked.filter(l => l !== id) : liked.concat([id]) }
+// What came of a file of looks, in words.
+function added(what) {
+    const n = what.added, packs = what.packs || []
+    if (n === 0) return what.same > 1 ? "You have all of these already." : "You have this one already."
+    const left = [what.bad > 0 ? what.bad + " couldn't be read." : "", what.presets > 0 ? what.presets + (what.presets === 1 ? " Lightroom preset was" : " Lightroom presets were") + " left out." : ""].filter(t => t)
+    return [n === 1 ? "Added." : n + " looks added" + (packs.length === 1 ? ", under " + packs[0] : packs.length > 1 ? ", in " + packs.length + " packs" : "") + "."].concat(left).join(" ")
+}
 
 // The zooms that have a button: each camera at the back, and what the main one gives without making pixels up.
 function stops(lenses) {
@@ -74,4 +105,19 @@ function when(file, now) {
     const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
     return (ago === 0 ? "Today" : ago === 1 ? "Yesterday" : +m[3] + " " + months[+m[2] - 1] + (+m[1] === now.getFullYear() ? "" : " " + m[1])) + ", " + +m[4] + ":" + m[5]
 }
+const PICTURES = ["*.jpg", "*.heic", "*.avif", "*.jxl", "*.mp4"]
+// Qt shows these only by way of a JPEG.
+function strange(file) { return /\.(heic|avif|jxl)$/i.test(file) }
+function rawOf(file) { return file.replace(/\.(jpg|heic|avif|jxl)$/i, ".dng") }
+const FORMATS = [
+    { value: "jpg", name: "JPEG", about: "Opens everywhere, and bright lights shine on an HDR screen" },
+    { value: "heic", name: "HEIC", about: "10 bit and smaller. Phones and Macs open it" },
+    { value: "avif", name: "AVIF", about: "10 bit and small. Browsers open it" },
+    { value: "jxl", name: "JPEG XL", about: "12 bit and small. Few apps open it yet" }
+]
+const RAWS = [
+    { value: "", name: "No", about: "" },
+    { value: "merged", name: "Merged", about: "A DNG of all the frames together, the cleanest. About 30 MB" },
+    { value: "sensor", name: "One frame", about: "A DNG of one frame just as the sensor gave it. About 9 MB" }
+]
 function film(file) { return /\.mp4$/i.test(file) }

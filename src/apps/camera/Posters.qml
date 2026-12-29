@@ -1,8 +1,9 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "camera.js" as Cam
 
-// The first picture of each film, made once and kept.
+// The first picture of each film, and a JPEG of each photo Qt can't show by itself. Made once and kept.
 QtObject {
     id: root
     property string folder: ""
@@ -20,7 +21,9 @@ QtObject {
     function _next() {
         if (make.running || root._due.length === 0) return
         make.name = root._due[0]
-        make.command = ["sh", "-c", '[ -s "$2" ] && exit 0; mkdir -p "${2%/*}" && "${RIME_FFMPEG:-ffmpeg}" -v error -y -i "$1" -frames:v 1 -vf "scale=720:720:force_original_aspect_ratio=decrease" -f mjpeg "$2.part" </dev/null && mv "$2.part" "$2"', "poster", root.folder + "/" + make.name, root._cache + "/" + make.name + ".jpg"]
+        const to = root._cache + "/" + make.name + ".jpg"
+        if (Cam.strange(make.name)) make.command = ["sh", "-c", '[ -s "$2" ] && exit 0; mkdir -p "${2%/*}" && "${RIME_PHOTO:-rime-photo}" show "$1" "$2" 2880', "poster", root.folder + "/" + make.name, to]
+        else make.command = ["sh", "-c", '[ -s "$2" ] && exit 0; mkdir -p "${2%/*}" && "${RIME_FFMPEG:-ffmpeg}" -v error -y -i "$1" -frames:v 1 -vf "scale=720:720:force_original_aspect_ratio=decrease" -f mjpeg "$2.part" </dev/null && mv "$2.part" "$2"', "poster", root.folder + "/" + make.name, to]
         make.running = true
     }
     readonly property Process _make: Process {

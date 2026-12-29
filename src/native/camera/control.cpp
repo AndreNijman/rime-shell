@@ -267,9 +267,14 @@ static float slip(const std::array<float, Measured::kLine> &a, const std::array<
     return (float(whole) + std::clamp(up / down, -1.f, 1.f)) / float(n);
 }
 
-size_t suited(const std::vector<std::pair<int, int>> &sizes)
+size_t suited(const std::vector<std::pair<int, int>> &sizes, int across)
 {
     const auto area = [&](size_t i) { return int64_t(sizes[i].first) * sizes[i].second; };
+    if (across > 0) {
+        size_t enough = sizes.size();
+        for (size_t i = 0; i < sizes.size(); i++) if (sizes[i].first >= across && sizes[i].second >= across * 9 / 16 && (enough == sizes.size() || area(i) < area(enough))) enough = i;
+        if (enough < sizes.size()) return enough;
+    }
     size_t best = 0;
     for (size_t i = 1; i < sizes.size(); i++) {
         const bool fits = sizes[i].first <= 2400, had = sizes[best].first <= 2400;
