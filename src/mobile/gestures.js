@@ -9,6 +9,7 @@
 var FLICK = 0.71;        // faster than this is a flick, however short (650 units a second)
 var MOVING = 0.13;       // slower than this, the finger has stopped
 var LIFTED = 0.098;      // from this far up, a finger that stops asks for the open apps
+var BACK_DOWN = 0.03;    // a finger this near where it began has come back, stop or no stop
 var HOME = 0.22;         // and let go up here without having stopped, it is home
 var SIDE = 0.38;         // a sideways drag that was on its way this far changes app
 var AHEAD = 0.12;        // where a finger was on its way to: this many seconds on
@@ -22,6 +23,9 @@ var BACK_LEAST = 16;     // and a flick from here
 // Returns "home", "switcher", "drawer", "older", "newer" or "stay".
 function navRelease(up, side, upSpeed, sideSpeed, view, older, newer, paused) {
     var sideways = Math.abs(side) > Math.abs(up);
+    // Brought back down, it asks for nothing any more. After a slow frame it can
+    // be lifted before its second stop was noticed.
+    if (up <= BACK_DOWN) paused = false;
     if (view === "app") {
         if (paused) return upSpeed > FLICK ? "home" : upSpeed < -FLICK ? "stay" : "switcher";
         if (sideways) {
