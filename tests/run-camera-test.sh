@@ -18,28 +18,33 @@ build() { local out="$1"; shift; (cd "$src" && "${CXX:-c++}" -std=c++20 -O3 -Wal
 one() { if "$@"; then pass=$((pass + 1)); else echo "  FAIL  $(basename "$1")"; fail=$((fail + 1)); fi; }
 build "$W/control" "$here/camera/camera-control-test.cpp" control.cpp source-fake.cpp burst.cpp & a=$!
 build "$W/film" "$here/camera/camera-film-test.cpp" film.cpp encoder.cpp & b=$!
+build "$W/match" "$here/camera/camera-match-test.cpp" match.cpp film.cpp encoder.cpp & d=$!
 "${CC:-cc}" -shared -fPIC -O2 -Wall -Wextra -U_FORTIFY_SOURCE -o "$W/encoder.so" "$here/camera/encoder-stand-in.c" -ldl & c=$!
-wait $a && wait $b && wait $c || { echo "FAIL: the tests did not build"; exit 1; }
+wait $a && wait $b && wait $c && wait $d || { echo "FAIL: the tests did not build"; exit 1; }
 one "$W/control"
 one "$W/film" "$W/film.mp4"
 # The click is where it belongs, and the flash is in the same place.
-together() { ffmpeg -v error -i "$1" -map 0:a -f f32le -ac 2 - | python3 -c '
+together() { ffmpeg -v error -i "$1" -map 0:a -af aresample=async=1:first_pts=0 -f f32le -ac 2 - | python3 -c '
 import array, subprocess, sys
 a = array.array("f", sys.stdin.buffer.read()); click = next(i for i, v in enumerate(a[0::2]) if abs(v) > 0.2) / 48000
 ask = lambda *w: subprocess.run(w, capture_output=True, check=True).stdout
 at = [float(x.split(b",")[0]) for x in ask("ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "frame=pts_time", "-of", "csv=p=0", sys.argv[1]).split()]
 grey = ask("ffmpeg", "-v", "error", "-i", sys.argv[1], "-map", "0:v", "-fps_mode", "passthrough", "-pix_fmt", "gray", "-f", "rawvideo", "-")
 flash = at[next(i for i in range(len(at)) if grey[i * 76800 + 500] > 150)]
-print("  the click is heard at %.3f s, the flash seen at %.3f s" % (click, flash)); sys.exit(0 if abs(click - 2.021) < 0.034 and abs(flash - click) < 0.034 else 1)' "$1"; }
+print("  the click is heard at %.3f s, the flash seen at %.3f s" % (click, flash)); sys.exit(0 if abs(click - 2.021) < 0.012 and abs(flash - click) < 0.034 else 1)' "$1"; }
 one together "$W/film.mp4"
+# Earbuds that are 230 ms late, which is known only when the film ends: it is moved, and loses nothing.
+one "$W/match"
+LATE=230 one "$W/film" "$W/late.mp4"; one together "$W/late.mp4"; one test ! -e "$W/late.mp4.part"
 if [[ "$(ffmpeg -hide_banner -encoders 2>/dev/null)" = *libx265* ]]; then
     phone() { LD_PRELOAD="$W/encoder.so" timeout 60 "$W/film" "$@" > "$1.said" 2>&1 || { tail -5 "$1.said"; return 1; }; }
     pictures() { [ "$(ffprobe -v error -count_frames -select_streams v -show_entries stream=nb_read_frames,color_space:stream_side_data=rotation -of csv=p=0 "$1")" = "bt709,$2,-90" ]; }
     # Each is marked to be turned a quarter clockwise. A film; one shorter than the encoder's own row of pictures; and an encoder that stops answering.
     phone "$W/phone.mp4" phone & a=$!
+    (export LATE=-120; phone "$W/phone-late.mp4" phone) & e=$!
     phone "$W/short.mp4" phone 3 & b=$!
     (export STAND_IN_BREAK=quiet; phone "$W/quiet.mp4" phone 60) & c=$!
-    one wait $a; one together "$W/phone.mp4"; one wait $b; one pictures "$W/short.mp4" 3; one wait $c
+    one wait $a; one together "$W/phone.mp4"; one wait $e; one together "$W/phone-late.mp4"; one pictures "$W/phone-late.mp4" 128; one wait $b; one pictures "$W/short.mp4" 3; one wait $c
 else echo "SKIP: this ffmpeg has no x265 to stand in for the phone's encoder"; fi
 # What photos are kept as, read by nothing of Rime's.
 if command -v python3 >/dev/null; then

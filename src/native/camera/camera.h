@@ -4,6 +4,7 @@
 #pragma once
 #include "film.h"
 #include "live.h"
+#include "match.h"
 #include "sound.h"
 #include "source.h"
 #include <QHash>
@@ -58,6 +59,8 @@ class RimeCamera : public QObject
     Q_PROPERTY(bool hearing READ hearing WRITE setHearing NOTIFY changed)               // the microphone is on: for films only
     Q_PROPERTY(QString mic READ mic WRITE setMic NOTIFY changed)                        // "" the usual one, "off" none
     Q_PROPERTY(int micShift READ micShift WRITE setMicShift NOTIFY changed)             // milliseconds the sound comes late, beyond what PipeWire knows
+    Q_PROPERTY(bool matching READ matching WRITE setMatching NOTIFY changed)            // film: how late an outside microphone is, found out with the phone's own
+    Q_PROPERTY(QVariantMap lates READ lates WRITE setLates NOTIFY changed)              // what was found last, in milliseconds, by microphone
     // ── What it says ──
     Q_PROPERTY(bool ready READ ready NOTIFY told)
     Q_PROPERTY(QString error READ error NOTIFY told)
@@ -71,7 +74,7 @@ class RimeCamera : public QObject
     Q_PROPERTY(int late READ late NOTIFY told)
     Q_PROPERTY(QVariantList looks READ looks NOTIFY looksChanged)                       // id, name, own (it can be taken away), pack
     Q_PROPERTY(bool adding READ adding NOTIFY looksChanged)                             // looks are being read out of a file
-    Q_PROPERTY(QVariantList mics READ mics NOTIFY micsChanged)
+    Q_PROPERTY(QVariantList mics READ mics NOTIFY micsChanged)                         // id, title, channels, rate, bluetooth, normal, outside
     Q_PROPERTY(QVariantMap level READ level NOTIFY levelChanged)                        // left, right, channels
     Q_PROPERTY(QString folder READ folder CONSTANT)
 public:
@@ -79,10 +82,11 @@ public:
     ~RimeCamera() override;
 
     struct Want {
-        bool active = false, front = false, locked = false, trails = false, steady = true, tiles = false, counting = false, hearing = false;
+        bool active = false, front = false, locked = false, trails = false, steady = true, matching = true, tiles = false, counting = false, hearing = false;
         qreal zoom = 1, strength = 1, ev = 0, shutter = 0, iso = 0, kelvin = 0, distance = -1;
         int seconds = 4, lapse = 1, rate = 30, lines = 1080, turn = 0, micShift = 0;
         QString mode = QStringLiteral("photo"), aspect = QStringLiteral("4:3"), filmAspect = QStringLiteral("16:9"), raw, format = QStringLiteral("jpg"), look, mic;
+        QVariantMap lates;
         std::shared_ptr<const rime::Look> cube;
         int64_t lookAsked = 0;
         std::shared_ptr<const std::vector<std::pair<QString, std::shared_ptr<const rime::Look>>>> all;      // for the tiles
@@ -109,6 +113,8 @@ public:
     RIME_WANT(int, turn, setTurn)
     RIME_WANT(int, lines, setLines)
     RIME_WANT(int, micShift, setMicShift)
+    RIME_WANT(bool, matching, setMatching)
+    RIME_WANT(QVariantMap, lates, setLates)
     RIME_WANT(QString, mode, setMode)
     RIME_WANT(QString, aspect, setAspect)
     RIME_WANT(QString, filmAspect, setFilmAspect)
@@ -179,6 +185,7 @@ private:
     void readLooks();
     void readTiles();
     void readMics();
+    void hear(const rime::Sound::Piece &p);
     std::string micName() const;        // of the one that is wanted, for PipeWire
     QString freshName(const char *ending) const;
     void load(const QString &id);
@@ -189,6 +196,16 @@ private:
     struct Ask { bool spot = false, around = false; qreal x = 0, y = 0; std::deque<std::shared_ptr<Take>> takes; } m_ask;      // for the sensor's thread
     std::shared_ptr<const rime::Shown> m_shown;
     std::shared_ptr<rime::Film> m_film;
+    // One film's sound. A film that has ended still waits for the sound of its last moments.
+    struct Hearing {
+        std::shared_ptr<rime::Film> film; int channels = 0; QString mic;
+        std::mutex lock;
+        rime::Match match;
+        double guess = 0, first = 0; bool sure = false;      // seconds: what was taken off from the start, and what it should have been
+        double wrong() const { return sure ? first - guess : 0; }
+    };
+    std::shared_ptr<Hearing> m_hearing, m_ended;
+    double m_ownLate = 0;                           // of the phone's own microphone, in seconds
     Said m_saidThere, m_said;
     int m_finest = 1080;
     QStringList m_formats{ QStringLiteral("jpg") };

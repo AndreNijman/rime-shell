@@ -19,6 +19,8 @@ const lenses = [{ role: "main", zoom: 1 }, { role: "wide", zoom: 0.48 }, { role:
 is(C.stops(lenses), [0.48, 1, 2, 5]); is(C.stops([]), []); is(C.stop([0.48, 1, 2, 5], 1.7), 1); is(C.stop([0.48, 1, 2, 5], 0.4), 0)
 is(C.loud(0), 0); is(C.loud(1), 1); is(Math.round(C.loud(0.1) * 100), 67)
 is(C.hears({ channels: 2, rate: 32000 }), "Left and right, 32 kHz"); is(C.hears({ channels: 1, rate: 44100 }), "One microphone, 44.1 kHz")
+const mics = [{ id: "a", title: "Buds", outside: true }, { id: "b", title: "Phone", outside: false, normal: true }]
+is(C.matched(mics, "a", { a: 183 }), "183 ms late in the last film, and put right"); is(C.matched(mics, "a", {}).startsWith("Found out"), true); is(C.matched(mics, "", { b: 5 }).startsWith("Earbuds"), true); is(C.matched([], "gone", {}).startsWith("Earbuds"), true)
 const looks = [["", ""], ["slide", ""], ["/a", "Yours"], ["/p/1", "Coast"], ["/p/2", "Coast"]].map(([id, pack]) => ({ id, pack }))
 is(C.packs(looks, []), ["", "Yours", "Coast"]); is(C.packs(looks, ["gone"]), ["", "Yours", "Coast"], "a liked look that is gone has no row"); is(C.packs(looks, ["/p/2"]).length, 4); is(C.packName(""), "Rime")
 is(C.row(looks, [], "Coast").map(l => l.id), ["", "/p/1", "/p/2"]); is(C.row(looks, ["/p/2"], C.packs(looks, ["/p/2"])[0]).map(l => l.id), ["", "/p/2"])

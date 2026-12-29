@@ -254,6 +254,38 @@ void Film::sound(const float *samples, size_t frames, int64_t ns)
     if (!out.empty()) { heard.push_back(std::move(out)); wake.notify_all(); }
 }
 
+// With the lock held: when its last picture ends.
+int64_t Film::end() const
+{
+    if (own && s.every <= 1) return lastNs + 1000000000 / s.fps;
+    return zero + int64_t(double(lastSlot + 1) / s.fps * 1e9);
+}
+
+bool Film::heardAll()
+{
+    if (!s.channels || s.every > 1) return true;
+    const std::lock_guard held(lock);
+    return !zero || double(clock.written()) / s.soundRate >= double(end() - zero) * 1e-9 + behind;
+}
+
+// The same pieces of picture and sound, only with other times. Where that can't be, the film stays as it is.
+void Film::moveSound()
+{
+    const std::string made = s.path + ".part";
+    char by[32]; std::snprintf(by, sizeof by, "%.4f", -behind);
+    std::vector<std::string> args{ s.ffmpeg, "-v", "error", "-nostdin", "-y", "-i", s.path, "-itsoffset", by, "-i", s.path, "-map", "0:v", "-map", "1:a", "-c", "copy", "-avoid_negative_ts", "disabled", "-f", "mp4", made };
+    std::vector<char *> argv;
+    for (std::string &x : args) argv.push_back(x.data());
+    argv.push_back(nullptr);
+    posix_spawn_file_actions_t actions; ::posix_spawn_file_actions_init(&actions);
+    ::posix_spawn_file_actions_addopen(&actions, 0, "/dev/null", O_RDONLY, 0); ::posix_spawn_file_actions_addopen(&actions, 1, "/dev/null", O_WRONLY, 0);
+    posix_spawnattr_t attr; ::posix_spawnattr_init(&attr); ::posix_spawnattr_setflags(&attr, POSIX_SPAWN_SETSID);
+    pid_t p = -1; int status = -1;
+    if (::posix_spawnp(&p, s.ffmpeg.c_str(), &actions, &attr, argv.data(), environ) == 0) while (::waitpid(p, &status, 0) < 0 && errno == EINTR) { }
+    ::posix_spawn_file_actions_destroy(&actions); ::posix_spawnattr_destroy(&attr);
+    if (p <= 0 || !WIFEXITED(status) || WEXITSTATUS(status) != 0 || ::rename(made.c_str(), s.path.c_str()) != 0) ::unlink(made.c_str());
+}
+
 void Film::writePictures()
 {
     std::shared_ptr<const std::pair<QByteArray, QByteArray>> last;
@@ -304,7 +336,7 @@ std::string Film::finish()
         const std::lock_guard held(lock);
         if (finished) return {};
         finished = true;
-        if (s.channels && s.every <= 1 && zero) { std::vector<float> rest; clock.fill(own ? zero + length : zero + int64_t(double(lastSlot + 1) / s.fps * 1e9), rest); if (!rest.empty()) heard.push_back(std::move(rest)); }
+        if (s.channels && s.every <= 1 && zero) { std::vector<float> rest; clock.fill(end(), rest); if (!rest.empty()) heard.push_back(std::move(rest)); }
         ending = true;
     }
     wake.notify_all();
@@ -317,6 +349,8 @@ std::string Film::finish()
     if (!phone.empty()) return phone;
     if (pictures == 0) { ::unlink(s.path.c_str()); return "Nothing was filmed."; }
     if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) return errors.empty() ? "The film couldn't be written." : errors.substr(0, errors.find('\n'));
+    // Less than a hundredth of a second is nothing, and saves writing it twice.
+    if (s.channels && s.every <= 1 && std::fabs(behind) >= 0.01) moveSound();
     return {};
 }
 

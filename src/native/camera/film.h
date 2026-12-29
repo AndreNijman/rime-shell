@@ -67,6 +67,10 @@ public:
     int take(int64_t ns);
     void give(int i, int64_t ns, int fence);
     void sound(const float *samples, size_t frames, int64_t ns);
+    // All of its sound turned out to come this many seconds late: put right once the film is closed. Before finish().
+    void late(double seconds) { behind = seconds; }
+    // Microphones tell of a moment after it was. Whether the sound of the last picture has been told too.
+    bool heardAll();
     // Writes what is still waiting and closes the file. Returns "" or what went wrong. Takes a moment: not on the GUI's thread.
     std::string finish();
     double seconds() const { return own && s.every <= 1 ? double(length.load()) * 1e-9 : double(pictures.load()) / s.fps; }
@@ -75,6 +79,8 @@ public:
 private:
     struct Item { std::shared_ptr<const std::pair<QByteArray, QByteArray>> picture; int times; };
     bool begin(int64_t ns);
+    int64_t end() const;
+    void moveSound();
     void piece(const uint8_t *data, size_t size, int64_t ns, bool whole);
     void writePictures();
     void writeSound();
@@ -90,6 +96,7 @@ private:
     bool ending = false, finished = false;
     std::atomic<int64_t> pictures{ 0 }, length{ 0 }; std::atomic<int> dropped{ 0 }; std::atomic<bool> broken{ false };
     std::string errors;
+    double behind = 0;
     std::thread videoThread, soundThread, errorThread;
     std::unique_ptr<Encoder> own;
 };

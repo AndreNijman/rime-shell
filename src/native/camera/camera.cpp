@@ -54,6 +54,8 @@ RimeCamera::RimeCamera(QObject *parent) : QObject(parent), m_builtin(builtinLook
     });
     kinds->start(qEnvironmentVariable("RIME_PHOTO", QStringLiteral("rime-photo")), { QStringLiteral("formats") });
     m_levelTimer.setInterval(50);
+    // Measured once for each kind of phone: how much later its own microphone is than its pictures.
+    m_ownLate = qEnvironmentVariable("RIME_CAMERA_MIC_LATE").toDouble() * 1e-3;
     connect(&m_levelTimer, &QTimer::timeout, this, [this] {
         if (!m_sound) return;
         const auto l = m_sound->loudest();
@@ -86,11 +88,7 @@ void RimeCamera::after()
     if (hear) {
         if (!m_sound) m_sound = std::make_unique<Sound>(Sound::Told{
             [this] { QMetaObject::invokeMethod(this, &RimeCamera::readMics, Qt::QueuedConnection); },
-            [this](const float *s, size_t n, int64_t ns) {
-                std::shared_ptr<Film> f; int shift;
-                { const std::lock_guard held(m_lock); f = m_film; shift = m_want.micShift; }
-                if (f) f->sound(s, n, ns - int64_t(shift) * 1000000);
-            },
+            [this](const Sound::Piece &p) { this->hear(p); },
             [this](const std::string &why) { const QString w = QString::fromStdString(why); QMetaObject::invokeMethod(this, [this, w] { emit failed(w); }, Qt::QueuedConnection); } });
         // While a film is made its microphone stays: another could have fewer channels.
         if (!m_film) m_sound->listen(micName());
@@ -253,6 +251,38 @@ QVariantMap RimeCamera::now() const
              { QStringLiteral("settled"), m_said.settled }, { QStringLiteral("focused"), m_said.focused }, { QStringLiteral("focusing"), m_said.focusing }, { QStringLiteral("held"), m_said.held }, { QStringLiteral("dark"), m_said.iso >= 800 } };
 }
 
+// From PipeWire's thread.
+void RimeCamera::hear(const Sound::Piece &p)
+{
+    std::shared_ptr<Hearing> now, ended; double shift;
+    { const std::lock_guard held(m_lock); now = m_hearing; ended = m_ended; shift = m_want.micShift * 1e-3 + m_ownLate; }
+    for (Hearing *h : { ended.get(), now.get() }) {
+        if (!h) continue;
+        double late = shift;
+        {
+            const std::lock_guard held(h->lock);
+            if (p.beside || !p.own) h->match.add(p.beside, p.samples, p.frames, p.channels, p.ns);
+            if (p.beside) continue;
+            const std::optional<double> found = h->match.late();
+            if (found && !h->sure) { h->sure = true; h->first = *found; }
+            // The film so far keeps the time it was given until it is closed, and then all of it moves. Only what changes from here on is followed.
+            // Earbuds that went away leave the phone's own microphone, which mustn't move with them.
+            late += p.own ? -h->wrong() : h->guess + (found ? *found - h->first : 0);
+        }
+        // Another microphone may have taken over, with more or fewer channels.
+        const float *s = p.samples; std::vector<float> other;
+        if (p.channels != h->channels) {
+            other.reserve(p.frames * size_t(h->channels));
+            for (size_t i = 0; i < p.frames; i++) {
+                const float *a = p.samples + i * size_t(p.channels);
+                if (h->channels == 2) { other.push_back(a[0]); other.push_back(a[0]); } else other.push_back(0.5f * (a[0] + a[1]));
+            }
+            s = other.data();
+        }
+        h->film->sound(s, p.frames, p.ns - int64_t(late * 1e9));
+    }
+}
+
 std::string RimeCamera::micName() const
 {
     if (m_sound && !m_want.mic.isEmpty()) for (const Mic &m : m_sound->mics()) if (micId(m.id) == m_want.mic) return m.id;
@@ -263,7 +293,7 @@ void RimeCamera::readMics()
 {
     QVariantList out;
     if (m_sound) for (const Mic &m : m_sound->mics())
-        out << QVariantMap{ { QStringLiteral("id"), micId(m.id) }, { QStringLiteral("title"), QString::fromStdString(m.title) }, { QStringLiteral("channels"), m.channels }, { QStringLiteral("rate"), m.rate }, { QStringLiteral("bluetooth"), m.bluetooth }, { QStringLiteral("normal"), m.normal } };
+        out << QVariantMap{ { QStringLiteral("id"), micId(m.id) }, { QStringLiteral("title"), QString::fromStdString(m.title) }, { QStringLiteral("channels"), m.channels }, { QStringLiteral("rate"), m.rate }, { QStringLiteral("bluetooth"), m.bluetooth }, { QStringLiteral("normal"), m.normal }, { QStringLiteral("outside"), m.outside } };
     if (out == m_mics) return;
     m_mics = out;
     // The one that was chosen may have come only now.
@@ -743,6 +773,7 @@ void RimeCamera::develop()
 // Photos that were not finished when the app was closed. One that was tried already broke the maker, and is let go.
 void RimeCamera::leftovers()
 {
+    if (!m_film && m_closing.empty()) for (const QFileInfo &i : QDir(folder()).entryInfoList({ QStringLiteral("*.mp4.part") }, QDir::Files)) QFile::remove(i.absoluteFilePath());
     const QFileInfoList dirs = QDir(cacheDir()).entryInfoList({ QStringLiteral("burst-*") }, QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
     for (const QFileInfo &i : dirs) {
         const QString dir = i.absoluteFilePath();
@@ -785,8 +816,15 @@ bool RimeCamera::startFilm()
     s.encoder = qEnvironmentVariable("RIME_CAMERA_ENCODER").toStdString();
     try {
         auto f = std::make_shared<Film>(s);
+        auto h = std::make_shared<Hearing>();
+        h->film = f; h->channels = s.channels;
+        if (s.channels) {
+            h->mic = micId(m_sound->from());
+            if (m_want.matching) h->guess = m_want.lates.value(h->mic).toDouble() * 1e-3;
+            m_sound->beside(m_want.matching);
+        }
         const std::lock_guard held(m_lock);
-        m_film = f;
+        m_film = f; m_hearing = s.channels ? h : nullptr;
     } catch (const std::exception &e) { emit failed(QString::fromUtf8(e.what())); return false; }
     emit filmed(); emit told();
     return true;
@@ -795,9 +833,21 @@ bool RimeCamera::startFilm()
 void RimeCamera::stopFilm()
 {
     std::shared_ptr<Film> f;
-    { const std::lock_guard held(m_lock); f = std::exchange(m_film, nullptr); }
+    std::shared_ptr<Hearing> h;
+    { const std::lock_guard held(m_lock); f = std::exchange(m_film, nullptr); h = std::exchange(m_hearing, nullptr); if (f) m_ended = h; }
     if (!f) return;
-    m_closing.emplace_back([this, f] {
+    if (h) m_sound->beside(false);
+    m_closing.emplace_back([this, f, h] {
+        if (h) {
+            const auto settle = [&] { const std::lock_guard held(h->lock); f->late(h->wrong()); };
+            settle();
+            for (int i = 0; i < 80 && !f->heardAll(); i++) { std::this_thread::sleep_for(std::chrono::milliseconds(20)); settle(); }
+            { const std::lock_guard held(m_lock); if (m_ended == h) m_ended = nullptr; }
+            const std::lock_guard held(h->lock);
+            if (const auto found = h->match.late()) QMetaObject::invokeMethod(this, [this, mic = h->mic, ms = qRound(*found * 1000)] {
+                QVariantMap l = m_want.lates; l.insert(mic, ms); setLates(l);
+            }, Qt::QueuedConnection);
+        }
         const std::string wrong = f->finish();
         const QString path = QString::fromStdString(f->settings().path), why = QString::fromStdString(wrong);
         QMetaObject::invokeMethod(this, [this, path, why] { if (why.isEmpty()) emit saved(path, QStringLiteral("film")); else { qWarning("film: %s", qPrintable(why)); emit failed(QStringLiteral("The film couldn't be saved.")); } }, Qt::QueuedConnection);

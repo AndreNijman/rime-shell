@@ -54,7 +54,7 @@ int main(int argc, char **argv)
         FilmSettings s; s.path = argv[1]; s.width = 320; s.height = 240; s.fps = 30; s.channels = 2; if (phone) { s.encoder = "phone"; s.shown = 90; }
         Film f(s);
         CHECK(phone == bool(f.phone()), "not the encoder that was asked for");
-        const int64_t start = 7000000000;
+        const int64_t start = 7000000000, late = std::getenv("LATE") ? std::atoi(std::getenv("LATE")) * int64_t(1000000) : 0;
         QByteArray y(320 * 240, char(16)), white(320 * 240, char(235)), uv(320 * 120, char(128));
         int64_t heard = 0;
         const int pictures = argc > 3 ? std::atoi(argv[3]) : 27 * 5; const double length = pictures / 27.0;
@@ -65,9 +65,11 @@ int main(int argc, char **argv)
             while (double(heard) / 48000 < t) {
                 std::vector<float> p(480 * 2);
                 for (int k = 0; k < 480; k++) { const double at = double(heard + k) / 48000; if (at >= 2 && at < 2.01) { p[size_t(k) * 2] = float(0.8 * std::sin(at * 6000)); } }
-                f.sound(p.data(), 480, start + int64_t(double(heard) / 48000 * 1e9)); heard += 480;
+                f.sound(p.data(), 480, start + late + int64_t(double(heard) / 48000 * 1e9)); heard += 480;
             }
         }
+        CHECK(f.heardAll() == (late > 0), "whether all was heard");
+        f.late(double(late) * 1e-9);
         const std::string wrong = f.finish();
         if (std::getenv("STAND_IN_BREAK")) { std::printf("said: %s\n", wrong.c_str()); return wrong.find("went quiet") == std::string::npos; }
         CHECK(wrong.empty(), "%s", wrong.c_str());

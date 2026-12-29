@@ -27,6 +27,14 @@ const EVS = _range(-12, 12, 1).map(n => ({ value: n / 3, name: ev(n / 3), whole:
 const STRENGTHS = _range(0, 100, 5).map(n => ({ value: n / 100, name: n + "%", whole: n % 25 === 0 }))
 const SHIFTS = _range(-300, 300, 10).map(n => ({ value: n, name: n === 0 ? "None" : n + " ms", whole: n % 100 === 0 }))
 
+// What is known about how late the chosen microphone is.
+function matched(mics, id, lates) {
+    const m = mics.find(m => id === "" ? m.normal : m.id === id)
+    if (!m || !m.outside) return "Earbuds and other outside microphones are compared with the phone's own while you film"
+    const late = lates[m.id]
+    return late === undefined ? "Found out while you film, with the phone's own microphone" : late === 0 ? "On time in the last film" : Math.abs(late) + (late > 0 ? " ms late" : " ms early") + " in the last film, and put right"
+}
+
 function _range(from, to, by) { const out = []; for (let v = from; v <= to; v += by) out.push(v); return out }
 
 function ev(v) { const r = Math.round(v * 10) / 10; return r === 0 ? "0" : (r > 0 ? "+" : "−") + Math.abs(r).toFixed(1).replace(/\.0$/, "") }

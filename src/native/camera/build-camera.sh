@@ -29,7 +29,7 @@ build() {
     "${CXX:-c++}" -std=c++20 -fPIC -O3 -ffast-math -fno-finite-math-only -Wall -Wextra -Wno-missing-field-initializers -I"$here" -I"$tmp" $flags -c "$1" -o "$tmp/$(basename "$1" .cpp).o"
 }
 pids=""
-for f in plugin camera view live film sound control source-v4l2 source-fake burst look finish encoder; do
+for f in plugin camera view live film match sound control source-v4l2 source-fake burst look finish encoder; do
     build "$here/$f.cpp" & pids="$pids $!"
 done
 for f in shaders moc_camera moc_view; do

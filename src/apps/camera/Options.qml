@@ -120,12 +120,16 @@ Item {
                     }
                     Note { width: parent.width; topPadding: root.theme.px(PhoneLook.gap); text: "A pair of earbuds that sends left and right by themselves records what you hear, where you hear it: listen with headphones." }
                     Section { width: parent.width; text: "Sound comes late" }
+                    Group {
+                        width: parent.width
+                        SwitchRow { width: parent.width; label: "Match it by itself"; detail: Cam.matched(root.camera.mics, root.camera.mic, root.camera.lates); on: root.camera.matching; onTapped: root.camera.matching = !root.camera.matching }
+                    }
                     Item {
-                        width: parent.width; height: root.theme.px(96)
-                        Line { anchors.horizontalCenter: parent.horizontalCenter; text: Cam.nearest(Cam.SHIFTS, root.camera.micShift).name; size: PhoneLook.text.heading }
+                        width: parent.width; height: root.theme.px(96 + PhoneLook.gap)
+                        Line { y: root.theme.px(PhoneLook.gap); anchors.horizontalCenter: parent.horizontalCenter; text: Cam.nearest(Cam.SHIFTS, root.camera.micShift).name; size: PhoneLook.text.heading }
                         Ruler { anchors.bottom: parent.bottom; width: parent.width; name: "How late the sound comes"; steps: Cam.SHIFTS; value: root.camera.micShift; onMoved: v => root.camera.micShift = v }
                     }
-                    Line { width: parent.width; text: "The delay a microphone reports is taken off already. This is for one that reports it wrong."; size: PhoneLook.text.small; quiet: true }
+                    Line { width: parent.width; text: root.camera.matching ? "Only for what still sounds late to you. It comes on top of what is matched." : "The delay a microphone reports is taken off already. This is for one that reports it wrong."; size: PhoneLook.text.small; quiet: true }
                 }
 
                 // ── Looks from a file ───────────────────────────────────────

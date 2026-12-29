@@ -56,8 +56,8 @@ if command -v pipewire >/dev/null && command -v wireplumber >/dev/null && comman
     export PIPEWIRE_RUNTIME_DIR="$XDG_RUNTIME_DIR"
     pipewire > "$W/pipewire.log" 2>&1 & sound="$!"
     until_ 5 test -S "$XDG_RUNTIME_DIR/pipewire-0"; wireplumber > "$W/wireplumber.log" 2>&1 & sound="$sound $!"; sleep 1.5
-    node() { pw-cli create-node adapter "{ factory.name=support.null-audio-sink node.name=$1 node.description=\"$2\" media.class=Audio/Source/Virtual audio.position=[$3] audio.channels=$4 object.linger=true }" >/dev/null; }
-    node ears "Test earbuds" "FL FR" 2; node phone-mic "Phone" MONO 1
+    node() { pw-cli create-node adapter "{ factory.name=support.null-audio-sink node.name=$1 node.description=\"$2\" media.class=Audio/Source/Virtual audio.position=[$3] audio.channels=$4 object.linger=true ${5:-} }" >/dev/null; }
+    node ears "Test earbuds" "FL FR" 2 device.api=bluez5; node phone-mic "Phone" MONO 1
     ffmpeg -v error -f lavfi -i "sine=440:d=240:r=48000" -f lavfi -i "sine=1000:d=240:r=48000" -filter_complex "[0]volume=4[a];[1]volume=2[b];[a][b]join=inputs=2:channel_layout=stereo" "$W/ears.wav"
     pw-play --target 0 -P "{ node.name=feed }" "$W/ears.wav" & sound="$sound $!"
     until_ 5 sh -c 'pw-link -o | grep -q feed:output_FR'
@@ -126,6 +126,41 @@ l, r = (much(0, 440), much(0, 1000)), (much(1, 440), much(1, 1000))
 sys.exit(0 if l[0] > 50 * l[1] and r[1] > 50 * r[0] and l[0] > 0.02 and r[1] > 0.02 else 1)
 PY
     then ok "and each ear has only its own sound in the film"; else bad "left and right are mixed"; fi
+    # PipeWire says of a made-up microphone that it is a piece late when it isn't: with short pieces that is 11 ms.
+    pw-metadata -n settings 0 clock.force-quantum 512 >/dev/null
+    # Earbuds over Bluetooth that are 230 ms late and don't say so, and somebody talking.
+    node late-ears "Late earbuds" "FL FR" 2 device.api=bluez5
+    python3 - "$W/talk.wav" <<'PY'
+import array, random, sys, wave
+random.seed(4); n = 48000 * 60; late = 48000 * 230 // 1000; voice = array.array("h", bytes(2 * n)); level = want = low = phase = 0; pitch = 140
+for i in range(n):
+    if i % 7200 == 0: want = 0 if random.random() < .35 else random.random(); pitch = random.uniform(100, 220)
+    level += (want - level) * .002; phase = (phase + pitch / 48000) % 1; low += .25 * (random.gauss(0, 1) - low)
+    voice[i] = max(-32000, min(32000, int(14000 * level * (phase - .5 + .5 * low))))
+both = array.array("h", bytes(4 * n)); both[0::2] = voice; both[1::2] = array.array("h", bytes(2 * late)) + voice[:-late]
+w = wave.open(sys.argv[1], "wb"); w.setnchannels(2); w.setsampwidth(2); w.setframerate(48000); w.writeframes(both.tobytes())
+PY
+    pw-link -d feed:output_FL phone-mic:input_MONO
+    pw-play --target 0 -P "{ node.name=talk }" "$W/talk.wav" & sound="$sound $!"
+    until_ 5 sh -c 'pw-link -o | grep -q talk:output_FR'
+    pw-link talk:output_FL phone-mic:input_MONO; pw-link talk:output_FR late-ears:input_FL; pw-link talk:output_FR late-ears:input_FR
+    press Microphone; press "Late earbuds, Left and right, 48 kHz"; press Done
+    press "Start filming"; until_ 25 is "s['filming'] and s['filmed'] > 9"; press "Stop filming"
+    kept="${XDG_CONFIG_HOME:-$HOME/.config}/rime-camera/settings.json"
+    matched() { python3 -c 'import json, sys; sys.exit(not any(abs(v - 230) < 14 for v in json.load(open(sys.argv[1]))["lates"].values()))' "$kept"; }
+    if until_ 10 matched && whole 4; then ok "earbuds that are late are found out with the phone's own microphone"; else bad "not found out: $(cat "$kept")"; fi
+    # Nothing was known when it began, so all of its sound was moved once it had ended, and it was listened to for that much longer.
+    moved() { python3 - "$folder/$(newest mp4)" "$kept" <<'PY'
+import json, subprocess, sys
+ask = lambda *w: subprocess.run(["ffprobe", "-v", "error", *w, "-of", "csv=p=0", sys.argv[1]], capture_output=True, text=True, check=True).stdout.split()
+first = float(ask("-select_streams", "a", "-show_entries", "packet=pts_time")[0].strip(","))
+length = {k: float(v) for k, v in (x.split(",")[:2] for x in ask("-show_entries", "stream=codec_type,duration"))}
+late = list(json.load(open(sys.argv[2]))["lates"].values())[0] / 1000
+print(first, length, late); sys.exit(0 if abs(first + late) < 0.003 and abs(length["video"] - length["audio"]) < 0.08 else 1)
+PY
+    }
+    until_ 10 moved > "$W/moved" 2>&1 && ok "and the film's sound is moved back by as much" || bad "the film's sound was not moved ($(tail -1 "$W/moved"))"
+    press Microphone; sleep 0.4; shot late; press Done
 else echo "  SKIP  no PipeWire here"; fi
 echo "── the other ways ──"
 press Pro; press ISO; swipe 200 690 120 690 900; want "ISO by hand" "s['iso'] > 50 and s['now']['iso'] > 60"; shot pro
