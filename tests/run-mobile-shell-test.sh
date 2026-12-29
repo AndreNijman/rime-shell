@@ -133,6 +133,18 @@ printf '#!/bin/sh\necho ready\nexec cat >> "%s/felt.log"\n' "$W" > "$W/bin/motor
 export RIME_HAPTICS="$W/bin/motor"
 printf '#!/bin/sh\necho "$*" >> "%s/rime.log"\n' "$W" > "$W/bin/rime"; chmod +x "$W/bin/rime"; : > "$W/rime.log"
 printf '[Desktop Entry]\nType=Application\nName=Never\nExec=true\n' > "$apps/Never.desktop"
+cat > "$W/bin/droid" <<DROID
+#!/bin/bash
+trap 'kill \$app' TERM
+if [ "\$1" != now ]; then
+    QS_APP_ID=Waydroid quickshell -p "$here/mobile-probe-app.qml" > /dev/null 2>&1 & app=\$!
+    sleep 3; kill \$app; : > "$W/measured"; sleep 14
+fi
+PROBE_NAME=Droid QS_APP_ID=waydroid.org.probe quickshell -p "$here/mobile-probe-app.qml" > "$W/Droid.log" 2>&1 & app=\$!
+wait \$app
+DROID
+chmod +x "$W/bin/droid"
+printf '[Desktop Entry]\nType=Application\nName=Zoid\nExec=%s\n' "$W/bin/droid" > "$apps/waydroid.org.probe.desktop"
 # As many as a phone in use has. None is one the dock is made for, so its four are the first four.
 for a in Oak Pine Quince Rowan Spruce Teak Umbra Vine Willow Xylem Yew Zinnia; do
     for i in 1 2 3 4 5 6 7 8; do printf '[Desktop Entry]\nType=Application\nName=%s %s\nExec=true\n' "$a" "$i" > "$apps/$a$i.desktop"; done
@@ -503,6 +515,23 @@ is "'Gamma' not in s['apps']" || bad "the third app is still there"
 until_ 17 is "not s['launching'] and s['notice'] == 'Gamma has not opened yet'" && ok "is said to be late" || bad "after 15 s (state: $(state))"
 until_ 8 is "s['view'] == 'app' and s['front'] == 'Gamma' and not s['notice']" && ok "and opens when it comes" || bad "its late window (state: $(state))"
 rm "$W/slow"; switcher_; t swipe 540 1100 540 300 150; want "closed again" "'Gamma' not in s['apps']"; home_; want "home" "s['view'] == 'home'"
+
+echo "── an Android app ──"
+# Android starts first: 17 s, and a window of its own that comes and goes.
+DROID=waydroid.org.probe
+call mobile open $DROID > /dev/null
+until_ 6 test -e "$W/measured" && sleep 0.5 && is "s['launching'] and s['view'] == 'home'" && ok "Android's own window is not taken for the app" || bad "Android's own window (state: $(state))"
+sleep 12; is "s['launching'] and not s['notice']" && ok "and the app is waited for, for as long as Android takes" || bad "after 15 s (state: $(state))"
+front "in front all along" $DROID
+if until_ 12 is "s['view'] == 'app' and s['front'] == '$DROID' and not s['launching']"; then ok "until it is there"; else bad "the Android app (state: $(state))"; fi
+[ "$(call mobile waitFor $DROID)" = false ] && ok "one that is there is not waited for" || bad "waited for an app in front"
+pkill -f "$W/bin/droid"; want "Android dies under it: home" "s['view'] == 'home' and '$DROID' not in s['apps']"
+[ "$(call mobile waitFor $DROID)" = true ]; want "it is waited for again, from home" "s['launching']"
+"$W/bin/droid" now & until_ 8 is "s['view'] == 'app' and s['front'] == '$DROID' and not s['launching']" && ok "and comes back" || bad "it did not come back (state: $(state))"
+pkill -f "$W/bin/droid"; want "home again" "s['view'] == 'home'"
+tile 1; want "another app" "s['view'] == 'app'"
+[ "$(call mobile waitFor $DROID)" = false ] && is "s['view'] == 'app' and not s['launching']" && ok "nobody waits while another app is in use" || bad "it took the screen (state: $(state))"
+switcher_; t swipe 540 1100 540 300 150; home_; want "home" "s['view'] == 'home'"
 
 fi
 
