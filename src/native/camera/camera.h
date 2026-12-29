@@ -11,6 +11,7 @@
 #include <QImage>
 #include <QObject>
 #include <QPointer>
+#include <QProcess>
 #include <QSet>
 #include <QThreadPool>
 #include <QTimer>
@@ -187,6 +188,7 @@ private:
     void write();
     void develop();
     void leftovers();
+    void hold();
     void readLooks();
     void readTiles();
     void readMics();
@@ -235,5 +237,7 @@ private:
     std::deque<Page> m_pages; std::condition_variable m_pageWake; std::mutex m_pageLock;
     std::thread m_eye, m_writer;
     std::vector<std::thread> m_closing;             // films being finished
+    int m_unsaved = 0;                              // how many of them aren't whole yet
+    QPointer<QProcess> m_hold;
     QThreadPool m_reading;                          // last: it is waited for before the rest goes
 };

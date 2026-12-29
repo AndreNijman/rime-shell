@@ -3537,7 +3537,7 @@ jobs:
             RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/camera-shots" RIME_CAPTURE_BUS=private \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
             ./tests/run-camera-app-test.sh 2>&1 | tee camera.log
-          grep -qx 'run-camera-app-test: passed=69 failed=0' camera.log
+          grep -qx 'run-camera-app-test: passed=71 failed=0' camera.log
           if grep -E '^ *SKIP' camera.log; then exit 1; fi
 
       # Both apps again as windows on a desktop, with a mouse and a keyboard. A SKIP fails.
