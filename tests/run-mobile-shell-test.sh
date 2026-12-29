@@ -124,6 +124,8 @@ panel() { [ "$(cat "$W/panel-is")" = "$1" ]; }
 # A script keeps its own name, which is what the shell goes by.
 printf '#!/bin/sh\nwhile sleep 0.5; do :; done\n' > "$W/bin/hypridle"; chmod +x "$W/bin/hypridle"
 # logind is told when the screen goes off; never this machine's.
+# What is on the clipboard: its kinds are all the shell may ask for.
+printf '#!/bin/sh\n[ "$*" = --list-types ] && [ -e "%s/copied" ] && echo "text/plain;charset=utf-8"\n' "$W" > "$W/bin/wl-paste"; chmod +x "$W/bin/wl-paste"
 printf '#!/bin/sh\necho "$*" >> "%s/busctl.log"\n' "$W" > "$W/bin/busctl"; chmod +x "$W/bin/busctl"; : > "$W/busctl.log"
 # A phone whose only light the kernel lists is the torch: brightnessctl answers with that.
 rm -f "$W/bin/brightnessctl"; printf '#!/bin/sh\n[ "$*" = -m ] && echo "white:torch,leds,0,0%%,255" || echo "$*" >> "%s/light.log"\n' "$W" > "$W/bin/brightnessctl"; chmod +x "$W/bin/brightnessctl"; : > "$W/light.log"
@@ -399,6 +401,18 @@ mark Alpha; t press "$x" "$y" 60 "then" on "$x" "$y" $((x - w * 5 / 2)) "$y" 200
 if typedlast Alpha "two "; then ok "slid back, the last one returns"; else bad "slid back: $(grep PROBE "$W/Alpha.log" | tail -3 | tr '\n' ' ')"; fi
 mark Alpha; key a; offer 1; sleep 0.3
 if tail -c +$(( ${at[Alpha]} + 1 )) "$W/Alpha.log" | grep -q "three"; then bad "Undo stayed after a new letter"; else ok "a new letter ends what Undo can bring back"; fi
+# Before a letter is typed: the next word, Paste where something was copied, and emoji.
+key .; key space; sleep 0.2; mark Alpha; offer 1
+if typedlast Alpha "I "; then ok "with nothing typed yet there is a next word"; else bad "the next word: $(grep PROBE "$W/Alpha.log" | tail -2 | tr '\n' ' ')"; fi
+smile="60 $((2400 - $(u 28) - 4 * $(u 52) - $(u 8) - $(u 6) - $(u 22)))"
+# shellcheck disable=SC2086
+{ mark Alpha; t tap $smile; sleep 0.5; shot emoji; t tap 70 $((2400 - $(u 28) - 4 * $(u 52) - $(u 8) - $(u 6) + $(u 26))); }
+if typedlast Alpha "😀"; then ok "the sign at the left has the emoji"; else bad "the emoji: $(grep PROBE "$W/Alpha.log" | tail -2 | tr '\n' ' ')"; fi
+mark Alpha; key page; sleep 0.3; key b; if typedlast Alpha "😀b"; then ok "and ABC the letters"; else bad "the letters: $(grep PROBE "$W/Alpha.log" | tail -2 | tr '\n' ' ')"; fi
+[ "$(cat "${words%words.json}emoji.json" 2>/dev/null)" = '["😀"]' ] && ok "the last ones are kept" || bad "the last emoji: $(cat "${words%words.json}emoji.json" 2>&1)"
+touch "$W/copied"; typed zz; sleep 0.6; mark Alpha; shot paste; offer 1; heard "in a field entered after something was copied: Paste" Alpha '{"ctrl":86}'
+typed zz; sleep 0.6; key b; sleep 0.2; mark Alpha; offer 1; sleep 0.4
+if said Alpha '{"ctrl":86}'; then bad "Paste stayed after a letter"; else ok "until a letter is typed"; fi; rm "$W/copied"
 
 read -r x y <<<"$(k f)"
 above() { grim -g "$(python3 -c 'import sys; s, x, y = map(float, sys.argv[1:]); print("%d,%d 40x20" % (x / s - 20, y / s))' "$SCALE" "$x" $((y - $(u 62))))" -t ppm - | md5sum; }
@@ -441,6 +455,8 @@ for n in 0 1 0 1 0 1; do
 done
 [ -z "$lost" ] && ok "home and straight into the next app, six times over, loses no tap" || bad "lost taps:$lost (state: $(state))"
 [ "$a" = Beta ] && { home_; sleep 0.15; tile 0; want "the first again" "s['front'] == 'Alpha'"; }
+home_; sleep 0.4; t swipe 540 $EDGE 540 1500 900; want "the list pulled up while the app still lands on its icon: nothing is left moving" "s['drawer'] == 1"
+home_; want "and closed" "s['drawer'] == 0"; tile 0; want "the first once more" "s['front'] == 'Alpha'"
 t hold 540 $EDGE 700; want "the pill held over an app: the shade" "s['shade'] == 1"; sleep 0.4
 t drag 540 $EDGE 540 $((EDGE - 500)) 200; want "up from the pill, the shade follows" "0.2 < s['shade'] < 0.97"; t up
 want "and goes, with the app where it was" "s['shade'] == 0 and s['view'] == 'app' and not s['stage']"

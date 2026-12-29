@@ -27,11 +27,15 @@ stdout, one event per line:
     word <json string>          the word that ends at the cursor, "" for none.
                                 Never of a password, a PIN or a field marked
                                 sensitive
+    lead <json string>          what comes before that word: the word before it
+                                in small letters, "" where a sentence starts,
+                                "," after a space behind anything else, or "?".
+                                As careful as word
     wiped <n>                   so many words can come back
     unavailable                 another input method owns this seat
 
-What is typed is never written anywhere but the Wayland socket, and that one
-word to the shell that started this: not to stderr or a file.
+What is typed is never written anywhere but the Wayland socket, and those two
+words to the shell that started this: not to stderr or a file.
 """
 import array
 import json
@@ -67,6 +71,9 @@ WORD = re.compile(r"(?<![\w'’-])[^\W\d_](?:[^\W\d_]|['’-])*\Z")
 # The last word on this line, with the spaces after it, or only spaces.
 LAST_WORD = re.compile(r"(?:\S+[^\S\n]*|[^\S\n]+)\Z")
 UNKNOWN = ("0", "")
+# The word before the one at the cursor, with nothing but spaces between.
+LEAD = re.compile(r"(?<![\w'’-])([^\W\d_](?:[^\W\d_]|['’-])*)[^\S\n]+\Z")
+STARTS = re.compile(r"(?:\A|\n|[.!?…]['\"’”)]*[^\S\n])\s*\Z")
 
 SPARE = 194      # KEY_F24, <FK24>: carries a character the US layout lacks
 
@@ -262,8 +269,21 @@ class Osk:
         # In the middle of one, a new ending is not what is wanted.
         return m.group() if m and not after[:1].isalpha() else ""
 
+    def lead(self):
+        before, after = self.around
+        if self.secret() or after[:1].isalpha():
+            return "?"
+        before = WORD.sub("", before)
+        if STARTS.search(before):
+            return ""
+        m = LEAD.search(before)
+        return m.group(1).lower().replace("’", "'") if m else "," if before[-1:] == " " else "?"
+
     def say_word(self):
-        w = self.word()
+        w, lead = self.word(), self.lead()
+        if self.words and self.active and lead != self.lead_told:
+            self.lead_told = lead
+            say("lead " + json.dumps(lead))
         if self.words and self.active and w != self.word_told:
             self.word_told = w
             say("word " + json.dumps(w))
@@ -389,7 +409,7 @@ class Osk:
     def command(self, line):
         verb, _, rest = line.partition(" ")
         if verb == "words":
-            self.words, self.word_told = rest == "1", ""
+            self.words, self.word_told, self.lead_told = rest == "1", "", None
             self.say_word()
         elif verb in ("text", "swap"):
             try:
