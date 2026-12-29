@@ -4,15 +4,19 @@ import Quickshell
 import Quickshell.Io
 import "../"
 
-// A page that goes back under the finger. An app of Rime's own says here that
-// it has a page open over another; while a finger then comes in from the side,
-// it is told where the finger is, and at the end whether that was a way back.
-// Every other app gets its key when the finger lifts (MobileState.back).
+// What an app of Rime's own says about its pages.
+//
+// That it has a page open over another. That page goes back under the finger:
+// while one comes in from the side the app is told where it is, and at the end
+// whether that was a way back. Every other app gets its key when the finger
+// lifts (MobileState.back).
+//
+// And whether a picture is at the top of the page (Strips.plain).
 //
 // Settings is in this process and calls tell(). The others hold a connection to
-// rime-shell/back.sock (apps/kit/SideSwipe.qml): a line to say how many pages can go
-// back, "org.rimeos.Apps 2", and lines to them, "at 0.31" and "end 1 2.4". It
-// costs nothing while nobody swipes.
+// rime-shell/back.sock (apps/kit/SideSwipe.qml). They say "org.rimeos.Apps 2 0":
+// two pages that can go back, no picture. They hear "at 0.31" and "end 1 2.4".
+// It costs nothing while nobody swipes.
 Singleton {
     id: root
 
@@ -63,6 +67,7 @@ Singleton {
                 at: part => { line.write("at " + part.toFixed(4) + "\n"); line.flush() },
                 end: (go, speed) => { line.write("end " + (go ? 1 : 0) + " " + speed.toFixed(3) + "\n"); line.flush() }
             })
+            // At its first page, or not there any more.
             function gone() {
                 if (line.app === "" || root._deep[line.app] !== line.who) return
                 if (root._one === line.who) root._one = null
@@ -70,9 +75,10 @@ Singleton {
             }
             parser: SplitParser {
                 onRead: said => {
-                    const m = /^([A-Za-z0-9._-]{1,100}) (\d{1,3})$/.exec(said)
+                    const m = /^([A-Za-z0-9._-]{1,100}) (\d{1,3}) ([01])$/.exec(said)
                     if (!m) return
                     line.app = m[1]
+                    Strips.plain(line.app, m[3] === "0")
                     if (m[2] !== "0") root.tell(line.app, line.who); else line.gone()
                 }
             }

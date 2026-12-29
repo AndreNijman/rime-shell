@@ -10,7 +10,8 @@ import "strips.js" as Edge
 // that edge, so it reaches the ends of the screen.
 //
 // Read once as an app comes to rest in front, and again when it changes its
-// title (a browser, on another page). Never on a clock: an app that is simply
+// title (a browser, on another page) or says it is at another kind of page
+// (BackPull.qml). Never on a clock: an app that is simply
 // there costs nothing. One row of pixels each, reduced to a colour at once.
 // ─────────────────────────────────────────────────────────────────────────────
 Singleton {
@@ -18,10 +19,19 @@ Singleton {
 
     property var _seen: ({})        // app id: { top, bottom }, "" where it has no one colour
     readonly property var _of: MobileState.current ? root._seen[MobileState.current.appId] : undefined
-    readonly property color top:    root._of && root._of.top    ? root._of.top    : PhoneLook.page
+    // Of an app that says it: whether the page it is at has only the page's own
+    // colour at the top. Then nothing is read and the strip changes with the page.
+    property var _plain: ({})
+    function plain(app, is) {
+        if (root._plain[app] === is) return
+        root._plain = Object.assign({}, root._plain, { [app]: is })
+        if (!is && root._still) _soon.restart()
+    }
+    function _top(app, c) { return !root._plain[app] && c && c.top ? c.top : PhoneLook.page }
+    readonly property color top:    MobileState.current ? root._top(MobileState.current.appId, root._of) : PhoneLook.page
     readonly property color bottom: root._of && root._of.bottom ? root._of.bottom : PhoneLook.page
     // For a card, which may not be the app in front.
-    function of(app) { const c = app ? root._seen[app.appId] : undefined; return { top: c && c.top ? c.top : PhoneLook.page, bottom: c && (c.bottom || c.top) || PhoneLook.page } }
+    function of(app) { const c = app ? root._seen[app.appId] : undefined; return { top: app ? root._top(app.appId, c) : PhoneLook.page, bottom: c && (c.bottom || c.top) || PhoneLook.page } }
     readonly property color topInk:    root.inkOn(root.top)
     readonly property color bottomInk: root.inkOn(root.bottom)
     function inkOn(c) {
@@ -57,7 +67,7 @@ Singleton {
                 // Something came over it meanwhile.
                 if (!root._still || MobileState.current.appId !== read.app) return
                 const rows = text.split("\n"), was = root._seen[read.app], now = Object.assign({}, root._seen)
-                now[read.app] = { top: Edge.edge(rows[0]), bottom: read.foot ? Edge.edge(rows[1] ?? "") : was ? was.bottom : "" }
+                now[read.app] = { top: root._plain[read.app] && was ? was.top : Edge.edge(rows[0]), bottom: read.foot ? Edge.edge(rows[1] ?? "") : was ? was.bottom : "" }
                 root._seen = now
             }
         }

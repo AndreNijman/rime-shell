@@ -83,6 +83,7 @@ FocusScope {
     SideSwipe {
         id: side
         deep: Math.max(0, app.topIndex)
+        picture: app.topIndex >= 0 && (stack.itemAt(app.topIndex)?.coloured ?? false)
         onAt: part => {
             if (!app._held && app.topIndex > 0) {
                 app._held = stack.itemAt(app.topIndex)
@@ -114,6 +115,7 @@ FocusScope {
             required property bool leaving
             readonly property bool front: holder.index === app.topIndex
             // A page with tabs is on its way between them.
+            readonly property bool coloured: loader.item?.coloured ?? false
             readonly property bool changing: loader.item?.moving ?? false
             width: app.width; height: app.height
             // 0 in place, 1 off to the right.
