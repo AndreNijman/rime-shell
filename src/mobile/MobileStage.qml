@@ -19,7 +19,7 @@ PanelWindow {
 
     readonly property ThemeSet theme: Phone.theme
     screen: Phone.screen
-    visible: MobileState.stageUp && Phone.settled
+    visible: (MobileState.stageUp || root.lingers) && Phone.settled
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
@@ -46,8 +46,19 @@ PanelWindow {
     // changes only with a frame, and a quick thumb is on an icon before that.
     readonly property bool passing: MobileState.view === "app" && !MobileState.gesturing && !MobileState.touching && MobileState.shade === 0
                                     && MobileState.sheet === "" && MobileState.launching === null
-    mask: root.passing ? stripOnly : null
+    mask: !MobileState.stageUp ? nothing : root.passing ? stripOnly : null
     Region { id: stripOnly; item: strip }
+    // The last of it takes no touches and shows nothing, and is there a moment
+    // longer: a finger the compositor had already given to this window, as it
+    // was about to go, would otherwise be nobody's.
+    Region { id: nothing }
+    // Set while it is still up: set as it goes, it would go and come back.
+    property bool lingers: MobileState.stageUp
+    Timer { id: last; interval: 200; onTriggered: root.lingers = false }
+    Connections {
+        target: MobileState
+        function onStageUpChanged() { if (MobileState.stageUp) { last.stop(); root.lingers = true } else last.restart() }
+    }
 
     // Under everything, while the picture of the app being left is taken.
     AppShot { id: shot; anchors.fill: parent }
@@ -56,7 +67,7 @@ PanelWindow {
         id: stage
         anchors.fill: parent
         // Not `visible`: a tap on home before the picture is in still counts.
-        opacity: shot.taking ? 0 : 1
+        opacity: shot.taking || !MobileState.stageUp ? 0 : 1
 
         // Under all of Controls nothing is drawn. Not `visible`: a finger that
         // came down here still has it.

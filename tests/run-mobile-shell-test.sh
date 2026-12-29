@@ -722,6 +722,15 @@ is "not s['brightness']" && ok "the torch is not the screen's brightness" || bad
 t tap "$(u 47)" $((2400 - $(u 97))); until_ 3 grep -qxF -- "-q -c leds -d white:torch set 50%" "$W/light.log" && ok "its own tile does" || bad "the torch's tile: $(cat "$W/light.log")"
 sleep 0.3; t tap "$(u 47)" $((2400 - $(u 97))); until_ 3 grep -qxF -- "-q -c leds -d white:torch set 0" "$W/light.log" && ok "and puts it out" || bad "the torch stays on"
 back_; want "closed" "s['shade'] == 0"; home_; want "home" "s['view'] == 'home'"
+# A finger that comes down just as the stage goes is not lost with it.
+gone=0; for _ in 1 2 3 4 5 6 7 8; do
+    tile 0; until_ 4 is "s['view'] == 'app' and not s['moving']"; sleep 0.4
+    t swipe 300 20 300 1200 120; until_ 4 is "s['shade'] == 1 and not s['moving']"; sleep 0.1
+    python3 "$here/lib/touch-at-hide.py" "$W/qs2.log" "$W/touch" "$EDGE" & finger=$!
+    sleep 0.2; back_; wait $finger || bad "the stage did not go"
+    until_ 2 is "s['view'] == 'home' and not s['moving']" || { gone=$((gone + 1)); call mobile home >/dev/null; sleep 0.8; }
+done
+[ $gone = 0 ] && ok "home at the very moment the shade has closed, eight times over" || bad "$gone of 8 swipes home lost as the shade closed"
 search_; want "Search" "s['drawer'] == 1 and s['keyboard']"; still "the drawer, with its cursor in Search"
 call mobile power; want "locked" "s['locked'] and s['secure']"; still "the lock's clock"
 ask_; still "the PIN pad"

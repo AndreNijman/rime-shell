@@ -137,7 +137,7 @@ follows() {
     along() { x="$(place "$1")" && [ $((${x% *} - x0)) -ge "$2" ] && [ $((${x% *} - x0)) -le "$3" ]; }
     p drag 5 1200 545 1200 300
     until_ 2 along "$1" 206 226 && ok "the page comes with a finger from the side" || bad "the page is not under the finger: $1 at ${x:-nowhere}, from $x0"
-    shot phone-half; p on 545 1200 60 1200 300 then wait 150 then up
+    shot phone-half; p on 545 1200 60 1200 300 'then' wait 150 'then' up
     until_ 3 along "$1" 0 0 && ok "and goes back with it" || bad "it did not go back: $1 at ${x:-nowhere}, from $x0"
 }
 # key <label or kind> [control]: that key of the shell's own keyboard
