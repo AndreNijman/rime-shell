@@ -5,6 +5,7 @@ import Quickshell.Io
 import Quickshell.Networking
 import Quickshell.Bluetooth
 import "../"
+import "radio.js" as Radio
 
 // Wi-Fi, Bluetooth and airplane mode, as the quick settings switch them.
 Singleton {
@@ -36,8 +37,9 @@ Singleton {
         .map(d => d.name + (d.batteryAvailable ? " " + Math.round(d.battery * 100) + "%" : "")).join(", ")
     function toggleBluetooth() { if (root.bluetooth) root.bluetooth.enabled = !root.bluetooth.enabled }
 
-    // Airplane mode is every radio blocked, as the desktop's tile reads it; the
-    // switch says so only when rfkill did it.
+    // Airplane mode is every radio blocked, of more kinds than one: Wi-Fi turned
+    // off where nothing else is up yet is only that. The switch says so only when
+    // rfkill did it.
     function toggleAirplane() {
         if (_rfkill.running) return
         _rfkill.wanted = !ShellState.airplane
@@ -53,13 +55,8 @@ Singleton {
     }
     readonly property Process _read: Process {
         running: true
-        command: ["sh", "-c", "rfkill -rno SOFT list 2>/dev/null"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const soft = text.trim().split("\n").filter(l => l !== "")
-                ShellState.airplane = soft.length > 0 && soft.every(l => l === "blocked")
-            }
-        }
+        command: ["sh", "-c", "rfkill -rno TYPE,SOFT list 2>/dev/null"]
+        stdout: StdioCollector { onStreamFinished: ShellState.airplane = Radio.airplane(text) }
     }
 
     // Mobile data, from NetworkManager's own tool: Quickshell knows only Wi-Fi.

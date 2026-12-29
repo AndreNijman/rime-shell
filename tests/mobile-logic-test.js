@@ -20,12 +20,20 @@ const P = require(path.join(SRC, "mobile", "homelayout.js"));
 const S = require(path.join(SRC, "mobile", "strips.js"));
 const N = require(path.join(SRC, "mobile", "numerals.js"));
 
+const R = require(path.join(SRC, "mobile", "radio.js"));
+
 let passed = 0, failed = 0;
 function is(name, got, want) {
     const a = JSON.stringify(got), b = JSON.stringify(want);
     if (a === b) { passed++; console.log("  PASS  " + name); }
     else { failed++; console.log("  FAIL  " + name + "  [got " + a + ", wanted " + b + "]"); }
 }
+
+console.log("── airplane mode ──");
+is("Wi-Fi off, with no other radio up yet, is not it", R.airplane("wlan blocked\n"), false);
+is("nor beside a radio that is on", R.airplane("wlan blocked\nbluetooth unblocked\n"), false);
+is("every kind blocked is", R.airplane("wlan blocked\nbluetooth blocked\n"), true);
+is("no radios at all is not", R.airplane(""), false);
 
 console.log("── the big clock ──");
 {

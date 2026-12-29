@@ -46,7 +46,7 @@ Item {
         }
         Glyph {
             // On, and on no network: struck through. With no Wi-Fi hardware, nothing.
-            visible: Radios.wifiOn && !ShellState.airplane
+            visible: Radios.wifiOn
             text: Radios.network ? root.wifiGlyph(Radios.network.signalStrength) : "󰤭"
         }
         Glyph { visible: root.hasBattery && root.charging; text: "󱐋"; font.pixelSize: root.theme.fs(13) }
