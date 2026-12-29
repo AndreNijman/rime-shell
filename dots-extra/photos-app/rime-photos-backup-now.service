@@ -1,0 +1,10 @@
+[Unit]
+Description=Pictures to Google Photos, because somebody asked
+
+[Service]
+Type=oneshot
+ExecStart=rime-photos-backup run --now
+CPUWeight=50
+MemoryHigh=60M
+MemoryMax=120M
+TimeoutStartSec=6h

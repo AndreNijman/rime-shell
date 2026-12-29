@@ -1,0 +1,847 @@
+#!/usr/bin/env python3
+"""rime-photos-backup: sends the phone's pictures and films to the owner's Google Photos, and to their Drive those it refuses.
+
+    rime-photos-backup connect [client.json]   sign in, with the owner's own Google key (docs/photos.md)
+    rime-photos-backup disconnect              sign out: Google forgets this phone, and so does the phone
+    rime-photos-backup run [--now]             send what is waiting; --now also on battery
+    rime-photos-backup status                  how it stands
+    rime-photos-backup about <file>...         where each of these is
+    rime-photos-backup set <name> <value>      on, mobileData, anytime: true or false; skip: a folder, or -folder
+    rime-photos-backup pick                    let the owner choose pictures in Google Photos, and bring them here
+
+It is started by a timer and ends when it is done: nothing of it stays in memory. It may only add to the library, and only
+sees what it sent itself or what the owner picked: Google gives an app no more, and none is asked for. Files are read in
+small pieces, never whole. The key and the sign-in are in the keyring and are never written anywhere else.
+"""
+import base64
+import contextlib
+import fcntl
+import hashlib
+import http.client
+import http.server
+import json
+import mimetypes
+import os
+import re
+import secrets
+import signal
+import sqlite3
+import subprocess
+import sys
+import time
+import urllib.parse
+from pathlib import Path
+
+HOME = Path.home()
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "rime-photos"
+DATA = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share") / "rime-photos"
+SETTINGS, STATUS = CONFIG / "backup.json", DATA / "status.json"
+TEST = os.environ.get("RIME_PHOTOS_TEST_GOOGLE", "")        # tests/photos-google-fake.py stands in for every address below
+
+
+def at(host):
+    return f"{TEST}/{host}" if TEST else f"https://{host}"
+
+
+PHOTOS, PICKER, DRIVE, TOKEN, SIGNIN, REVOKE = (at("photoslibrary.googleapis.com"), at("photospicker.googleapis.com"), at("www.googleapis.com"),
+                                                at("oauth2.googleapis.com") + "/token", at("accounts.google.com") + "/o/oauth2/v2/auth", at("oauth2.googleapis.com") + "/revoke")
+SEND, PICK, FILE = ("https://www.googleapis.com/auth/" + s for s in ("photoslibrary.appendonly", "photospicker.mediaitems.readonly", "drive.file"))
+
+# What Google Photos says it takes, and up to what size. The rest goes to Drive as it is.
+PHOTO = {"jpg", "jpeg", "png", "webp", "gif", "heic", "heif", "avif", "bmp", "tif", "tiff", "dng", "arw", "cr2", "cr3", "nef", "raf", "orf", "rw2"}
+FILM = {"mp4", "mov", "m4v", "mkv", "3gp", "avi"}
+OTHER = {"jxl", "webm"}
+MOST_PHOTO, MOST_FILM = 200 * 1000**2, 20 * 1000**3
+KINDS = {"heic": "image/heic", "heif": "image/heif", "avif": "image/avif", "jxl": "image/jxl", "webp": "image/webp", "dng": "image/x-adobe-dng", "mkv": "video/x-matroska", "m4v": "video/x-m4v"}
+PIECE = 16 * 1024**2            # what is sent before asking again whether to go on
+BITE = 64 * 1024                # what is in memory at once
+DRIVE_FOLDER = "Rime Photos"
+FROM_GOOGLE = "From Google Photos"
+
+
+class Stop(Exception):
+    """The reason the run ends here. What is left goes next time."""
+
+
+class Refused(Exception):
+    """Google doesn't take this file."""
+
+
+# ── settings, and what is said about it all ─────────────────────────────────
+def settings():
+    s = {"on": False, "mobileData": False, "anytime": False, "skip": [str(folder("DOWNLOAD", "Downloads"))]}
+    with contextlib.suppress(OSError, ValueError):
+        s.update({k: v for k, v in json.loads(SETTINGS.read_text()).items() if k in s and type(v) is type(s[k])})
+    return s
+
+
+def write(path, what):
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    part = path.with_name(path.name + ".part")
+    part.write_text(json.dumps(what, separators=(",", ":")))
+    part.replace(path)
+
+
+def folder(which, usual):
+    with contextlib.suppress(OSError):
+        for line in (Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "user-dirs.dirs").read_text().splitlines():
+            m = re.fullmatch(rf'XDG_{which}_DIR="(?:\$HOME/)?([^"]+)"\s*', line)
+            if m:
+                return HOME / m[1]
+    return HOME / usual
+
+
+def said():
+    try:
+        return json.loads(STATUS.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def say(**what):
+    now = said()
+    now.update(what)
+    write(STATUS, now)
+
+
+def notify(title, text):
+    with contextlib.suppress(OSError, subprocess.TimeoutExpired):
+        subprocess.run(["notify-send", "-a", "Photos", "-i", "org.rimeos.Photos", title, text], timeout=5, stderr=subprocess.DEVNULL)
+
+
+# ── the keyring ─────────────────────────────────────────────────────────────
+WHERE = ["app", "org.rimeos.Photos", "for", "google"]
+
+
+def key():
+    r = subprocess.run(["secret-tool", "lookup", *WHERE], capture_output=True, text=True)
+    try:
+        return json.loads(r.stdout)
+    except ValueError:
+        return None
+
+
+def keep(what):
+    if subprocess.run(["secret-tool", "store", "--label=Rime Photos, Google", *WHERE], input=json.dumps(what), text=True, stderr=subprocess.DEVNULL).returncode:
+        raise Stop("The phone's keyring is locked.")
+
+
+# ── talking to Google ───────────────────────────────────────────────────────
+class Google:
+    def __init__(self, k):
+        self.k, self.token, self.until, self.line, self.to = k, "", 0, None, None
+
+    def _once(self, method, url, headers, body, length, into=None):
+        u = urllib.parse.urlsplit(url)
+        # An address that Google handed out is followed only to Google, for the sign-in goes along.
+        host = u.hostname or ""
+        if not TEST and (u.scheme != "https" or not any(host == d or host.endswith("." + d) for d in ("googleapis.com", "google.com", "googleusercontent.com"))):
+            raise Stop("Google answered with a strange address.")
+        if self.line is None or self.to != u.netloc:
+            self.close()
+            self.line = (http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection)(u.netloc, timeout=60)
+            self.to = u.netloc
+        self.line.request(method, u.path + ("?" + u.query if u.query else ""), body=body, headers={"Content-Length": str(length), "User-Agent": "rime-photos", **headers})
+        r = self.line.getresponse()
+        if into and r.status == 200:
+            while bite := r.read(BITE):
+                into.write(bite)
+            return r.status, r.headers, b""
+        return r.status, r.headers, r.read(4 * 1024**2)
+
+    def close(self):
+        if self.line:
+            self.line.close()
+        self.line = None
+
+    def form(self, url, what):
+        body = urllib.parse.urlencode(what).encode()
+        return self._once("POST", url, {"Content-Type": "application/x-www-form-urlencoded"}, body, len(body))
+
+    def fresh(self):
+        status, _, body = self.form(TOKEN, {"client_id": self.k["id"], "client_secret": self.k["secret"], "refresh_token": self.k["refresh"], "grant_type": "refresh_token"})
+        if status in (400, 401):
+            say(problem="signin")
+            raise Stop("Google wants you to sign in again.")
+        if status != 200:
+            raise ConnectionError(f"the sign-in answered {status}")
+        a = json.loads(body)
+        self.token, self.until = a["access_token"], time.time() + a.get("expires_in", 3600) - 120
+
+    def ask(self, method, url, headers=None, body=b"", length=None, ok=(200,), into=None, tries=5):
+        """`body` is bytes, or a function that gives an iterable afresh for each try."""
+        wait, signed = 1, 0
+        for n in range(tries):
+            try:
+                if time.time() > self.until:
+                    self.fresh()
+                    self.close()
+                if into:
+                    into.seek(0), into.truncate()
+                status, head, answer = self._once(method, url, {"Authorization": "Bearer " + self.token, **(headers or {})}, body() if callable(body) else body, len(body) if length is None else length, into)
+            except (OSError, http.client.HTTPException) as e:
+                self.close()
+                status, head, answer, why = 0, {}, b"", type(e).__name__
+            else:
+                why = f"{status}"
+            if status in ok:
+                return status, head, answer
+            if status == 401 and signed < 1:
+                self.until, signed = 0, 1
+                continue
+            text = answer.decode("utf-8", "replace")
+            if "storageQuotaExceeded" in text or "RESOURCE_EXHAUSTED" in text and "storage" in text.lower():
+                say(problem="full")
+                raise Stop("Your Google storage is full.")
+            if status == 403 and ("accessNotConfigured" in text or "SERVICE_DISABLED" in text):
+                say(problem="service")
+                raise Stop("One of the three Google services is not switched on for your key.")
+            if status == 403 and "PERMISSION" in text.upper():
+                say(problem="signin")
+                raise Stop("Google wants you to sign in again.")
+            if 400 <= status < 500 and status not in (401, 403, 408, 429):
+                return status, head, answer
+            if n + 1 < tries:
+                # Google: at least a second, and at least 30 when there were too many.
+                time.sleep((30 * (n + 1) if status == 429 else wait + secrets.randbelow(1000) / 1000) * (0.01 if TEST else 1))
+                wait *= 2
+        raise Stop("Google can't be reached." if status == 0 else f"Google isn't answering as it should ({why}).")
+
+    def json(self, method, url, what=None, **more):
+        body = b"" if what is None else json.dumps(what).encode()
+        status, _, answer = self.ask(method, url, {"Content-Type": "application/json"} if body else {}, body, **more)
+        try:
+            return status, json.loads(answer or b"{}")
+        except ValueError:
+            raise Stop("Google answered with something else.") from None
+
+
+# ── what there is ───────────────────────────────────────────────────────────
+def store():
+    DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
+    db = sqlite3.connect(DATA / "backup.db", timeout=20, isolation_level=None)
+    db.execute("PRAGMA journal_mode=WAL")
+    db.execute("PRAGMA cache_size=-512")
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS seen (path TEXT PRIMARY KEY, bytes INT, changed INT, hash TEXT) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS sent (hash TEXT PRIMARY KEY, place TEXT, id TEXT, link TEXT, at INT) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS going (hash TEXT, place TEXT, url TEXT, token TEXT, at INT, PRIMARY KEY (hash, place)) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS refused (hash TEXT PRIMARY KEY, why TEXT) WITHOUT ROWID;""")
+    return db
+
+
+def ending(path):
+    return path.rsplit(".", 1)[-1].lower() if "." in os.path.basename(path) else ""
+
+
+def ours(s):
+    """The folders that are looked in, and those in them that are not."""
+    tops = [folder("PICTURES", "Pictures"), folder("VIDEOS", "Videos"), folder("DOWNLOAD", "Downloads")]
+    # Darkroom's go to the owner's own server, and what was brought from Google is there already.
+    never = {str(t / n) for t in tops[:2] for n in ("Darkroom", FROM_GOOGLE)}
+    return [str(t) for t in tops if t != HOME], never | set(s["skip"])
+
+
+def look(s):
+    tops, never = ours(s)
+    todo, had = list(dict.fromkeys(tops)), set()
+    while todo:
+        d = todo.pop()
+        if d in never or d in had:
+            continue
+        had.add(d)
+        with contextlib.suppress(OSError), os.scandir(d) as entries:
+            for e in entries:
+                if e.name.startswith("."):
+                    continue
+                if e.is_dir(follow_symlinks=False):
+                    todo.append(e.path)
+                elif ending(e.name) in PHOTO | FILM | OTHER and e.is_file(follow_symlinks=False):
+                    i = e.stat(follow_symlinks=False)
+                    if i.st_size > 0:
+                        yield e.path, i.st_size, i.st_mtime_ns
+
+
+def waiting(db, s):
+    """What is not in Google yet: photos before films, and the newest first."""
+    out = []
+    for path, size, changed in look(s):
+        row = db.execute("SELECT hash FROM seen WHERE path = ? AND bytes = ? AND changed = ?", (path, size, changed)).fetchone()
+        if row and db.execute("SELECT 1 FROM sent WHERE hash = ?1 UNION SELECT 1 FROM refused WHERE hash = ?1", row).fetchone():
+            continue
+        out.append((ending(path) in FILM or ending(path) == "webm", -changed, path, size))
+    out.sort()
+    return out
+
+
+def print_of(db, path):
+    """A file's content by its hash, so one that was renamed or moved isn't sent twice."""
+    i = os.stat(path)
+    row = db.execute("SELECT hash FROM seen WHERE path = ? AND bytes = ? AND changed = ?", (path, i.st_size, i.st_mtime_ns)).fetchone()
+    if row:
+        return row[0]
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while bite := f.read(1024**2):
+            h.update(bite)
+    if (os.stat(path).st_mtime_ns, os.stat(path).st_size) != (i.st_mtime_ns, i.st_size):
+        raise FileNotFoundError(path)           # still being written: another time
+    db.execute("INSERT OR REPLACE INTO seen VALUES (?, ?, ?, ?)", (path, i.st_size, i.st_mtime_ns, h.hexdigest()))
+    return h.hexdigest()
+
+
+# ── whether to, now ─────────────────────────────────────────────────────────
+def charging():
+    base = Path(os.environ.get("RIME_PHOTOS_TEST_POWER") or "/sys/class/power_supply")
+    for p in base.glob("*"):
+        def read(name):
+            try:
+                return (p / name).read_text().strip()
+            except OSError:
+                return ""
+        if read("type") != "Battery" and read("online") == "1" or read("type") == "Battery" and read("status") in ("Charging", "Full"):
+            return True
+    return False
+
+
+def network():
+    """"free", "metered" or "none", by what NetworkManager knows."""
+    def ask(name):
+        r = subprocess.run(["busctl", "--json=short", "get-property", "org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager", "org.freedesktop.NetworkManager", name],
+                           capture_output=True, text=True, timeout=10)
+        return json.loads(r.stdout)["data"]
+    try:
+        kind, metered = ask("PrimaryConnectionType"), ask("Metered")
+    except (OSError, ValueError, KeyError, subprocess.TimeoutExpired):
+        return "none"
+    if not kind:
+        return "none"
+    return "metered" if kind in ("gsm", "cdma", "bluetooth") or metered in (1, 3) else "free"
+
+
+def reason(now):
+    """Why not to send now, or ""."""
+    s = settings()
+    if not s["on"] and not now:
+        return "off"
+    if not now and not s["anytime"] and not charging():
+        return "power"
+    n = network()
+    return "network" if n == "none" else "wifi" if n == "metered" and not s["mobileData"] else ""
+
+
+# ── sending ─────────────────────────────────────────────────────────────────
+class Sender:
+    def __init__(self, db, google, now):
+        self.db, self.g, self.now, self.checked, self.drive = db, google, now, time.time(), None
+        self.made = []                      # sent whole, and not yet put in the library: (hash, path, token)
+
+    def may(self):
+        if time.time() - self.checked > (0 if TEST else 20):
+            self.checked = time.time()
+            why = reason(self.now)
+            if why:
+                raise Stop(why)
+
+    def bites(self, path, start, length):
+        def read():
+            with open(path, "rb") as f:
+                f.seek(start)
+                left = length
+                while left > 0:
+                    bite = f.read(min(BITE, left))
+                    if not bite:
+                        raise ConnectionError("the file became shorter")
+                    left -= len(bite)
+                    yield bite
+        return read
+
+    def progress(self, path, done, size):
+        say(sending={"path": path, "done": done, "of": size})
+
+    def going(self, h, place):
+        r = self.db.execute("SELECT url, token, at FROM going WHERE hash = ? AND place = ?", (h, place)).fetchone()
+        return r or (None, None, 0)
+
+    def keep_going(self, h, place, url, token):
+        self.db.execute("INSERT OR REPLACE INTO going VALUES (?, ?, ?, ?, ?)", (h, place, url, token, int(time.time())))
+
+    def photos(self, path, h, size):
+        url, token, since = self.going(h, "photos")
+        if token and time.time() - since < 20 * 3600:      # good for a day
+            return token
+        kind = KINDS.get(ending(path)) or mimetypes.guess_type(path)[0] or "application/octet-stream"
+        common = {"X-Goog-Upload-Content-Type": kind}
+        if size <= PIECE // 2:
+            status, _, answer = self.g.ask("POST", PHOTOS + "/v1/uploads", {**common, "Content-Type": "application/octet-stream", "X-Goog-Upload-Protocol": "raw"}, self.bites(path, 0, size), size)
+            if status != 200:
+                raise Refused(f"answered {status}")
+        else:
+            done, answer = 0, b""
+            if url and time.time() - since < 6 * 86400:    # good for a week
+                status, head, _ = self.g.ask("POST", url, {"X-Goog-Upload-Command": "query"})
+                if status == 200 and head.get("X-Goog-Upload-Status") == "active":
+                    done = int(head.get("X-Goog-Upload-Size-Received") or 0)
+                else:
+                    url = None
+            else:
+                url = None
+            grain = 256 * 1024
+            if not url:
+                status, head, _ = self.g.ask("POST", PHOTOS + "/v1/uploads", {**common, "X-Goog-Upload-Command": "start", "X-Goog-Upload-Protocol": "resumable", "X-Goog-Upload-Raw-Size": str(size)})
+                if status != 200:
+                    raise Refused(f"answered {status}")
+                url, grain = head["X-Goog-Upload-URL"], int(head.get("X-Goog-Upload-Chunk-Granularity") or grain)
+                self.keep_going(h, "photos", url, None)
+            piece = max(grain, PIECE // grain * grain)
+            while not answer:
+                self.may()
+                self.progress(path, done, size)
+                n = min(piece, size - done)
+                last = done + n == size
+                # A piece whose answer was lost may have arrived: asked, not sent again blindly.
+                try:
+                    status, _, answer = self.g.ask("POST", url, {"X-Goog-Upload-Command": "upload, finalize" if last else "upload", "X-Goog-Upload-Offset": str(done)}, self.bites(path, done, n), n, tries=1)
+                    if status != 200:
+                        raise Stop("")
+                    done += n
+                    if last and not answer:
+                        raise Refused("no answer")
+                except Stop:
+                    if said().get("problem") in ("full", "signin", "service"):
+                        raise
+                    status, head, _ = self.g.ask("POST", url, {"X-Goog-Upload-Command": "query"})
+                    if status != 200 or head.get("X-Goog-Upload-Status") != "active":
+                        self.db.execute("DELETE FROM going WHERE hash = ?", (h,))
+                        raise Stop("The sending of a film broke off, and starts again next time.") from None
+                    done = int(head.get("X-Goog-Upload-Size-Received") or 0)
+        token = answer.decode()
+        self.keep_going(h, "photos", None, token)
+        return token
+
+    def put(self):
+        """Into the library, the ones that have been sent. One call after the other: Google asks for that."""
+        batch, self.made = self.made, []
+        if not batch:
+            return
+        what = {"newMediaItems": [{"simpleMediaItem": {"fileName": os.path.basename(p), "uploadToken": t}} for _, p, t in batch]}
+        status, a = self.g.json("POST", PHOTOS + "/v1/mediaItems:batchCreate", what, ok=(200, 207))
+        if status not in (200, 207):
+            raise Stop(f"Google Photos answered {status}.")
+        by = {r.get("uploadToken"): r for r in a.get("newMediaItemResults", [])}
+        for h, path, token in batch:
+            r = by.get(token, {})
+            item, code = r.get("mediaItem") or {}, r.get("status", {}).get("code", 0)
+            if item.get("id"):
+                self.done(h, "photos", item["id"], item.get("productUrl", ""))
+            elif code == 8:
+                say(problem="full")
+                raise Stop("Your Google storage is full.")
+            elif code == 3:
+                self.other(path, h, os.stat(path).st_size)
+            else:       # not said to be wrong with the file: once more, another time
+                self.db.execute("DELETE FROM going WHERE hash = ? AND place = 'photos'", (h,))
+
+    def done(self, h, place, ident, link):
+        self.db.execute("BEGIN")
+        self.db.execute("INSERT OR REPLACE INTO sent VALUES (?, ?, ?, ?, ?)", (h, place, ident, link, int(time.time())))
+        self.db.execute("DELETE FROM going WHERE hash = ?", (h,))
+        self.db.execute("COMMIT")
+
+    def drive_folder(self):
+        if self.drive:
+            return self.drive
+        q = urllib.parse.urlencode({"q": f"name = '{DRIVE_FOLDER}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false", "fields": "files(id)", "spaces": "drive"})
+        _, a = self.g.json("GET", DRIVE + "/drive/v3/files?" + q)
+        if not a.get("files"):
+            _, a = self.g.json("POST", DRIVE + "/drive/v3/files?fields=id", {"name": DRIVE_FOLDER, "mimeType": "application/vnd.google-apps.folder"})
+            a = {"files": [a]}
+        self.drive = a["files"][0]["id"]
+        return self.drive
+
+    def other(self, path, h, size):
+        """What Google Photos doesn't take, byte for byte in a folder of the owner's Drive."""
+        url, ident, since = self.going(h, "drive")
+        done = 0
+        if url and time.time() - since < 6 * 86400:
+            status, head, answer = self.g.ask("PUT", url, {"Content-Range": f"bytes */{size}"}, ok=(200, 201, 308))
+            if status in (200, 201):
+                return self.done(h, "drive", ident, f"https://drive.google.com/file/d/{ident}/view")
+            if status == 308:
+                done = int(head["Range"].split("-")[1]) + 1 if head.get("Range") else 0
+            else:
+                url = None
+        else:
+            url = None
+        if not url:
+            # Its name at Google is asked for first, so that a lost answer can't leave two.
+            _, a = self.g.json("GET", DRIVE + "/drive/v3/files/generateIds?count=1&space=drive&type=files")
+            ident = a["ids"][0]
+            body = json.dumps({"id": ident, "name": os.path.basename(path), "parents": [self.drive_folder()]}).encode()
+            kind = KINDS.get(ending(path)) or mimetypes.guess_type(path)[0] or "application/octet-stream"
+            status, head, _ = self.g.ask("POST", DRIVE + "/upload/drive/v3/files?uploadType=resumable", {"Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": kind, "X-Upload-Content-Length": str(size)}, body)
+            if status != 200:
+                raise Refused(f"Drive answered {status}")
+            url = head["Location"]
+            self.keep_going(h, "drive", url, ident)
+        while True:
+            self.may()
+            self.progress(path, done, size)
+            n = min(PIECE, size - done)
+            status, head, _ = self.g.ask("PUT", url, {"Content-Range": f"bytes {done}-{done + n - 1}/{size}"}, self.bites(path, done, n), n, ok=(200, 201, 308))
+            if status in (200, 201):
+                return self.done(h, "drive", ident, f"https://drive.google.com/file/d/{ident}/view")
+            if status != 308:
+                self.db.execute("DELETE FROM going WHERE hash = ? AND place = 'drive'", (h,))
+                raise Refused(f"Drive answered {status}")
+            done = int(head["Range"].split("-")[1]) + 1 if head.get("Range") else 0
+
+    def send(self, path, size):
+        h = print_of(self.db, path)
+        if self.db.execute("SELECT 1 FROM sent WHERE hash = ?", (h,)).fetchone() or any(h == m[0] for m in self.made):
+            return
+        self.progress(path, 0, size)
+        kind = ending(path)
+        try:
+            if kind in OTHER or size > (MOST_FILM if kind in FILM else MOST_PHOTO):
+                self.other(path, h, size)
+            else:
+                try:
+                    self.made.append((h, path, self.photos(path, h, size)))
+                except Refused:
+                    self.other(path, h, size)
+                if kind in FILM or len(self.made) >= 20:
+                    self.put()
+        except Refused as e:
+            self.db.execute("INSERT OR REPLACE INTO refused VALUES (?, ?)", (h, str(e)))
+
+
+def room(g):
+    """How much of the owner's Google storage is used. None left out when the plan has no end."""
+    _, a = g.json("GET", DRIVE + "/drive/v3/about?fields=storageQuota")
+    q = a.get("storageQuota", {})
+    limit, used = int(q.get("limit") or 0), int(q.get("usage") or 0)
+    had = said().get("room") or {}
+    level = 2 if limit and used > 0.95 * limit else 1 if limit and used > 0.85 * limit else 0
+    if level > had.get("level", 0):
+        notify("Google storage is nearly full", f"{gb(limit - used)} left of {gb(limit)}. Backup stops when it is full.")
+    say(room={"used": used, "limit": limit, "level": level, "at": int(time.time())})
+    return limit - used if limit else None
+
+
+def gb(n):
+    n = max(0, n)
+    return f"{n / 1000**4:.1f} TB" if n >= 1000**4 else f"{n / 1000**3:.0f} GB" if n >= 10 * 1000**3 else f"{n / 1000**3:.1f} GB"
+
+
+def count(db, s=None):
+    w = waiting(db, s or settings())
+    n = dict(db.execute("SELECT place, count(*) FROM sent GROUP BY place"))
+    say(waiting={"count": len(w), "bytes": sum(x[3] for x in w)}, sent=n, refused=db.execute("SELECT count(*) FROM refused").fetchone()[0])
+    return w
+
+
+@contextlib.contextmanager
+def awake():
+    """The phone doesn't sleep in the middle of it. The hold ends with this program, however it ends."""
+    p = None
+    with contextlib.suppress(OSError):
+        p = subprocess.Popen(["systemd-inhibit", "--what=sleep", "--who=Photos", "--why=Sending pictures to Google Photos", "cat"], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        yield
+    finally:
+        if p:
+            p.stdin.close()
+            p.wait()
+
+
+def run(now=False):
+    DATA.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with open(DATA / "lock", "w") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return 0
+        why = reason(now)
+        if why:
+            say(held=why, sending=None)
+            return 0
+        db = store()
+        w = count(db)
+        if not w:
+            say(held="", sending=None)
+            return 0
+        k = key()
+        if not k:
+            say(problem="signin", held="", sending=None)
+            return 0
+        g, s, failed = Google(k), None, ""
+        say(held="", problem="", last="", sending={"path": "", "done": 0, "of": 0})
+        try:
+            with awake():
+                left = room(g)
+                s, n = Sender(db, g, now), 0
+                for _, minus, path, size in w:
+                    s.may()
+                    if time.time() + minus / 1e9 < (0 if TEST else 60):
+                        continue        # may still be being written
+                    if left is not None and size > left:
+                        say(problem="full")
+                        raise Stop("Your Google storage is full.")
+                    try:
+                        s.send(path, size)
+                    except (FileNotFoundError, PermissionError):
+                        continue        # deleted meanwhile
+                    n += 1
+                    if left is not None:
+                        left -= size
+                    if n % 20 == 0:
+                        count(db)
+                s.put()
+                room(g)
+        except Stop as e:
+            failed = str(e)
+            with contextlib.suppress(Stop, OSError):    # what was sent whole is still put in its place
+                if s and s.made and said().get("problem") not in ("full", "signin", "service"):
+                    s.put()
+        except (OSError, http.client.HTTPException) as e:
+            failed = f"The sending broke off ({type(e).__name__})."
+        finally:
+            count(db)
+            reasons = ("off", "power", "network", "wifi")
+            say(sending=None, held=failed if failed in reasons else "", last="" if failed in reasons else failed, at=int(time.time()))
+            g.close()
+        if said().get("problem") == "signin":
+            notify("Photos can't reach your Google account", "Open Photos to sign in again. Nothing is backed up until then.")
+        return 0
+
+
+# ── signing in ──────────────────────────────────────────────────────────────
+def out(**what):
+    print(json.dumps(what), flush=True)
+
+
+def connect(file=None):
+    if not file:
+        found = sorted(folder("DOWNLOAD", "Downloads").glob("client_secret*.json"), key=lambda p: p.stat().st_mtime)
+        if not found:
+            out(error="There is no key in Downloads. It is a file called client_secret, which Google lets you download once.")
+            return 1
+        file = found[-1]
+    file = Path(file)
+    try:
+        c = json.loads(file.read_text())["installed"]
+        ident, secret = c["client_id"], c["client_secret"]
+    except (OSError, ValueError, KeyError, TypeError):
+        out(error="That file isn't a key for a desktop app.")
+        return 1
+    state, proof, got = secrets.token_urlsafe(24), secrets.token_urlsafe(64), {}
+
+    class Back(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
+            if not secrets.compare_digest(q.get("state", ""), state):
+                self.send_error(404)
+                return
+            got.update(q)
+            words = "Signed in. You can go back to Photos." if "code" in q else "Not signed in. You can go back to Photos."
+            page = f'<!doctype html><meta name="viewport" content="width=device-width"><title>Photos</title><body style="background:#151515;color:#fff;font:500 20px/1.4 Figtree,sans-serif;padding:15vh 22px">{words}'.encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(page)))
+            self.end_headers()
+            self.wfile.write(page)
+
+        def log_message(self, *a):
+            pass
+
+    with http.server.HTTPServer(("127.0.0.1", 0), Back) as server:
+        back = f"http://127.0.0.1:{server.server_port}"
+        challenge = base64.urlsafe_b64encode(hashlib.sha256(proof.encode()).digest()).rstrip(b"=").decode()
+        out(open=SIGNIN + "?" + urllib.parse.urlencode({"client_id": ident, "redirect_uri": back, "response_type": "code", "scope": " ".join((SEND, PICK, FILE)), "code_challenge": challenge,
+                                                        "code_challenge_method": "S256", "state": state, "access_type": "offline", "prompt": "consent"}))
+        end = time.time() + 900
+        server.timeout = 5
+        while not got and time.time() < end:
+            server.handle_request()
+    if "code" not in got:
+        out(error="You didn't finish signing in." if got.get("error") in (None, "access_denied") else "Google said no: " + re.sub(r"[^a-z_ ]", "", got["error"])[:60])
+        return 1
+    g = Google({"id": ident, "secret": secret})
+    try:
+        status, _, body = g.form(TOKEN, {"client_id": ident, "client_secret": secret, "code": got["code"], "code_verifier": proof, "grant_type": "authorization_code", "redirect_uri": back})
+        a = json.loads(body)
+    except (OSError, ValueError, http.client.HTTPException):
+        status, a = 0, {}
+    if status != 200 or not a.get("refresh_token"):
+        out(error="Google didn't take the sign-in. Try once more.")
+        return 1
+    scopes = a.get("scope", "").split()
+    if SEND not in scopes or FILE not in scopes:
+        g.form(REVOKE, {"token": a["refresh_token"]})
+        out(error="Both boxes about adding pictures and files have to be ticked, or nothing can be sent.")
+        return 1
+    try:
+        keep({"id": ident, "secret": secret, "refresh": a["refresh_token"], "pick": PICK in scopes})
+    except Stop as e:
+        out(error=str(e))
+        return 1
+    # It holds a secret and is in the keyring now.
+    if file.parent == folder("DOWNLOAD", "Downloads"):
+        file.unlink(missing_ok=True)
+    say(linked=True, problem="", held="", last="", pick=PICK in scopes)
+    change("on", "true")
+    with contextlib.suppress(Stop, OSError, http.client.HTTPException):
+        room(Google(key()))
+    count(store())
+    out(done=True)
+    return 0
+
+
+def disconnect():
+    k = key()
+    revoked = True
+    if k:
+        try:
+            status, _, _ = Google(k).form(REVOKE, {"token": k["refresh"]})
+            revoked = status in (200, 400)      # 400: it wasn't good any more
+        except (OSError, http.client.HTTPException):
+            revoked = False
+        subprocess.run(["secret-tool", "clear", *WHERE], stderr=subprocess.DEVNULL)
+    change("on", "false")
+    say(linked=False, problem="", held="", last="", sending=None, room=None)
+    out(done=True, revoked=revoked)
+    return 0
+
+
+def change(name, value):
+    s = settings()
+    if name == "skip":
+        way, d = (False, value[1:]) if value.startswith("-") else (True, value)
+        s["skip"] = [x for x in s["skip"] if x != d] + ([d] if way else [])
+    elif name in ("on", "mobileData", "anytime") and value in ("true", "false"):
+        s[name] = value == "true"
+    else:
+        return 2
+    write(SETTINGS, s)
+    # The timer's own question, which systemd asks without starting anything.
+    for flag, yes in (("backup-on", s["on"]), ("backup-anytime", s["anytime"])):
+        if yes:
+            (CONFIG / flag).touch()
+        else:
+            (CONFIG / flag).unlink(missing_ok=True)
+    return 0
+
+
+def status():
+    count(store())
+    out(**{"linked": False, "problem": "", "held": "", "last": "", "sending": None, "room": None, **said(), "settings": settings(), "why": reason(False)})
+    return 0
+
+
+def about(paths):
+    db, s = store(), settings()
+    tops, never = ours(s)
+    for p in paths:
+        try:
+            i = os.stat(p)
+        except OSError:
+            continue
+        row = db.execute("SELECT hash FROM seen WHERE path = ? AND bytes = ? AND changed = ?", (p, i.st_size, i.st_mtime_ns)).fetchone()
+        sent = row and db.execute("SELECT place, link, at FROM sent WHERE hash = ?", row).fetchone()
+        if sent:
+            out(path=p, state=sent[0], link=sent[1], at=sent[2])
+        elif row and db.execute("SELECT 1 FROM refused WHERE hash = ?", row).fetchone():
+            out(path=p, state="refused", link="")
+        else:
+            kept_out = not any(p.startswith(t + "/") for t in tops) or any(p.startswith(n + "/") for n in never)
+            from_google = f"/{FROM_GOOGLE}/" in p
+            out(path=p, state="here-from-google" if from_google else "left-out" if kept_out else "waiting", link="")
+    return 0
+
+
+# ── bringing one here ───────────────────────────────────────────────────────
+def pick():
+    k = key()
+    if not k:
+        out(error="Connect your Google account first.")
+        return 1
+    g = Google(k)
+    try:
+        code, a = g.json("POST", PICKER + "/v1/sessions", {})
+        if code != 200:
+            raise Stop("Google Photos can't be asked for pictures now.")
+        ident = urllib.parse.quote(a["id"], safe="")
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
+        try:
+            out(open=a["pickerUri"] + "/autoclose")
+            config = a.get("pollingConfig", {})
+            every = max(2.0, float(config.get("pollInterval", "5s").rstrip("s") or 5))
+            end = time.time() + min(1800.0, float(config.get("timeoutIn", "1800s").rstrip("s") or 1800))
+            while not a.get("mediaItemsSet"):
+                if time.time() > end:
+                    raise Stop("Nothing was picked.")
+                time.sleep(0.1 if TEST else every)
+                _, a = g.json("GET", f"{PICKER}/v1/sessions/{ident}")
+            items, page = [], ""
+            while True:
+                _, b = g.json("GET", f"{PICKER}/v1/mediaItems?sessionId={ident}&pageSize=100" + (f"&pageToken={urllib.parse.quote(page, safe='')}" if page else ""))
+                items += b.get("mediaItems", [])
+                page = b.get("nextPageToken")
+                if not page:
+                    break
+            to = folder("PICTURES", "Pictures") / FROM_GOOGLE
+            to.mkdir(parents=True, exist_ok=True)
+            for n, item in enumerate(items, 1):
+                f = item["mediaFile"]
+                # The name is somebody else's: only its last part, and nothing hidden.
+                name = re.sub(r"[\x00-\x1f/\\]", "_", os.path.basename(f.get("filename") or "picture")).lstrip(".") or "picture"
+                stem, dot, end_ = name.rpartition(".")
+                target, i = to / name, 1
+                while target.exists():
+                    i += 1
+                    target = to / (f"{stem} {i}.{end_}" if dot else f"{name} {i}")
+                part = to / f".{target.name}.part"
+                with open(part, "w+b") as into:
+                    code, _, _ = g.ask("GET", f["baseUrl"] + ("=dv" if item.get("type") == "VIDEO" else "=d"), into=into)
+                if code != 200:
+                    part.unlink()
+                    raise Stop("A picture couldn't be fetched.")
+                part.rename(target)
+                with contextlib.suppress(KeyError, ValueError):
+                    import datetime
+                    taken = datetime.datetime.fromisoformat(item["createTime"].replace("Z", "+00:00")).timestamp()
+                    os.utime(target, (taken, taken))
+                out(got=str(target), n=n, of=len(items))
+        finally:
+            with contextlib.suppress(Stop, OSError):
+                g.json("DELETE", f"{PICKER}/v1/sessions/{ident}", tries=1)
+        out(done=len(items))
+        return 0
+    except Stop as e:
+        out(error=str(e))
+        return 1
+
+
+def main(a):
+    os.umask(0o077)
+    what, rest = (a[0], a[1:]) if a else ("", [])
+    if what == "connect" and len(rest) <= 1:
+        return connect(*rest)
+    if what == "run" and rest in ([], ["--now"]):
+        return run(bool(rest))
+    if what == "set" and len(rest) == 2:
+        return change(*rest)
+    if what == "about" and rest:
+        return about(rest)
+    if what in ("disconnect", "status", "pick") and not rest:
+        return {"disconnect": disconnect, "status": status, "pick": pick}[what]()
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except KeyboardInterrupt:
+        sys.exit(130)

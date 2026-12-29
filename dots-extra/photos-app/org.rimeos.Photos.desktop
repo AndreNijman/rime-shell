@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Photos
+GenericName=Photos
+Comment=Your pictures and films, backed up to Google Photos
+Exec=rime-photos
+Icon=org.rimeos.Photos
+Terminal=false
+Categories=Graphics;Photography;Viewer;
+Keywords=photo;picture;image;video;film;gallery;google;backup;
+StartupNotify=true
+StartupWMClass=org.rimeos.Photos

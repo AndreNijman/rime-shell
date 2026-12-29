@@ -1,0 +1,7 @@
+# The Photos app's own parts. Its pages are in pages/, by PageStack.
+PhotosApp 1.0 PhotosApp.qml
+Backup 1.0 Backup.qml
+Grid 1.0 Grid.qml
+Tile 1.0 Tile.qml
+Viewer 1.0 Viewer.qml
+Sheets 1.0 Sheets.qml

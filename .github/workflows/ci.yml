@@ -170,6 +170,12 @@ jobs:
       - name: What the Camera app works out by itself
         run: node tests/camera-app-logic-test.js
 
+      - name: What the Photos app looks for and says
+        run: node tests/photos-app-logic-test.js
+
+      - name: Pictures to a stand-in for Google Photos
+        run: python3 tests/photos-backup-test.py
+
       - name: What Rime Apps says about an app
         run: node tests/store-app-logic-test.js
 
@@ -3540,6 +3546,30 @@ jobs:
           grep -qx 'run-camera-app-test: passed=69 failed=0' camera.log
           if grep -E '^ *SKIP' camera.log; then exit 1; fi
 
+      # The Photos app with its real plugin on made-up pictures, signed in to a
+      # stand-in for Google on the same machine. A SKIP fails.
+      - name: The phone's Photos app, driven by touch
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          # shellcheck disable=SC2016  # the inner shell's
+          nix develop --impure --expr "let p = (builtins.getFlake \"$RIME_OS_FLAKE\").inputs.nixpkgs.legacyPackages.\${builtins.currentSystem}; in p.mkShell { inputsFrom = [ p.quickshell ]; }" -c sh -ec '
+            src/native/photos/build-photos.sh "$RUNNER_TEMP/photos" "$(pkg-config --variable=libexecdir Qt6Core)/moc"'
+          out=$(readlink -f result)
+          args=(); for p in quickshell labwc wlr-randr grim nodejs dbus glib gawk coreutils findutils python3 mesa wtype ffmpeg-headless; do args+=("nixpkgs#$p"); done
+          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
+          dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+            RIME_PHOTOS_IMPORTS="$RUNNER_TEMP/photos" \
+            RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/photos-shots" RIME_CAPTURE_BUS=private \
+            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
+            ./tests/run-photos-app-test.sh 2>&1 | tee photos.log
+          grep -qx 'run-photos-app-test: passed=45 failed=0' photos.log
+          if grep -E '^ *SKIP' photos.log; then exit 1; fi
+
       # Both apps again as windows on a desktop, with a mouse and a keyboard. A SKIP fails.
       - name: Clock and Health on a desktop
         timeout-minutes: 15
@@ -3592,6 +3622,9 @@ jobs:
             "bin/rime-clock-app"
             "app-camera.qml"
             "bin/rime-camera-app"
+            "app-photos.qml"
+            "bin/rime-photos"
+            "bin/rime-photos-backup"
             "app-health.qml"
             "bin/rime-health-app"
             "app-computers.qml"
