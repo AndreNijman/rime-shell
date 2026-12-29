@@ -210,7 +210,7 @@ static float chance(uint32_t x, uint32_t y, uint32_t s)
     return float((h ^ (h >> 16)) & 0xffffff) / float(0x1000000);
 }
 
-Finished finish(const Burst &b, Merged &m, const Look &look)
+Finished finish(const Burst &b, Merged &m, const Look &look, bool deep, bool hdr)
 {
     const int w = m.rgb[0].w, h = m.rgb[0].h;
     const float scale = float(w) / float(b.width);
@@ -336,6 +336,10 @@ Finished finish(const Burst &b, Merged &m, const Look &look)
     out.tone = tone;
     out.picture.w = lying ? ch : cw; out.picture.h = lying ? cw : ch;
     out.picture.rgb.resize(size_t(out.picture.w) * size_t(out.picture.h) * 3);
+    if (deep) out.deep.resize(out.picture.rgb.size());
+    // What the picture had to press into white, in stops, by quarters of a picture.
+    std::vector<std::atomic<uint32_t>> spare;
+    if (hdr) { out.hw = (out.picture.w + 3) / 4; out.hh = (out.picture.h + 3) / 4; spare = std::vector<std::atomic<uint32_t>>(size_t(out.hw) * size_t(out.hh)); }
     // Grain has a size on the picture, not on the pixels.
     const float grainSize = std::max(1.f, float(std::max(cw, ch)) / 3400);
     eachRow(ch, [&](int py) {
@@ -375,13 +379,49 @@ Finished finish(const Burst &b, Merged &m, const Look &look)
             default: break;
             }
             if (b.mirror) ox = out.picture.w - 1 - ox;
+            if (hdr) {
+                const float real = light.at(x, yy) * tone.gain, stops = real > 0.6f ? std::clamp(std::log2(real / shoulder(real)), 0.f, 2.3f) : 0;
+                spare[size_t(oy / 4) * size_t(out.hw) + size_t(ox / 4)].fetch_add(uint32_t(stops * 4096), std::memory_order_relaxed);
+            }
+            if (deep) for (size_t i = 0; i < 3; i++) out.deep[(size_t(oy) * size_t(out.picture.w) + size_t(ox)) * 3 + i] = uint16_t(std::lround(std::clamp(c[i], 0.f, 1.f) * 65535));
             uint8_t *d = &out.picture.rgb[(size_t(oy) * size_t(out.picture.w) + size_t(ox)) * 3];
             // Half a step of noise hides the steps in a clear sky.
             const float dither = chance(uint32_t(ox), uint32_t(oy), 7) - 0.5f;
             for (size_t i = 0; i < 3; i++) d[i] = uint8_t(std::clamp(int(std::lround(std::clamp(c[i], 0.f, 1.f) * 255 + dither)), 0, 255));
         }
     });
+    if (hdr) {
+        const auto part = [&](size_t i) {
+            const int x = int(i % size_t(out.hw)), yy = int(i / size_t(out.hw));
+            return float(spare[i].load()) / 4096 / float(std::max(1, std::min(4, out.picture.w - x * 4) * std::min(4, out.picture.h - yy * 4)));
+        };
+        for (size_t i = 0; i < spare.size(); i++) out.most = std::max(out.most, part(i));
+        // Less than this nobody sees.
+        if (out.most < 0.2f) { out.most = 0; out.hw = out.hh = 0; }
+        else { out.brighter.resize(spare.size()); for (size_t i = 0; i < spare.size(); i++) out.brighter[i] = uint8_t(std::lround(part(i) / out.most * 255)); }
+    }
     return out;
+}
+
+Picture shrink(const Picture &p, int side)
+{
+    const int most = std::max(p.w, p.h);
+    if (most <= side) return p;
+    Picture o; o.w = std::max(1, int(int64_t(p.w) * side / most)); o.h = std::max(1, int(int64_t(p.h) * side / most));
+    o.rgb.resize(size_t(o.w) * size_t(o.h) * 3);
+    parallel(o.h, [&](int from, int to) {
+        for (int y = from; y < to; y++) {
+            const int y0 = int(int64_t(y) * p.h / o.h), y1 = std::max(y0 + 1, int(int64_t(y + 1) * p.h / o.h));
+            for (int x = 0; x < o.w; x++) {
+                const int x0 = int(int64_t(x) * p.w / o.w), x1 = std::max(x0 + 1, int(int64_t(x + 1) * p.w / o.w));
+                uint32_t sum[3] = { 0, 0, 0 };
+                for (int sy = y0; sy < y1; sy++) for (int sx = x0; sx < x1; sx++) for (size_t c = 0; c < 3; c++) sum[c] += p.rgb[(size_t(sy) * size_t(p.w) + size_t(sx)) * 3 + c];
+                const uint32_t n = uint32_t((x1 - x0) * (y1 - y0));
+                for (size_t c = 0; c < 3; c++) o.rgb[(size_t(y) * size_t(o.w) + size_t(x)) * 3 + c] = uint8_t((sum[c] + n / 2) / n);
+            }
+        }
+    });
+    return o;
 }
 
 }

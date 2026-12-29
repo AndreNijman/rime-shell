@@ -43,6 +43,7 @@ using Rgb = std::array<Image, 3>;
 int threads();
 void setThreads(int n);
 // Calls job(first, last) for pieces of 0..n on every thread.
+int threads();
 void parallel(int n, const std::function<void(int, int)> &job, int piece = 0);
 
 struct Noise { float shot = 0, read = 0; float at(float v) const { return std::max(shot * std::max(v, 0.f) + read, 1e-9f); } };      // variance
@@ -132,10 +133,11 @@ struct Look {
     std::string id, name;
     Cube cube;
     float grain = 0, halation = 0, fade = 0;
+    std::vector<uint32_t> packed;     // the cube as the graphics card takes it, where somebody made it ahead
 };
 Cube readCube(std::string_view text);
 Cube openCube(const std::string &path);
-std::vector<Look> builtinLooks();
+std::vector<Look> builtinLooks();      // without their tables: findLook works one out
 // A built-in look's id, a path to a .cube file, or "" for none.
 Look findLook(const std::string &which);
 // A .cube file, a folder or a .zip into the folder of looks; what came of it, as JSON.
@@ -143,18 +145,41 @@ std::string addLooks(const std::string &file, const std::string &into);
 
 // ── The picture ─────────────────────────────────────────────────────────────
 struct Picture { int w = 0, h = 0; std::vector<uint8_t> rgb; };
-struct Finished { Picture picture; Tone tone; };
-Finished finish(const Burst &b, Merged &m, const Look &look);
+struct Finished {
+    Picture picture;
+    std::vector<uint16_t> deep;       // the same picture in 16 bits, where it was asked for
+    // How much brighter than the picture each place was, for screens with light to spare: stops, 0 to `most`, a quarter as fine.
+    int hw = 0, hh = 0; std::vector<uint8_t> brighter; float most = 0;
+    Tone tone;
+};
+Finished finish(const Burst &b, Merged &m, const Look &look, bool deep = false, bool hdr = false);
+// To at most `side` pixels each way.
+Picture shrink(const Picture &p, int side);
 
 struct Exif {
     Lens lens;
-    double exposureUs = 0, iso = 0, zoom = 1, ev = 0;
+    double exposureUs = 0, iso = 0, zoom = 1, ev = 0, lift = 0;      // lift: stops the photo was made brighter by
     int64_t takenMs = 0; int zoneMinutes = 0;
     int w = 0, h = 0;
     bool night = false;
 };
-void writeJpeg(const std::string &path, const Picture &p, const Exif &e, int quality);
-// The merged light before any look, as a DNG other programs can open.
-void writeDng(const std::string &path, const Burst &b, const Merged &m, const Exif &e);
+// By the file's ending: .jpg (with the brighter lights beside it, where there are any), .heic, .avif or .jxl.
+void writePhoto(const std::string &path, const Finished &f, const Exif &e, int quality);
+void writeJpeg(const std::string &path, const Finished &f, const Exif &e, int quality);
+void writeHeif(const std::string &path, const Finished &f, const Exif &e, int quality, bool av1);
+void writeJxl(const std::string &path, const Finished &f, const Exif &e, int quality);
+std::vector<uint8_t> packJpeg(const Picture &p, int parts, int quality, const std::vector<std::vector<uint8_t>> &app1);
+std::vector<uint8_t> exifOf(const Exif &e);
+void writeWhole(const std::string &path, const std::vector<uint8_t> &bytes);
+Picture readPhoto(const std::string &path);       // one of the kinds above that is no JPEG
+// "jpg", and those of the others this was built with.
+std::vector<std::string> formats();
+// All the light of the burst, before any tone or look, as a DNG other programs open.
+// packLight() before finish(), which works on that light itself.
+struct Packed { int w = 0, h = 0; float room = 1, used = 1; std::vector<std::vector<uint8_t>> tiles; };
+Packed packLight(const Burst &b, const Merged &m);
+void writeDng(const std::string &path, const Burst &b, const Packed &p, const Exif &e, const Picture &small);
+// One frame as the sensor gave it, every colour behind its own filter.
+void writeSensorDng(const std::string &path, const Burst &b, const Frame &f, const Exif &e, const Picture &small);
 
 }

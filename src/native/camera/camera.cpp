@@ -11,6 +11,7 @@
 #include <QProcess>
 #include <QStandardPaths>
 #include <QUrl>
+#include <chrono>
 #include <pthread.h>
 
 using namespace rime;
@@ -20,7 +21,7 @@ struct RimeCamera::Take {
     QString dir;
     QJsonObject about;
     QJsonArray frames;
-    QStringList args; QString jpeg;
+    QStringList args; QString photo;
     int wanted = 1, got = 0, extra = 0;             // extra: longer ones for the dark parts, after the others
     std::optional<Exposure> with, longer;           // taken with this, and not with what the live picture has
     double every = 0, last = 0; int64_t from = 0;   // long ones: seconds between frames
@@ -42,6 +43,16 @@ RimeCamera::RimeCamera(QObject *parent) : QObject(parent), m_builtin(builtinLook
     connect(&m_tilesSoon, &QTimer::timeout, this, &RimeCamera::readTiles);
     readLooks();
     if (qEnvironmentVariable("RIME_CAMERA_ENCODER") == QLatin1String("phone") && Encoder::there()) m_finest = 2160;      // the processor is too slow for it
+    // A list of a folder that isn't there is a list of wherever the app was started.
+    QDir().mkpath(folder());
+    // What kinds of photo there are, from the one that makes them.
+    auto *kinds = new QProcess(this);
+    connect(kinds, &QProcess::finished, this, [this, kinds] {
+        QStringList l; for (const auto &v : QJsonDocument::fromJson(kinds->readAllStandardOutput()).array()) l << v.toString();
+        if (!l.isEmpty() && l != m_formats) { m_formats = l; emit told(); }
+        kinds->deleteLater();
+    });
+    kinds->start(qEnvironmentVariable("RIME_PHOTO", QStringLiteral("rime-photo")), { QStringLiteral("formats") });
     m_levelTimer.setInterval(50);
     connect(&m_levelTimer, &QTimer::timeout, this, [this] {
         if (!m_sound) return;
@@ -100,22 +111,56 @@ void RimeCamera::setZoom(qreal z)
     after();
 }
 
+// The newest frame, with the look as it is asked for now: that never waits for the sensor. A film
+// changes with its frames.
+std::shared_ptr<const Shown> RimeCamera::shown() const
+{
+    const std::lock_guard held(m_lock);
+    if (!m_shown || m_film || (m_shown->live.look == m_want.cube && qFuzzyCompare(1 + m_shown->live.strength, 1 + float(m_want.strength)))) return m_shown;
+    auto s = std::make_shared<Shown>(*m_shown);
+    s->live.look = m_want.cube; s->live.strength = float(m_want.strength); s->lookAsked = m_want.lookAsked;
+    return s;
+}
+
+// A table that is there already is on the picture with the screen's next drawing. Another is
+// read on a thread of its own, and the look before it stays until then: nothing waits.
 void RimeCamera::setLook(const QString &id)
 {
     if (id == m_want.look) return;
-    auto cube = cubeOf(id);
-    { const std::lock_guard held(m_lock); m_want.look = cube ? id : QString(); m_want.cube = cube; }
+    const auto cube = m_whole.value(id);
+    { const std::lock_guard held(m_lock); m_want.look = id; m_want.lookAsked = std::chrono::steady_clock::now().time_since_epoch().count(); if (cube || id.isEmpty()) m_want.cube = cube; }
+    if (!cube && !id.isEmpty()) load(id);
     after();
 }
 
-std::shared_ptr<const Look> RimeCamera::cubeOf(const QString &id) const
+void RimeCamera::load(const QString &id)
 {
-    if (id.isEmpty()) return nullptr;
-    for (const Look &l : m_builtin) if (QString::fromStdString(l.id) == id) return std::make_shared<Look>(l);
-    if (id.startsWith(QLatin1Char('/'))) {
-        try { return std::make_shared<Look>(findLook(id.toStdString())); } catch (const std::exception &) { }      // gone, or not a look any more
-    }
-    return nullptr;
+    if (m_loading.contains(id)) return;
+    m_loading.insert(id);
+    m_reading.start([this, id] {
+        std::shared_ptr<Look> whole, small;
+        try {
+            whole = std::make_shared<Look>(findLook(id.toStdString()));
+            whole->packed = atlas(whole->cube);
+            small = std::make_shared<Look>();
+            constexpr int n = 17;
+            small->cube.n = n;
+            for (int b = 0; b < n; b++) for (int g = 0; g < n; g++) for (int r = 0; r < n; r++) {
+                float c[3] = { float(r) / (n - 1), float(g) / (n - 1), float(b) / (n - 1) };
+                whole->cube.apply(c[0], c[1], c[2]);
+                small->cube.rgb.insert(small->cube.rgb.end(), c, c + 3);
+            }
+        } catch (const std::exception &) { whole.reset(); }      // gone, or not a look any more
+        QMetaObject::invokeMethod(this, [this, id, whole, small] {
+            m_loading.remove(id);
+            if (whole) { m_whole.insert(id, whole); m_coarse.insert(id, small); m_tilesSoon.start(); }
+            if (m_want.look != id) return;
+            if (!whole) return setLook({});
+            { const std::lock_guard held(m_lock); m_want.cube = whole; }
+            m_wake.notify_all();
+            emit frame();
+        }, Qt::QueuedConnection);
+    });
 }
 
 // "Blue 2" before "Blue 10".
@@ -169,7 +214,7 @@ void RimeCamera::addLooks(const QString &file)
         p->deleteLater(); m_adding--;
         const QVariantMap what = QJsonDocument::fromJson(p->readAllStandardOutput()).object().toVariantMap();
         QString why = QString::fromUtf8(p->readAllStandardError()).trimmed().section(QLatin1Char('\n'), -1);
-        readLooks(); m_coarse.clear(); m_tilesSoon.start();
+        m_coarse.clear(); m_whole.clear(); m_tilesSoon.start(); readLooks();
         if (well && !what.isEmpty()) return emit looksAdded(what);
         why = why.startsWith(QLatin1String("rime-photo: ")) ? why.mid(12) : QStringLiteral("it can't be read");
         emit notAdded(why);
@@ -234,8 +279,8 @@ QString RimeCamera::freshName(const char *ending) const
     const QString base = folder() + QLatin1Char('/') + QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd_HHmmss"));
     QString name = base;
     const auto taken = [&](const QString &n) {
-        for (const char *e : { ".jpg", ".dng", ".mp4" }) if (QFile::exists(n + QLatin1String(e))) return true;
-        for (const Developing &j : m_jobs) if (j.jpeg == n + QLatin1String(".jpg")) return true;
+        for (const char *e : { ".jpg", ".heic", ".avif", ".jxl", ".dng", ".mp4" }) if (QFile::exists(n + QLatin1String(e))) return true;
+        for (const Developing &j : m_jobs) if (j.photo.startsWith(n + QLatin1Char('.'))) return true;
         return false;
     };
     for (int i = 2; taken(name); i++) name = base + QLatin1Char('_') + QString::number(i);
@@ -258,30 +303,17 @@ void RimeCamera::showTile(const QString &look, int by)
     m_tilesSoon.start();
 }
 
-// Only the small pictures somebody can see are made: there may be hundreds of looks.
+// Only the small pictures somebody can see are made, and the ones beside them:
+// there may be hundreds of looks. Their whole tables stay at hand for a tap.
 void RimeCamera::readTiles()
 {
     auto all = std::make_shared<std::vector<std::pair<QString, std::shared_ptr<const Look>>>>();
     if (m_want.tiles) for (auto i = m_shows.cbegin(); i != m_shows.cend(); ++i) {
-        const QString id = i.key();
-        if (id.isEmpty() || m_coarse.contains(id)) { all->push_back({ id, m_coarse.value(id) }); continue; }
-        if (m_coarse.size() > 400) m_coarse.clear();
-        m_coarse.insert(id, nullptr);      // being read
-        m_reading.start([this, id] {
-            const std::shared_ptr<const Look> whole = cubeOf(id);
-            if (!whole) return;
-            auto small = std::make_shared<Look>();
-            constexpr int n = 17;
-            small->cube.n = n;
-            for (int b = 0; b < n; b++) for (int g = 0; g < n; g++) for (int r = 0; r < n; r++) {
-                float c[3] = { float(r) / (n - 1), float(g) / (n - 1), float(b) / (n - 1) };
-                whole->cube.apply(c[0], c[1], c[2]);
-                small->cube.rgb.insert(small->cube.rgb.end(), c, c + 3);
-            }
-            QMetaObject::invokeMethod(this, [this, id, small] { m_coarse.insert(id, small); m_tilesSoon.start(); }, Qt::QueuedConnection);
-        });
+        const QString &id = i.key();
+        if (id.isEmpty() || m_coarse.contains(id)) all->push_back({ id, m_coarse.value(id) });
+        if (!id.isEmpty() && !m_whole.contains(id)) load(id);
     }
-    std::erase_if(*all, [](const auto &t) { return !t.first.isEmpty() && !t.second; });
+    m_whole.removeIf([this](const auto &i) { return !m_shows.contains(i.key()) && i.key() != m_want.look; });
     const std::lock_guard held(m_lock);
     m_want.all = all;
 }
@@ -301,11 +333,13 @@ void RimeCamera::shoot()
 {
     if (!m_said.ready) return;
     auto t = std::make_shared<Take>();
-    t->jpeg = freshName(".jpg");
-    t->dir = cacheDir() + QStringLiteral("/burst-") + QFileInfo(t->jpeg).completeBaseName();
-    t->args = { QStringLiteral("--jpeg"), t->jpeg };
-    if (m_want.raw) t->args << QStringLiteral("--dng") << t->jpeg.chopped(4) + QStringLiteral(".dng");
-    m_jobs.append({ {}, t->jpeg, {} });      // its name is taken until the photo is there
+    const QString name = freshName("");
+    // One that is not there any more, or never was on this phone.
+    t->photo = name + QLatin1Char('.') + (m_formats.contains(m_want.format) ? m_want.format : QStringLiteral("jpg"));
+    t->dir = cacheDir() + QStringLiteral("/burst-") + QFileInfo(t->photo).completeBaseName();
+    t->args = { QStringLiteral("--photo"), t->photo };
+    if (!m_want.raw.isEmpty()) t->args << (m_want.raw == QLatin1String("sensor") ? QStringLiteral("--raw") : QStringLiteral("--dng")) << name + QStringLiteral(".dng");
+    m_jobs.append({ {}, t->photo, {} });      // its name is taken until the photo is there
     { const std::lock_guard held(m_lock); m_ask.takes.push_back(t); }
     m_wake.notify_all();
     emit developed();
@@ -325,11 +359,20 @@ static size_t pick(const std::vector<LensInfo> &lenses, const RimeCamera::Want &
     return w.zoom < 0.999 && wide ? *wide : main;
 }
 
+// "4:3" is 1.33, and so is "3:4": the long side of a picture is the phone's.
+static float ratio(const QString &words)
+{
+    const qsizetype at = words.indexOf(QLatin1Char(':'));
+    const float a = words.left(at).toFloat(), b = at < 0 ? 0 : words.mid(at + 1).toFloat();
+    return a > 0 && b > 0 ? std::min(std::max(a, b) / std::min(a, b), 2.4f) : 4 / 3.f;
+}
+static bool isFine(const RimeCamera::Want &w, int finest) { return w.mode == QLatin1String("video") && w.lines > 1080 && finest > 1080 && w.filmAspect == QLatin1String("16:9"); }
+
 // What of the sensor is wanted, as it lies.
 static Box cropOf(const RimeCamera::Want &w, const LensInfo &lens, int width, int height, float room)
 {
     const bool film = w.mode == QLatin1String("video");
-    const float z = std::max(float(w.zoom / lens.zoom), 1.f), long2short = film || w.aspect == QLatin1String("16:9") ? 16 / 9.f : w.aspect == QLatin1String("1:1") ? 1.f : 4 / 3.f;
+    const float z = std::max(float(w.zoom / lens.zoom), 1.f), long2short = ratio(film ? w.filmAspect : w.aspect);
     const bool lying = lens.rotate == 90 || lens.rotate == 270;
     // The long side of the picture runs along the sensor's.
     float cw = 1, ch = 1; const float have = float(width) / float(height), want = lying ? long2short : 1 / long2short;
@@ -434,7 +477,7 @@ void RimeCamera::run()
             }
             const size_t which = pick(lenses, w);
             // Every pixel of 4K is worked for and warms the phone: only for a film of it.
-            const bool fine = w.mode == QLatin1String("video") && w.lines > 1080 && m_finest > 1080;
+            const bool fine = isFine(w, m_finest);
             const int across = fine ? 3840 : 0;
             if (!open || *open != which || across != ran) {
                 const bool same = open && *open == which;
@@ -507,6 +550,7 @@ void RimeCamera::run()
             const float room = film && w.steady && !fine ? 0.05f : 0;
             auto s = std::make_shared<Shown>();
             s->raw = r; s->serial = ++serial;
+            s->lookAsked = w.lookAsked;
             Live &l = s->live;
             l.wb = wb; l.ccm = lens.ccm; l.look = w.cube; l.strength = float(w.strength);
             l.rotate = lens.rotate; l.mirror = lens.mirror;
@@ -593,6 +637,7 @@ void RimeCamera::run()
                 tilesAt = r.ns; tiled = w.all.get();
                 Live plain = l; plain.look.reset();
                 // As tall as they are shown; the looks are put on afterwards, one after the other.
+                const int64_t began = std::chrono::steady_clock::now().time_since_epoch().count();
                 const std::vector<uint32_t> base = small(r.view, plain, 72, 96);
                 QHash<QString, QImage> tiles;
                 for (const auto &[id, look] : *w.all) {
@@ -610,6 +655,7 @@ void RimeCamera::run()
                     tiles.insert(id, i);
                 }
                 { const std::lock_guard held(m_lock); m_tiles.swap(tiles); }
+                m_tilesTook = float(std::chrono::steady_clock::now().time_since_epoch().count() - began) / 1e6f;
                 QMetaObject::invokeMethod(this, &RimeCamera::tilesChanged, Qt::QueuedConnection);
             }
         } catch (const std::exception &e) {
@@ -660,12 +706,12 @@ void RimeCamera::write()
             t.about[QStringLiteral("frames")] = t.frames;
             const auto put = [&](const char *name, const QJsonObject &o) { QFile f(t.dir + QLatin1Char('/') + QLatin1String(name)); const QByteArray d = QJsonDocument(o).toJson(QJsonDocument::Compact); return f.open(QIODevice::WriteOnly) && f.write(d) == d.size() && f.flush(); };
             // The description last: a burst with one is whole.
-            if (!put("job.json", { { QStringLiteral("jpeg"), t.jpeg }, { QStringLiteral("args"), QJsonArray::fromStringList(t.args) } }) || !put("burst.json", t.about)) wrong = QStringLiteral("There isn't enough room for the photo.");
+            if (!put("job.json", { { QStringLiteral("photo"), t.photo }, { QStringLiteral("args"), QJsonArray::fromStringList(t.args) } }) || !put("burst.json", t.about)) wrong = QStringLiteral("There isn't enough room for the photo.");
         }
         if (!wrong.isEmpty()) QDir(t.dir).removeRecursively();
-        const Developing d{ t.dir, t.jpeg, t.args };
+        const Developing d{ t.dir, t.photo, t.args };
         QMetaObject::invokeMethod(this, [this, d, wrong] {
-            for (qsizetype i = 0; i < m_jobs.size(); i++) if (m_jobs[i].jpeg == d.jpeg) { if (wrong.isEmpty()) m_jobs[i] = d; else m_jobs.removeAt(i); break; }
+            for (qsizetype i = 0; i < m_jobs.size(); i++) if (m_jobs[i].photo == d.photo) { if (wrong.isEmpty()) m_jobs[i] = d; else m_jobs.removeAt(i); break; }
             if (!wrong.isEmpty()) { emit failed(wrong); emit developed(); }
             develop();
         }, Qt::QueuedConnection);
@@ -685,11 +731,11 @@ void RimeCamera::develop()
         p->deleteLater();
         if (!well) { qWarning("rime-photo: %s", p->readAllStandardError().trimmed().constData()); QDir(d.dir).removeRecursively(); }
         m_busy = false; m_jobs.removeFirst();
-        if (well) emit saved(d.jpeg, QStringLiteral("photo")); else emit failed(QStringLiteral("The photo couldn't be made."));
+        if (well) emit saved(d.photo, QStringLiteral("photo")); else emit failed(QStringLiteral("The photo couldn't be made."));
         emit developed();
         develop();
     };
-    connect(p, &QProcess::finished, this, [done, d](int code, QProcess::ExitStatus s) { done(s == QProcess::NormalExit && code == 0 && QFile::exists(d.jpeg)); });
+    connect(p, &QProcess::finished, this, [done, d](int code, QProcess::ExitStatus s) { done(s == QProcess::NormalExit && code == 0 && QFile::exists(d.photo)); });
     connect(p, &QProcess::errorOccurred, this, [done](QProcess::ProcessError e) { if (e == QProcess::FailedToStart) done(false); });
     p->start(qEnvironmentVariable("RIME_PHOTO", QStringLiteral("rime-photo")), QStringList{ QStringLiteral("develop"), d.dir, QStringLiteral("--remove") } + d.args);
 }
@@ -700,14 +746,14 @@ void RimeCamera::leftovers()
     const QFileInfoList dirs = QDir(cacheDir()).entryInfoList({ QStringLiteral("burst-*") }, QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
     for (const QFileInfo &i : dirs) {
         const QString dir = i.absoluteFilePath();
-        if (std::any_of(m_jobs.cbegin(), m_jobs.cend(), [&](const Developing &d) { return QStringLiteral("burst-") + QFileInfo(d.jpeg).completeBaseName() == i.fileName(); })) continue;
+        if (std::any_of(m_jobs.cbegin(), m_jobs.cend(), [&](const Developing &d) { return QStringLiteral("burst-") + QFileInfo(d.photo).completeBaseName() == i.fileName(); })) continue;
         QFile job(dir + QStringLiteral("/job.json"));
         const QJsonObject o = job.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(job.readAll()).object() : QJsonObject();
         QStringList args; for (const auto &a : o[QStringLiteral("args")].toArray()) args << a.toString();
         const QString tried = dir + QStringLiteral("/tried");
         if (!QFile::exists(dir + QStringLiteral("/burst.json")) || args.isEmpty()) { QDir(dir).removeRecursively(); continue; }
         if (QFile::exists(tried)) { QFile f(dir + QStringLiteral("/again")); if (f.exists()) { QDir(dir).removeRecursively(); continue; } std::ignore = f.open(QIODevice::WriteOnly); }
-        m_jobs.append({ dir, o[QStringLiteral("jpeg")].toString(), args });
+        m_jobs.append({ dir, o[QStringLiteral("photo")].toString(), args });
     }
     if (!m_jobs.isEmpty()) { emit developed(); develop(); }
 }
@@ -719,10 +765,14 @@ bool RimeCamera::startFilm()
     FilmSettings s;
     s.path = freshName(".mp4").toStdString();
     const bool lying = m_want.turn == 90 || m_want.turn == 270;
-    s.width = lying ? 1920 : 1080; s.height = lying ? 1080 : 1920; s.turn = m_want.turn;
+    // As fine as 1080p allows, in the steps every encoder takes.
+    const float r = ratio(m_want.filmAspect);
+    const auto step = [](float v) { return int(std::lround(v / 8)) * 8; };
+    const int across = r >= 1.77f ? 1920 : step(1080 * r), down = r > 1.78f ? step(1920 / r) : 1080;
+    s.width = lying ? across : down; s.height = lying ? down : across; s.turn = m_want.turn;
     s.every = std::clamp(m_want.lapse, 1, 120);
     std::shared_ptr<const Shown> live = shown();
-    const bool fine = m_want.lines > 1080 && m_finest > 1080 && live;
+    const bool fine = isFine(m_want, m_finest) && live;
     if (fine) {
         // As the sensor lies, which is the only way the encoder takes 4K: a player turns it.
         s.width = 3840; s.height = 2160;

@@ -16,9 +16,10 @@ Item {
     property string about: ""
     readonly property bool open: root.about !== ""
     property string _shown: "all"
-    onAboutChanged: { if (root.about !== "") { root._shown = root.about; view.contentY = 0; slide.run(1) } else slide.run(0) }
+    onAboutChanged: { if (root.about !== "") { root._shown = root.about; view.contentY = root.about === "all" && root.camera.mode === "video" ? Math.min(films.y, Math.max(0, view.contentHeight - view.height)) : 0; slide.run(1) } else slide.run(0) }
     visible: slide.value > 0.002
     readonly property bool moving: slide.running
+    readonly property bool fine: root.camera.finest > 1080 && root.camera.lines > 1080 && root.camera.filmAspect === "16:9"
     function close() { root.about = "" }
 
     Glide { id: slide; role: "release" }
@@ -58,23 +59,31 @@ Item {
                         property alias options: words.options
                         property alias value: words.value
                         signal chosen(var value)
-                        width: parent.width; height: root.theme.px(86)
+                        property string about: ""           // what the chosen one means
+                        width: parent.width; height: root.theme.px(86) + (meaning.visible ? meaning.height + root.theme.px(PhoneLook.gap) : 0)
                         RowGround { id: ground }
                         Line { x: ground.end; y: root.theme.px(PhoneLook.edge); text: pick.label; wrapMode: Text.NoWrap }
-                        Choice { id: words; x: ground.end; anchors.bottom: parent.bottom; anchors.bottomMargin: root.theme.px(2); size: PhoneLook.text.small; onChosen: v => { Haptics.play("tick"); pick.chosen(v) } }
+                        Choice { id: words; x: ground.end; y: root.theme.px(84) - height; size: PhoneLook.text.small; onChosen: v => { Haptics.play("tick"); pick.chosen(v) } }
+                        Line { id: meaning; visible: pick.about !== ""; x: ground.end; y: root.theme.px(80); width: parent.width - 2 * x; text: pick.about; size: PhoneLook.text.small; quiet: true }
                     }
                     Group {
                         width: parent.width
-                        Pick { label: "Shape of photos"; options: [{ value: "4:3", name: "4:3" }, { value: "16:9", name: "16:9" }, { value: "1:1", name: "Square" }]; value: root.camera.aspect; onChosen: v => root.camera.aspect = v }
+                        Pick { label: "Shape of photos"; options: Cam.PHOTO_SHAPES; value: root.camera.aspect; onChosen: v => root.camera.aspect = v }
                         Pick { label: "Phone is held"; options: [{ value: 0, name: "Upright" }, { value: 270, name: "On its left" }, { value: 90, name: "On its right" }]; value: root.camera.turn; onChosen: v => root.camera.turn = v }
-                        SwitchRow { width: parent.width; label: "Keep the raw photo too"; detail: "A DNG beside each photo, about 9 MB"; on: root.camera.raw; onTapped: root.camera.raw = !root.camera.raw }
+                        Pick {
+                            visible: root.camera.formats.length > 1; label: "Kind of photo"
+                            options: Cam.FORMATS.filter(f => root.camera.formats.includes(f.value)); value: root.camera.formats.includes(root.camera.format) ? root.camera.format : "jpg"
+                            about: (options.find(f => f.value === value) || { about: "" }).about; onChosen: v => root.camera.format = v
+                        }
+                        Pick { label: "Keep a RAW too"; options: Cam.RAWS; value: root.camera.raw; about: (options.find(f => f.value === value) || { about: "" }).about; onChosen: v => root.camera.raw = v }
                     }
-                    Section { width: parent.width; text: "Video" }
+                    Section { id: films; width: parent.width; text: "Video" }
                     Group {
                         width: parent.width
-                        SwitchRow { width: parent.width; label: "Steady"; detail: root.camera.finest > 1080 && root.camera.lines > 1080 ? "Not in 4K: there only the lens steadies" : "Takes the shake out, and a little off the edges"; on: root.camera.steady; onTapped: root.camera.steady = !root.camera.steady }
-                        Pick { visible: root.camera.finest > 1080; label: "Size"; options: [{ value: 1080, name: "1080p" }, { value: 2160, name: "4K" }]; value: root.camera.lines; onChosen: v => root.camera.lines = v }
-                        Pick { visible: root.camera.finest <= 1080 || root.camera.lines <= 1080; label: "Pictures a second"; options: [{ value: 30, name: "30" }, { value: 60, name: "60" }]; value: root.camera.rate; onChosen: v => root.camera.rate = v }
+                        Pick { label: "Shape of films"; options: Cam.FILM_SHAPES; value: root.camera.filmAspect; onChosen: v => root.camera.filmAspect = v }
+                        SwitchRow { width: parent.width; label: "Steady"; detail: root.fine ? "Not in 4K: there only the lens steadies" : "Takes the shake out, and a little off the edges"; on: root.camera.steady; onTapped: root.camera.steady = !root.camera.steady }
+                        Pick { visible: root.camera.finest > 1080 && root.camera.filmAspect === "16:9"; label: "Size"; options: [{ value: 1080, name: "1080p" }, { value: 2160, name: "4K" }]; value: root.camera.lines; onChosen: v => root.camera.lines = v }
+                        Pick { visible: !root.fine; label: "Pictures a second"; options: [{ value: 30, name: "30" }, { value: 60, name: "60" }]; value: root.camera.rate; onChosen: v => root.camera.rate = v }
                         Pick { label: "Time lapse"; options: Cam.LAPSES.map(n => ({ value: n, name: n === 1 ? "Off" : n + "×" })); value: root.camera.lapse; onChosen: v => root.camera.lapse = v }
                         Row2 { width: parent.width; label: "Microphone"; end: root.camera.mic === "off" ? "Off" : root.camera.mic === "" ? "Usual" : (root.camera.mics.find(m => m.id === root.camera.mic) || { title: "Not connected" }).title; onTapped: { view.contentY = 0; root._shown = "mic" } }
                     }

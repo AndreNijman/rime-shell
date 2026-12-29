@@ -1,4 +1,5 @@
 #include "view.h"
+#include <chrono>
 #include "film.h"
 #include <QFile>
 #include <QFloat16>
@@ -12,6 +13,7 @@
 using namespace rime;
 
 namespace {
+int64_t clockNow() { return std::chrono::steady_clock::now().time_since_epoch().count(); }      // CLOCK_MONOTONIC, as a frame's own time
 
 QShader shader(const char *name)
 {
@@ -78,7 +80,8 @@ class Renderer final : public QQuickRhiItemRenderer
     uint32_t drawn = 0;
     bool zebra = false, peaking = false;
     std::shared_ptr<Film> recorder;
-    std::shared_ptr<std::atomic<int>> counter;
+    std::shared_ptr<CameraView::Times> counter;
+    int64_t drawnAt = 0;
     // An upload may read a frame's memory until the GPU has it.
     std::shared_ptr<const Shown> keep[3]; int turn = 0;
 
@@ -319,7 +322,9 @@ class Renderer final : public QQuickRhiItemRenderer
             const bool any = lookIn && lookIn->cube.n;
             const int n = any ? lookIn->cube.n : 1;
             if (!look || look->pixelSize() != QSize(n * n, n)) { look.reset(rhi_->newTexture(QRhiTexture::RGBA8, QSize(n * n, n))); look->create(); }
-            const std::vector<uint32_t> a = any ? atlas(lookIn->cube) : std::vector<uint32_t>{ 0xff000000u };
+            const std::vector<uint32_t> made = !any ? std::vector<uint32_t>{ 0xff000000u } : lookIn->packed.empty() ? atlas(lookIn->cube) : std::vector<uint32_t>();
+            const std::vector<uint32_t> &a = made.empty() ? lookIn->packed : made;
+            counter->look = float(clockNow() - now->lookAsked) / 1e6f;
             up->uploadTexture(look.get(), QRhiTextureUploadEntry(0, 0, QRhiTextureSubresourceUploadDescription(a.data(), quint32(a.size() * 4))));
         }
         const QList<QRhiTexture *> in{ latest >= 0 ? calm[latest].texture.get() : light.texture.get(), around.get(), look.get() };
@@ -350,7 +355,14 @@ class Renderer final : public QQuickRhiItemRenderer
             }
         }
 
-        if (fresh) ++*counter;
+        if (fresh) {
+            const int64_t at = clockNow();
+            const float late = float(at - now->raw.ns) / 1e6f, gap = drawnAt ? float(at - drawnAt) / 1e6f : 0;
+            ++counter->frames; const int n = ++counter->counted;
+            counter->late = counter->late + (late - counter->late) / float(n);
+            counter->gap = std::max(counter->gap.load(), gap);
+            drawnAt = at;
+        }
         drawn = now->serial;
         const float flip = rhi_->isYUpInNDC() ? -1 : 1;
         if (recorder && framed == recorder.get() && !zebra && !peaking) {
@@ -376,6 +388,12 @@ class Renderer final : public QQuickRhiItemRenderer
 
 }
 
+QVariantMap CameraView::times()
+{
+    m_times->counted = 0;
+    return { { QStringLiteral("late"), double(m_times->late.exchange(0)) }, { QStringLiteral("gap"), double(m_times->gap.exchange(0)) }, { QStringLiteral("look"), double(m_times->look.load()) } };
+}
+
 CameraView::CameraView(QQuickItem *parent) : QQuickRhiItem(parent)
 {
     connect(this, &CameraView::changed, this, [this] { update(); });
@@ -386,7 +404,7 @@ void CameraView::setCamera(RimeCamera *c)
     if (c == m_camera) return;
     if (m_camera) disconnect(m_camera, nullptr, this, nullptr);
     m_camera = c;
-    if (c) connect(c, &RimeCamera::frame, this, [this] { update(); });
+    if (c) for (const auto how : { &RimeCamera::frame, &RimeCamera::changed }) connect(c, how, this, [this] { update(); });
     emit changed();
 }
 

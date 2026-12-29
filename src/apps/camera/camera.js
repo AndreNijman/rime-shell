@@ -9,6 +9,10 @@ const MODES = [
     { id: "pro", name: "Pro" }
 ]
 const TIMERS = [0, 3, 10]
+// Long side to short side. "Full" is a phone's whole screen, "Wide" what cinemas show.
+const PHOTO_SHAPES = [{ value: "4:3", name: "4:3" }, { value: "3:2", name: "3:2" }, { value: "16:9", name: "16:9" }, { value: "20:9", name: "Full" }, { value: "5:4", name: "4:5" }, { value: "1:1", name: "1:1" }]
+const FILM_SHAPES = [{ value: "16:9", name: "16:9" }, { value: "20:9", name: "Full" }, { value: "2.39:1", name: "Wide" }, { value: "5:4", name: "4:5" }, { value: "1:1", name: "1:1" }]
+function ratio(shape) { const [a, b] = shape.split(":").map(Number); return a > 0 && b > 0 ? Math.min(Math.max(a, b) / Math.min(a, b), 2.4) : 4 / 3 }
 const LAPSES = [1, 10, 30, 120]
 const SECONDS = [1, 2, 4, 8, 15, 30, 60]
 
@@ -93,4 +97,19 @@ function when(file, now) {
     const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
     return (ago === 0 ? "Today" : ago === 1 ? "Yesterday" : +m[3] + " " + months[+m[2] - 1] + (+m[1] === now.getFullYear() ? "" : " " + m[1])) + ", " + +m[4] + ":" + m[5]
 }
+const PICTURES = ["*.jpg", "*.heic", "*.avif", "*.jxl", "*.mp4"]
+// Qt shows these only by way of a JPEG.
+function strange(file) { return /\.(heic|avif|jxl)$/i.test(file) }
+function rawOf(file) { return file.replace(/\.(jpg|heic|avif|jxl)$/i, ".dng") }
+const FORMATS = [
+    { value: "jpg", name: "JPEG", about: "Opens everywhere, and bright lights shine on an HDR screen" },
+    { value: "heic", name: "HEIC", about: "10 bit and smaller. Phones and Macs open it" },
+    { value: "avif", name: "AVIF", about: "10 bit and small. Browsers open it" },
+    { value: "jxl", name: "JPEG XL", about: "12 bit and small. Few apps open it yet" }
+]
+const RAWS = [
+    { value: "", name: "No", about: "" },
+    { value: "merged", name: "Merged", about: "A DNG of all the frames together, the cleanest. About 30 MB" },
+    { value: "sensor", name: "One frame", about: "A DNG of one frame just as the sensor gave it. About 9 MB" }
+]
 function film(file) { return /\.mp4$/i.test(file) }

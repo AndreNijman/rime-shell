@@ -25,6 +25,8 @@ is(C.row(looks, [], "Coast").map(l => l.id), ["", "/p/1", "/p/2"]); is(C.row(loo
 is(C.like(["a"], "b"), ["a", "b"]); is(C.like(["a", "b"], "a"), ["b"])
 is(C.added({ added: 12, same: 0, bad: 0, presets: 0, packs: ["Coast"] }), "12 looks added, under Coast."); is(C.added({ added: 1, packs: [] }), "Added."); is(C.added({ added: 0, same: 1 }), "You have this one already.")
 is(C.added({ added: 2, bad: 1, presets: 7, packs: ["Coast"] }), "2 looks added, under Coast. 1 couldn't be read. 7 Lightroom presets were left out.")
+is(C.ratio("4:3").toFixed(3), "1.333"); is(C.ratio("5:4"), C.ratio("4:5")); is(C.ratio("2.39:1"), 2.39); is(C.ratio(""), 4 / 3)
+is(C.rawOf("/a/20260102_081507.heic"), "/a/20260102_081507.dng"); is(C.rawOf("film.mp4"), "film.mp4"); is(C.strange("a.jxl"), true); is(C.strange("a.jpg"), false)
 const now = new Date(2026, 0, 2, 9)
 is(C.when("20260102_081507.jpg", now), "Today, 8:15"); is(C.when("20260101_235959_2.mp4", now), "Yesterday, 23:59"); is(C.when("20251224_100000.jpg", now), "24 December 2025, 10:00"); is(C.when("holiday.jpg", now), "holiday")
 console.log("camera-app-logic-test: passed=" + n + " failed=0")

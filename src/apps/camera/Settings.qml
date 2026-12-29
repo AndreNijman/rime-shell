@@ -15,7 +15,7 @@ QtObject {
     property var liked: []              // looks, by id
 
     readonly property var _own: ["timer", "grid", "counts", "zebra", "peaking", "liked"]
-    readonly property var _cams: ["aspect", "look", "strength", "raw", "steady", "rate", "lines", "mic", "micShift", "trails", "seconds"]
+    readonly property var _cams: ["aspect", "filmAspect", "look", "strength", "raw", "format", "steady", "rate", "lines", "mic", "micShift", "trails", "seconds"]
     property bool _read: false
     property string _was: ""
     function _all() { const out = {}; for (const k of root._own) out[k] = root[k]; for (const k of root._cams) out[k] = root.camera[k]; return JSON.stringify(out) }

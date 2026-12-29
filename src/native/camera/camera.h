@@ -10,16 +10,18 @@
 #include <QImage>
 #include <QObject>
 #include <QPointer>
+#include <QSet>
 #include <QThreadPool>
 #include <QTimer>
 #include <QVariant>
+#include <atomic>
 #include <condition_variable>
 #include <deque>
 #include <mutex>
 #include <thread>
 
 namespace rime {
-struct Shown { Raw raw; Live live; uint32_t serial = 0; float noise = 0; Steady::Shift place; };
+struct Shown { Raw raw; Live live; int64_t lookAsked = 0; uint32_t serial = 0; float noise = 0; Steady::Shift place; };
 }
 
 class RimeCamera : public QObject
@@ -30,7 +32,8 @@ class RimeCamera : public QObject
     Q_PROPERTY(bool front READ front WRITE setFront NOTIFY changed)
     Q_PROPERTY(qreal zoom READ zoom WRITE setZoom NOTIFY changed)                       // against the main camera; under 1 is the wide one
     Q_PROPERTY(QString mode READ mode WRITE setMode NOTIFY changed)                     // photo, night, long, video, pro
-    Q_PROPERTY(QString aspect READ aspect WRITE setAspect NOTIFY changed)               // 4:3, 16:9, 1:1
+    Q_PROPERTY(QString aspect READ aspect WRITE setAspect NOTIFY changed)               // of photos: 4:3, 1:1, any two numbers
+    Q_PROPERTY(QString filmAspect READ filmAspect WRITE setFilmAspect NOTIFY changed)
     Q_PROPERTY(QString look READ look WRITE setLook NOTIFY changed)
     Q_PROPERTY(qreal strength READ strength WRITE setStrength NOTIFY changed)
     Q_PROPERTY(qreal ev READ ev WRITE setEv NOTIFY changed)
@@ -39,7 +42,9 @@ class RimeCamera : public QObject
     Q_PROPERTY(qreal kelvin READ kelvin WRITE setKelvin NOTIFY changed)                 // 0 by itself
     Q_PROPERTY(qreal distance READ distance WRITE setDistance NOTIFY changed)           // 0 far to 1 near, -1 by itself
     Q_PROPERTY(bool locked READ locked WRITE setLocked NOTIFY changed)                  // light and focus stay as they are
-    Q_PROPERTY(bool raw READ raw WRITE setRaw NOTIFY changed)                           // a DNG beside each photo
+    Q_PROPERTY(QString raw READ raw WRITE setRaw NOTIFY changed)                        // a DNG beside each photo: "", "merged" or "sensor"
+    Q_PROPERTY(QString format READ format WRITE setFormat NOTIFY changed)               // of photos, one of `formats`
+    Q_PROPERTY(QStringList formats READ formats NOTIFY told)
     Q_PROPERTY(bool trails READ trails WRITE setTrails NOTIFY changed)                  // long: light trails, not smooth water
     Q_PROPERTY(int seconds READ seconds WRITE setSeconds NOTIFY changed)                // long: how long
     Q_PROPERTY(bool steady READ steady WRITE setSteady NOTIFY changed)                  // film: the shake taken out
@@ -74,18 +79,20 @@ public:
     ~RimeCamera() override;
 
     struct Want {
-        bool active = false, front = false, locked = false, raw = false, trails = false, steady = true, tiles = false, counting = false, hearing = false;
+        bool active = false, front = false, locked = false, trails = false, steady = true, tiles = false, counting = false, hearing = false;
         qreal zoom = 1, strength = 1, ev = 0, shutter = 0, iso = 0, kelvin = 0, distance = -1;
         int seconds = 4, lapse = 1, rate = 30, lines = 1080, turn = 0, micShift = 0;
-        QString mode = QStringLiteral("photo"), aspect = QStringLiteral("4:3"), look, mic;
+        QString mode = QStringLiteral("photo"), aspect = QStringLiteral("4:3"), filmAspect = QStringLiteral("16:9"), raw, format = QStringLiteral("jpg"), look, mic;
         std::shared_ptr<const rime::Look> cube;
+        int64_t lookAsked = 0;
         std::shared_ptr<const std::vector<std::pair<QString, std::shared_ptr<const rime::Look>>>> all;      // for the tiles
     };
 #define RIME_WANT(type, name, setter) type name() const { return m_want.name; } void setter(type v) { if (m_want.name == v) return; { const std::lock_guard held(m_lock); m_want.name = v; } after(); }
     RIME_WANT(bool, active, setActive)
     RIME_WANT(bool, front, setFront)
     RIME_WANT(bool, locked, setLocked)
-    RIME_WANT(bool, raw, setRaw)
+    RIME_WANT(QString, raw, setRaw)
+    RIME_WANT(QString, format, setFormat)
     RIME_WANT(bool, trails, setTrails)
     RIME_WANT(bool, steady, setSteady)
     RIME_WANT(bool, counting, setCounting)
@@ -104,6 +111,7 @@ public:
     RIME_WANT(int, micShift, setMicShift)
     RIME_WANT(QString, mode, setMode)
     RIME_WANT(QString, aspect, setAspect)
+    RIME_WANT(QString, filmAspect, setFilmAspect)
     RIME_WANT(QString, mic, setMic)
 #undef RIME_WANT
     bool tiles() const { return m_want.tiles; }
@@ -119,6 +127,7 @@ public:
     QVariantMap now() const;
     QVariantList histogram() const { return m_said.histogram; }
     qreal progress() const { return m_said.progress; }
+    QStringList formats() const { return m_formats; }
     int developing() const { return int(m_jobs.size()); }
     bool filming() const { return bool(m_film); }
     qreal filmedSeconds() const { return m_film ? m_film->seconds() : 0; }
@@ -140,9 +149,10 @@ public:
     Q_INVOKABLE void removePack(const QString &pack);
     void showTile(const QString &look, int by);            // one more, or one less, place shows this look's small picture
     QImage tile(const QString &look) const;
+    Q_INVOKABLE qreal tilesTook() const { return double(m_tilesTook); }
 
     // For the view, from the drawing thread.
-    std::shared_ptr<const rime::Shown> shown() const { const std::lock_guard held(m_lock); return m_shown; }
+    std::shared_ptr<const rime::Shown> shown() const;
     std::shared_ptr<rime::Film> film() const { const std::lock_guard held(m_lock); return m_film; }
 
 signals:
@@ -157,7 +167,7 @@ signals:
 private:
     struct Said { bool ready = false, settled = false, focused = false, focusing = false, held = false; qreal shutter = 0, iso = 0, kelvin = 0, distance = 0, progress = -1; QVariantList histogram; };
     struct Take;
-    struct Developing { QString dir, jpeg; QStringList args; };
+    struct Developing { QString dir, photo; QStringList args; };
     void after();
     void run();
     void say(const QString &error);
@@ -171,7 +181,7 @@ private:
     void readMics();
     std::string micName() const;        // of the one that is wanted, for PipeWire
     QString freshName(const char *ending) const;
-    std::shared_ptr<const rime::Look> cubeOf(const QString &id) const;
+    void load(const QString &id);
 
     mutable std::mutex m_lock;
     std::condition_variable m_wake;
@@ -181,15 +191,18 @@ private:
     std::shared_ptr<rime::Film> m_film;
     Said m_saidThere, m_said;
     int m_finest = 1080;
+    QStringList m_formats{ QStringLiteral("jpg") };
     bool m_quit = false;
     QString m_error;
     QVariantList m_lenses, m_looks, m_mics;
     QHash<QString, QImage> m_tiles;
     // What the small pictures need: who shows which, and coarse tables, read on a thread of their own.
     QHash<QString, int> m_shows;
-    QHash<QString, std::shared_ptr<const rime::Look>> m_coarse;
+    QHash<QString, std::shared_ptr<const rime::Look>> m_coarse, m_whole;
+    QSet<QString> m_loading;
     QTimer m_tilesSoon;
     int m_adding = 0;
+    std::atomic<float> m_tilesTook = 0;             // ms, all of them once
     std::vector<rime::Look> m_builtin;
     std::unique_ptr<rime::Sound> m_sound;
     QVariantMap m_level;

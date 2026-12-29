@@ -23,7 +23,11 @@ FocusScope {
     // Not bindings on the camera: they would change it while what is shown is still being worked out from it.
     onFilmChanged: Qt.callLater(() => { cam.hearing = app.film })
     readonly property bool moving: options.moving || viewer.moving || shape.running
-    property string tray: "usual"       // or "looks", where they are not what is usual, or "strength"
+    property string tray: "usual"       // or "looks", where they are not what is usual, "strength" or "shape"
+    readonly property string aspect: app.film ? cam.filmAspect : cam.aspect
+    readonly property real tall: Cam.ratio(app.aspect)
+    // Such a picture takes the room of the looks too, and they come over it when they are asked for.
+    readonly property bool big: app.tall > 1.51
     property int count: 0               // seconds until the photo
 
     function back() {
@@ -48,6 +52,7 @@ FocusScope {
         if (app.count > 0) { app.count = 0; return }
         if (!cam.ready || viewer.open || cam.progress >= 0) return
         options.close()
+        if (app.tray === "shape") app.tray = "usual"
         if (keep.timer > 0) { app.count = keep.timer; return }
         app.take()
     }
@@ -66,11 +71,11 @@ FocusScope {
         onLooksAdded: what => {
             app.say(Cam.added(what))
             if (what.first !== "") { cam.strength = 1; cam.look = what.first; looks.find() }
-            options.close(); app.tray = tray.over || cam.mode === "long" || cam.mode === "pro" ? "looks" : "usual"
+            options.close(); app.tray = app.big || cam.mode === "long" || cam.mode === "pro" ? "looks" : "usual"
         }
         onNotAdded: why => { if (!options.open) app.say("Nothing was added: " + why + ".") }
         onSaved: (path, kind) => {
-            if (kind === "film") posters.again(path.split("/").pop())
+            if (kind === "film" || Cam.strange(path)) posters.again(path.split("/").pop())
             if (kind === "film" && cam.late > 0) app.say("Saved. " + cam.late + " pictures of it came too late.")
         }
     }
@@ -78,7 +83,7 @@ FocusScope {
     Settings { id: keep; camera: cam }
     FolderListModel {
         id: files
-        folder: "file://" + cam.folder; nameFilters: ["*.jpg", "*.mp4"]; showDirs: false; sortField: FolderListModel.Name; sortReversed: true
+        folder: "file://" + cam.folder; nameFilters: Cam.PICTURES; showDirs: false; sortField: FolderListModel.Name; sortReversed: true
         // A folder that isn't there is not looked at again by itself.
     }
     Connections { target: cam; function onSaved() { if (files.count === 0) { files.folder = "file:///"; files.folder = "file://" + cam.folder } } }
@@ -103,6 +108,12 @@ FocusScope {
             Round { x: app.theme.px(PhoneLook.edge) - app.theme.px(6); anchors.verticalCenter: parent.verticalCenter; visible: !cam.filming; height: app.theme.px(48); turn: cam.turn; plain: true; glyph: "timer"; name: "Timer, " + (keep.timer > 0 ? keep.timer + " seconds" : "off"); label: keep.timer > 0 ? keep.timer : ""; width: implicitWidth
                     onTapped: { Haptics.play("tick"); keep.timer = Cam.next(Cam.TIMERS, keep.timer) } }
             Round { anchors { right: parent.right; rightMargin: app.theme.px(PhoneLook.edge); verticalCenter: parent.verticalCenter } visible: !cam.filming; plain: true; turn: cam.turn; glyph: "sliders"; name: "Settings"; width: implicitWidth; onTapped: options.about = "all" }
+            Round {
+                readonly property var is: (app.film ? Cam.FILM_SHAPES : Cam.PHOTO_SHAPES).find(s => s.value === app.aspect) || { name: app.aspect }
+                anchors { right: parent.right; rightMargin: app.theme.px(PhoneLook.edge) + app.theme.px(56); verticalCenter: parent.verticalCenter } visible: !cam.filming && app.count === 0
+                plain: app.tray !== "shape"; on_: app.tray === "shape"; turn: cam.turn; label: is.name; name: "Shape, " + is.name; width: Math.max(height, implicitWidth); height: app.theme.px(44)
+                onTapped: { Haptics.play("tick"); app.tray = app.tray === "shape" ? "usual" : "shape" }
+            }
             // How long the film is, or what is out of the ordinary.
             Rectangle {
                 visible: cam.filming; anchors.centerIn: parent; width: long_.width + 2 * app.theme.px(18); height: app.theme.px(40); radius: height / 2; color: PhoneLook.block
@@ -110,22 +121,21 @@ FocusScope {
             }
             Line {
                 visible: !cam.filming; anchors.centerIn: parent; size: PhoneLook.text.small; quiet: true
-                text: [app.film && cam.lapse > 1 ? "Time lapse " + cam.lapse + "×" : "", !app.film && cam.raw ? "Raw too" : "", cam.mode === "photo" && cam.ready && cam.now.dark ? "Dark: try Night" : ""].filter(s => s).join("  ·  ")
+                text: [app.film && cam.lapse > 1 ? "Time lapse " + cam.lapse + "×" : "", !app.film && cam.raw !== "" ? "RAW" : "", cam.mode === "photo" && cam.ready && cam.now.dark ? "Dark: try Night" : ""].filter(s => s).join("  ·  ")
             }
         }
 
         // ── The picture ─────────────────────────────────────────────────────
         Item {
             id: room
-            anchors { top: top.bottom; left: parent.left; right: parent.right; bottom: app.film || cam.aspect === "16:9" ? modes.top : tray.top; bottomMargin: app.theme.px(PhoneLook.gap) }
+            anchors { top: top.bottom; left: parent.left; right: parent.right; bottom: tray.over ? modes.top : tray.top; bottomMargin: app.theme.px(PhoneLook.gap) }
         }
         Finder {
             id: finder
-            readonly property real tall: app.film || cam.aspect === "16:9" ? 16 / 9 : cam.aspect === "1:1" ? 1 : 4 / 3
-            readonly property real wide: Math.min(room.width - 2 * app.theme.px(PhoneLook.edge), room.height / tall)
+            readonly property real wide: Math.min(room.width - 2 * app.theme.px(PhoneLook.edge), room.height / app.tall)
             // It becomes another shape in one movement, and is there at once the first time.
             property real w: wide
-            property real h: wide * tall
+            property real h: wide * app.tall
             Behavior on w { enabled: app._laid && !Motion.reduced; Soft { id: shape; duration: Motion.softTab } }
             Behavior on h { enabled: app._laid && !Motion.reduced; Soft { duration: Motion.softTab } }
             width: w; height: h
@@ -138,8 +148,10 @@ FocusScope {
             // The look's own button, where the row of them is not there anyway.
             PillButton {
                 id: look
-                visible: app.tray !== "looks" && !cam.filming && cam.ready && (tray.over || cam.mode === "long" || cam.mode === "pro")
+                visible: app.tray !== "looks" && app.tray !== "shape" && !cam.filming && cam.ready && (app.big || cam.mode === "long" || cam.mode === "pro")
                 anchors { right: parent.right; bottom: parent.bottom; margins: app.theme.px(PhoneLook.edge) }
+                // Above the zooms, where a narrow picture has no room beside them.
+                anchors.bottomMargin: app.theme.px(PhoneLook.edge) + (finder.width < app.theme.px(340) ? app.theme.px(48 + PhoneLook.tight) : 0)
                 height: app.theme.px(48); width: height; rotation: -cam.turn; fill: cam.look !== "" ? PhoneLook.pageButton : PhoneLook.page; ink: cam.look !== "" ? PhoneLook.pageButtonInk : PhoneLook.pageInk
                 glyph: "looks"; name: "Looks"; onTapped: app.tray = "looks"
             }
@@ -154,9 +166,9 @@ FocusScope {
         Rectangle {
             id: tray
             z: 1
-            // Over the picture where that is tall.
-            readonly property bool over: app.film || cam.aspect === "16:9"
-            readonly property string what: cam.filming || app.count > 0 ? "" : app.tray === "strength" ? "strength" : app.tray === "looks" ? "looks" : cam.mode === "pro" ? "pro" : cam.mode === "long" ? "long" : tray.over ? "" : "looks"
+            // Not over the picture while its shape is chosen: all of it is to be seen.
+            readonly property bool over: app.big && tray.what !== "shape"
+            readonly property string what: cam.filming || app.count > 0 ? "" : app.tray === "shape" ? "shape" : app.tray === "strength" ? "strength" : app.tray === "looks" ? "looks" : cam.mode === "pro" ? "pro" : cam.mode === "long" ? "long" : app.big ? "" : "looks"
             anchors { bottom: modes.top; bottomMargin: tray.over ? app.theme.px(PhoneLook.gap) : 0; left: parent.left; right: parent.right }
             height: app.theme.px(118) + (tray.what === "looks" ? looks.height - app.theme.px(92) : 0); color: tray.over ? PhoneLook.page : "transparent"
             visible: tray.what !== ""
@@ -170,6 +182,12 @@ FocusScope {
                 onStrength: app.tray = "strength"
                 onMore: options.about = "looks"
             }
+            Column {
+                visible: tray.what === "shape"; anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                spacing: app.theme.px(PhoneLook.tight)
+                Line { anchors.horizontalCenter: parent.horizontalCenter; text: app.film ? "Shape of films" : "Shape of photos"; size: PhoneLook.text.small; quiet: true }
+                Choice { anchors.horizontalCenter: parent.horizontalCenter; options: app.film ? Cam.FILM_SHAPES : Cam.PHOTO_SHAPES; value: app.aspect; onChosen: v => { Haptics.play("tick"); if (app.film) cam.filmAspect = v; else cam.aspect = v } }
+            }
             Manual { visible: tray.what === "pro"; anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter } camera: cam }
             Column {
                 visible: tray.what === "long"; anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
@@ -180,7 +198,7 @@ FocusScope {
                 id: strong
                 visible: tray.what === "strength"; anchors { fill: parent; leftMargin: app.theme.px(PhoneLook.edge); rightMargin: app.theme.px(PhoneLook.edge) }
                 readonly property var look: cam.looks.find(l => l.id === cam.look) || { id: "", name: "", own: false }
-                PillButton { id: done; anchors.verticalCenter: said.verticalCenter; small: true; label: "Done"; onTapped: app.tray = tray.over || cam.mode === "long" || cam.mode === "pro" ? "looks" : "usual" }
+                PillButton { id: done; anchors.verticalCenter: said.verticalCenter; small: true; label: "Done"; onTapped: app.tray = app.big || cam.mode === "long" || cam.mode === "pro" ? "looks" : "usual" }
                 Line { id: said; y: app.theme.px(14); anchors { left: done.right; leftMargin: app.theme.px(PhoneLook.gap) } width: Math.max(0, strong.width - 2 * done.width - app.theme.px(76)); text: strong.look.name + ", " + Math.round(cam.strength * 100) + "%"; wrapMode: Text.NoWrap; elide: Text.ElideMiddle }
                 PillButton {
                     readonly property bool on: keep.liked.includes(strong.look.id)
@@ -217,7 +235,7 @@ FocusScope {
                 Rectangle { anchors.fill: parent; color: PhoneLook.pageRaised }
                 Image {
                     anchors.fill: parent; rotation: -cam.turn
-                    source: last.file === "" ? "" : Cam.film(last.file) ? posters.of(last.file) : "file://" + cam.folder + "/" + last.file
+                    source: last.file === "" ? "" : Cam.film(last.file) || Cam.strange(last.file) ? posters.of(last.file) : "file://" + cam.folder + "/" + last.file
                     asynchronous: true; retainWhileLoading: true; autoTransform: true; fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(240, 240)
                 }
                 Mask { corner: last.width / 2 }

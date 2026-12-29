@@ -41,5 +41,10 @@ if [[ "$(ffmpeg -hide_banner -encoders 2>/dev/null)" = *libx265* ]]; then
     (export STAND_IN_BREAK=quiet; phone "$W/quiet.mp4" phone 60) & c=$!
     one wait $a; one together "$W/phone.mp4"; one wait $b; one pictures "$W/short.mp4" 3; one wait $c
 else echo "SKIP: this ffmpeg has no x265 to stand in for the phone's encoder"; fi
+# What photos are kept as, read by nothing of Rime's.
+if command -v python3 >/dev/null; then
+    maker="${RIME_PHOTO:-}"; [ -n "$maker" ] || { maker="$W/rime-photo"; "$src/build-photo.sh" "$maker" || exit 1; }
+    mkdir "$W/files"; one python3 -I "$here/camera/photo-files.py" "$maker" "$W/files"
+else echo "SKIP: no python3"; fi
 echo "run-camera-test: passed=$pass failed=$fail"
 [ "$fail" = 0 ]

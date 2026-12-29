@@ -56,7 +56,7 @@ Item {
                         fillMode: Image.PreserveAspectFit; asynchronous: true; cache: false; autoTransform: true
                         // As sharp as the screen, and all of it once somebody looks closer.
                         sourceSize: zoom.near > 1.01 && one.ListView.isCurrentItem ? Qt.size(4096, 4096) : Qt.size(1440, 1440); retainWhileLoading: true
-                        source: one.film ? (root.posters.of(one.fileName)) : one.fileUrl
+                        source: one.film || Cam.strange(one.fileName) ? root.posters.of(one.fileName) : one.fileUrl
                     }
                     Item {
                         visible: zoom.near <= 1.01 && pic.status === Image.Ready
@@ -98,7 +98,7 @@ Item {
             anchors { right: parent.right; rightMargin: root.theme.px(PhoneLook.edge); bottom: parent.bottom; bottomMargin: root.theme.px(PhoneLook.edge) }
             visible: page.at !== null; enabled: !gone.running; glyph: "bin"; name: "Move to the bin"
             // Its raw photo goes with it. Files' bin has them until it is emptied.
-            onTapped: { const f = page.at.fileUrl.toString().replace("file://", ""); gone.command = ["sh", "-c", 'for f; do [ ! -e "$f" ] || gio trash -- "$f" || exit 1; done', "bin", decodeURIComponent(f), decodeURIComponent(f).replace(/\.jpg$/i, ".dng")]; gone.running = true }
+            onTapped: { const f = page.at.fileUrl.toString().replace("file://", ""); gone.command = ["sh", "-c", 'for f; do [ ! -e "$f" ] || gio trash -- "$f" || exit 1; done', "bin", decodeURIComponent(f), Cam.rawOf(decodeURIComponent(f))]; gone.running = true }
         }
         Process { id: gone; onExited: code => { root.say(code === 0 ? "Moved to the bin" : "It couldn't be moved to the bin."); if (code === 0 && root.files.count <= 1) root.open = false } }
     }

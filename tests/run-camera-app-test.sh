@@ -137,9 +137,19 @@ press Night; press "Take a photo"; until_ 30 has jpg 5 && ok "a night photo" || 
 
 echo "── settings ──"
 press Photo; press Settings; want "they open" "s['options'] == 'all'"; shot settings
-press "Keep the raw photo too, A DNG beside each photo, about 9 MB"; press Square; press Done; want "and close" "s['options'] == '' and s['aspect'] == '1:1'"
+press Merged; press Done; press "Shape, 4:3"; press "1:1"; press "Shape, 1:1"; want "and close" "s['options'] == '' and s['aspect'] == '1:1'"
 press "Take a photo"; until_ 25 has jpg 6; until_ 5 has dng 1 && ok "the raw one is beside it" || bad "no DNG"
 fits "$(newest jpg)" "1" && ok "and the photo is square" || bad "it is $(size "$(newest jpg)")"
+press Video; press "Shape, 16:9"; press Wide; want "films have a shape of their own" "s['filmAspect'] == '2.39:1' and s['aspect'] == '1:1'"; shot shape
+films="$(count mp4)"; press "Start filming"; until_ 9 is "s['filming'] and s['filmed'] > 0.7"; press "Stop filming"; until_ 10 whole $((films + 1))
+[ "$(size "$(newest mp4)")" = 800x1920 ] && ok "and the film has it" || bad "it is $(size "$(newest mp4)")"
+press "Shape, Wide"; press "16:9"; press Photo; press Settings
+if is "'heic' in s['formats']"; then
+    press HEIC; press "One frame"; press Done; press "Take a photo"; until_ 30 has heic 1 && until_ 5 has dng 2 && ok "a HEIC, and one frame of the sensor" || bad "no HEIC"
+    press "The last picture"; until_ 10 sh -c 'ls "${XDG_CACHE_HOME:-$HOME/.cache}"/rime-camera/posters/*.heic.jpg >/dev/null 2>&1' && ok "which can be looked at" || bad "it can't be shown"
+    shot heic; press "Back to the camera"; until_ 10 is "s['ready']"; press Settings
+else echo "  SKIP  this rime-photo has no HEIC"; fi
+press JPEG; press No; press Done; want "and back to a JPEG" "s['format'] == 'jpg' and s['raw'] == '' and s['options'] == ''"
 press "Timer, off"; press "Take a photo"; want "the timer counts" "s['count'] > 0"; shot timer
 press "Stop the timer"; want "and stops" "s['count'] == 0"
 press "Use the front camera"; want "the front camera" "s['front'] and s['ready']"; sleep 0.5; shot front; press "Use the back camera"

@@ -40,7 +40,7 @@ Item {
         orientation: ListView.Horizontal; spacing: root.theme.px(PhoneLook.gap); boundsBehavior: Flickable.StopAtBounds
         leftMargin: root.theme.px(PhoneLook.edge); rightMargin: leftMargin
         model: root.camera ? Cam.row(root.camera.looks, root.liked, root.pack) : []
-        reuseItems: true; cacheBuffer: 0
+        reuseItems: true; cacheBuffer: 3 * root.theme.px(66 + PhoneLook.gap)
         delegate: Item {
             id: one
             required property var modelData
