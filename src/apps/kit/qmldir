@@ -22,3 +22,5 @@ Field 1.0 Field.qml
 PillButton 1.0 PillButton.qml
 Symbol 1.0 Symbol.qml
 Wrong 1.0 Wrong.qml
+WordChoice 1.0 WordChoice.qml
+RuledRow 1.0 RuledRow.qml

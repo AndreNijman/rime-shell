@@ -173,6 +173,9 @@ jobs:
       - name: What Rime Apps says about an app
         run: node tests/store-app-logic-test.js
 
+      - name: Rime Calendar's days, weeks, lengths and words
+        run: node tests/calendar-app-logic-test.js
+
       - name: The phone's Settings, its search and what it reads from tools
         run: node tests/mobile-settings-test.js
 
@@ -3441,7 +3444,7 @@ jobs:
             LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
             RIME_FRAMES_IMPORTS="$RUNNER_TEMP/frames" RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" RIME_CLOCK_SHIM="$RUNNER_TEMP/clock-shim.so" SHOTS="$RUNNER_TEMP/mobile" RIME_CAPTURE_BUS=private \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
-            sh -c './tests/run-mobile-shell-test.sh 2>&1 | tee mobile.log; ./tests/run-mobile-settings-test.sh 2>&1 | tee mobile-settings.log; ./tests/run-computers-app-test.sh 2>&1 | tee computers.log; ./tests/run-store-app-test.sh 2>&1 | tee store.log; ./tests/run-frames-test.sh 2>&1 | tee frames.log'
+            sh -c './tests/run-mobile-shell-test.sh 2>&1 | tee mobile.log; ./tests/run-mobile-settings-test.sh 2>&1 | tee mobile-settings.log; ./tests/run-computers-app-test.sh 2>&1 | tee computers.log; ./tests/run-store-app-test.sh 2>&1 | tee store.log; ./tests/run-calendar-app-test.sh 2>&1 | tee calendar.log; ./tests/run-frames-test.sh 2>&1 | tee frames.log'
           grep -qx 'run-frames-test: passed=5 failed=0' frames.log
           grep -Eq '^run-mobile-shell-test: passed=[0-9]+ failed=0$' mobile.log
           if grep -E '^ *SKIP' mobile.log; then exit 1; fi
@@ -3458,6 +3461,11 @@ jobs:
           if grep -E '^ *SKIP' store.log; then exit 1; fi
           passed=$(sed -n 's/^run-store-app-test: passed=\([0-9]*\) failed=0$/\1/p' store.log)
           [ "${passed:-0}" -ge 116 ] || { echo "only ${passed:-0} Rime Apps checks passed; at least 116 must"; exit 1; }
+          # The same for Rime Calendar: 98 when pinned.
+          grep -Eq '^run-calendar-app-test: passed=[0-9]+ failed=0$' calendar.log
+          if grep -E '^ *SKIP' calendar.log; then exit 1; fi
+          passed=$(sed -n 's/^run-calendar-app-test: passed=\([0-9]*\) failed=0$/\1/p' calendar.log)
+          [ "${passed:-0}" -ge 95 ] || { echo "only ${passed:-0} Rime Calendar checks passed; at least 95 must"; exit 1; }
           # The same for Rime Settings on the phone: 105 when pinned.
           grep -Eq '^run-mobile-settings-test: passed=[0-9]+ failed=0$' mobile-settings.log
           if grep -E '^ *SKIP' mobile-settings.log; then exit 1; fi
@@ -3481,7 +3489,7 @@ jobs:
             RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/clock" RIME_CAPTURE_BUS=private \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
             ./tests/run-clock-app-test.sh 2>&1 | tee clock.log
-          grep -qx 'run-clock-app-test: passed=31 failed=0' clock.log
+          grep -qx 'run-clock-app-test: passed=37 failed=0' clock.log
 
       # The phone's Health app, on the same rig, over made-up readings. A SKIP fails.
       - name: The phone's Health app, driven by touch
@@ -3591,6 +3599,8 @@ jobs:
             "bin/rime-computers"
             "app-store.qml"
             "bin/rime-apps"
+            "app-calendar.qml"
+            "bin/rime-calendar-app"
             "install.sh"
             "dots-extra/install-arch.sh"
             "dots-extra/validate-install.sh"
