@@ -17,6 +17,8 @@ FocusScope {
     property var owner: null
     // Whether a person is looking at the app.
     property bool inFront: true
+    // Something of the app's own is over the pages, and is what back closes.
+    property bool under: false
     // Back was asked for on the first page.
     signal bottomed()
     // How many there are, with one on its way out.
@@ -77,7 +79,7 @@ FocusScope {
         if (under > 0) pages.setProperty(under, "leaving", true)
     }
 
-    Shortcut { sequences: ["Alt+Left", "Back"]; context: Qt.ApplicationShortcut; onActivated: app.back() }
+    Shortcut { sequences: ["Alt+Left", "Back"]; context: Qt.ApplicationShortcut; enabled: !app.under; onActivated: app.back() }
 
     Rectangle { anchors.fill: parent; color: PhoneLook.page }
 

@@ -1,0 +1,17 @@
+[Unit]
+Description=Pictures to Google Photos
+# Asked by systemd itself, so nothing is started in vain: backup is on, and the phone charges or need not.
+ConditionPathExists=%h/.config/rime-photos/backup-on
+ConditionACPower=|true
+ConditionPathExists=|%h/.config/rime-photos/backup-anytime
+
+[Service]
+Type=oneshot
+ExecStart=rime-photos-backup run
+Nice=15
+IOSchedulingClass=idle
+CPUWeight=20
+MemoryHigh=60M
+MemoryMax=120M
+# A large film on a slow line takes hours, and goes on where it was the next time.
+TimeoutStartSec=6h

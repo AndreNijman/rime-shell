@@ -1,0 +1,10 @@
+[Unit]
+Description=Pictures to Google Photos, now and then
+
+[Timer]
+# Never wakes a sleeping phone, and goes along with whatever else is up.
+OnCalendar=*:07/20
+AccuracySec=5min
+
+[Install]
+WantedBy=timers.target
