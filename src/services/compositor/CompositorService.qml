@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import "../../"
 
 // ─── CompositorService ────────────────────────────────────────────────────────
@@ -289,6 +290,13 @@ QtObject {
     // closes every open popup. That is deliberate — see _FOCUS_EVENTS in
     // HyprlandBackend.qml, which records the decision and what it replaced.
     signal focusMoved()
+
+    // Whether a window (a ToplevelManager toplevel) is on a workspace that is on
+    // screen now, focused or not. A binding that calls it follows the answer.
+    function toplevelShown(t) {
+        return root.backend && typeof root.backend.toplevelShown === "function"
+             ? root.backend.toplevelShown(t) : t === ToplevelManager.activeToplevel
+    }
 
     property Connections _backendFocus: Connections {
         target: root.backend

@@ -355,7 +355,7 @@ function requestArgv(id, parsed, ctx) {
 // because the pages are QML and their controls have no machine-readable names.
 // `jump`, where the entry's name is not what the page calls it, is the
 // section or row the settings list's search scrolls to (CfgScroll.jumpTo);
-// "" opens the page at its top. tests/declutter-test.qml asserts every entry
+// "" opens the page at its top. tests/layout-test.qml asserts every entry
 // lands on something.
 //
 // Deliberately shallow: it points at a page, it does not change a value. A
@@ -367,7 +367,6 @@ var SETTINGS = [
     { page: "appearance", name: "Accent colour",        keywords: "accent colour color palette theme material you", jump: "Palette" },
     { page: "appearance", name: "Lock screen",          keywords: "lock screen lockscreen background hyprlock" },
     { page: "appearance", name: "Shape and corners",    keywords: "shape corner radius rounding notch", jump: "Shape" },
-    { page: "layout",     name: "Declutter shell",      keywords: "declutter simple simpler minimal clutter clean fewer tiles tabs" },
     { page: "layout",     name: "Interface scaling",    keywords: "scaling scale ui size bigger smaller dpi", jump: "Display scaling" },
     { page: "layout",     name: "Bar",                  keywords: "bar panel top bar exclusion gap", jump: "Bar & Frame" },
     { page: "layout",     name: "Motion and animation", keywords: "motion animation reduce motion speed duration", jump: "Motion" },

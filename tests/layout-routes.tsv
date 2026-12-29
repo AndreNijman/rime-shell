@@ -1,0 +1,19 @@
+# What the layout keeps out of sight, and the way to each (tests/check-layout-routes.sh).
+# Every row names a keybind action that ships with a key (KeybindService._defaults,
+# so it is on the shortcut sheet and can be rebound in Settings → Keybinds) or a
+# visible control (a literal that must stay in the file), and some name both. "-" is none.
+#
+# id	what it is	keybind	visible control (file:literal)
+quick-panel	the volume and brightness panel	quick-toggle	src/state/DashboardLayout.qml:action: "quick-toggle"
+wallpaper	the wallpaper picker	wallpaper-toggle	src/services/config_tab/pages/AppearancePage.qml:WallpaperService.wallpapers
+clipboard	the clipboard	clipboard-toggle	-
+mute	mute	volume-mute	src/popups/ChannelColumn.qml:"Mute"
+keyboard-layout	another keyboard layout	-	src/modules/Right/KeyboardLayout.qml:KeyboardLayoutService.next()
+close-window	closing a window	window-close	-
+workspaces	another workspace	workspace-1	src/modules/Left/Workspaces.qml:CompositorService.focusWorkspace(
+dash-more	Agents, Tasks and Phone	dashboard-kanban	src/state/DashboardLayout.qml:readonly property var moreMenu
+power-profile	the power profile	-	src/modules/Center/DashStats.qml:PowerLinkRow {
+settings-advanced	the six settings pages under Advanced	dashboard-config	src/nexus/NavPane.qml:title: "Advanced"
+devices-pages	Pair a device and Paired devices, one row in the settings list	-	src/nexus/SettingsHost.qml:objectName: "devicesSwitch"
+quick-tiles	the quick settings past the eighth	-	src/services/home/QuickSettings.qml:objectName: "quickMoreRow"
+clock-tabs	Timer, Alarm and Stopwatch	-	src/services/home/ClockCard.qml:Accessible.name: "Timer & alarms"

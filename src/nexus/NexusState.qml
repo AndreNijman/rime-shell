@@ -53,8 +53,8 @@ QtObject {
         root.open = false
     }
 
-    // A control to bring into view on a page (the settings list's search under
-    // Declutter shell): SettingsHost scrolls the page to the section or row
+    // A control to bring into view on a page (the settings list's
+    // search): SettingsHost scrolls the page to the section or row
     // with this name once the page is built, then clears it. `jumpSerial`
     // moves on every request, so asking for the same control twice still
     // scrolls.

@@ -36,8 +36,7 @@ PanelWindow {
     // Input: the footprint the strips always had — a radius wide (or tall) at
     // the screen's edge. The surface grew to hold its whole fillet, but that
     // extra room is drawing only; it lies over the edges of the windows beside
-    // it, whose clicks it must not take (nor move where the edge hovers and
-    // taps open their menus).
+    // it, whose clicks it must not take. The strips themselves open nothing.
     mask: Region { item: inputArea }
     Item {
         id: inputArea
@@ -158,95 +157,6 @@ PanelWindow {
                     ctx.arc(w - t - r, 0, r + i, Math.PI / 2, 0, true);
                 }
                 ctx.stroke();
-            }
-        }
-
-        // ── Right border — the quick controls (QuickControl) ──────────────────
-        // Opened on purpose, not by passing: the pointer resting against the
-        // screen's edge (EdgeIntent), or a click on the strip. Plain hover over
-        // this zone opened it for anyone aiming at a scrollbar beside the frame
-        // or crossing to a monitor on the right.
-        Item {
-            id: quickZone
-            visible: root.edge === "right"
-            anchors{
-                verticalCenter: parent.verticalCenter
-                left: parent.left
-                right: parent.right
-            }
-            height: 300
-            // Declutter shell turns the frame's zones off. The panel stays on
-            // its keybind (quick-toggle, SUPER+ALT+A) and on the Dashboard's
-            // More menu (tests/declutter-routes.tsv).
-            HoverHandler {
-                id: quickHover
-                enabled: root.edge === "right" && !SettingsService.declutterShell   // declutter-route: quick-zone
-            }
-            // The surface sits flush with the screen's right edge, so the
-            // pointer's distance from that edge is the zone's width less x.
-            EdgeIntent {
-                id: quickIntent
-                hovered: quickHover.hovered
-                edgeDistance: quickZone.width - quickHover.point.position.x
-                along: quickHover.point.position.y
-                band: root.thickness
-                tolerance: root.theme.px(12)
-                linger: Popups.hoverCloseDelay
-                onActiveChanged: if (root.edge === "right") Popups.quickTriggerHovered = active
-            }
-            TapHandler {
-                enabled: root.edge === "right" && !SettingsService.declutterShell   // declutter-route: quick-zone
-                onTapped: {
-                    var next = !Popups.quickOpen
-                    Popups.closeAll()
-                    Popups.quickOpen = next
-                }
-            }
-            // Closed some other way with the pointer still here: stay quiet
-            // until it leaves, or a pointer parked at the edge reopens it.
-            Connections {
-                target: Popups
-                enabled: root.edge === "right"
-                function onAllClosed() { quickIntent.spend() }
-                function onQuickOpenChanged() { if (!Popups.quickOpen) quickIntent.spend() }
-            }
-        }
-
-        // ── Bottom border — centered 420px zone: wallpaper tap ────────────────
-        Item {
-            visible:                  root.edge === "bottom"
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top:              parent.top
-            anchors.bottom:           parent.bottom
-            width:                    420
-
-            TapHandler {
-                objectName: "wallpaperZone"
-                enabled: !SettingsService.declutterShell   // declutter-route: wallpaper-zone
-                onTapped: {
-                    var next = !Popups.wallpaperOpen
-                    Popups.closeAll()
-                    Popups.wallpaperOpen = next
-                }
-            }
-        }
-
-        // ── Bottom border — right corner 80px zone: clipboard tap ─────────────
-        Item {
-            visible:        root.edge === "bottom"
-            anchors.right:  parent.right
-            anchors.top:    parent.top
-            anchors.bottom: parent.bottom
-            width:          80
-
-            TapHandler {
-                objectName: "clipboardZone"
-                enabled: !SettingsService.declutterShell   // declutter-route: clipboard-zone
-                onTapped: {
-                    var next = !Popups.clipboardOpen
-                    Popups.closeAll()
-                    Popups.clipboardOpen = next
-                }
             }
         }
     }

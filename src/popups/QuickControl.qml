@@ -13,22 +13,13 @@ import "../"
 // QuickControl — volume and brightness, out of the right screen strip
 // (UI/UX roadmap v3 Phase 9b, EDGE_SPILL).
 //
-// It opens when the pointer is put on the middle of the right strip on purpose
-// (resting against the screen's edge, components/EdgeIntent.qml, or a click),
-// not when it passes, and closes a moment after the pointer has left both the
-// strip and the panel. The body is geometry.js
+// It opens from its keybind (quick-toggle) and the Dashboard's More menu. The
+// body is geometry.js's
 // edgeSpillRight: extruded out of the strip on standardDecel, its top settling
 // early and its bottom late — it arrives from the edge and drips down, which
 // is what keeps it from being LEFT_SPILL mirrored.
 //
-// ── It was unreachable ───────────────────────────────────────────────────────
-// Since the lazy-popup change (cea90b5, #2) this window was built only by
-// `Popups.quickOpen`, which nothing sets: the strip's hover wrote
-// `quickTriggerHovered`, read only inside the window that was never built. It
-// is now built by the hover itself, and its lifecycle opens from
-// construction, so the hover that builds it also shows it.
-//
-// The spill centres on the right strip's hover zone — the band from the bar's
+// The spill centres on the right strip — the band from the bar's
 // bottom to one corner radius above the screen's (midY) — by construction
 // instead of through a popup anchor rectangle. The window itself spans the
 // screen so it can catch a click outside the panel (see `grabbing`).
@@ -60,14 +51,10 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     color:         "transparent"
     WlrLayershell.layer:         WlrLayer.Overlay
-    // The keyboard only when its keybind opened it (Popups.quickOpen): opened
-    // by the pointer resting on the edge it must never take the keys from the
-    // window being typed into (UI/UX Phase 21).
-    //
-    // Holding it, it must catch the click outside itself too: Hyprland pins the
-    // pointer to a layer surface with exclusive keyboard focus, so the dismiss
-    // layer (PopupDismiss) never saw that click (2026-09-27, found with the
-    // right-notch panes). Opened by hover it holds no keys and needs no catcher.
+    // Holding the keyboard, it must catch the click outside itself too: Hyprland
+    // pins the pointer to a layer surface with exclusive keyboard focus, so the
+    // dismiss layer (PopupDismiss) never saw that click (2026-09-27, found with
+    // the right-notch panes).
     readonly property bool grabbing: Popups.quickOpen
     // Closing while another surface opens, it keeps the keyboard until its
     // close ends: released at once, the compositor could hand the keys to a
@@ -90,39 +77,18 @@ PanelWindow {
         Keys.onPressed: function (event) { InputModality.key(event); event.accepted = false }
     }
 
-    // ── Open state: the flag, or the pointer on the strip or on the panel ────
-    property bool _selfHovered: false
-    readonly property bool _wanted: Popups.quickOpen || Popups.quickTriggerHovered || root._selfHovered
-    property bool _held: root._wanted
-    on_WantedChanged: {
-        if (root._wanted) { closeDelay.stop(); root._held = true }
-        else closeDelay.restart()
-    }
-    // Closing by the flag (the toggle, closeAll) is immediate. Only the
-    // pointer leaving gets the grace below — which is Popups.hoverCloseDelay,
-    // animDuration + 200, and made every keyboard close wait for it.
+    // Opened by its keybind, the arrows adjust the volume at once.
     Connections {
         target: Popups
         function onQuickOpenChanged() {
-            // Opened by its keybind, the arrows adjust the volume at once.
             if (Popups.quickOpen) Qt.callLater(function () { volCol.focusSlider() })
-            if (!Popups.quickOpen && !Popups.quickTriggerHovered && !root._selfHovered) {
-                closeDelay.stop()
-                root._held = false
-            }
         }
-    }
-    // A moment's grace, so the pointer can cross from the strip to the panel.
-    Timer {
-        id: closeDelay
-        interval: Popups.hoverCloseDelay
-        onTriggered: if (!root._wanted) { root._held = false; Popups.quickOpen = false }
     }
 
     SurfaceLifecycle {
         name: "quick"
         id: life
-        open:          root._held
+        open:          Popups.quickOpen
         enterDuration: Motion.surfaceEnterSmall
         exitDuration:  Motion.surfaceExitSmall
         // Liquid: the width extrudes first, the height unfolds after it and
@@ -204,7 +170,6 @@ PanelWindow {
         y: life.open ? body.result.bounds.y : 0
         width:  life.open ? body.result.bounds.w : 0
         height: life.open ? body.result.bounds.h : 0
-        HoverHandler { onHoveredChanged: root._selfHovered = hovered }
         // The body keeps its own clicks from the catcher beneath it.
         MouseArea { anchors.fill: parent; enabled: root.grabbing; acceptedButtons: Qt.AllButtons }
     }

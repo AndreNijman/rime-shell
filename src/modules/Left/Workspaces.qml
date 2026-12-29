@@ -71,43 +71,6 @@ Rectangle {
     width: workspaceRow.width + (theme.wsPadding - theme.wsSpacing / 2) * 2
     height: theme.wsDotSize + (theme.wsPadding * 2)
 
-    property bool scrollBusy: false
-
-    Timer {
-        id: scrollCooldown
-        interval: 300   // ms — tune up if still too fast, down if sluggish
-        repeat:   false
-        onTriggered: root.scrollBusy = false
-    }
-
-    // --- Wheel: cycle through occupied workspaces ---
-    // One implementation now. It cycles the *occupied* ones, which on a dynamic
-    // compositor is the whole list and on Hyprland skips the empty slots —
-    // matching what each did separately before.
-    // Off under Declutter shell: the workspaces are a click away.
-    WheelHandler {
-        objectName: "workspaceWheel"
-        enabled: !SettingsService.declutterShell   // declutter-route: workspace-wheel
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-        onWheel: function(event) {
-            if (root.scrollBusy) return
-            root.scrollBusy = true
-            scrollCooldown.restart()
-
-            const occupied = root.workspaceModel.filter(w => w.occupied)
-            if (occupied.length === 0) return
-
-            let idx = occupied.findIndex(w => w.isFocused)
-            if (idx === -1) idx = 0
-
-            // Inverted scroll: up goes to the previous workspace, down the next.
-            if (event.angleDelta.y < 0) idx = (idx + 1) % occupied.length
-            else                        idx = (idx - 1 + occupied.length) % occupied.length
-
-            CompositorService.focusWorkspace(occupied[idx].ref)
-        }
-    }
-
     // --- 3. Workspace Dots ---
     Row {
         id: workspaceRow

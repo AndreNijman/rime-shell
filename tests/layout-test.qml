@@ -7,10 +7,9 @@ import "../src/windows"
 import "../src/services/search.js" as Search
 
 // ─────────────────────────────────────────────────────────────────────────────
-// declutter-test.qml — Declutter shell, on the real Dashboard and the real
-// settings host, at the output size tests/run-declutter-test.sh gives it.
-// DECLUTTER_START says how settings.json started: "on" (the setting read at
-// start) or "off" (switched on live, then off again, then on).
+// layout-test.qml — the Dashboard's and the settings list's layout, on the real
+// Dashboard and the real settings host, at the output size
+// tests/run-layout-test.sh gives it.
 //
 //   Home       eight tiles, in order, none cut and no scrolling; a More row
 //              that opens a second grid in place with the rest in it
@@ -23,9 +22,8 @@ import "../src/services/search.js" as Search
 //   sidebar    twelve rows and a folded Advanced, without scrolling; a deep
 //              link to an Advanced page unfolds it; Pair a device lights
 //              Devices; the search finds "dnd" and opens Layout at it
-//   keyboard   every control the setting adds is a Tab stop with a name
-//   live       off puts every tile, tab and page back in its own order;
-//              on again moves them out again
+//   keyboard   every control past the plain tiles is a Tab stop with a name
+//   no switch  a settings.json that says declutterShell false changes nothing
 //
 // Prints "PASS/FAIL <name>" and "passed=N failed=M".
 // ─────────────────────────────────────────────────────────────────────────────
@@ -42,7 +40,6 @@ ShellRoot {
 
     readonly property var scr: Quickshell.screens[0]
     readonly property string mode: scr ? scr.width + "x" + scr.height : "?"
-    readonly property string start: Quickshell.env("DECLUTTER_START") || "on"
     function tag(s) { return root.mode + " " + s }
 
     QtObject { id: fakeBar; property var screen: root.scr; property int cWidth: 300 }
@@ -85,7 +82,7 @@ ShellRoot {
         return true
     }
     function homePage()  { return root.find(dash.contentItem, x => x.colW !== undefined && x.clockH !== undefined) }
-    function quick()     { return root.find(dash.contentItem, x => x.declutter !== undefined && x.moreOpen !== undefined) }
+    function quick()     { return root.find(dash.contentItem, x => x.moreOpen !== undefined && x.openTileHome !== undefined) }
     function grid()      { return root.find(dash.contentItem, x => x.objectName === "quickTileGrid") }
     function tilesIn(g)  {
         return g ? Array.from(g.children).filter(c => c.label !== undefined && c.visible && c.width > 0) : []
@@ -99,7 +96,6 @@ ShellRoot {
 
     readonly property var eight: ["Wi-Fi", "Bluetooth", "Airplane Mode", "Night Light",
                                   "Caffeine", "Focus Mode", "Do Not Disturb", "Screen Recording"]
-    property var baseline: []        // the tiles' order with the setting off
     // The Dashboard body's height on each page visited, by page key.
     property var heights: ({})
     function noteHeight() {
@@ -107,9 +103,8 @@ ShellRoot {
         const h = root.heights; h[Popups.dashboardPage] = b ? Math.round(b.result.bounds.h) : -1
         root.heights = h
     }
-    property var baselineTabs: []
 
-    // A control the setting adds: reachable with Tab, and given a role and a
+    // A control of the layout: reachable with Tab, and given a role and a
     // name for a reader.
     function reachable(stage, objName, item) {
         const it = item || root.find(dash.contentItem, x => x.objectName === objName)
@@ -120,16 +115,15 @@ ShellRoot {
                    it ? "tab " + it.activeFocusOnTab + ", role " + it.Accessible.role
                         + ", name '" + it.Accessible.name + "'" : "not found")
     }
-    // The tile's own handlers: the chevron, and the right-click and long-press
-    // TapHandlers beside it (pointer handlers live in data, not children).
+    // The tile's own handlers beside the chevron: the right-click TapHandler and
+    // the long-press Timer (they live in data, not children).
     function tileChevron(label) {
         return root.find(dash.contentItem, x => x.objectName === "tileChevron"
                                                 && x.Accessible.name === label + " settings")
     }
-    function tileHandler(label, button) {
+    function tileHandler(label, pred) {
         const c = root.tileChevron(label)
-        const d = c ? Array.from(c.parent.data) : []
-        return d.find(h => h.acceptedButtons === button && h.longPressed !== undefined) || null
+        return (c ? Array.from(c.parent.data) : []).find(pred) || null
     }
     function backHome() {
         Popups.closeAll()
@@ -141,7 +135,6 @@ ShellRoot {
 
     function checkOn(stage) {
         const g = root.grid(), q = root.quick()
-        root.check(root.tag(stage + ": the setting is on"), SettingsService.declutterShell === true)
         root.check(root.tag(stage + ": Home shows eight tiles, in order"),
                    JSON.stringify(root.labels(g)) === JSON.stringify(root.eight), JSON.stringify(root.labels(g)))
         const flick = g ? g.parent.parent : null
@@ -178,23 +171,10 @@ ShellRoot {
 
     property var steps: [
         function () {
-            root.baselineTabs = DashboardLayout.tabs.concat([DashboardLayout.settingsTab]).map(t => t.key)
-            if (root.start === "off") {
-                root.check(root.tag("off at start: the setting is off"), SettingsService.declutterShell === false)
-                root.baseline = root.labels(root.grid())
-                root.check(root.tag("off: Home has every tile in one grid"), root.baseline.length >= 11,
-                           JSON.stringify(root.baseline))
-                const n = root.nav()
-                root.check(root.tag("off: the settings list is every page"),
-                           n && n.list.length === PageRegistry.pages.length)
-                SettingsService.set("declutterShell", true)
-            } else {
-                root.baseline = ["Wi-Fi", "Bluetooth", "Airplane Mode", "Hotspot", "Night Light", "Caffeine",
-                                 "Focus Mode", "Do Not Disturb", "Screen Recording"]
-            }
+            root.check(root.tag("the settings file has no say in it"), SettingsService.declutterShell === undefined)
         },
         function () {
-            root.checkOn(root.start === "off" ? "switched on" : "on at start"); root.noteHeight()
+            root.checkOn("at start"); root.noteHeight()
             const c = root.tileChevron("Wi-Fi")
             if (c) c.activated()
         },
@@ -205,9 +185,9 @@ ShellRoot {
             root.backHome()
         },
         function () {
-            const h = root.tileHandler("Night Light", Qt.LeftButton)
+            const h = root.tileHandler("Night Light", d => d.objectName === "tileHold")
             root.check(root.tag("a tile has a long-press handler"), h !== null)
-            if (h) h.longPressed()
+            if (h) h.triggered()
         },
         function () {
             root.check(root.tag("a long press opens the tile's settings (Night Light → Appearance)"),
@@ -215,7 +195,7 @@ ShellRoot {
             root.backHome()
         },
         function () {
-            const h = root.tileHandler("Do Not Disturb", Qt.RightButton)
+            const h = root.tileHandler("Do Not Disturb", d => d.acceptedButtons === Qt.RightButton)
             root.check(root.tag("a tile has a right-click handler"), h !== null)
             if (h) h.tapped(null, Qt.RightButton)
         },
@@ -329,39 +309,21 @@ ShellRoot {
             const f = page ? root.navFlick(page) : null
             const row = page ? root.find(page, x => x.label === "Do Not Disturb") : null
             const y = row && f ? row.mapToItem(f, 0, 0).y : -1
-            const dr = page ? root.find(page, x => x.objectName === "declutterRow") : null
-            const dsw = dr ? root.find(dr, x => x !== dr && x.activeFocusOnTab === true) : null
-            root.reachable("Layout", "the Declutter shell switch", dsw)
             root.check(root.tag("…and opens Layout & Behavior at it"),
                        NexusState.page === "layout" && f && f.contentY > 0 && y >= 0 && y < f.height,
                        "page " + NexusState.page + ", scrolled " + (f ? Math.round(f.contentY) : "?") + ", row at " + Math.round(y))
+            // The deep link above unfolded Advanced, and it stays as it was left.
+            const n = root.nav()
+            if (n) n._choose({ header: true })
+            root.check(root.tag("the Advanced header folds the group again"), n && !n.advancedShown)
             // Settings took the Dashboard's place: close it and bring Home back.
             NexusState.close()
             Popups.dashboardScreen = root.scr.name
             Popups.dashboardPage = "home"
             Popups.dashboardOpen = true
-            SettingsService.set("declutterShell", false)
         },
         function () {},
-        function () {
-            const g = root.grid()
-            const now = root.labels(g)
-            root.check(root.tag("off again: every tile is back in its own order"),
-                       JSON.stringify(now.slice(0, root.baseline.length)) === JSON.stringify(root.baseline)
-                       && now.indexOf("Notepad") >= 0,
-                       JSON.stringify(now))
-            const bar = root.tabBar()
-            root.check(root.tag("off again: the tab bar is as it was"),
-                       bar && JSON.stringify(bar.model.map(t => t.key)) === JSON.stringify(root.baselineTabs))
-            const n = root.nav()
-            root.check(root.tag("off again: the settings list is every page"),
-                       n && n.list.length === PageRegistry.pages.length)
-            const ct = root.clockTabs()
-            root.check(root.tag("off again: the clock card has its tabs"), ct && ct.visible)
-            SettingsService.set("declutterShell", true)
-        },
-        function () {},
-        function () { root.checkOn("on again") },
+        function () { root.checkOn("after Settings") },
 
         // ── The More menu's panel row, and the arrows beside More ─────────
         function () {
@@ -390,46 +352,9 @@ ShellRoot {
         },
         function () {},
 
-        // ── Switched off and on in the middle of things ──────────────────
         function () {
-            Popups.dashboardPage = "agents"
-            SettingsService.set("declutterShell", false)
-        },
-        function () {},
-        function () {
-            const bar = root.tabBar()
-            const b = root.find(dash.contentItem, x => x.family === "centerBloom")
-            root.check(root.tag("off while on Agents: Agents stays the page, with its own tab selected"),
-                       Popups.dashboardPage === "agents" && bar && bar.currentIndex >= 0
-                       && bar.model[bar.currentIndex].key === "agents",
-                       Popups.dashboardPage + " / " + (bar && bar.currentIndex >= 0 ? bar.model[bar.currentIndex].key : "none"))
-            root.check(root.tag("…and the panel is not blank"), b && b.result.bounds.h > 0)
-            SettingsService.set("declutterShell", true)
-        },
-        function () {},
-        function () {
-            const bar = root.tabBar()
-            root.check(root.tag("on again while on Agents: More is the selected slot"),
-                       Popups.dashboardPage === "agents" && bar && bar.currentIndex >= 0
-                       && bar.model[bar.currentIndex].key === "more")
-            NexusState.page = "firewall"
-            SettingsService.set("declutterShell", false)
-        },
-        function () {},
-        function () {
-            const n = root.nav()
-            const cur = n ? n.list.find(e => n._isCurrent(e, -1)) : null
-            root.check(root.tag("off on an Advanced page: the page stays, and is the selected row"),
-                       NexusState.page === "firewall" && cur && cur.id === "firewall", cur ? cur.id : "none")
-            SettingsService.set("declutterShell", true)
-        },
-        function () {},
-        function () {
-            const n = root.nav()
-            const cur = n ? n.list.find(e => n._isCurrent(e, -1)) : null
-            root.check(root.tag("on on an Advanced page: Advanced unfolds to show it"),
-                       n && n.advancedShown && cur && cur.id === "firewall", cur ? cur.id : "none")
             NexusState.page = "layout"
+            const n = root.nav()
             if (n) { n.query = "notif"; n._hit = 0 }
         },
         function () {
@@ -438,21 +363,12 @@ ShellRoot {
             const handled = n ? n.stepKey(Qt.Key_Down) : false
             root.check(root.tag("searching, Down moves to the next result and leaves the page alone"),
                        handled && n._hit === 1 && NexusState.page === before, "hit " + (n ? n._hit : "?") + ", page " + NexusState.page)
-            SettingsService.set("declutterShell", false)
-        },
-        function () {},
-        function () {
-            const n = root.nav()
-            const cur = n ? n.list.find(e => n._isCurrent(e, -1)) : null
-            root.check(root.tag("off mid-search: the search is gone and the list is every page, the current one selected"),
-                       n && n.query === "" && n.list.length === PageRegistry.pages.length && cur && cur.id === NexusState.page,
-                       n ? "query '" + n.query + "', " + n.list.length + " rows, current " + (cur ? cur.id : "none") : "no list")
-            SettingsService.set("declutterShell", true)
+            if (n) n.query = ""
         },
         function () {},
 
         // ── The shortcut sheet ───────────────────────────────────────────
-        // run-declutter-test.sh writes an rc.xml whose generated region binds
+        // run-layout-test.sh writes an rc.xml whose generated region binds
         // W-slash to cheatsheet-toggle, W-v to clipboard-toggle and W-A-a to
         // clipboard-toggle as well (quick-toggle's key on another action),
         // with W-t outside it: on labwc the sheet lists a combination when the
@@ -544,7 +460,7 @@ ShellRoot {
                 root.stepAt++
                 return
             }
-            console.log("declutter " + root.mode + ": passed=" + root.passed + " failed=" + root.failed)
+            console.log("layout " + root.mode + ": passed=" + root.passed + " failed=" + root.failed)
             Qt.quit()
         }
     }

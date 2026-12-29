@@ -89,12 +89,11 @@ verdict("DND-HOME",
 # ── NO-DEAD-HOVER ────────────────────────────────────────────────────────────
 popups = code("src/state/Popups.qml")
 dead = [n for n in ("archMenuTriggerHovered", "audioTriggerHovered", "networkTriggerHovered",
-                    "notificationsTriggerHovered", "wallpaperTriggerHovered") if n in popups]
+                    "notificationsTriggerHovered", "wallpaperTriggerHovered", "quickTriggerHovered") if n in popups]
 gone = [f for f in ("src/components/PopupSlide.qml", "src/shapes/PopupShape.qml") if (root / f).exists()]
 arch = code("src/popups/ArchMenu.qml")
 verdict("NO-DEAD-HOVER",
-        not dead and not gone and '"performance"' not in arch and '"stats"' not in arch
-        and "quickTriggerHovered" in popups,
+        not dead and not gone and '"performance"' not in arch and '"stats"' not in arch,
         "flags " + ",".join(dead) + " files " + ",".join(gone))
 
 # ── NAMES ────────────────────────────────────────────────────────────────────

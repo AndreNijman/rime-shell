@@ -27,7 +27,7 @@ Item {
 
     signal pageSelected(string id)
 
-    // ── Declutter shell ──────────────────────────────────────────────────────
+    // ── The short list ───────────────────────────────────────────────────────
     // Twelve rows, no section labels (a gap between groups instead), the two
     // pairing pages as one Devices row, and the pages a person rarely opens
     // in an Advanced group, folded, at the bottom. A search field in place of
@@ -35,15 +35,14 @@ Item {
     // index, the launcher's) and opens one at that control. Every page is
     // still in PageRegistry.pages, so `nexus open firewall`, SUPER+C and the
     // launcher reach them all; opening an Advanced page unfolds the group.
-    // Not in Rime Settings (the app has no Shell to declutter).
-    readonly property bool declutter: SettingsService.declutterShell && !PageRegistry.appMode   // declutter-route: settings-sidebar
+    // Not in Rime Settings (the app lists its own few pages whole).
+    readonly property bool compact: !PageRegistry.appMode
     readonly property var advancedIds: ["gaming", "firewall", "agents", "recovery", "blueprint", "misc"]
     property bool _advOpen: false
     readonly property bool advancedShown: root._advOpen || root.advancedIds.indexOf(root.currentPage) >= 0
     property string query: ""
-    readonly property bool searching: root.declutter && root.query.trim() !== ""   // declutter-route: settings-sidebar
+    readonly property bool searching: root.compact && root.query.trim() !== ""
     property int _hit: 0
-    onDeclutterChanged: { root._advOpen = false; root.query = "" }
 
     readonly property var _navModel: {
         const out = []
@@ -74,7 +73,7 @@ Item {
     // Pages by title and subtitle, settings by name and keywords, best first.
     readonly property var _results: {
         const term = root.query.trim()
-        if (!root.declutter || term === "") return []   // declutter-route: settings-sidebar
+        if (!root.compact || term === "") return []
         const hits = []
         for (const p of PageRegistry.pages) {
             const sc = Search.scoreFields(p.title, p.subtitle || "", term)
@@ -90,17 +89,17 @@ Item {
         return hits.slice(0, 12).map(h => h.e)
     }
 
-    // What the list shows: the registry as it was, or the decluttered rows,
+    // What the list shows: the registry as it was, or the short list,
     // or the search's results.
-    readonly property var list: root.searching ? root._results   // declutter-route: settings-sidebar
-                              : root.declutter ? root._navModel : PageRegistry.pages   // declutter-route: settings-sidebar
+    readonly property var list: root.searching ? root._results
+                              : root.compact ? root._navModel : PageRegistry.pages
     function _isCurrent(e, i) {
-        if (root.searching) return i === root._hit   // declutter-route: settings-sidebar
+        if (root.searching) return i === root._hit
         return e.id === root.currentPage || (e.alsoFor !== undefined && e.alsoFor.indexOf(root.currentPage) >= 0)
     }
     function _choose(e) {
         if (e.header) { root._advOpen = !root.advancedShown; return }
-        if (root.searching) {   // declutter-route: settings-sidebar
+        if (root.searching) {
             root.query = ""
             root.pageSelected(e.id)
             NexusState.jumpTo(e.id, e.control)
@@ -147,7 +146,7 @@ Item {
     // One key's move, true when the key is one of the list's (a function so a
     // test can press it without a keyboard).
     function stepKey(key) {
-        if (root.searching) {   // declutter-route: settings-sidebar
+        if (root.searching) {
             if      (key === Qt.Key_Down) root._stepHit(root._hit + 1)
             else if (key === Qt.Key_Up)   root._stepHit(root._hit - 1)
             else if (key === Qt.Key_Home) root._stepHit(0)
@@ -177,7 +176,7 @@ Item {
         anchors { top: parent.top; left: parent.left; right: parent.right }
         height: root.theme.px(56)
         Text {
-            visible: !root.declutter   // declutter-route: settings-sidebar
+            visible: !root.compact
             anchors {
                 left: parent.left
                 leftMargin: root.theme.px(20)
@@ -190,9 +189,9 @@ Item {
             font.weight: Font.DemiBold
         }
 
-        // Declutter shell: the search field where the heading was.
+        // The short list's search field, where the heading was.
         Loader {
-            active: root.declutter   // declutter-route: settings-sidebar
+            active: root.compact
             anchors {
                 left: parent.left; right: parent.right
                 leftMargin: root.theme.px(10); rightMargin: root.theme.px(10)
@@ -354,13 +353,13 @@ Item {
 
                 required property var modelData
                 required property int index
-                readonly property bool firstOfGroup: !root.declutter && (slot.index === 0   // declutter-route: settings-sidebar
+                readonly property bool firstOfGroup: !root.compact && (slot.index === 0
                     || PageRegistry.pages[slot.index - 1].group !== slot.modelData.group)
                 readonly property Item row: row
-                // Above the row: its group's label, or under Declutter shell a
+                // Above the row: its group's label, or in the short list a
                 // gap where a group starts.
-                readonly property real lead: root.declutter   // declutter-route: settings-sidebar
-                    ? (slot.modelData.gapBefore && !root.searching ? root.theme.px(8) : 0)   // declutter-route: settings-sidebar
+                readonly property real lead: root.compact
+                    ? (slot.modelData.gapBefore && !root.searching ? root.theme.px(8) : 0)
                     : (slot.firstOfGroup ? groupLabel.height : 0)
 
                 width: parent.width
@@ -445,7 +444,7 @@ Item {
                         Behavior on color { MotionColor { role: "state" } }
                     }
 
-                    // Declutter shell: the Advanced row's fold, and in a
+                    // The Advanced row's fold, and in a
                     // search the page a setting is on.
                     Loader {
                         id: rowTail

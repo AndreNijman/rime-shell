@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────────────────
-#  run-declutter-test.sh — Declutter shell on the real Dashboard and settings
-#  host (tests/declutter-test.qml), at 1366x768 with the setting read at start
-#  and at 1920x1080 switched on, off and on again live. Then the same Home
-#  fit assertions as run-home-fit-test.sh with the setting on: nothing elided
-#  or cut at either size.
+#  run-layout-test.sh — the layout of the real Dashboard and settings host
+#  (tests/layout-test.qml), at 1366x768 and at 1920x1080. The second run starts
+#  from a settings.json that still says declutterShell false: the switch is gone
+#  and the file has no say. Nothing elided or cut on Home is
+#  run-home-fit-test.sh's.
 #
-#      ./tests/run-declutter-test.sh
+#      ./tests/run-layout-test.sh
 #
 #  Each run is its own headless labwc session with the fake UPower and MPRIS
 #  player on private buses (tests/fake-upower-mpris.py), as run-home-fit-test.
@@ -21,12 +21,12 @@ root="$(cd "$here/.." && pwd)"
 headless_require quickshell labwc dbus-daemon python3
 python3 -c 'import dbus, gi' 2>/dev/null || { echo "SKIP: python3-dbus / gi not installed"; exit 0; }
 
-staged="$root/.declutter-test.qml"
-sed 's#"\.\./src#"src#' "$here/declutter-test.qml" >"$staged"
+staged="$root/.layout-test.qml"
+sed 's#"\.\./src#"src#' "$here/layout-test.qml" >"$staged"
 trap 'rm -f "$staged"' EXIT
 
-run_mode() {   # run_mode WxH on|off
-    local mode="$1" start="$2"
+run_mode() {   # run_mode WxH settings.json
+    local mode="$1" settings="$2"
     sys_pid=""; up_pid=""
     # shellcheck disable=SC2329  # invoked by the trap
     cleanup_mode() {
@@ -65,15 +65,15 @@ CONF
     headless_start labwc "$mode" || { echo "  FAIL  $mode: the headless compositor did not start"; return 1; }
     local ud="$HOME/.config/rime-shell/src/user_data"
     mkdir -p "$ud"
-    if [ "$start" = on ]; then echo '{"declutterShell": true}' > "$ud/settings.json"
-    else echo '{}' > "$ud/settings.json"; fi
+    printf '%s
+' "$settings" > "$ud/settings.json"
     headless_rime_palette dark
     # The labwc rc.xml rime-os's generator writes, cut down: in its region
     # SUPER+/ runs cheatsheet-toggle, SUPER+V runs clipboard-toggle (the
     # `rime shell ipc` spelling), and SUPER+ALT+A runs clipboard-toggle too, a
     # stale rc.xml where quick-toggle's key belongs to something else; W-t is
     # outside the region. The sheet must list SUPER+/ and SUPER+V and neither
-    # of the others (declutter-test.qml, "The shortcut sheet").
+    # of the others (layout-test.qml, "The shortcut sheet").
     mkdir -p "$HOME/.config/labwc"
     cat > "$HOME/.config/labwc/rc.xml" <<'XML'
 <?xml version="1.0"?>
@@ -90,13 +90,13 @@ CONF
 XML
 
     local log="$HEADLESS_W/shell.log"
-    DECLUTTER_START="$start" QT_LOGGING_RULES="qml=true" timeout 90 quickshell -p "$staged" >"$log" 2>&1
+    QT_LOGGING_RULES="qml=true" timeout 90 quickshell -p "$staged" >"$log" 2>&1
     local plain
     plain="$(sed 's/\x1b\[[0-9;]*m//g' "$log")"
     grep -oE '(PASS|FAIL)  .*' <<<"$plain" | sed 's/^/  /'
     local errs
     errs="$(grep -E 'ReferenceError|TypeError' <<<"$plain" \
-            | grep -E 'home/|Dashboard|DashTabBar|DashMoreMenu|TabSwitcher|NavPane|SettingsHost|CfgScroll|PowerLinkRow|declutter-test' || true)"
+            | grep -E 'home/|Dashboard|DashTabBar|DashMoreMenu|TabSwitcher|NavPane|SettingsHost|CfgScroll|PowerLinkRow|layout-test' || true)"
     if [ -n "$errs" ]; then
         echo "  FAIL  $mode: script errors: $(head -3 <<<"$errs" | tr '\n' '|')"
         return 1
@@ -108,14 +108,11 @@ XML
 }
 
 status=0
-echo "── 1366x768, on at start"
-( run_mode 1366x768 on ) || status=1
-echo "── 1920x1080, switched on live"
-( run_mode 1920x1080 off ) || status=1
-echo "── Home with the setting on, at both sizes"
-HOME_FIT_SETTINGS='{"declutterShell": true}' "$here/run-home-fit-test.sh" | sed 's/^/  /'
-[ "${PIPESTATUS[0]}" -eq 0 ] || status=1
+echo "── 1366x768"
+( run_mode 1366x768 '{}' ) || status=1
+echo "── 1920x1080, from a settings file with the old switch off"
+( run_mode 1920x1080 '{"declutterShell": false}' ) || status=1
 
-if [ "$status" -eq 0 ]; then echo "RESULT: Declutter shell does what it says, and fits"
-else echo "RESULT: Declutter shell is broken somewhere"; fi
+if [ "$status" -eq 0 ]; then echo "RESULT: the Dashboard and the settings list are laid out as they should be"
+else echo "RESULT: the layout is broken somewhere"; fi
 exit "$status"

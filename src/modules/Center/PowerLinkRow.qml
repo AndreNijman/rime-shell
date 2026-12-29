@@ -5,9 +5,9 @@ import "../../components/controls"
 import "../../nexus"
 import "../../services"
 
-// The Dashboard System tab's power profile under Declutter shell: what it is,
-// and a press that opens Settings → Power, where it is set. The pills it
-// replaces are still in Settings → Power and in the battery pane.
+// The Dashboard System tab's power profile: what it is, and a press
+// that opens Settings → Power, where it is set. The pills are there and in the
+// battery pane.
 Column {
     id: root
     readonly property ThemeSet theme: ThemeSet { scale: Theme.factorForSize(Screen.width, Screen.height) }

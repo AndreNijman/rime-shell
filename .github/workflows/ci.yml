@@ -327,11 +327,12 @@ jobs:
           # here; tests/run-rough-edges-test.sh is the behavioural half.
           ./tests/check-shell-rough-edges.sh
 
-      - name: Declutter shell turns things off, never a way in
+      - name: What the layout keeps out of sight stays reachable
         run: |
-          # Every click zone and bar gesture the setting turns off names the
-          # keybind or visible control that stays (tests/declutter-routes.tsv).
-          ./tests/check-declutter-routes.sh
+          # Everything the Dashboard, the settings list and the bar do not show
+          # names the keybind or visible control that leads to it
+          # (tests/layout-routes.tsv).
+          ./tests/check-layout-routes.sh
 
       - name: The shell talks to Hyprland in Lua only
         run: |
@@ -498,16 +499,6 @@ jobs:
           # the entry, a journal line with the PATH), not exec'd into silence.
           bash tests/check-desktop-launch.sh
 
-      - name: The quick controls open on purpose, not when the pointer passes
-        run: |
-          # The right strip opened the volume and brightness panel on plain
-          # hover, for anyone aiming at a scrollbar beside the frame or crossing
-          # to a monitor on the right. It now wants the pointer resting against
-          # the edge, or a click. Pointer events are QtTest's, into the real
-          # strip (windows/Border.qml). Needs a compositor and skips cleanly
-          # without one.
-          ./tests/run-edge-intent-test.sh
-
       - name: A resting pointer does not pick the launcher row Enter opens
         run: |
           # A row took the selection on `entered`, which Qt also sends to rows
@@ -548,22 +539,28 @@ jobs:
           # without one.
           ./tests/run-home-fit-test.sh
 
-      - name: Declutter shell trims Home, the tabs and Settings, and puts them back
+      - name: Home, the tabs and the settings list are laid out as they should be
         run: |
-          # The setting on the real Dashboard and settings host at 1366x768
-          # and 1920x1080: eight tiles and a More row, one panel height, More
-          # in the tab bar, the folded Advanced group, deep links into it, and
-          # everything back in its own order when it goes off. Skips cleanly
+          # The real Dashboard and settings host at 1366x768 and 1920x1080:
+          # eight tiles and a More row, one panel height, More in the tab bar,
+          # the folded Advanced group and deep links into it. Skips cleanly
           # without a compositor.
-          ./tests/run-declutter-test.sh
+          ./tests/run-layout-test.sh
 
-      - name: Declutter shell toggles over IPC, persists, and quiets the frame
+      - name: A click on a quick settings tile switches it
         run: |
-          # The whole shell: the declutter IPC target, settings.json across a
-          # restart, the frame's three click zones opening nothing while the
-          # keybinds' targets still work, and the shortcut sheet. Skips
-          # cleanly without a compositor.
-          ./tests/run-declutter-shell-test.sh
+          # The whole shell and a real pointer: Do Not Disturb by its tile, the
+          # frame's strips opening nothing while the keybinds' targets work,
+          # and the shortcut sheet. Skips cleanly without a compositor.
+          ./tests/run-layout-shell-test.sh
+
+      - name: A fullscreen window keeps its screen, and a notification is whole over it
+        run: |
+          # Two outputs: a fullscreen window on one, the focus moved to the
+          # other. The bar must stay off the first, and a notification over it
+          # must have no hole where the bar's notch would be. Skips cleanly
+          # without a compositor.
+          ./tests/run-fullscreen-test.sh
 
       - name: AgentService runs rime only once the agent runtime has started
         run: |

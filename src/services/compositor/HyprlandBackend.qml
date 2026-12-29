@@ -642,6 +642,16 @@ QtObject {
         return out
     }
 
+    // Shown: its workspace is the one its monitor shows. Not yet known counts as
+    // shown, so a window that has just gone fullscreen covers the bar at once.
+    function toplevelShown(t) {
+        const src = Hyprland.toplevels ? Hyprland.toplevels.values : []
+        for (let i = 0; i < src.length; i++)
+            if (src[i] && src[i].wayland === t)
+                return !src[i].workspace || src[i].workspace.active
+        return true
+    }
+
     // ── Keyboard layouts ──────────────────────────────────────────────────────
     // One `hyprctl devices` read at start and on the compositor's own
     // `activelayout` / `configreloaded` events — a keybind, another client or a

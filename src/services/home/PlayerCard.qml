@@ -39,7 +39,8 @@ Item {
                 }
             }
             
-            if (!isBlocked) {
+            // A video is not this card's (players.js, isMusic).
+            if (!isBlocked && Players.isMusic(vals[i])) {
                 result.push(vals[i])
             }
         }

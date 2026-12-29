@@ -1,27 +1,23 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────────────────
-#  run-declutter-shell-test.sh — Declutter shell in the whole running shell.
+#  run-layout-shell-test.sh — the layout in the whole running shell.
 #
 #  shell.qml under a headless labwc (tests/lib/headless.sh), a pointer from
 #  tests/lib/vpointer.py, and the pacing log (RIME_PACING_LOG) to see which
 #  surfaces map. What is asserted is what the shell does, not what its QML
 #  says about itself:
 #
-#    * `qs ipc call declutter` reads, toggles and sets the setting, and the
-#      setting lands in settings.json;
-#    * with it off, a click on the frame's bottom zone opens the wallpaper
-#      picker, its bottom-right corner the clipboard and its right edge the
-#      quick controls (the positive control for the next point);
-#    * with it on, the same three clicks open nothing, while the keybinds'
-#      IPC targets still open all three;
-#    * the setting survives a restart, and a fresh start with it on comes
-#      up with the zones already inert;
-#    * `cheatsheet-toggle` opens the shortcut sheet and closes it again, with
-#      the setting on and off;
+#    * a click on a quick settings tile that has a chevron switches it, as one
+#      without does: Do Not Disturb on, off, on, and Caffeine as the control. (A
+#      handler over the tile once took every press, so five tiles did nothing;
+#      the suites that called the tile's signal could not see it.);
+#    * a click on the frame opens nothing, while the keybinds' IPC targets open
+#      the wallpaper picker, the clipboard and the volume and brightness panel;
+#    * `cheatsheet-toggle` opens the shortcut sheet and closes it again;
 #    * the sheet gets out of the way: Escape away from its filter field clears
 #      the filter, then closes it (needs wtype, else that case skips); a listed
 #      shortcut's pane, a new window and the lock each close it;
-#    * the shell's log has no QML warning from a file this feature touched.
+#    * the shell's log has no QML warning from a file this touches.
 #
 #  Skips (status 0) without quickshell, labwc or python3.
 # ─────────────────────────────────────────────────────────────────────────────
@@ -37,13 +33,13 @@ ok()  { echo "  PASS  $1"; pass=$((pass + 1)); }
 bad() { echo "  FAIL  $1"; fail=$((fail + 1)); }
 
 W=1920; H=1080
-headless_begin
+headless_begin; headless_unstub notify-send
 qs=""
 cleanup() { [ -n "$qs" ] && kill "$qs" 2>/dev/null; headless_cleanup; }
 trap cleanup EXIT INT TERM
 # labwc and quickshell are required above (their absence is the skip), so a
 # compositor that does not come up here is a failure, not a pass.
-headless_start labwc "${W}x${H}" || { echo "FAIL: the headless compositor did not start"; echo "RESULT: declutter-shell could not run"; exit 1; }
+headless_start labwc "${W}x${H}" || { echo "FAIL: the headless compositor did not start"; echo "RESULT: layout-shell could not run"; exit 1; }
 
 ud="$HOME/.config/rime-shell/src/user_data"; mkdir -p "$ud" "$HOME/.cache/rime-shell"
 settings="$ud/settings.json"
@@ -60,86 +56,63 @@ start_shell() {
     grep -q "Configuration Loaded" "$log" || { echo "RESULT: the shell did not load"; tail -20 "$log"; exit 1; }
     sleep 2
 }
-stop_shell() { kill "$qs" 2>/dev/null; wait "$qs" 2>/dev/null; qs=""; }
 ipc() { quickshell -p "$root/shell.qml" ipc call "$@" 2>/dev/null; }
 # The number of times a surface has mapped so far.
 maps() { grep -c "pacing: $1 mapped=true" "$log" | tr -d ' '; }
 # is_open <name>: mapped more often than unmapped.
 is_open() { [ "$(maps "$1")" -gt "$(grep -c "pacing: $1 mapped=false" "$log" | tr -d ' ')" ]; }
 click() { python3 "$here/lib/vpointer.py" "$W" "$H" click "$1" "$2" >/dev/null 2>&1; sleep 1; }
-saved() {   # saved: what settings.json says about declutterShell
-    python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("declutterShell", "unset"))' "$settings" 2>/dev/null
-}
-saved_becomes() { local _; for _ in $(seq 1 20); do [ "$(saved)" = "$1" ] && return 0; sleep 0.25; done; return 1; }
 park() { python3 "$here/lib/vpointer.py" "$W" "$H" move $((W / 2)) $((H / 2)) >/dev/null 2>&1; sleep 0.5; }
-
-# The frame's three zones: the bottom strip's centre, its right corner, and
-# the right strip's middle. Each click is one pixel inside the screen edge.
-zones=("wallpaper $((W / 2)) $((H - 1))" "clipboard $((W - 20)) $((H - 1))" "quick $((W - 1)) $((H / 2))")
-
-# A click on each zone opens (expect=open) or does not open (expect=inert) its surface.
-check_zones() {   # check_zones open|inert <label>
-    local z name x y before
-    for z in "${zones[@]}"; do
-        read -r name x y <<<"$z"
-        park
-        before="$(maps "$name")"
-        click "$x" "$y"
-        if [ "$1" = open ]; then
-            [ "$(maps "$name")" -gt "$before" ] && ok "$2: a click on the $name zone opens it" \
-                || bad "$2: a click on the $name zone opened nothing"
-        else
-            [ "$(maps "$name")" = "$before" ] && ok "$2: a click on the $name zone opens nothing" \
-                || bad "$2: a click on the $name zone opened it"
-        fi
-        park
-        is_open "$name" && ipc "$name-toggle" toggle >/dev/null
-        sleep 0.7
-    done
-}
 
 start_shell
 
-# ── off ──────────────────────────────────────────────────────────────────────
-[ "$(ipc declutter state)" = false ] && ok "off at start: declutter state says false" \
-    || bad "off at start: declutter state says '$(ipc declutter state)'"
-check_zones open "off"
+# ── the tiles, clicked ───────────────────────────────────────────────────────
+# A tile is found by its place: Home's grid at 1920x1080 is two columns in the
+# right-hand card, tiles 100x72 with 6 between them.
+press() { python3 "$here/lib/vpointer.py" "$W" "$H" move $(($1 - 4)) "$2" wait 120 move "$1" "$2" wait 150 down wait 80 up wait 500 >/dev/null 2>&1; }
+ipc dashboard-home toggle >/dev/null; sleep 2
+before="$(ipc caffeine state)"; press 1215 360; after="$(ipc caffeine state)"
+[ "$before" = false ] && [ "$after" = true ] && ok "a click on Caffeine turns it on (the control)" \
+    || bad "a click on Caffeine: $before, then $after"
+# Do Not Disturb by what it does: whether a notification shows.
+if command -v notify-send >/dev/null 2>&1; then
+    toasts() {   # does a notification sent now show?
+        local n; n="$(maps right-panel)"
+        notify-send -t 600 "layout test" "$1"; sleep 1.5
+        if [ "$(maps right-panel)" -gt "$n" ]; then echo shown; ipc notification-toggle toggle >/dev/null; sleep .8
+            ipc notification-toggle toggle >/dev/null; sleep .8; ipc dashboard-home toggle >/dev/null; sleep 1.5
+        else echo silent; fi
+    }
+    seq="$(toasts one)"; press 1215 443; seq="$seq $(toasts two)"; press 1215 443; seq="$seq $(toasts three)"
+    [ "$seq" = "shown silent shown" ] && ok "a click on Do Not Disturb silences notifications, a second lets them back" \
+        || bad "notifications before, during and after Do Not Disturb by its tile: $seq (want shown silent shown)"
+else
+    echo "  SKIP  Do Not Disturb by its tile: notify-send is not installed"
+fi
+ipc dashboard-home toggle >/dev/null; sleep 1
 
-ipc cheatsheet-toggle toggle >/dev/null; sleep 1
-is_open cheatsheet && ok "off: cheatsheet-toggle opens the shortcut sheet" || bad "off: the shortcut sheet did not open"
-ipc cheatsheet-toggle toggle >/dev/null; sleep 1
-is_open cheatsheet && bad "off: a second cheatsheet-toggle left the sheet open" \
-    || ok "off: a second cheatsheet-toggle closes it"
-
-# ── on, live ─────────────────────────────────────────────────────────────────
-[ "$(ipc declutter toggle)" = true ] && ok "declutter toggle turns it on and says so" \
-    || bad "declutter toggle said '$(ipc declutter state)'"
-saved_becomes True && ok "on: settings.json says declutterShell true" || bad "on: settings.json says $(saved)"
-check_zones inert "on"
-
+# ── the frame ────────────────────────────────────────────────────────────────
+for z in "wallpaper $((W / 2)) $((H - 1))" "clipboard $((W - 20)) $((H - 1))" "quick $((W - 1)) $((H / 2))"; do
+    read -r name x y <<<"$z"
+    park; before="$(maps "$name")"; click "$x" "$y"
+    [ "$(maps "$name")" = "$before" ] && ok "a click on the frame does not open $name" \
+        || bad "a click on the frame opened $name"
+done
 for t in "wallpaper wallpaper-toggle" "clipboard clipboard-toggle" "quick quick-toggle"; do
     read -r name target <<<"$t"
     before="$(maps "$name")"
     ipc "$target" toggle >/dev/null; sleep 1
-    [ "$(maps "$name")" -gt "$before" ] && ok "on: the $target keybind's target still opens $name" \
-        || bad "on: $target opened nothing"
+    [ "$(maps "$name")" -gt "$before" ] && ok "the $target keybind's target still opens $name" \
+        || bad "$target opened nothing"
     ipc "$target" toggle >/dev/null; sleep 0.7
 done
 
 ipc cheatsheet-toggle toggle >/dev/null; sleep 1
-is_open cheatsheet && ok "on: cheatsheet-toggle opens the shortcut sheet" || bad "on: the shortcut sheet did not open"
+is_open cheatsheet && ok "cheatsheet-toggle opens the shortcut sheet" || bad "the shortcut sheet did not open"
 ipc cheatsheet-toggle toggle >/dev/null; sleep 1
 
-# ── a restart ────────────────────────────────────────────────────────────────
-stop_shell
-start_shell
-[ "$(ipc declutter state)" = true ] && ok "after a restart the setting is still on" \
-    || bad "after a restart declutter state says '$(ipc declutter state)'"
-check_zones inert "on after a restart"
-
-[ "$(ipc declutter set false)" = false ] && ok "declutter set false turns it off" || bad "declutter set false failed"
-saved_becomes False && ok "off: settings.json says declutterShell false" || bad "off: settings.json says $(saved)"
-check_zones open "off again"
+is_open cheatsheet && bad "a second cheatsheet-toggle left the sheet open" \
+    || ok "a second cheatsheet-toggle closes it"
 
 # ── the shortcut sheet gets out of the way ──────────────────────────────────
 # Escape from somewhere other than the filter field: type into the filter, Tab
@@ -187,11 +160,11 @@ ipc lockscreen lock >/dev/null; sleep 2
 is_open cheatsheet && bad "the sheet stayed open under the lock" || ok "locking closes the shortcut sheet"
 
 errs="$(sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E 'ReferenceError|TypeError|Unable to assign|is not a function' \
-        | grep -E 'Border|QuickSettings|DashTabBar|DashMoreMenu|CheatSheet|NavPane|SettingsHost|IpcManager|ClockCard|DashStats|PowerLinkRow' || true)"
-[ -z "$errs" ] && ok "the log has no warning from a file Declutter shell touches" \
+        | grep -E 'Border|QuickSettings|RightPanel|ShellState|DashTabBar|DashMoreMenu|CheatSheet|NavPane|SettingsHost|IpcManager|ClockCard|DashStats|PowerLinkRow' || true)"
+[ -z "$errs" ] && ok "the log has no warning from a file the layout touches" \
     || bad "warnings: $(head -3 <<<"$errs" | tr '\n' '|')"
 
 echo "passed=$pass failed=$fail"
-if [ "$fail" -eq 0 ]; then echo "RESULT: Declutter shell toggles, persists, and quiets the frame"
-else echo "RESULT: Declutter shell's shell-level behaviour is broken"; fi
+if [ "$fail" -eq 0 ]; then echo "RESULT: the tiles, the frame and the shortcut sheet work"
+else echo "RESULT: the layout is broken in the running shell"; fi
 [ "$fail" -eq 0 ]

@@ -23,6 +23,7 @@ import "../../"
 //   {"WorkspacesChanged":{"workspaces":[Workspace,…]}}
 //   {"WorkspaceActivated":{"id":u64,"focused":bool}}
 //   {"WorkspaceUrgencyChanged":{"id":u64,"urgent":bool}}
+//   {"WorkspaceActiveWindowChanged":{"workspace_id":u64,"active_window_id":Option<u64>}}
 //   {"WindowsChanged":{"windows":[Window,…]}}
 //   {"WindowOpenedOrChanged":{"window":Window}}
 //   {"WindowClosed":{"id":u64}}
@@ -160,7 +161,9 @@ QtObject {
             case "WindowOpenedOrChanged":    root._onWindow(d.window);                 break
             case "WindowClosed":             root._onWindowClosed(d.id);               break
             case "WindowFocusChanged":       root._onFocusChanged(d.id);               break
-            default: /* WorkspaceActiveWindowChanged, layout, casts, … — ignored */    break
+            case "WorkspaceActiveWindowChanged":
+                root._onWsActiveWindow(d.workspace_id, d.active_window_id);            break
+            default: /* layout, casts, … — ignored */    break
         }
     }
 
@@ -178,7 +181,9 @@ QtObject {
                 output:    w.output || "",
                 isActive:  !!w.is_active,
                 isFocused: !!w.is_focused,
-                isUrgent:  !!w.is_urgent
+                isUrgent:  !!w.is_urgent,
+                activeWindowId: w.active_window_id !== undefined && w.active_window_id !== null
+                                ? w.active_window_id : -1
             })
             if (w.is_focused) focused = w.id
         }
@@ -199,6 +204,13 @@ QtObject {
         }
         root.workspaces = arr
         if (focused) root.focusedWorkspaceId = id
+    }
+
+    function _onWsActiveWindow(id, win) {
+        var arr = root.workspaces.slice()
+        for (var i = 0; i < arr.length; i++)
+            if (arr[i].id === id) arr[i].activeWindowId = (win === null || win === undefined) ? -1 : win
+        root.workspaces = arr
     }
 
     function _onWsUrgency(id, urgent) {

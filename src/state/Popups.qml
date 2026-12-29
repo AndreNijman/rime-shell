@@ -53,13 +53,8 @@ QtObject {
     // ── Network popup — per-page content (string key) ─────────────────────────
     property string networkPage: "wifi"
 
-    // ── Trigger hover state ───────────────────────────────────────────────────
-    // The right strip's quick controls are the one popup a hover still opens.
-    property bool quickTriggerHovered: false
-
     // ── Universal popup behavior settings ─────────────────────────────────────
     property int  slideDuration:   Theme.animDuration
-    property int  hoverCloseDelay: Theme.animDuration + 200   // delay after hover leaves before closing
 
     // ── Confirm dialog ────────────────────────────────────────────────────────
     property bool   confirmOpen:    false
@@ -91,9 +86,14 @@ QtObject {
                                     || dashboardOpen || wallpaperOpen || quickOpen
                                     || clipboardOpen || contextMenuOpen || overviewOpen
 
-    // Every surface was told to close. Edge triggers listen, so a pointer left
-    // resting on one does not open again what was just closed (EdgeIntent).
-    signal allClosed()
+    // Whether a popup is open on that screen. The Dashboard and the overview
+    // open on one screen; the others are drawn on every one.
+    function openOn(screenName) {
+        if (audioOpen || networkOpen || batteryOpen || notificationsOpen || archMenuOpen
+            || wallpaperOpen || quickOpen || clipboardOpen || contextMenuOpen) return true
+        return dashboardOpen && (dashboardScreen === "" || dashboardScreen === screenName)
+            || overviewOpen && (overviewScreen === "" || overviewScreen === screenName)
+    }
 
     function closeAll() {
         audioOpen         = false
@@ -109,6 +109,5 @@ QtObject {
         overviewOpen      = false
         cheatSheetOpen    = false
         notificationReplyId = null
-        allClosed()
     }
 }

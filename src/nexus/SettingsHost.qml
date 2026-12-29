@@ -184,11 +184,11 @@ Item {
                 elide: Text.ElideRight
             }
 
-            // Declutter shell lists the two pairing pages as one, Devices;
+            // The sidebar lists the two pairing pages as one, Devices;
             // each says where the other is.
             Loader {
                 id: devSwitch
-                active: SettingsService.declutterShell && !PageRegistry.appMode   // declutter-route: devices-pages
+                active: !PageRegistry.appMode
                         && (host.page === "remote-devices" || host.page === "remote-pair")
                 anchors { right: closeBtn.left; rightMargin: theme.px(8); verticalCenter: closeBtn.verticalCenter }
                 sourceComponent: RimePressable {

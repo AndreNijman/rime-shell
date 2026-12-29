@@ -4,11 +4,10 @@ import "../components"
 import "../components/controls"
 
 // ─────────────────────────────────────────────────────────────────────────────
-// DashMoreMenu — under Declutter shell, the Dashboard's More slot opens this:
+// DashMoreMenu — the Dashboard's More slot opens this:
 // the pages that left the tab bar (DashboardLayout.moreTabs), one row each,
 // then the volume and brightness panel (DashboardLayout.moreMenu). A row shows
-// its shortcut only when one is bound. Built only while Declutter shell
-// is on (DashTabBar's Loader), so the bar without it is the bar as it was.
+// its shortcut only when one is bound (DashTabBar builds it).
 //
 // Keyboard: the first row takes focus when the slot was pressed from the
 // keyboard; Up and Down move, Return opens, Escape closes the menu and not

@@ -33,15 +33,8 @@ Item {
 
     MouseArea {
         anchors.fill: parent
-        // Right-click goes back a layout; Declutter shell leaves the click,
-        // which goes round them all.
-        acceptedButtons: SettingsService.declutterShell ? Qt.LeftButton   // declutter-route: layout-prev
-                                                        : Qt.LeftButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
-        onClicked: function (mouse) {
-            if (mouse.button === Qt.RightButton) KeyboardLayoutService.prev()
-            else                                 KeyboardLayoutService.next()
-        }
+        onClicked: KeyboardLayoutService.next()   // goes round them all
     }
 
     // The chip shows a code; the tooltip says which layout it is.

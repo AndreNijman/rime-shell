@@ -52,11 +52,9 @@ Scope {
 
     // ── TopBar-anchored popups ───────────────────────────────
 
-    // Right strip — quick controls, opened by hovering the strip. The hover
-    // itself builds it: gated on `quickOpen` alone it was never built at all,
-    // because nothing sets that flag (see QuickControl.qml).
+    // Right strip — volume and brightness.
     LazyPopup {
-        wanted: Popups.quickOpen || Popups.quickTriggerHovered
+        wanted: Popups.quickOpen
         QuickControl {
             anchorWindow: root.topBar
         }

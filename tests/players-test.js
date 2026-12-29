@@ -43,5 +43,26 @@ is("a phone's player alone is shown", P.preferLocal([phone("a", PLAYING), phone(
 is("no players: none", P.preferLocal([]), null);
 is("a missing list: none", P.preferLocal(undefined), null);
 
+// ── music, not video ────────────────────────────────────────────────────────
+const m = (identity, o) => Object.assign({ identity, dbusName: "org.mpris.MediaPlayer2.x", desktopEntry: "" }, o);
+const yes = (n, p) => is("music: " + n, P.isMusic(p), true), no = (n, p) => is("not music: " + n, P.isMusic(p), false);
+no("a film in a browser app: a title and nothing else", m("Watch", { dbusName: "org.mpris.MediaPlayer2.chromium.instance1", trackTitle: "A Film" }));
+no("a browser video with a channel for an artist", m("Chromium", { trackTitle: "A video", trackArtist: "A channel" }));
+no("the same in Firefox, with its address", m("Mozilla Firefox", { trackArtist: "A channel", metadata: { "xesam:url": "https://www.youtube.com/watch?v=1" } }));
+yes("a song in a browser: it has an album", m("Chromium", { trackArtist: "A", trackAlbum: "B" }));
+yes("a music site in a browser", m("Mozilla Firefox", { metadata: { "xesam:url": "https://soundcloud.com/a/b" } }));
+no("a site whose name only ends like one", m("Mozilla Firefox", { metadata: { "xesam:url": "https://notsoundcloud.com/a" } }));
+no("a film in mpv", m("mpv", { metadata: { "xesam:url": "file:///v/film.mkv" } }));
+no("a film with an album tag", m("mpv", { trackAlbum: "Films", metadata: { "xesam:url": "file:///v/film.mkv" } }));
+yes("a song in mpv", m("mpv", { metadata: { "xesam:url": "file:///m/song.flac" } }));
+no("a stream in VLC with no album", m("VLC media player", { trackArtist: "x" }));
+yes("Spotify before its metadata arrives", m("Spotify", {}));
+yes("an unknown player that names an artist", m("Some Player", { trackArtist: "x" }));
+no("an unknown player with a title alone", m("Some Player", { trackTitle: "x" }));
+yes("a phone called Chrome playing a song", { identity: "chrome", dbusName: "org.mpris.MediaPlayer2.rime_phone.a", trackArtist: "x" });
+no("nothing", null);
+is("only the music is kept, in order", P.music([m("mpv", {}), m("Spotify", {}), m("Elisa", {})]).map(p => p.identity), ["Spotify", "Elisa"]);
+is("a missing list has no music", P.music(undefined), []);
+
 console.log("players-test: passed=" + pass + " failed=" + fail);
 process.exit(fail ? 1 : 0);
