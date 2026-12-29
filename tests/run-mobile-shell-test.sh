@@ -65,6 +65,13 @@ if [ -z "$shim" ]; then
     "${CC:-cc}" -shared -fPIC -O1 -DWLR_USE_UNSTABLE -o "$shim" "$here/mobile-touch-shim.c" \
         $(pkg-config --cflags --libs "$wl" wayland-server pixman-1) -ldl || { echo "FAIL: the touch shim did not compile"; exit 1; }
 fi
+# And a wall clock a test can move (clock-shim.c), for what a sleep does to one.
+clock="${RIME_CLOCK_SHIM:-}"
+if [ -z "$clock" ] && command -v "${CC:-cc}" >/dev/null; then
+    clock="$W/clock-shim.so"; "${CC:-cc}" -shared -fPIC -O1 -o "$clock" "$here/clock-shim.c" || { echo "FAIL: the clock shim did not compile"; exit 1; }
+fi
+[ -n "$clock" ] || echo "SKIP: no compiler for the clock shim"
+export RIME_CLOCK_SHIFT="$W/shift"; echo 0 > "$W/shift"
 mkfifo "$W/touch"
 # The phone's own labwc files, less autostart: the shell is started below.
 mkdir "$W/labwc"
@@ -111,7 +118,9 @@ for a in Alpha Beta Gamma; do
     printf '[Desktop Entry]\nType=Application\nName=%s\nExec=%s\n' "$a" "$W/bin/$a" > "$apps/$a.desktop"
 done
 printf '#!/bin/sh\necho "$*" >> "%s/inhibit.log"\nexec sleep 45\n' "$W" > "$W/bin/systemd-inhibit"; chmod +x "$W/bin/systemd-inhibit"; : > "$W/inhibit.log"
-printf '#!/bin/sh\n' > "$W/bin/wlopm"; chmod +x "$W/bin/wlopm"      # the panel's power: always works
+# The panel's power, as the real one says and sets it.
+echo on > "$W/panel-is"; printf '#!/bin/sh\ncase "$1" in "") echo "HEADLESS-1 $(cat "%s")" ;; --on) echo on > "%s" ;; --off) echo off > "%s" ;; esac\n' "$W/panel-is" "$W/panel-is" "$W/panel-is" > "$W/bin/wlopm"; chmod +x "$W/bin/wlopm"
+panel() { [ "$(cat "$W/panel-is")" = "$1" ]; }
 # A script keeps its own name, which is what the shell goes by.
 printf '#!/bin/sh\nwhile sleep 0.5; do :; done\n' > "$W/bin/hypridle"; chmod +x "$W/bin/hypridle"
 # logind is told when the screen goes off; never this machine's.
@@ -229,7 +238,7 @@ export QT_QUICK_BACKEND="${QT_QUICK_BACKEND-}"
 echo "── start ──"
 # As at boot, where nothing has asked for a password yet.
 export RIME_SHELL_START_LOCKED=1
-rime-shell-mobile > "$W/qs.log" 2>&1 &
+LD_PRELOAD="$clock" rime-shell-mobile > "$W/qs.log" 2>&1 &
 qs=$!
 until_ 20 is "s['ready']"; is "s['locked'] and s['secure']" && ok "it starts locked, and has nothing else up before that" || bad "it started unlocked (state: $(state))"
 if until_ 20 is "s['ready'] and s['keyboardReady']"; then ok "the shell says it is ready, with its keyboard"; else bad "not ready after 20 s"; tail -20 "$W/qs.log"; exit 1; fi
@@ -241,6 +250,31 @@ if until_ 5 same_; then ok "and no pointer"; else bad "a pointer on the screen";
 wtype -k XF86PowerOff; want "the power key turns the screen off, locked as it is" "s['screen'] == 'off'"; sleep 2.5
 [ -z "$(grim -s 0.2 -t ppm - | tail -c +16 | tr -d '\000' | head -c 1)" ] && ok "and black, where the panel stays lit" || bad "a lit panel while it is off"
 t tap 540 1200; want "and a touch wakes it" "s['screen'] == 'awake' and s['locked']"
+wtype -k XF86PowerOff; want "after which the power key turns it off at once" "s['screen'] == 'off'"; sleep 2.5
+wtype -P XF86PowerOff -s 2500 -p XF86PowerOff & held=$!
+want "its press wakes the screen" "s['screen'] == 'awake'"; wait "$held"; sleep 0.8
+is "s['screen'] == 'awake'" && ok "and letting go, however late, leaves it on" || bad "letting go of the power key turned the screen off again"
+wtype -k XF86PowerOff; want "the next press turns it off" "s['screen'] == 'off'"; sleep 2.5
+wtype -k XF86PowerOff; want "and a short one wakes it" "s['screen'] == 'awake'"; sleep 0.5
+is "s['screen'] == 'awake'" && ok "for good" || bad "a short press woke the screen and turned it off again"
+wtype -k XF86PowerOff; want "off once more" "s['screen'] == 'off'"; until_ 3 panel off || bad "the panel is still lit"
+# With Qt's plain loop (no Rime.Frames) a lock whose output goes and comes back ends
+# in a protocol error, whatever the shell does. The phone and CI have the other.
+frames=; IFS=: read -ra dirs <<<"${QML_IMPORT_PATH:-}"; for d in "${dirs[@]}"; do [ ! -f "$d/Rime/Frames/qmldir" ] || frames=1; done
+if [ -z "$clock" ] || [ -z "$frames" ]; then echo "SKIP: an output made anew needs Rime.Frames and a compiler"
+else
+    # Over a sleep the time of day goes on and no timer does; and the compositor may
+    # come out of it with a new output, which it lights.
+    echo 25200 > "$W/shift"; wlr-randr --output HEADLESS-1 --off; sleep 0.3; echo on > "$W/panel-is"; wlr-randr --output HEADLESS-1 --on --scale 1
+    until_ 5 panel off && sleep 0.5 && is "s['screen'] == 'off'" && ok "an output made anew by a sleep is put out again" || bad "the panel is $(cat "$W/panel-is") (state: $(state))"
+    wtype -k XF86PowerOff; want "one press lights it" "s['screen'] == 'awake'"
+    is "s['clock'] in ('$(date -d '+7 hours' +%H:%M)', '$(date -d '+7 hours -1 minute' +%H:%M)')" && ok "with the right time at once" || bad "the clock (state: $(state))"
+    until_ 5 eval 'wlr-randr | grep -q "Scale: 2.5"' && ok "at the size apps had" || bad "$(wlr-randr | grep Scale)"
+    echo 0 > "$W/shift"
+fi
+until_ 3 panel on || bad "the panel stayed off"; sleep 0.5; echo off > "$W/panel-is"
+wtype -k XF86PowerOff; until_ 5 panel on && is "s['screen'] == 'awake'" && ok "and one that went dark unasked is lit by the first press" || bad "the panel is $(cat "$W/panel-is") (state: $(state))"
+grep -q after_sleep "$root/dots-extra/mobile/hypridle.conf" && bad "hypridle lights the screen after every sleep" || ok "and a sleep's end does not"
 (
     export HOME="$W/other"; u="$HOME/.config/rime-shell/src/user_data/wallpaper.json"; mkdir -p "${u%/*}"
     start() { RIME_SHELL_QUICKSHELL=true rime-shell-mobile; }
@@ -560,6 +594,14 @@ if command -v gdbus >/dev/null; then
     # Out of another app as well, which it covers.
     tile 1; want "an app in front" "s['front'] == 'Beta'"
     call mobile open Delta >/dev/null; want "and one opened by a command over it" "s['view'] == 'app' and s['front'] == 'Delta' and not s['launching'] and not s['stage']"
+    if [ -n "$frames" ]; then
+        # The compositor can't fit a window to an output that is off.
+        closed_; want "closed" "'Delta' not in s['apps']"; mark Delta
+        call mobile open Delta >/dev/null; wlr-randr --output HEADLESS-1 --off; call idle screenOff
+        until_ 8 is "'Delta' in s['apps']"; sleep 1; wlr-randr --output HEADLESS-1 --on --scale 2.5; sleep 0.5; call idle wake
+        heard "one that opened while the screen was off fills it afterwards" Delta "{\"size\":[$(room)]}"
+        want "and is in front" "s['view'] == 'app' and s['front'] == 'Delta' and s['screen'] == 'awake'"
+    fi
     closed_; want "closed, home again" "s['view'] == 'home' and 'Delta' not in s['apps']"
     Delta & until_ 8 is "'Delta' in s['apps']"; sleep 0.8; want "one that starts by itself waits behind home" "s['view'] == 'home' and 'Delta' in s['apps']"; front "and is not in front" ""
     closed_; want "closed" "'Delta' not in s['apps']"

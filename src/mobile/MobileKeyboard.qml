@@ -9,7 +9,7 @@ PanelWindow {
     id: root
     readonly property ThemeSet theme: Phone.theme
     screen: Phone.screen
-    visible: !LockState.locked && (OskService.open || up.value > 0)
+    visible: Phone.here && !LockState.locked && (OskService.open || up.value > 0)
     // It comes up from the bottom edge and goes back there. The app has its new
     // size from the start, and is given the old one only once the keys are gone.
     Glide { id: up; role: "homeBack"; epsilon: 0.002 }

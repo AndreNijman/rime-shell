@@ -34,7 +34,7 @@ PanelWindow {
     readonly property real grown: Math.max(0, at.value)
 
     screen: Phone.screen
-    visible: !LockState.locked && (root.says !== "" || root.grown > 0)
+    visible: Phone.here && !LockState.locked && (root.says !== "" || root.grown > 0)
     anchors.top: true
     exclusionMode: ExclusionMode.Ignore
     implicitWidth: Math.min(Phone.width, root.theme.px(387 + 36)); implicitHeight: root.theme.px(190)

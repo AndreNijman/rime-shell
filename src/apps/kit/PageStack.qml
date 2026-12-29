@@ -21,7 +21,7 @@ FocusScope {
     signal bottomed()
     // The names of the pages, the one in front last.
     function names() { const out = []; for (let i = 0; i < pages.count; i++) if (!pages.get(i).leaving) out.push(pages.get(i).name); return out }
-    function moving() { for (let i = 0; i < stack.count; i++) { const o = stack.itemAt(i); if (o && o.off > 0) return true } return false }
+    function moving() { for (let i = 0; i < stack.count; i++) { const o = stack.itemAt(i); if (o && (o.off > 0 || o.changing)) return true } return false }
 
     // Start again from `name`, or from nothing.
     function reset(name, args) {
@@ -89,6 +89,8 @@ FocusScope {
             required property string args
             required property bool leaving
             readonly property bool front: holder.index === app.topIndex
+            // A page with tabs is on its way between them.
+            readonly property bool changing: loader.item?.moving ?? false
             width: app.width; height: app.height
             // 0 in place, 1 off to the right.
             // The end of a spring is long and slow: the last two units are not

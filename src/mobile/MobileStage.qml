@@ -19,7 +19,7 @@ PanelWindow {
 
     readonly property ThemeSet theme: Phone.theme
     screen: Phone.screen
-    visible: MobileState.stageUp
+    visible: MobileState.stageUp && Phone.settled
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"

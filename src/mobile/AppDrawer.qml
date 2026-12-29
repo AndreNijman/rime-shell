@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import "../"
 import "lists.js" as Lists
 
@@ -129,7 +130,12 @@ Item {
                   top: parent.top; topMargin: Phone.statusHeight; bottom: parent.bottom; bottomMargin: root.floor + root.theme.px(12) }
         verticalLayoutDirection: ListView.BottomToTop
         clip: true
-        model: root.found
+        // One that is still found goes to its new place, a new one comes from just above its own.
+        model: ScriptModel { values: root.found }
+        component Slide: NumberAnimation { property: "y"; duration: Motion.softLift; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.soft }
+        add: Transition { id: come; Slide { from: come.ViewTransition.destination.y - root.theme.px(14) } }
+        move: Transition { Slide {} }
+        displaced: Transition { Slide {} }
         delegate: Item {
             id: hit
             required property var modelData

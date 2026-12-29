@@ -22,6 +22,9 @@ Singleton {
     property string _set: ""
     readonly property string _all: root.wanted + (root.calm ? " calm" : " quick")
     onDueChanged: root._apply()
+    // One made anew has the compositor's own size and rate.
+    readonly property var _screen: Phone.screen
+    on_ScreenChanged: { root._set = ""; root._apply() }
     on_AllChanged: root._apply()
     function _apply() {
         if (!root.due || root._set === root._all || _proc.running) return
