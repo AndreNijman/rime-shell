@@ -78,7 +78,7 @@ class Fake final : public Source {
     std::deque<Pending> pending;
     int width = 0, height = 0;
     bool still = false, moving = false;
-    double fps = 30;
+    double fps = 30, most = 0;
 
     static LensInfo info(size_t i)
     {
@@ -158,13 +158,14 @@ public:
     void stop() override { running = false; }
     size_t spare() const override { return 8; }
     void expose(const Exposure &e) override { if (std::fabs(e.us - (pending.empty() ? set : pending.back().e).us) > 0.5 || e.gain != (pending.empty() ? set : pending.back().e).gain) pending.push_back({ number + 2, e, -1 }); }
+    void pace(double p) override { most = p; }
     void focus(int p) override { pending.push_back({ number + 1, pending.empty() ? set : pending.back().e, p }); }
 
     Raw next(int ms) override
     {
         if (!running) return {};
         const int64_t t = now();
-        const int64_t each = int64_t(std::max(1e9 / fps, set.us * 1000));
+        const int64_t each = int64_t(std::max(1e9 / (most > 0 ? std::min(most, fps) : fps), set.us * 1000));
         if (due > t) { const int64_t wait = std::min(due - t, int64_t(ms) * 1000000); timespec d{ wait / 1000000000, wait % 1000000000 }; ::nanosleep(&d, nullptr); if (due > now()) return {}; }
         due = std::max(due + each, now() - each);
         while (!pending.empty() && pending.front().from <= number) { set = pending.front().e; if (pending.front().focus >= 0) lens = pending.front().focus; pending.pop_front(); }

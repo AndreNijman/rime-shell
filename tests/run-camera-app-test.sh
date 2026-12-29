@@ -97,21 +97,27 @@ press "Zoom .5"; want "the wide camera" "s['zoom'] < 1 and s['ready']"; press "Z
 swipe 320 300 120 300 150; want "sideways is the next way" "s['mode'] == 'video'"
 
 echo "── a film ──"
+# A film has its name from the moment it is begun, and can be read once it is finished.
+whole() { has mp4 "$1" && [ -n "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$folder/$(newest mp4)" 2>/dev/null)" ]; }
 press Looks
 want "the camera is ready for it" "s['ready']"; sleep 0.4; shot video-looks
 wtype -s 200 -k Escape; want "back closes the looks" "s['tray'] == 'usual'"; shot video
 press "Start filming"; want "it films" "s['filming'] and s['filmed'] > 1.5"; shot filming
 press "Stop filming"
-if until_ 10 has mp4 1; then ok "and the film is saved"; else bad "no film came"; fi
+if until_ 10 whole 1; then ok "and the film is saved"; else bad "no film came"; fi
 f="$(newest mp4)"; [ "$(size "$f")" = 1080x1920 ] && ok "upright, 1080 by 1920" || bad "the film is $(size "$f")"
 ffmpeg -v error -i "$folder/$f" -f null - 2>"$W/bad" && [ ! -s "$W/bad" ] && ok "every picture of it can be read" || bad "the film is broken: $(head -3 "$W/bad")"
+press Settings; press 60; press Done; press "Start filming"; until_ 8 is "s['filming'] and s['filmed'] > 0.7"; press "Stop filming"; until_ 10 whole 2
+f="$(newest mp4)"; rate="$(ffprobe -v error -select_streams v -show_entries stream=r_frame_rate -of csv=p=0 "$folder/$f")"
+[ "$rate" = 60/1 ] && ok "one of 60 pictures a second is that" || bad "a film of 60 has $rate"
+press Settings; press 30; press Done
 
 echo "── left and right ──"
 if [ -n "$sound" ]; then
     press Microphone; press "Test earbuds, Left and right, 48 kHz"; sleep 0.4; shot microphone; press Done
     want "a level for each ear" "s['level'].get('channels') == 2 and s['level']['left'] > 0.05 and s['level']['right'] > 0.05"
     press "Start filming"; want "it films with them" "s['filming'] and s['filmed'] > 2"; shot binaural; press "Stop filming"
-    until_ 10 has mp4 2; ffmpeg -v error -i "$folder/$(newest mp4)" -ss 0.5 -f f32le -ar 48000 - 2>/dev/null > "$W/heard"
+    until_ 10 has mp4 3; ffmpeg -v error -i "$folder/$(newest mp4)" -ss 0.5 -f f32le -ar 48000 - 2>/dev/null > "$W/heard"
     if python3 - "$W/heard" <<'PY'
 import array, cmath, sys
 a = array.array("f", open(sys.argv[1], "rb").read()); n = 24000

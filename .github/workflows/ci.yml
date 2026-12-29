@@ -3448,9 +3448,9 @@ jobs:
           grep -qx 'run-frames-test: passed=5 failed=0' frames.log
           grep -Eq '^run-mobile-shell-test: passed=[0-9]+ failed=0$' mobile.log
           if grep -E '^ *SKIP' mobile.log; then exit 1; fi
-          # 283 passed when this was pinned. Raise it with the suite.
+          # 295 passed when this was pinned. Raise it with the suite.
           passed=$(sed -n 's/^run-mobile-shell-test: passed=\([0-9]*\) failed=0$/\1/p' mobile.log)
-          [ "${passed:-0}" -ge 280 ] || { echo "only ${passed:-0} touch checks passed; at least 280 must"; exit 1; }
+          [ "${passed:-0}" -ge 292 ] || { echo "only ${passed:-0} touch checks passed; at least 292 must"; exit 1; }
           grep -Eq '^run-computers-app-test: passed=[0-9]+ failed=0$' computers.log
           if grep -E '^ *SKIP' computers.log; then exit 1; fi
           # 107 passed when this was pinned. Raise it with the suite.
@@ -3538,7 +3538,7 @@ jobs:
             RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/camera-shots" RIME_CAPTURE_BUS=private \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
             ./tests/run-camera-app-test.sh 2>&1 | tee camera.log
-          grep -qx 'run-camera-app-test: passed=55 failed=0' camera.log
+          grep -qx 'run-camera-app-test: passed=56 failed=0' camera.log
           if grep -E '^ *SKIP' camera.log; then exit 1; fi
 
       # Both apps again as windows on a desktop, with a mouse and a keyboard. A SKIP fails.

@@ -307,7 +307,7 @@ void RimeCamera::run()
     std::shared_ptr<const Shown> before;
     std::array<float, 3> wb{ 1.9f, 1, 1.7f };
     Exposure asked{ 10000, 1 }; double light = 0;
-    uint32_t serial = 0; int empty = 0; double restless = 1;
+    uint32_t serial = 0; int empty = 0; double restless = 1, paced = 0;
     int64_t toldAt = 0, tilesAt = 0;
 
     const auto drop = [&] {
@@ -356,11 +356,14 @@ void RimeCamera::run()
                 lenses = source->lenses();
                 meter.reset(); whites = Whites(lenses[which].whites); steady.reset();
                 focus = Focus(lenses[which].farthest, std::max(lenses[which].nearest, lenses[which].farthest));
-                asked = { 10000, 1 }; empty = 0; restless = 1;
+                asked = { 10000, 1 }; empty = 0; restless = 1; paced = 0;
                 source->expose(asked);
                 say({});
             }
             const LensInfo &lens = lenses[*open];
+            // A film's own number, so that none is drawn to be thrown away; for the screen, what a screen shows.
+            const double pace = w.mode == QLatin1String("video") && (w.rate < 60 || w.lapse > 1) ? 30 : 60;
+            if (pace != paced) { source->pace(pace); paced = pace; }
 
             const Raw r = source->next(200);
             if (!r) {
@@ -383,6 +386,8 @@ void RimeCamera::run()
             const double ev = w.ev;
             Range range = lens.range;
             if (w.mode == QLatin1String("night")) range.maxUs = std::min(lens.longestUs, 66000.0);
+            // A film of 60 has no time for more light.
+            if (w.mode == QLatin1String("video") && pace > 30) range.maxUs = std::min(range.maxUs, 16000.0);
             if (!busy) {
                 if (!w.locked || light <= 0) light = meter.next(m, r.taken, spot, float(ev));
                 Exposure e = divide(light, range, 10000);
@@ -622,6 +627,8 @@ bool RimeCamera::startFilm()
     const bool lying = m_want.turn == 90 || m_want.turn == 270;
     s.width = lying ? 1920 : 1080; s.height = lying ? 1080 : 1920; s.turn = m_want.turn;
     s.every = std::clamp(m_want.lapse, 1, 120);
+    // A time lapse leaves most of them out anyway.
+    s.fps = m_want.rate >= 60 && s.every == 1 ? 60 : 30;
     if (m_sound && s.every == 1) s.channels = std::clamp(m_sound->channels(), 0, 2);
     s.ffmpeg = qEnvironmentVariable("RIME_FFMPEG", QStringLiteral("ffmpeg")).toStdString();
     s.encoder = qEnvironmentVariable("RIME_CAMERA_ENCODER").toStdString();
