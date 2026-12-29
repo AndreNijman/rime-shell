@@ -2,6 +2,7 @@ import QtQuick
 import "../../"
 import "../../mobile"
 import "../../services"
+import "../kit"
 import "clock.js" as Fmt
 
 // A new timer on a phone: how long, in digits a finger turns, or one of the usual ones with a tap.
@@ -14,7 +15,7 @@ Item {
     readonly property int length: ((hour.value * 60 + minute.value) * 60 + second.value) * 1000
 
     onAppChanged: minute.arrive(5)
-    function start(ms) { ClockService.startTimer(ms, label.text.trim()); root.app.back() }
+    function start(ms) { ClockService.startTimer(ms, label.name.trim()); root.app.back() }
 
     Heading { id: title; y: root.theme.px(68); text: "New timer" }
     Back { onTapped: root.back() }
@@ -44,8 +45,8 @@ Item {
         id: rows
         y: time.visible ? time.y + time.tall + root.theme.px(46) : title.y + title.height + root.theme.px(20)
         x: root.theme.px(22); width: parent.width - 2 * x
-        Ruled {
-            first: true; height: root.theme.px(132)
+        RuledRow {
+            width: parent.width; tall: 132
             Grid {
                 id: usual
                 anchors.verticalCenter: parent.verticalCenter

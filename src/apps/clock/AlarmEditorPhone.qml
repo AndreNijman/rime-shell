@@ -23,14 +23,14 @@ Item {
         const a = root.app.alarm
         root.days = a ? a.days : 0
         if (root.days) root.again = root.days
-        label.text = a ? a.label : ""
+        label.name = a ? a.label : ""
         if (a) { hour.set(a.hour); minute.set(a.minute) }
         else { hour.arrive(7); minute.arrive(0) }
         root.live = true
     }
     function remove() { ClockService.remove(root.alarm.id); root.app.back() }
     function save() {
-        ClockService.setAlarm(root.alarm ? root.alarm.id : "", hour.value, minute.value, root.days, label.text.trim())
+        ClockService.setAlarm(root.alarm ? root.alarm.id : "", hour.value, minute.value, root.days, label.name.trim())
         root.app.back()
     }
 
@@ -61,23 +61,23 @@ Item {
         id: rows
         y: time.visible ? time.y + time.tall + root.theme.px(30) : title.y + title.height + root.theme.px(20)
         x: root.theme.px(22); width: parent.width - 2 * x
-        Ruled {
-            first: true
-            Choice {
+        RuledRow {
+            width: parent.width
+            WordChoice {
                 anchors.verticalCenter: parent.verticalCenter
-                words: ["Once", "Repeat"]; at: root.days ? 1 : 0
-                onChosen: index => { if (root.days) root.again = root.days; root.days = index ? root.again : 0 }
+                size: 23; words: [{ id: false, label: "Once" }, { id: true, label: "Repeat" }]; at: root.days !== 0
+                onChosen: id => { if (root.days) root.again = root.days; root.days = id ? root.again : 0 }
             }
-            Choice {
+            WordChoice {
                 visible: !root.h24
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                words: ["AM", "PM"]; at: hour.value < 12 ? 0 : 1
-                onChosen: index => hour.set(hour.value % 12 + 12 * index)
+                size: 23; words: [{ id: 0, label: "AM" }, { id: 12, label: "PM" }]; at: hour.value < 12 ? 0 : 12
+                onChosen: id => hour.set(hour.value % 12 + id)
             }
         }
         // There once it repeats; the row under it makes room.
-        Ruled {
-            height: root.days ? root.theme.px(76) : 0
+        RuledRow {
+            width: parent.width; height: root.days ? root.theme.px(76) : 0
             visible: height > 0; clip: true
             Behavior on height { enabled: root.live && !Motion.reduced; Soft {} }
             Row {

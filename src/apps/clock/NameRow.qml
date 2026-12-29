@@ -1,10 +1,12 @@
 import QtQuick
 import "../../mobile"
+import "../kit"
 
 // What an alarm or a timer is called, typed straight on the page.
-Ruled {
+RuledRow {
     id: root
-    property alias text: input.text
+    property alias name: input.text
+    width: parent ? parent.width : 0; under: true
     signal done()
     TextInput {
         id: input
