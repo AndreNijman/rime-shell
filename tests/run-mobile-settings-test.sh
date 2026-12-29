@@ -220,6 +220,13 @@ echo "── touch ──"
 call phonesettings open touch >/dev/null; page "touch" touch; shot touch
 # Over the page's name: with the edge off, a swipe over a row would press the row.
 left() { t swipe 8 350 500 370 180; sleep 0.6; }
+# The page comes with the finger, and back with it.
+along() { local v; v="$(call phonesettings where "Swipe in from the left edge")"; v=${v% *}; [ -n "$v" ] && [ $((v - x0)) -ge "$1" ] && [ $((v - x0)) -le "$2" ]; }
+x0="$(call phonesettings where "Swipe in from the left edge")"; x0=${x0% *}
+t drag 5 350 545 350 300; until_ 2 along 206 226 && ok "the page comes with a finger from the side" || bad "the page is not under the finger (at $(call phonesettings where "Swipe in from the left edge"), from $x0)"
+shot half; t on 545 350 60 350 300 then wait 150 then up
+until_ 3 along 0 0 && ok "and goes back with it" || bad "it did not go back"
+eq "to where it was" "$(call phonesettings current)" touch
 press "Swipe in from the left edge"; kept "back from the left, off" backLeft false
 left; eq "and the edge does nothing" "$(call phonesettings current)" touch
 press "Swipe in from the left edge"; kept "on again" backLeft true

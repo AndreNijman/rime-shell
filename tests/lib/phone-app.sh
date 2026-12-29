@@ -130,6 +130,16 @@ phone_press() {
     until_ 4 place "$1" >/dev/null || { bad "there is nothing to press called \"$1\" (state: $(state))"; echo "$suite: stopped, passed=$pass failed=$fail"; exit 1; }
     at="$(place "$1")"; read -r x y <<<"$at"
     p tap $((x * 5 / 2)) $(((y + 40) * 5 / 2)); sleep 0.1; }
+# A finger from the side takes the page with it, and may take it back.
+# follows <a thing on the page>
+follows() {
+    local x0 x; x0="$(place "$1")"; x0=${x0% *}
+    along() { x="$(place "$1")" && [ $((${x% *} - x0)) -ge "$2" ] && [ $((${x% *} - x0)) -le "$3" ]; }
+    p drag 5 1200 545 1200 300
+    until_ 2 along "$1" 206 226 && ok "the page comes with a finger from the side" || bad "the page is not under the finger: $1 at ${x:-nowhere}, from $x0"
+    shot phone-half; p on 545 1200 60 1200 300 then wait 150 then up
+    until_ 3 along "$1" 0 0 && ok "and goes back with it" || bad "it did not go back: $1 at ${x:-nowhere}, from $x0"
+}
 # key <label or kind> [control]: that key of the shell's own keyboard
 key() { local at; at="$(node -e '
 const L = require(process.argv[1] + "/src/mobile/osklayout.js"), S = 2.5, px = v => Math.round(v * 1080 / S / 411) * S;

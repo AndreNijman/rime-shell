@@ -156,11 +156,30 @@ FocusScope {
         onBack: PhoneSettings.back()
         function go(id, still) {
             if (id !== "") over.showing = id
+            if (over.thrown !== 0) move.velocity = over.thrown
+            over.thrown = 0
             move.target = id !== "" ? 1 : 0
             if (still) move.snap()
             if (!move.running && over.at === 0) over.showing = ""
         }
+        property real thrown: 0
+        property real caught: 0         // still on its way in when the finger came
+        function hold(at) { move.hold(at) }
+        function stay(speed) { move.run(1, speed) }
         Glide { id: move; role: "release"; onSettled: if (over.at === 0) over.showing = "" }
+    }
+    // Under a finger from the side: `part` of the way back.
+    property Item _held: null
+    function _front() { return PhoneSettings.page === second.showing ? second : PhoneSettings.page === first.showing ? first : null }
+    function pull(part) {
+        if (!root._held && (root._held = root._front())) root._held.caught = 1 - root._held.at
+        if (root._held && root._held === root._front()) root._held.hold(Math.max(0, 1 - root._held.caught - part))
+    }
+    function letGo(go, speed) {
+        const page = root._held
+        root._held = null
+        if (go) { if (page) page.thrown = -speed; PhoneSettings.back() }
+        else if (page && page === root._front()) page.stay(-speed)
     }
     // A page that is not in front takes no taps, and looks no different for it.
     component Shield: MouseArea { property Item over; x: over.x; width: root.width; height: root.height }

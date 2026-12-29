@@ -691,6 +691,9 @@ Singleton {
     // key it knows for it (gestures.js). It never closes an app.
     readonly property bool canGoBack: OskService.open || root.sheet !== "" || root.shade > 0 || root.drawer > 0
                                       || root.launching !== null || root.view === "switcher"
+    // What has the keyboard: a question or a file picker lies over its app and is
+    // a window of its own.
+    function frontWindow() { return ToplevelManager.activeToplevel ?? root.current }
     function back() {
         if (OskService.open) OskService.hide()
         else if (root.sheet !== "") root.closeSheet()
@@ -699,10 +702,7 @@ Singleton {
         else if (root.drawer > 0 && !root.drawerLeaving) root.setDrawer(false)
         else if (root.view === "switcher") root.goHome()
         else if (root.view === "app" && root.current) {
-            // What has the keyboard: a question or a file picker lies over its app
-            // and is a window of its own.
-            const top = ToplevelManager.activeToplevel ?? root.current
-            const k = BackKeys.keyFor(top.appId)
+            const k = BackKeys.keyFor(root.frontWindow().appId)
             OskService.key(k[0], k.slice(1))
         }
     }

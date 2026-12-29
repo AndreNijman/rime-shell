@@ -187,6 +187,8 @@ press "Podcasts"; page "an app" AppInfoPage
 until_ 4 phone "not s['keyboard']" && ok "and the keyboard goes" || bad "the keyboard stayed"
 until_ 4 place "Get, 182 MB" >/dev/null; sleep 0.3; shot phone-page
 still "nor does an app's page"
+follows "Get, 182 MB"; page "which is still the page" AppInfoPage
+still "and still again"
 p swipe 5 1200 400 1200 150; page "and back with a swipe from the side" HomePage
 p swipe 5 1200 400 1200 150; sleep 0.4; want "which stays on the first page" "s['pages'] == ['HomePage']"
 echo "── from the shell ──"

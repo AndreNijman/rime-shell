@@ -17,6 +17,7 @@ FocusScope {
         focus: true
         folder: "../store/pages"
         owner: app
+        appId: "org.rimeos.Apps"
         inFront: app.inFront
         onBottomed: app.bottomed()
     }

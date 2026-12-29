@@ -15,6 +15,7 @@ singleton HomeCards 1.0 HomeCards.qml
 singleton Dimming 1.0 Dimming.qml
 singleton RingLight 1.0 RingLight.qml
 singleton BackKeys 1.0 BackKeys.qml
+singleton BackPull 1.0 BackPull.qml
 singleton PhoneTurn 1.0 PhoneTurn.qml
 singleton Radios 1.0 Radios.qml
 singleton Earbuds 1.0 ../services/earbuds/Earbuds.qml

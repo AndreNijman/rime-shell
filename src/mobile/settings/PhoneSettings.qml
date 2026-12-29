@@ -28,6 +28,11 @@ Singleton {
     property bool _wanted: false
     property Item view: null            // SettingsView, while there is one
 
+    // The page over the list comes with a finger from the side (BackPull). Not a
+    // hardware test, which covers the page and has its own way out.
+    readonly property bool _pages: root.open && root.view !== null && root.page !== "" && HardwareState.test === ""
+    on_PagesChanged: BackPull.tell(root.appId, root._pages ? { at: part => root.view.pull(part), end: (go, speed) => root.view.letGo(go, speed) } : null)
+
     function show(id) {
         if (id !== "" && Pages.page(id) === null) return false
         // Opened from its icon it keeps the page it was left at.
