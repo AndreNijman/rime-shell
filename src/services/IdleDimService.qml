@@ -70,6 +70,9 @@ Singleton {
     // The display was turned off for idle and has not been confirmed back on.
     property bool screenIsOff: false
 
+    // Off, and nobody has come back yet.
+    readonly property bool keepsDark: root.screenIsOff && root._armed
+
     readonly property string idleState: root.screenIsOff ? "off" : (root.dimmed ? "dimmed" : "awake")
 
     // The dim level, as a fraction of the panel's maximum.

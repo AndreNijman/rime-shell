@@ -25,7 +25,7 @@ Rectangle {
         anchors.fill: parent; radius: root.radius
         RoundClip {
             x: parent.width - root.theme.px(69); y: -root.theme.px(54); width: root.theme.px(112); height: width; radius: width / 2
-            Image { anchors.fill: parent; source: root.art; sourceSize: Qt.size(width, height); fillMode: Image.PreserveAspectCrop; asynchronous: true }
+            Image { anchors.fill: parent; source: root.art; sourceSize: Phone.pixels(width, height); fillMode: Image.PreserveAspectCrop; asynchronous: true }
         }
     }
     Column {

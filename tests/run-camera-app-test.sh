@@ -78,7 +78,9 @@ if until_ 20 has jpg 1; then ok "a press saves a photo"; else bad "no photo came
 a="$(newest jpg)"; fits "$a" "4/3" && ok "as upright and as tall as the live picture" || bad "the photo is $(size "$a")"
 press "Look Slide"; want "a tap puts a look on" "s['look'] == 'slide'"
 press "Look Slide"; want "and another opens how strong it is" "s['tray'] == 'strength'"
-swipe 216 690 300 690 250; want "a finger on the scale makes it weaker" "0.2 < s['strength'] < 0.9"; shot strength; press Done
+# Unhurried: a list starts from the first movement it sees, and on a busy machine
+# that is most of a quick one.
+swipe 216 690 300 690 900; want "a finger on the scale makes it weaker" "0.2 < s['strength'] < 0.9"; shot strength; press Done
 press "Take a photo"; until_ 20 has jpg 2; b="$(newest jpg)"
 differ() { ffmpeg -v error -i "$folder/$1" -i "$folder/$2" -filter_complex "[0][1]scale2ref[a][b];[a][b]blend=all_mode=difference,scale=64:64,signalstats,metadata=print:key=lavfi.signalstats.SATAVG:file=-" -f null - | sed -n 's/.*SATAVG=//p' | awk '{exit !($1 > 0.5)}'; }
 [ "$a" != "$b" ] && differ "$a" "$b" && ok "the look is in the photo" || bad "the photo has no look on it"
@@ -126,7 +128,7 @@ PY
     then ok "and each ear has only its own sound in the film"; else bad "left and right are mixed"; fi
 else echo "  SKIP  no PipeWire here"; fi
 echo "── the other ways ──"
-press Pro; press ISO; swipe 200 690 120 690 250; want "ISO by hand" "s['iso'] > 50 and s['now']['iso'] > 60"; shot pro
+press Pro; press ISO; swipe 200 690 120 690 900; want "ISO by hand" "s['iso'] > 50 and s['now']['iso'] > 60"; shot pro
 press "ISO by itself"; want "and by itself" "s['iso'] == 0"
 press Long; press "Light trails"; press 1; want "light trails for a second" "s['mode'] == 'long'"; shot long
 press "Take a photo"; if until_ 5 is "s['progress'] > 0"; then ok "it says how far it is"; else bad "no progress"; fi

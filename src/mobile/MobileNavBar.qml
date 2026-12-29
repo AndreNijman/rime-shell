@@ -7,6 +7,7 @@ import "../"
 // be left. Over that there is only the pill, faintly.
 PanelWindow {
     screen: Phone.screen
+    visible: Phone.here
     anchors { bottom: true; left: true; right: true }
     implicitHeight: Phone.navHeight
     // Said from the start: a window made opaque stays so, and the strip would be black over a film.
