@@ -47,18 +47,22 @@ echo "── the month ──"
 if until_ 20 is "s['pages'] == ['MonthPage'] and s['events'] > 3 and s['next'] == 'Robotics workshop'"; then ok "it opens on the month, with what is on"; else bad "it did not open (state: $(state))"; tail -20 "$W/qs.log"; exit 1; fi
 until_ 5 grep -q "touchscreen added" "$W/comp.log" || { bad "the compositor has no touchscreen"; exit 1; }
 mark=0; asked "it asks for the months around it" "v['t'] == 'watch' and v['end'] - v['start'] > 80 * 86400000"
+# How long a swipe from page to page takes, in ms. A list moves from the first
+# movement it sees, and a busy runner has read all of a 150 ms swipe in one frame:
+# nothing moved. It is the way it goes that turns the page here, not its speed.
+PAGE=600
 sleep 0.4; shot month
-swipe 360 400 60 400 150; want "a swipe turns to the next month" "s['month'] == 1"; shot month-next
-swipe 60 400 360 400 150; want "and back" "s['month'] == 0"
-swipe 60 400 360 400 150; want "or to the last" "s['month'] == -1"; press "Today"; want "and one tap to today" "s['month'] == 0 and s['day'] == 0"
+swipe 360 400 60 400 $PAGE; want "a swipe turns to the next month" "s['month'] == 1"; shot month-next
+swipe 60 400 360 400 $PAGE; want "and back" "s['month'] == 0"
+swipe 60 400 360 400 $PAGE; want "or to the last" "s['month'] == -1"; press "Today"; want "and one tap to today" "s['month'] == 0 and s['day'] == 0"
 swipe 360 400 330 400 400 200; want "a small one turns nothing" "s['month'] == 0 and s['pages'] == ['MonthPage']"
 
 echo "── a week and its days ──"
 press "Week"; want "today's week, with today's events" "s['week'] and s['day'] == 0"
 until_ 4 place "Robotics workshop, 10:00 to 12:00, Hall 2" >/dev/null && ok "the next one on top" || bad "no workshop"; shot week
-swipe 360 500 60 500 150; want "a swipe over them is the next day" "s['day'] == 1"; shot week-tomorrow
-swipe 60 500 360 500 150; want "and back" "s['day'] == 0"
-swipe 360 180 60 180 150; want "a swipe over the week is the next week" "s['day'] == 7"; press "Today"; want "and one tap to today" "s['day'] == 0"
+swipe 360 500 60 500 $PAGE; want "a swipe over them is the next day" "s['day'] == 1"; shot week-tomorrow
+swipe 60 500 360 500 $PAGE; want "and back" "s['day'] == 0"
+swipe 360 180 60 180 $PAGE; want "a swipe over the week is the next week" "s['day'] == 7"; press "Today"; want "and one tap to today" "s['day'] == 0"
 wtype -s 120 -M alt -k Left -m alt; want "Alt+Left, the side swipe, goes back to the month" "not s['week'] and s['pages'] == ['MonthPage']"
 press "$(day today)"; want "a day in the month opens its week" "s['week'] and s['day'] == 0"
 

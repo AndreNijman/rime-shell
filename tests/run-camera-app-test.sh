@@ -89,7 +89,7 @@ until_ 20 has jpg 3 && sleep 1.5; [ "$(count jpg)" = 3 ] && ok "a key takes one,
 
 echo "── a finger on the picture ──"
 t tap 150 300; want "it looks there" "s['now']['held']"; shot spot
-swipe 150 300 150 220 200; want "up makes it lighter" "s['ev'] > 0.5"
+swipe 150 300 150 220 900; want "up makes it lighter" "s['ev'] > 0.5"
 # Finder.qml calls it a long touch after 0.45 s. A stalled runner can deliver the
 # press and the release together, which is a tap, so hold for much longer than that.
 hold 250 350 2000; want "a long touch holds light and focus" "s['locked']"; shot held

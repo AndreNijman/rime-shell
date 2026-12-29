@@ -238,6 +238,8 @@ EDGE=2385
 ask_()      { t swipe 540 1900 540 1100 150; sleep 0.6; }       # the lock's way in
 home_()     { t swipe 540 $EDGE 540 1300 120; }
 switcher_() { t swipe 540 $EDGE 540 1650 350 200; }
+# …and there: a card is thrown once it is a card, not on its way to being one.
+cards_()    { switcher_; until_ 5 is "s['view'] == 'switcher' and not s['moving']"; }
 back_()     { t swipe "${1:-5}" 1200 "${2:-400}" 1200 150; }
 FIELD=$((BAR + 675))        # the probe app's text field
 # The dock's four, and a place of the home grid: columns from the left, rows from the dock up.
@@ -517,8 +519,8 @@ back_; want "back gives it up" "not s['launching'] and s['view'] == 'home' and s
 is "'Gamma' not in s['apps']" || bad "the third app is still there"
 : > "$W/slow"; tile 2; want "an app that is slow to start" "s['launching']"; front "is in front from the start" Gamma
 until_ 17 is "not s['launching'] and s['notice'] == 'Gamma has not opened yet'" && ok "is said to be late" || bad "after 15 s (state: $(state))"
-until_ 8 is "s['view'] == 'app' and s['front'] == 'Gamma' and not s['notice']" && ok "and opens when it comes" || bad "its late window (state: $(state))"
-rm "$W/slow"; switcher_; t swipe 540 1100 540 300 150; want "closed again" "'Gamma' not in s['apps']"; home_; want "home" "s['view'] == 'home'"
+until_ 8 is "s['view'] == 'app' and s['front'] == 'Gamma' and not s['notice'] and not s['moving'] and not s['stage']" && ok "and opens when it comes" || bad "its late window (state: $(state))"
+rm "$W/slow"; cards_; t swipe 540 1100 540 300 150; want "closed again" "'Gamma' not in s['apps']"; home_; want "home" "s['view'] == 'home'"
 
 echo "── an Android app ──"
 # Android starts first: 17 s, and a window of its own that comes and goes.
@@ -527,15 +529,15 @@ call mobile open $DROID > /dev/null
 until_ 6 test -e "$W/measured" && sleep 0.5 && is "s['launching'] and s['view'] == 'home'" && ok "Android's own window is not taken for the app" || bad "Android's own window (state: $(state))"
 sleep 12; is "s['launching'] and not s['notice']" && ok "and the app is waited for, for as long as Android takes" || bad "after 15 s (state: $(state))"
 front "in front all along" $DROID
-if until_ 12 is "s['view'] == 'app' and s['front'] == '$DROID' and not s['launching']"; then ok "until it is there"; else bad "the Android app (state: $(state))"; fi
+if until_ 12 is "s['view'] == 'app' and s['front'] == '$DROID' and not s['launching'] and not s['moving'] and not s['stage']"; then ok "until it is there"; else bad "the Android app (state: $(state))"; fi
 [ "$(call mobile waitFor $DROID)" = false ] && ok "one that is there is not waited for" || bad "waited for an app in front"
 pkill -f "$W/bin/droid"; want "Android dies under it: home" "s['view'] == 'home' and '$DROID' not in s['apps']"
 [ "$(call mobile waitFor $DROID)" = true ]; want "it is waited for again, from home" "s['launching']"
-"$W/bin/droid" now & until_ 8 is "s['view'] == 'app' and s['front'] == '$DROID' and not s['launching']" && ok "and comes back" || bad "it did not come back (state: $(state))"
+"$W/bin/droid" now & until_ 8 is "s['view'] == 'app' and s['front'] == '$DROID' and not s['launching'] and not s['moving'] and not s['stage']" && ok "and comes back" || bad "it did not come back (state: $(state))"
 pkill -f "$W/bin/droid"; want "home again" "s['view'] == 'home'"
 tile 1; want "another app" "s['view'] == 'app'"
 [ "$(call mobile waitFor $DROID)" = false ] && is "s['view'] == 'app' and not s['launching']" && ok "nobody waits while another app is in use" || bad "it took the screen (state: $(state))"
-switcher_; t swipe 540 1100 540 300 150; home_; want "home" "s['view'] == 'home'"
+cards_; t swipe 540 1100 540 300 150; home_; want "home" "s['view'] == 'home'"
 
 fi
 
@@ -644,7 +646,7 @@ if command -v gdbus >/dev/null; then
         --method org.freedesktop.Notifications.Notify "Alpha" 0 "" "A link" "Its text" "['go', 'Open link']" "{}" 8000 >/dev/null 2>&1
     want "a notification with a link" "s['notifications'] == 1"
     t swipe 540 900 540 1700 200; want "the shade" "s['shade'] == 1"; sleep 0.3; shot link
-    t tap 300 "$(u 217)"; want "the app its button opens comes to the front" "s['view'] == 'app' and s['front'] == 'Delta' and s['shade'] == 0"
+    t tap 300 "$(u 217)"; want "the app its button opens comes to the front" "s['view'] == 'app' and s['front'] == 'Delta' and s['shade'] == 0 and not s['stage']"
     closed_; kill "$said_" 2>/dev/null; want "closed, home" "s['view'] == 'home' and 'Delta' not in s['apps']"; rm "$apps/Delta.desktop"
 else echo "  SKIP  notifications: no gdbus"; fi
 
@@ -754,7 +756,8 @@ is "not s['brightness']" && ok "the torch is not the screen's brightness" || bad
 [ ! -s "$W/light.log" ] && ok "and nothing has lit it" || bad "the torch was written: $(cat "$W/light.log")"
 t tap "$(u 47)" $((2400 - $(u 97))); until_ 3 grep -qxF -- "-q -c leds -d white:torch set 50%" "$W/light.log" && ok "its own tile does" || bad "the torch's tile: $(cat "$W/light.log")"
 sleep 0.3; t tap "$(u 47)" $((2400 - $(u 97))); until_ 3 grep -qxF -- "-q -c leds -d white:torch set 0" "$W/light.log" && ok "and puts it out" || bad "the torch stays on"
-back_; want "closed" "s['shade'] == 0"; home_; want "home" "s['view'] == 'home'"
+# The pill is the shade's own until its window has gone; a finger landing as it goes is nobody's.
+back_; want "closed" "s['shade'] == 0 and not s['stage']"; home_; want "home" "s['view'] == 'home'"
 search_; want "Search" "s['drawer'] == 1 and s['keyboard']"; still "the drawer, with its cursor in Search"
 call mobile power; want "locked" "s['locked'] and s['secure']"; still "the lock's clock"
 ask_; still "the PIN pad"
@@ -778,7 +781,7 @@ nav 4; want "and brings it" "s['keyboard']"; nav 0; want "Back puts it away firs
 mark Gamma; nav 0; heard "Back is the app's own key" Gamma '{"escape":true}'
 back_; sleep 0.3; [ "$(grep -c 'PROBE Gamma {"escape":true}' <(tail -c +$(( ${at[Gamma]} + 1 )) "$W/Gamma.log"))" -eq 1 ] && ok "the edge is the app's again" || bad "the edge still goes back"
 t swipe 540 $((2400 - NAV / 2)) 540 1300 120; want "a swipe up from the buttons does nothing" "s['front'] == 'Gamma'"
-nav 3; want "Controls" "s['shade'] == 1"; shot buttonsshade; nav 3; want "and away" "s['shade'] == 0"
+nav 3; want "Controls" "s['shade'] == 1"; shot buttonsshade; nav 3; want "and away" "s['shade'] == 0 and not s['stage']"
 nav 2; want "Apps is the switcher" "s['view'] == 'switcher'"; sleep 0.4; shot buttonsapps
 [ -n "$(find "$XDG_RUNTIME_DIR/rime-shell" -name 'card-*.ppm' -size +0 2>/dev/null)" ] && ok "with the app's picture" || bad "no picture of the app left by a button"
 t tap 126 $((2400 - NAV - $(u 52))); want "the arrow goes to an older card" "s['index'] == 1"
