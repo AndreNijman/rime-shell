@@ -36,6 +36,8 @@ one together "$W/film.mp4"
 # Earbuds that are 230 ms late, which is known only when the film ends: it is moved, and loses nothing.
 one "$W/match"
 LATE=230 one "$W/film" "$W/late.mp4"; one together "$W/late.mp4"; one test ! -e "$W/late.mp4.part"
+steps() { ffmpeg -v error -i "$1" -vf "crop=16:16,format=gray" -fps_mode passthrough -f rawvideo - | python3 -c 'import sys; d = sys.stdin.buffer.read()[::256]; sys.exit(0 if len(d) == 120 and all(b > a for a, b in zip(d, d[1:])) and d[-1] - d[0] > 110 else print(list(d)) or 1)'; }
+one "$W/film" slow "$W/slow.mp4"; one steps "$W/slow.mp4"
 if [[ "$(ffmpeg -hide_banner -encoders 2>/dev/null)" = *libx265* ]]; then
     phone() { LD_PRELOAD="$W/encoder.so" timeout 60 "$W/film" "$@" > "$1.said" 2>&1 || { tail -5 "$1.said"; return 1; }; }
     pictures() { [ "$(ffprobe -v error -count_frames -select_streams v -show_entries stream=nb_read_frames,color_space:stream_side_data=rotation -of csv=p=0 "$1")" = "bt709,$2,-90" ]; }
@@ -45,6 +47,7 @@ if [[ "$(ffmpeg -hide_banner -encoders 2>/dev/null)" = *libx265* ]]; then
     phone "$W/short.mp4" phone 3 & b=$!
     (export STAND_IN_BREAK=quiet; phone "$W/quiet.mp4" phone 60) & c=$!
     one wait $a; one together "$W/phone.mp4"; one wait $e; one together "$W/phone-late.mp4"; one pictures "$W/phone-late.mp4" 128; one wait $b; one pictures "$W/short.mp4" 3; one wait $c
+    phone() { LD_PRELOAD="$W/encoder.so" timeout 60 "$W/film" slow "$1" phone; }; one phone "$W/slow-phone.mp4"; one steps "$W/slow-phone.mp4"
 else echo "SKIP: this ffmpeg has no x265 to stand in for the phone's encoder"; fi
 # What photos are kept as, read by nothing of Rime's.
 if command -v python3 >/dev/null; then

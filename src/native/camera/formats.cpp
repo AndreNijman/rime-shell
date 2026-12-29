@@ -55,7 +55,8 @@ void writeHeif(const std::string &path, const Finished &f, const Exif &e, int qu
     // About what a JPEG of this quality loses, measured on photos: HEVC and AV1 count otherwise.
     need(heif_encoder_set_lossy_quality(enc, std::clamp(av1 ? quality - 7 : quality - 32, 10, 100)), "the photo can't be packed");
     // Not every encoder knows each of these, and it does without. A phone packs these: speed counts.
-    heif_encoder_set_parameter_string(enc, "chroma", "444");
+    // HEVC with all of the colour's detail opens in few programs, and in hardware not at all: that is AVIF's and JPEG XL's part.
+    heif_encoder_set_parameter_string(enc, "chroma", av1 ? "444" : "420");
     if (av1) { heif_encoder_set_parameter_integer(enc, "speed", 8); heif_encoder_set_parameter_integer(enc, "threads", std::max(1, threads())); }
     else heif_encoder_set_parameter_string(enc, "preset", "superfast");
 

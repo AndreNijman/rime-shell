@@ -188,7 +188,7 @@ void Film::picture(int64_t ns, const QByteArray &y, const QByteArray &uv)
 }
 
 // With the lock held: whether the picture of this moment is wanted, and its place, `slot`.
-bool Film::begin(int64_t ns)
+bool Film::begin(int64_t &ns)
 {
     if (ending) return false;
     if (!zero) {
@@ -198,6 +198,7 @@ bool Film::begin(int64_t ns)
         early.clear();
         if (!out.empty()) heard.push_back(std::move(out));
     }
+    else if (s.slow > 1) ns = zero + (ns - zero) * s.slow;
     if (s.every > 1) { if (seen++ % s.every) return false; slot = lastSlot + 1; }
     else slot = std::llround(double(ns - zero) * 1e-9 * s.fps);
     return slot > lastSlot;

@@ -46,6 +46,15 @@ static void drift(double ppm, bool gap)
 
 int main(int argc, char **argv)
 {
+    if (argc > 1 && !std::strcmp(argv[1], "slow")) {
+        // A second at 120 a second lasts four, and none of its pictures is left out or shown twice.
+        FilmSettings s; s.path = argv[2]; s.width = 320; s.height = 240; s.fps = 30; s.slow = 4; if (argc > 3) s.encoder = argv[3];
+        Film f(s);
+        for (int i = 0; i < 120; i++) { f.picture(9000000000 + i * int64_t(1000000000) / 120, QByteArray(320 * 240, char(20 + i)), QByteArray(320 * 120, char(128))); std::this_thread::sleep_for(std::chrono::milliseconds(20)); }
+        const std::string wrong = f.finish();
+        CHECK(wrong.empty() && !f.late() && std::fabs(f.seconds() - 4) < 0.05, "%s, %d late, %.2f seconds", wrong.c_str(), f.late(), f.seconds());
+        return failures != 0;
+    }
     drift(0, false); drift(200, false); drift(-300, false); drift(150, true);
     if (argc > 1) {
         // White for a tenth of a second and a click at 2 s, on a sensor that gives 27 pictures a second and skips some.

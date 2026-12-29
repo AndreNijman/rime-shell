@@ -95,7 +95,7 @@ public:
     {
         if (const char *s = std::getenv("RIME_CAMERA_FAKE_STILL")) still = *s == '1';
         if (const char *s = std::getenv("RIME_CAMERA_FAKE_MOVING")) moving = *s == '1';
-        if (const char *s = std::getenv("RIME_CAMERA_FAKE_FPS")) fps = std::clamp(std::atof(s), 1.0, 60.0);
+        if (const char *s = std::getenv("RIME_CAMERA_FAKE_FPS")) fps = std::clamp(std::atof(s), 1.0, 240.0);
         for (size_t i = 0; i < 3; i++) {
             Scene s; s.info = info(i);
             if (what == "scene") {

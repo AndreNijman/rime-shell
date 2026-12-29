@@ -3507,7 +3507,7 @@ jobs:
             RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/health" RIME_CAPTURE_BUS=private \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
             ./tests/run-health-app-test.sh 2>&1 | tee health.log
-          grep -qx 'run-health-app-test: passed=16 failed=0' health.log
+          grep -qx 'run-health-app-test: passed=20 failed=0' health.log
 
       # The Camera app with its real plugin on made-up cameras: photos are
       # developed, films encoded, and left and right are recorded from a made-up
@@ -3523,7 +3523,7 @@ jobs:
             src/native/camera/build-camera.sh "$RUNNER_TEMP/camera" "$lib/moc" "$lib/rcc" "$(command -v qsb)"
             src/native/camera/build-photo.sh "$RUNNER_TEMP/rime-photo"
             ./tests/run-camera-test.sh' 2>&1 | tee camera-parts.log
-          grep -qx 'run-camera-test: passed=16 failed=0' camera-parts.log
+          grep -qx 'run-camera-test: passed=20 failed=0' camera-parts.log
           if grep -E '^ *SKIP' camera-parts.log; then exit 1; fi
           out=$(readlink -f result)
           args=(); for p in quickshell labwc wlr-randr grim nodejs dbus glib gawk coreutils findutils python3 mesa wtype ffmpeg-headless pipewire wireplumber; do args+=("nixpkgs#$p"); done
