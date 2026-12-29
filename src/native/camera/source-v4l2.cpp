@@ -111,7 +111,7 @@ class V4l2 final : public Source {
     std::deque<std::pair<uint32_t, int>> moves;
     uint32_t seen = 0;
     static constexpr uint32_t kDelay = 2;
-    static constexpr uint32_t kBuffers = 12;
+    static constexpr uint32_t kBuffers = 12, kQuick = 20;      // at 120 a second twelve are over in a tenth of a second
 
     void find()
     {
@@ -230,7 +230,7 @@ public:
         // Thirty a second at the least by itself, however many there can be in good light.
         info.range = { lineUs * 4, std::min(33000.0, info.longestUs), gainOf(topGain) };
 
-        v4l2_requestbuffers r{}; r.count = kBuffers; r.type = V4L2_BUF_TYPE_VIDEO_CAPTURE; r.memory = V4L2_MEMORY_MMAP;
+        v4l2_requestbuffers r{}; r.count = across == 1920 ? kQuick : kBuffers; r.type = V4L2_BUF_TYPE_VIDEO_CAPTURE; r.memory = V4L2_MEMORY_MMAP;
         // Memory the processor may keep in its caches, where the driver offers it: these frames are read, and not only shown.
 #ifdef V4L2_MEMORY_FLAG_NON_COHERENT
         r.flags = V4L2_MEMORY_FLAG_NON_COHERENT;

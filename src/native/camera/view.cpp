@@ -1,5 +1,6 @@
 #include "view.h"
 #include <chrono>
+#include <deque>
 #include "film.h"
 #include <QFile>
 #include <QFloat16>
@@ -51,12 +52,15 @@ class Renderer final : public QQuickRhiItemRenderer
             return to->create();
         }
     };
+    // A step may be drawn for several frames at once, and each needs numbers of its own: the GPU reads them only afterwards.
+    static constexpr int kMost = 7;
     struct Pass {
-        std::unique_ptr<QRhiBuffer> block;
-        std::unique_ptr<QRhiShaderResourceBindings> binds;
+        struct One { std::unique_ptr<QRhiBuffer> block; std::unique_ptr<QRhiShaderResourceBindings> binds; QList<QRhiTexture *> bound; };
+        std::array<One, kMost> each;
         std::unique_ptr<QRhiGraphicsPipeline> pipe;
-        QList<QRhiTexture *> bound; QList<quint32> made;      // the kind of target its pipeline is for
+        QList<quint32> made;      // the kind of target its pipeline is for
     };
+    int slot = 0;                     // which of the frames being drawn this is
 
     QRhi *rhi_ = nullptr;
     std::unique_ptr<QRhiSampler> linear, nearest;
@@ -83,27 +87,29 @@ class Renderer final : public QQuickRhiItemRenderer
     std::shared_ptr<CameraView::Times> counter;
     int64_t drawnAt = 0;
     // An upload may read a frame's memory until the GPU has it.
-    std::shared_ptr<const Shown> keep[3]; int turn = 0;
+    std::shared_ptr<const Shown> keep[3 * kMost]; int turn = 0;
+    std::deque<std::shared_ptr<const Shown>> undrawn;
 
     void prepare(Pass &p, const char *frag, QRhiRenderTarget *to, const QList<QRhiTexture *> &textures, bool exact, bool numbers = true)
     {
-        if (!p.block) { p.block.reset(rhi_->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, sizeof(Block))); p.block->create(); }
-        if (!p.binds || p.bound != textures) {
+        Pass::One &o = p.each[size_t(slot)];
+        if (!o.block) { o.block.reset(rhi_->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, sizeof(Block))); o.block->create(); }
+        if (!o.binds || o.bound != textures) {
             // Other pictures of the same kind need no new pipeline: film and noise take turns between several.
-            const bool same = p.binds && p.bound.size() == textures.size();
-            if (!same) p.binds.reset(rhi_->newShaderResourceBindings());
+            const bool same = o.binds && o.bound.size() == textures.size();
+            if (!same) o.binds.reset(rhi_->newShaderResourceBindings());
             QList<QRhiShaderResourceBinding> b;
-            if (numbers) b << QRhiShaderResourceBinding::uniformBuffer(0, QRhiShaderResourceBinding::FragmentStage, p.block.get());
+            if (numbers) b << QRhiShaderResourceBinding::uniformBuffer(0, QRhiShaderResourceBinding::FragmentStage, o.block.get());
             for (int i = 0; i < textures.size(); i++) b << QRhiShaderResourceBinding::sampledTexture(i + 1, QRhiShaderResourceBinding::FragmentStage, textures[i], exact ? nearest.get() : linear.get());
-            p.binds->setBindings(b.cbegin(), b.cend());
-            if (same) p.binds->updateResources(); else { p.binds->create(); p.pipe.reset(); }
-            p.bound = textures;
+            o.binds->setBindings(b.cbegin(), b.cend());
+            if (same) o.binds->updateResources(); else o.binds->create();
+            o.bound = textures;
         }
         if (const QList<quint32> kind = to->renderPassDescriptor()->serializedFormat(); !p.pipe || p.made != kind) {
             p.pipe.reset(rhi_->newGraphicsPipeline());
             p.pipe->setShaderStages({ { QRhiShaderStage::Vertex, shader("fill.vert") }, { QRhiShaderStage::Fragment, shader(frag) } });
             p.pipe->setVertexInputLayout({});
-            p.pipe->setShaderResourceBindings(p.binds.get());
+            p.pipe->setShaderResourceBindings(o.binds.get());
             p.pipe->setRenderPassDescriptor(to->renderPassDescriptor());
             p.pipe->setSampleCount(to->sampleCount());
             p.pipe->create();
@@ -115,7 +121,7 @@ class Renderer final : public QQuickRhiItemRenderer
         cb->beginPass(to, Qt::black, { 1.0f, 0 }, before);
         cb->setGraphicsPipeline(p.pipe.get());
         cb->setViewport({ 0, 0, float(to->pixelSize().width()), float(to->pixelSize().height()) });
-        cb->setShaderResources(p.binds.get());
+        cb->setShaderResources(p.each[size_t(slot)].binds.get());
         cb->draw(3);
         cb->endPass(after);
     }
@@ -135,7 +141,7 @@ class Renderer final : public QQuickRhiItemRenderer
         const float v[] = { 1, 0, 0, 0, float(size.width()), float(size.height()), 1.f / float(size.width()), 1.f / float(size.height()),
                             variance, known ? float(std::sqrt(bright / brightness)) : 1, known ? 1.f : 0.f, 0, now->place.x - place.x, now->place.y - place.y, 0, 0 };
         std::memcpy(b.v, v, sizeof v);
-        up->updateDynamicBuffer(calming[to].block.get(), 0, sizeof b, &b);
+        up->updateDynamicBuffer(calming[to].each[size_t(slot)].block.get(), 0, sizeof b, &b);
         run(cb, calming[to], calm[to].to.get(), up);
         up = rhi_->nextResourceUpdateBatch();
         latest = to; place = now->place; brightness = bright;
@@ -163,7 +169,7 @@ class Renderer final : public QQuickRhiItemRenderer
     {
         prepare(p, frag, to.to.get(), textures, false);
         Block b{}; std::copy(numbers.begin(), numbers.end(), b.v);
-        up->updateDynamicBuffer(p.block.get(), 0, sizeof b, &b);
+        up->updateDynamicBuffer(p.each[size_t(slot)].block.get(), 0, sizeof b, &b);
         run(cb, p, to.to.get(), up);
         up = rhi_->nextResourceUpdateBatch();
     }
@@ -279,8 +285,22 @@ class Renderer final : public QQuickRhiItemRenderer
         zebra = item->zebra(); peaking = item->peaking();
         now = camera ? camera->shown() : nullptr;
         recorder = camera ? camera->film() : nullptr;
+        undrawn = camera ? camera->undrawn() : decltype(undrawn)();
+        if (!recorder || recorder->settings().slow <= 1) undrawn.clear();
     }
     void render(QRhiCommandBuffer *cb) override
+    {
+        // A slow film has more frames than the screen: those in between are only filmed.
+        slot = 0;
+        if (const std::shared_ptr<const Shown> newest = now; newest) {
+            for (const auto &s : undrawn) if (s != newest && slot < kMost - 1) { now = s; draw(cb, false); slot++; }
+            now = newest;
+        }
+        undrawn.clear();
+        draw(cb, true);
+        slot = 0;
+    }
+    void draw(QRhiCommandBuffer *cb, bool show)
     {
         if (!now || !now->raw) { cb->beginPass(renderTarget(), Qt::black, { 1.0f, 0 }); cb->endPass(); return; }
         const RawView &v = now->raw.view;
@@ -293,13 +313,13 @@ class Renderer final : public QQuickRhiItemRenderer
         const bool lying = l.rotate == 90 || l.rotate == 270;
         const float have = l.crop.w * float(v.width) / 2, want = float(lying ? screenSize.height() : screenSize.width());
         // A film with the sensor's own pixels, as they lie, is made of raw in one step.
-        const bool noisy = now->noise >= (latest >= 0 ? 0.008f : 0.010f);
+        const bool noisy = !(recorder && recorder->settings().slow > 1) && now->noise >= (latest >= 0 ? 0.008f : 0.010f);
         const bool direct = recorder && !noisy && QSize(recorder->width(), recorder->height()) == sensor && !((l.rotate + recorder->turn()) % 360) && l.crop.w > 0.9999f && l.crop.h > 0.9999f;
         const bool all = (recorder && !direct) || have < want * 0.7f;
         if (fresh || wasWhole != all) {
             const QSize packed(v.stride, v.height);
             if (!raw || raw->pixelSize() != packed) { raw.reset(rhi_->newTexture(QRhiTexture::R8, packed)); raw->create(); }
-            keep[turn] = now; turn = (turn + 1) % 3;
+            keep[turn] = now; turn = (turn + 1) % int(std::size(keep));
             QRhiTextureSubresourceUploadDescription d(QByteArray::fromRawData(reinterpret_cast<const char *>(v.data), qsizetype(v.stride) * v.height));
             d.setDataStride(quint32(v.stride));
             up->uploadTexture(raw.get(), QRhiTextureUploadEntry(0, 0, d));
@@ -311,7 +331,7 @@ class Renderer final : public QQuickRhiItemRenderer
             prepare(p, all ? "full.frag" : "quad.frag", light.to.get(), { raw.get() }, true);
             Block b{}; const float s[] = { 1, 0, 0, 0, float(v.width), float(v.height), 0, 0, v.black, 1 / (v.white - v.black), 0, 0, float(red(v) % 2), float(red(v) / 2), 0, 0 };
             std::memcpy(b.v, s, sizeof s);
-            up->updateDynamicBuffer(p.block.get(), 0, sizeof b, &b);
+            up->updateDynamicBuffer(p.each[size_t(slot)].block.get(), 0, sizeof b, &b);
             run(cb, p, light.to.get(), up);
             up = rhi_->nextResourceUpdateBatch();
             wasWhole = all;
@@ -364,6 +384,7 @@ class Renderer final : public QQuickRhiItemRenderer
             drawnAt = at;
         }
         drawn = now->serial;
+        if (!show) { up->release(); return; }
         const float flip = rhi_->isYUpInNDC() ? -1 : 1;
         if (recorder && framed == recorder.get() && !zebra && !peaking) {
             // The screen shows the film's own frame: nothing is worked out twice. From a place on the screen by way of the
@@ -375,13 +396,13 @@ class Renderer final : public QQuickRhiItemRenderer
             prepare(shown, "film-show.frag", renderTarget(), { newY->texture.get(), newUv->texture.get() }, false);
             Block k{}; const float v[] = { flip, 0, 0, 0, to(a[0], a[3], 0), to(a[1], a[4], 0), to(a[2] - b[2], a[5] - b[5], 0), 0, to(a[0], a[3], 1), to(a[1], a[4], 1), to(a[2] - b[2], a[5] - b[5], 1), 0 };
             std::memcpy(k.v, v, sizeof v);
-            up->updateDynamicBuffer(shown.block.get(), 0, sizeof k, &k);
+            up->updateDynamicBuffer(shown.each[size_t(slot)].block.get(), 0, sizeof k, &k);
             run(cb, shown, renderTarget(), up);
             return;
         }
         prepare(screen, "live.frag", renderTarget(), in, false);
         Block b; fill(b, l, flip, (zebra ? 1 : 0) + (peaking ? 2 : 0), light.texture->pixelSize());
-        up->updateDynamicBuffer(screen.block.get(), 0, sizeof b, &b);
+        up->updateDynamicBuffer(screen.each[size_t(slot)].block.get(), 0, sizeof b, &b);
         run(cb, screen, renderTarget(), up);
     }
 };

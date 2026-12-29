@@ -20,6 +20,7 @@
 #include <deque>
 #include <mutex>
 #include <thread>
+#include <utility>
 
 namespace rime {
 struct Shown { Raw raw; Live live; int64_t lookAsked = 0; uint32_t serial = 0; float noise = 0; Steady::Shift place; };
@@ -49,9 +50,10 @@ class RimeCamera : public QObject
     Q_PROPERTY(bool trails READ trails WRITE setTrails NOTIFY changed)                  // long: light trails, not smooth water
     Q_PROPERTY(int seconds READ seconds WRITE setSeconds NOTIFY changed)                // long: how long
     Q_PROPERTY(bool steady READ steady WRITE setSteady NOTIFY changed)                  // film: the shake taken out
-    Q_PROPERTY(int rate READ rate WRITE setRate NOTIFY changed)                         // film: pictures a second, 30 or 60
+    Q_PROPERTY(int rate READ rate WRITE setRate NOTIFY changed)                         // film: pictures a second, 30, 60 or 120
     Q_PROPERTY(int lines READ lines WRITE setLines NOTIFY changed)                      // film: 1080, or 2160 where finest says so
     Q_PROPERTY(int finest READ finest CONSTANT)
+    Q_PROPERTY(int quickest READ quickest CONSTANT)                                     // film: the highest rate there is; 120 is played four times slower
     Q_PROPERTY(int lapse READ lapse WRITE setLapse NOTIFY changed)                      // film: 1, or that many times faster
     Q_PROPERTY(int turn READ turn WRITE setTurn NOTIFY changed)                         // how the phone is held: 0, 90, 180, 270
     Q_PROPERTY(bool tiles READ tiles WRITE setTiles NOTIFY changed)                     // small pictures of every look
@@ -136,7 +138,7 @@ public:
     QStringList formats() const { return m_formats; }
     int developing() const { return int(m_jobs.size()); }
     bool filming() const { return bool(m_film); }
-    qreal filmedSeconds() const { return m_film ? m_film->seconds() : 0; }
+    qreal filmedSeconds() const { return m_film ? m_film->seconds() / m_film->settings().slow : 0; }
     int late() const { return m_film ? m_film->late() : 0; }
     QVariantList looks() const { return m_looks; }
     bool adding() const { return m_adding > 0; }
@@ -144,6 +146,7 @@ public:
     QVariantMap level() const { return m_level; }
     QString folder() const;
     int finest() const { return m_finest; }
+    int quickest() const { return m_quickest; }
 
     Q_INVOKABLE void shoot();
     Q_INVOKABLE void lookAt(qreal x, qreal y);      // focus and light by this place on the live picture, 0 to 1
@@ -159,6 +162,8 @@ public:
 
     // For the view, from the drawing thread.
     std::shared_ptr<const rime::Shown> shown() const;
+    // Every frame of a slow film since the last call, the oldest first; empty otherwise.
+    std::deque<std::shared_ptr<const rime::Shown>> undrawn() { const std::lock_guard held(m_lock); return std::exchange(m_undrawn, {}); }
     std::shared_ptr<rime::Film> film() const { const std::lock_guard held(m_lock); return m_film; }
 
 signals:
@@ -207,7 +212,8 @@ private:
     std::shared_ptr<Hearing> m_hearing, m_ended;
     double m_ownLate = 0;                           // of the phone's own microphone, in seconds
     Said m_saidThere, m_said;
-    int m_finest = 1080;
+    int m_finest = 1080, m_quickest = 60;
+    std::deque<std::shared_ptr<const rime::Shown>> m_undrawn;      // of a slow film: more of them come than the screen shows
     QStringList m_formats{ QStringLiteral("jpg") };
     bool m_quit = false;
     QString m_error;

@@ -48,6 +48,7 @@ struct FilmSettings {
     int channels = 0;                 // 0: no sound
     int soundRate = 48000;
     int every = 1;                    // time lapse: one picture in so many
+    int slow = 1;                     // so many times slower than it was, without sound
     int quality = 20;
     std::string ffmpeg = "ffmpeg", encoder;      // encoder: "" for x264, "phone" for the phone's own where there is one
 };
@@ -78,7 +79,7 @@ public:
     bool failed() const { return broken.load() || (own && own->failed()); }
 private:
     struct Item { std::shared_ptr<const std::pair<QByteArray, QByteArray>> picture; int times; };
-    bool begin(int64_t ns);
+    bool begin(int64_t &ns);
     int64_t end() const;
     void moveSound();
     void piece(const uint8_t *data, size_t size, int64_t ns, bool whole);
