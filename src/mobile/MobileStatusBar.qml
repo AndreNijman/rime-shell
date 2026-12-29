@@ -8,6 +8,7 @@ PanelWindow {
     id: root
 
     screen: Phone.screen
+    visible: Phone.here
     anchors { top: true; left: true; right: true }
     implicitHeight: Phone.statusHeight
     color: Strips.top

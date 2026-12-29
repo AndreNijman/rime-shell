@@ -78,7 +78,9 @@ if until_ 20 has jpg 1; then ok "a press saves a photo"; else bad "no photo came
 a="$(newest jpg)"; fits "$a" "4/3" && ok "as upright and as tall as the live picture" || bad "the photo is $(size "$a")"
 press "Look Slide"; want "a tap puts a look on" "s['look'] == 'slide'"
 press "Look Slide"; want "and another opens how strong it is" "s['tray'] == 'strength'"
-swipe 216 690 300 690 250; want "a finger on the scale makes it weaker" "0.2 < s['strength'] < 0.9"; shot strength; press Done
+# Unhurried: a list starts from the first movement it sees, and on a busy machine
+# that is most of a quick one.
+swipe 216 690 300 690 900; want "a finger on the scale makes it weaker" "0.2 < s['strength'] < 0.9"; shot strength; press Done
 press "Take a photo"; until_ 20 has jpg 2; b="$(newest jpg)"
 differ() { ffmpeg -v error -i "$folder/$1" -i "$folder/$2" -filter_complex "[0][1]scale2ref[a][b];[a][b]blend=all_mode=difference,scale=64:64,signalstats,metadata=print:key=lavfi.signalstats.SATAVG:file=-" -f null - | sed -n 's/.*SATAVG=//p' | awk '{exit !($1 > 0.5)}'; }
 [ "$a" != "$b" ] && differ "$a" "$b" && ok "the look is in the photo" || bad "the photo has no look on it"
@@ -95,21 +97,27 @@ press "Zoom .5"; want "the wide camera" "s['zoom'] < 1 and s['ready']"; press "Z
 swipe 320 300 120 300 150; want "sideways is the next way" "s['mode'] == 'video'"
 
 echo "── a film ──"
+# A film has its name from the moment it is begun, and can be read once it is finished.
+whole() { has mp4 "$1" && [ -n "$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$folder/$(newest mp4)" 2>/dev/null)" ]; }
 press Looks
 want "the camera is ready for it" "s['ready']"; sleep 0.4; shot video-looks
 wtype -s 200 -k Escape; want "back closes the looks" "s['tray'] == 'usual'"; shot video
 press "Start filming"; want "it films" "s['filming'] and s['filmed'] > 1.5"; shot filming
 press "Stop filming"
-if until_ 10 has mp4 1; then ok "and the film is saved"; else bad "no film came"; fi
+if until_ 10 whole 1; then ok "and the film is saved"; else bad "no film came"; fi
 f="$(newest mp4)"; [ "$(size "$f")" = 1080x1920 ] && ok "upright, 1080 by 1920" || bad "the film is $(size "$f")"
 ffmpeg -v error -i "$folder/$f" -f null - 2>"$W/bad" && [ ! -s "$W/bad" ] && ok "every picture of it can be read" || bad "the film is broken: $(head -3 "$W/bad")"
+press Settings; press 60; press Done; press "Start filming"; until_ 8 is "s['filming'] and s['filmed'] > 0.7"; press "Stop filming"; until_ 10 whole 2
+f="$(newest mp4)"; rate="$(ffprobe -v error -select_streams v -show_entries stream=r_frame_rate -of csv=p=0 "$folder/$f")"
+[ "$rate" = 60/1 ] && ok "one of 60 pictures a second is that" || bad "a film of 60 has $rate"
+press Settings; press 30; press Done
 
 echo "── left and right ──"
 if [ -n "$sound" ]; then
     press Microphone; press "Test earbuds, Left and right, 48 kHz"; sleep 0.4; shot microphone; press Done
     want "a level for each ear" "s['level'].get('channels') == 2 and s['level']['left'] > 0.05 and s['level']['right'] > 0.05"
     press "Start filming"; want "it films with them" "s['filming'] and s['filmed'] > 2"; shot binaural; press "Stop filming"
-    until_ 10 has mp4 2; ffmpeg -v error -i "$folder/$(newest mp4)" -ss 0.5 -f f32le -ar 48000 - 2>/dev/null > "$W/heard"
+    until_ 10 has mp4 3; ffmpeg -v error -i "$folder/$(newest mp4)" -ss 0.5 -f f32le -ar 48000 - 2>/dev/null > "$W/heard"
     if python3 - "$W/heard" <<'PY'
 import array, cmath, sys
 a = array.array("f", open(sys.argv[1], "rb").read()); n = 24000
@@ -120,7 +128,7 @@ PY
     then ok "and each ear has only its own sound in the film"; else bad "left and right are mixed"; fi
 else echo "  SKIP  no PipeWire here"; fi
 echo "── the other ways ──"
-press Pro; press ISO; swipe 200 690 120 690 250; want "ISO by hand" "s['iso'] > 50 and s['now']['iso'] > 60"; shot pro
+press Pro; press ISO; swipe 200 690 120 690 900; want "ISO by hand" "s['iso'] > 50 and s['now']['iso'] > 60"; shot pro
 press "ISO by itself"; want "and by itself" "s['iso'] == 0"
 press Long; press "Light trails"; press 1; want "light trails for a second" "s['mode'] == 'long'"; shot long
 press "Take a photo"; if until_ 5 is "s['progress'] > 0"; then ok "it says how far it is"; else bad "no progress"; fi

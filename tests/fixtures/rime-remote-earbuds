@@ -1,0 +1,36 @@
+#!/usr/bin/env python3
+"""A stand-in for `rime remote earbuds <where|here|controls> --json` beside the
+rime-buds one: another computer, desk, has the earbuds until `here`. A `stay` file
+in RIME_BUDS_DIR makes `here` fail with what is in it; `none` is a machine where
+Rime Remote cannot be asked."""
+import json
+import os
+import sys
+import time
+
+here = os.environ["RIME_BUDS_DIR"]
+path = os.path.join(here, "buds.json")
+if os.path.exists(os.path.join(here, "none")):
+    print(json.dumps({"error": "rime-remoted is not running"}))
+    sys.exit(1)
+with open(path) as f:
+    state = json.load(f)
+error = None
+if sys.argv[1] == "here":
+    time.sleep(0.5)
+    stay = os.path.join(here, "stay")
+    if os.path.exists(stay):
+        with open(stay) as f:
+            error = f.read().strip()
+    else:
+        state["device"]["connected"] = True
+        with open(path + ".new", "w") as f:
+            json.dump(state, f)
+        os.replace(path + ".new", path)
+print(json.dumps({
+    "address": state["device"]["address"], "name": state["device"]["name"],
+    "connected": state["device"]["connected"], "error": error,
+    "computers": [{"id": "DeskAQIDBAUGBwgJ", "name": "desk", "connected": error is not None or sys.argv[1] == "where",
+                   "battery": {"left": 80, "right": 75}},
+                  {"id": "LaptAQIDBAUGBwgJ", "name": "laptop", "connected": False, "why": "offline"}]}))
+sys.exit(1 if error else 0)

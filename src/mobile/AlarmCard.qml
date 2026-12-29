@@ -8,17 +8,24 @@ import "../apps/clock/clock.js" as Words
 Rectangle {
     id: root
     readonly property ThemeSet theme: Phone.theme
-    readonly property var items: ClockService.ringing
-    readonly property bool shown: root.items.length > 0
+    readonly property var ringing: ClockService.ringing
+    readonly property bool shown: root.ringing.length > 0
+    property var items: []              // the last that rang, while it goes
+    onRingingChanged: if (root.ringing.length > 0) root.items = root.ringing
     readonly property var first: root.items[0] ?? null
     readonly property bool alarm: root.items.some(i => i.kind === "alarm")
     // A finger already on its way to something else doesn't answer it.
     property bool ready: false
-    onShownChanged: { root.ready = false; if (root.shown) soon.restart() }
+    onShownChanged: { root.ready = false; if (root.shown) soon.restart(); move.run(root.shown ? 1 : 0) }
     Timer { id: soon; interval: 500; onTriggered: root.ready = true }
-    Component.onCompleted: if (root.shown) soon.restart()
+    Component.onCompleted: if (root.shown) { root.items = root.ringing; soon.restart(); move.run(1) }
 
-    visible: root.shown
+    // Up from under the edge of the screen, and back there once it is answered.
+    property real under: 0              // from its foot to that edge
+    readonly property bool here: root.shown || move.value > 0
+    Glide { id: move; role: "release"; epsilon: 0.002 }
+    transform: Translate { y: (1 - Math.max(0, Math.min(1, move.value))) * (root.height + root.under) }
+    visible: root.here
     height: body.implicitHeight + root.theme.px(26 + 22)
     radius: root.theme.px(PhoneLook.corner.card)
     color: PhoneLook.block

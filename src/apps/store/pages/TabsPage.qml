@@ -14,6 +14,7 @@ Item {
     readonly property bool yours: root.app !== null && root.app.tab === 1 && !root.seeking
     // Searching from Yours happens on Find, and ends back on Yours.
     property bool seeking: false
+    readonly property bool moving: pages.moving
     readonly property bool busy: find.searching || field.input.activeFocus
     // Back leaves the search first, then goes to Find.
     Connections { target: root.app; function onBottomed() { if (root.busy) find.end(); else root.app.tab = 0 } }

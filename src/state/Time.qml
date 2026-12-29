@@ -79,12 +79,18 @@ Singleton {
         return Qt.formatDateTime(secondClock.date, fmt)
     }
 
+    // Its timers stand still while the machine sleeps, so after one they are as
+    // late as it was long: up to a minute of the wrong time. This reads it anew.
+    function refresh() { root._stopped = true; root._stopped = false }
+    property bool _stopped: false
+
     readonly property SystemClock minuteClock: SystemClock {
+        enabled: !root._stopped
         precision: SystemClock.Minutes
     }
 
     readonly property SystemClock secondClock: SystemClock {
         precision: SystemClock.Seconds
-        enabled: root.secondsEnabled
+        enabled: root.secondsEnabled && !root._stopped
     }
 }

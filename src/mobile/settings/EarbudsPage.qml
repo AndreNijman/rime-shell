@@ -2,10 +2,11 @@ import QtQuick
 import "../"
 import "../../"
 import "../../apps/kit"
-import "../earbuds.js" as Buds
+import "../../components"
+import "../../services/earbuds/earbuds.js" as Buds
 
-// Everything the connected earbuds let Linux set. A setting they do not have is
-// not shown.
+// Everything the connected earbuds let Linux set, or where they are when
+// another computer of yours has them. A setting they do not have is not shown.
 Column {
     id: root
     readonly property ThemeSet theme: Phone.theme
@@ -13,7 +14,7 @@ Column {
     readonly property bool usable: Earbuds.trouble === ""
     property bool more: false
     width: parent ? parent.width : 0
-    readonly property string title: Earbuds.connected ? Earbuds.name : "Earbuds"
+    readonly property string title: Earbuds.shown ? Earbuds.name : "Earbuds"
     readonly property bool worn: !Buds.notWorn(Earbuds.state)
     readonly property var range: Earbuds.state?.caps?.ambient_level ?? null
 
@@ -32,9 +33,18 @@ Column {
         onChosen: v => Earbuds.set(setting, v)
     }
 
-    SetNote { visible: !Earbuds.connected; text: "None connected. Take them out of the case near the phone, or pair them under Bluetooth." }
+    ServiceRef { service: Earbuds }
+
+    SetNote { visible: !Earbuds.shown; text: "None connected. Take them out of the case near the phone, or pair them under Bluetooth." }
     SetLevels { visible: Earbuds.connected && levels.length > 0; levels: Buds.batteries(root.state).map(b => ({ value: b.level, word: b.part + (b.charging ? ", charging" : ""), low: b.low })) }
-    SetNote { wrong: true; text: Earbuds.connected ? Earbuds.trouble || Earbuds.problem : "" }
+    SetNote { readonly property string label: text; visible: !Earbuds.connected && text !== ""; text: Earbuds.moving ? "Connecting" : Earbuds.elsewhere }
+    SetNote { wrong: true; text: (Earbuds.connected ? Earbuds.trouble : "") || Earbuds.problem }
+    PillButton {
+        visible: Earbuds.shown && !Earbuds.connected
+        enabled: !Earbuds.moving; strong: true
+        label: "Use here"
+        onTapped: Earbuds.useHere()
+    }
     PillButton {
         visible: Earbuds.connected && Earbuds.trouble !== ""
         label: root.state?.disabled ? "Turn on" : "Try again"
@@ -71,6 +81,7 @@ Column {
         }
         Switch { setting: "speak-to-chat"; label: "Speak-to-Chat"; detail: "Music pauses while you talk" }
         SetRow {
+            visible: Earbuds.connected
             label: root.more ? "Fewer earbud settings" : "More earbud settings"
             detail: root.more ? "" : "Equaliser, devices, touch, power"
             onTapped: root.more = !root.more

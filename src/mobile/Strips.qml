@@ -30,7 +30,7 @@ Singleton {
     }
 
     readonly property bool _still: MobileState.view === "app" && !MobileState.stageUp && !MobileState.film
-                                   && !LockState.locked && MobileState.current !== null
+                                   && !LockState.locked && Phone.settled && MobileState.current !== null
     on_StillChanged: if (root._still) _soon.restart(); else _soon.stop()
     Connections {
         target: MobileState.current

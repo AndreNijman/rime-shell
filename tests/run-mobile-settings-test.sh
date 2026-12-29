@@ -86,6 +86,7 @@ stand_in rime <<X
 case "\$*" in
     "permissions list --json") cat "$here/fixtures/permissions-list.json" ;;
     "permissions revoke"*) echo "\$*" >> "$W/rime.log" ;;
+    "remote earbuds"*) echo "\$*" >> "$W/rime.log"; exec "$here/fixtures/rime-remote-earbuds" "\$3" ;;
     "remote computers list --json") cat "$W/computers.json" ;;
     "remote computers add"*) read -r code; echo "\$* \$code" >> "$W/rime.log"
         [ "\$code" = 123456 ] || { echo "rime: That was not the code. Show a new one." >&2; exit 1; }
@@ -313,8 +314,14 @@ buds 's["wearing"] = {"left": False, "right": False}'
 eq "with neither worn, noise control is not tried" "$(cat "$W/buds/buds.log")" ""; shot budsoff
 buds 's["wearing"] = {"left": True, "right": True}; s["link"] = "busy"'; shot budsbusy
 press "Try again"; asked "another try, when they were in use elsewhere" "refresh"
+logged "after asking your other computers to let go" rime "remote earbuds controls --json"
 buds 's["device"]["connected"] = False'
 eq "gone with the earbuds" "$(call phonesettings where "Ambient")" ""
+sleep 0.4; shot budsaway
+if [ -n "$(call phonesettings where "Connected to desk. Left 80%, right 75%")" ]; then ok "and says which computer has them"; else bad "nothing says where they are"; fi
+press "Use here"; logged "Use here asks the other computers" rime "remote earbuds here --json"
+sleep 0.8; if [ -n "$(call phonesettings where "Ambient")" ]; then ok "and the controls are back"; else bad "no controls after Use here"; fi
+eq "asked where they are once, not over and over" "$(grep -c "earbuds where" "$W/rime.log")" 1
 
 echo "── the PIN ──"
 call phonesettings open lock >/dev/null; page "lock" lock; shot lock

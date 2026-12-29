@@ -1,5 +1,6 @@
 import QtQuick
 import "../"
+import "../services"
 
 // The coloured card on home and what is under it (HomeCards.qml). Slid aside, the
 // next one comes up and this one goes to the back. What is under the first shows
@@ -95,6 +96,9 @@ Item {
         id: top
         visible: root.count > 0
         of: root.cards[0] ?? null
+        // What rings is the one lit card on the screen (AlarmCard.qml).
+        color: ClockService.ringing.length > 0 ? PhoneLook.stack2 : PhoneLook.block
+        Behavior on color { ColorAnimation { duration: Motion.softLift } }
         x: slide.value; rotation: slide.value / root.theme.scale / 45
         Accessible.role: Accessible.Button
         Accessible.name: of ? [of.title, of.digits, of.small].filter(w => w).join(", ") : ""

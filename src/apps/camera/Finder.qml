@@ -104,18 +104,23 @@ Item {
             target: null; maximumPointCount: 1
             // Once it is one way it is not the other.
             property string way: ""
-            property real far: 0            // activeTranslation is nothing again by the time it ends
+            // From where the finger came down: activeTranslation leaves out the way to its first picture, which on a busy
+            // phone is most of a quick swipe, and it is nothing again by the time it ends.
+            property real far: 0
+            function follow() {
+                const x = centroid.scenePosition.x - centroid.scenePressPosition.x, y = centroid.scenePosition.y - centroid.scenePressPosition.y
+                far = x
+                if (way === "" && Math.hypot(x, y) > root.theme.px(4)) way = Math.abs(x) > Math.abs(y) ? "x" : spot.at ? "y" : "-"
+            }
             onActiveChanged: {
-                if (active) { way = ""; far = 0; root._ev0 = root.camera.ev; return }
+                if (active) { way = ""; far = 0; root._ev0 = root.camera.ev; follow(); return }
                 if (way === "x" && Math.abs(far) > root.theme.px(50)) root.sideways(far < 0 ? 1 : -1)
                 else if (way === "y") wait.restart()
             }
             onActiveTranslationChanged: {
                 if (!active) return
-                const t = activeTranslation
-                far = t.x
-                if (way === "" && Math.hypot(t.x, t.y) > root.theme.px(4)) way = Math.abs(t.x) > Math.abs(t.y) ? "x" : spot.at ? "y" : "-"
-                if (way === "y") root.camera.ev = Math.max(-3, Math.min(3, root._ev0 - t.y / root.theme.px(40)))
+                follow()
+                if (way === "y") root.camera.ev = Math.max(-3, Math.min(3, root._ev0 - activeTranslation.y / root.theme.px(40)))
             }
         }
     }
