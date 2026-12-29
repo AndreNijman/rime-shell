@@ -1,4 +1,5 @@
 #version 440
+#extension GL_GOOGLE_include_directive : enable
 // From the sensor's light to the picture: live.cpp's coloured() and shown(), step for step.
 layout(location = 0) in vec2 at;
 layout(location = 0) out vec4 colour;
@@ -15,11 +16,7 @@ layout(std140, binding = 0) uniform Block {
 layout(binding = 1) uniform sampler2D light;
 layout(binding = 2) uniform highp sampler2D around;
 layout(binding = 3) uniform sampler2D look;
-const vec3 kLum = vec3(0.2126, 0.7152, 0.0722);
-
-float encode(float v) { return v <= 0.0031308 ? 12.92 * v : 1.055 * pow(v, 1.0 / 2.4) - 0.055; }
-float decode(float v) { return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4); }
-float shoulder(float v) { return v <= 0.6 ? v : 0.6 + 0.4 * (1.0 - exp(-(v - 0.6) / 0.4)); }
+#include "tone.glsl"
 vec3 sensor(vec2 p) { vec3 v = texture(light, p).rgb; return max(v * v * 1.004 - 0.004, 0.0); }
 vec3 through(vec3 c)
 {
@@ -34,30 +31,10 @@ void main()
     vec3 q = vec3(at.x, (at.y - 0.5) * u.flip.x + 0.5, 1.0);
     vec2 p = vec2(dot(u.across.xyz, q), dot(u.down.xyz, q));
     vec3 s = sensor(p);
-    float full = max(max(s.r, s.g), s.b);
-    vec3 v = s * u.wb.rgb;
-    float blind = smoothstep(0.86, 0.985, full), top = max(max(v.r, v.g), v.b), low = min(min(u.wb.r, u.wb.g), u.wb.b);
-    v = mix(v, vec3(max(top * 0.96, low)), blind);
-    vec3 o = vec3(dot(u.m0.xyz, v), dot(u.m1.xyz, v), dot(u.m2.xyz, v));
-    float lum = max(dot(o, kLum), 1e-6), least = min(min(o.r, o.g), o.b);
-    if (least < 0.0) o = lum + (o - lum) * (lum / (lum - least));
-
-    float near = texture(around, p).r, here = max(near + 0.25 * (lum - near), 0.0), e = 0.0, all = 0.0;
-    for (int i = 0; i < 3; i++) {
-        float g = u.tone.x * pow(u.tone.y, float(i) * 0.5), off = (encode(shoulder(here * g)) - 0.52) / 0.23, k = exp(-0.5 * off * off) + 1e-4;
-        e += k * encode(shoulder(lum * g)); all += k;
-    }
-    e = clamp((e / all - u.tone.z) / (1.0 - u.tone.z), 0.0, 1.2);
-    float bright = decode(e);
-    vec3 c = o * (bright / lum);
-    float hi = max(max(c.r, c.g), c.b);
-    if (hi > 0.8) {
-        float to = max((shoulder((hi - 0.8) * 0.75 + 0.6) - 0.6) * 0.5 + 0.8, 0.8);
-        c = bright + (c - bright) * (hi > bright + 1e-4 ? clamp((to - bright) / (hi - bright), 0.0, 1.0) : 1.0);
-    }
-    c = clamp(vec3(encode(max(c.r, 0.0)), encode(max(c.g, 0.0)), encode(max(c.b, 0.0))), 0.0, 1.0);
-    c += 0.95 * c * (1.0 - c) * (c - 0.41);
-    c = clamp(mix(vec3(dot(c, kLum)), c, 1.16), 0.0, 1.0);
+    float full = max(max(s.r, s.g), s.b), lum;
+    vec3 o = lit(s, u.wb.rgb, u.m0.xyz, u.m1.xyz, u.m2.xyz, lum);
+    float bright = toned(lum, texture(around, p).r, u.tone.xyz);
+    vec3 c = finished(o * (bright / lum), bright);
     if (u.cube.x > 1.5) c = clamp(mix(c, through(c), u.tone.w), 0.0, 1.0);
 
     if (u.cubeScale.w > 0.5) {
