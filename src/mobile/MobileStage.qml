@@ -128,15 +128,6 @@ PanelWindow {
                 }
                 SearchField { id: searchField; pressed: homeView.searchPressed; low: homeView.dockLow * (1 - MobileState.drawer) }
             }
-            StatusRow {
-                width: parent.width
-                visible: MobileState.view !== "app" || MobileState.cards
-                // Over an app, or one that nearly is, it is in the app's ink; it changes once.
-                readonly property bool apped: (MobileState.cards && MobileState.choice < 0.5 || MobileState.launching !== null || MobileState.closing !== null)
-                showClock: apped && MobileState.full > 0.6 || MobileState.choice > 0.5 || MobileState.drawer > 0.95
-                ink: apped && MobileState.full > 0.9 ? MobileState.cards ? Strips.topInk : PhoneLook.pageInk
-                     : MobileState.drawer > 0.95 ? PhoneLook.pageInk : PhoneLook.overPicture
-            }
             ShadePull { width: parent.width; height: Phone.statusHeight; enabled: MobileState.view !== "app" }
 
             // The app opening: its icon's card grows to the screen and waits there.
@@ -160,6 +151,16 @@ PanelWindow {
                 property bool slow: false
                 onVisibleChanged: slow = false
                 Timer { interval: 4000; running: splash.visible; onTriggered: splash.slow = true }
+            }
+            // Over the card too: an app that takes its time has the clock over it from the start.
+            StatusRow {
+                width: parent.width
+                visible: MobileState.view !== "app" || MobileState.cards
+                // Over an app, or one that nearly is, it is in the app's ink; it changes once.
+                readonly property bool apped: (MobileState.cards && MobileState.choice < 0.5 || MobileState.launching !== null || MobileState.closing !== null)
+                showClock: apped && MobileState.full > 0.6 || MobileState.choice > 0.5 || MobileState.drawer > 0.95
+                ink: apped && MobileState.full > 0.9 ? MobileState.cards ? Strips.topInk : PhoneLook.pageInk
+                     : MobileState.drawer > 0.95 ? PhoneLook.pageInk : PhoneLook.overPicture
             }
         }
 
