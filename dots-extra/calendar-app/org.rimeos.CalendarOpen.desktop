@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Calendar
+Comment=Calendar files, and where signing in to an online calendar ends
+Exec=rime-calendar open %u
+Icon=org.rimeos.Calendar
+Terminal=false
+NoDisplay=true
+MimeType=text/calendar;x-scheme-handler/com.googleusercontent.apps.590402290962-2i0b7rqma8b9nmtfrcp7fa06g6cf7g74;

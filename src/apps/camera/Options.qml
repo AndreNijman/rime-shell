@@ -73,6 +73,7 @@ Item {
                     Group {
                         width: parent.width
                         SwitchRow { width: parent.width; label: "Steady"; detail: "Takes the shake out, and a little off the edges"; on: root.camera.steady; onTapped: root.camera.steady = !root.camera.steady }
+                        Pick { label: "Pictures a second"; options: [{ value: 30, name: "30" }, { value: 60, name: "60" }]; value: root.camera.rate; onChosen: v => root.camera.rate = v }
                         Pick { label: "Time lapse"; options: Cam.LAPSES.map(n => ({ value: n, name: n === 1 ? "Off" : n + "×" })); value: root.camera.lapse; onChosen: v => root.camera.lapse = v }
                         Row2 { width: parent.width; label: "Microphone"; end: root.camera.mic === "off" ? "Off" : root.camera.mic === "" ? "Usual" : (root.camera.mics.find(m => m.id === root.camera.mic) || { title: "Not connected" }).title; onTapped: { view.contentY = 0; root._shown = "mic" } }
                     }

@@ -4,6 +4,8 @@
 #include "control.h"
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace rime {
 
@@ -44,8 +46,14 @@ public:
     virtual void expose(const Exposure &e) = 0;
     virtual void focus(int position) = 0;
     virtual void steady(bool) {}
+    // No more pictures a second than this, until the next start; fewer come when the light needs longer. 0: all there are.
+    virtual void pace(double) {}
     virtual size_t spare() const = 0;         // how many frames may be held while it runs
 };
+
+// Which of a sensor's sizes to run it in: the largest whose pixels are joined on the sensor already, as they are of a
+// phone's screen or of a film. The full ones are slow, and warm.
+size_t suited(const std::vector<std::pair<int, int>> &sizes);
 
 std::unique_ptr<Source> makeV4l2Source();
 // `what` is "scene", or a folder with a burst for each camera: main, wide, front.

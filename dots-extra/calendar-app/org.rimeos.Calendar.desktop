@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Calendar
+GenericName=Calendar
+Comment=What is on, and reminders of it
+Exec=rime-calendar-app
+Icon=org.rimeos.Calendar
+Terminal=false
+Categories=Office;Calendar;
+Keywords=event;appointment;reminder;date;
+StartupNotify=true
+StartupWMClass=org.rimeos.Calendar

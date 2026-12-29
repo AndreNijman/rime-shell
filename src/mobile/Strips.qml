@@ -47,12 +47,14 @@ Singleton {
         ignoreUnknownSignals: true
         function onTitleChanged() { if (root._still) _soon.restart() }
     }
+    // The keyboard lay over its foot; the app has it back now.
+    Connections { target: OskService; function onDrawnChanged() { if (!OskService.drawn && root._still) _soon.restart() } }
     // The app may still be drawing itself.
     Timer { id: _soon; interval: 250; onTriggered: root._read() }
     function _read() {
         if (!root._still || read.running) return
         read.app = MobileState.current.appId
-        read.foot = !OskService.open
+        read.foot = !OskService.drawn
         const row = y => Phone.screen.x + "," + (Phone.screen.y + y) + " " + Phone.width + "x1"
         read.command = ["sh", "-c", 'for at in "$2" "$3"; do grim -s 1 -g "$at" -t ppm - | tail -c "$1" | od -An -v -tu1 | tr "\\n" " "; echo; done', "sh",
                         String(Phone.width * 3), row(Phone.statusHeight + 2), row(Phone.height - Phone.navHeight - 3)]

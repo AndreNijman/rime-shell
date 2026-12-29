@@ -74,7 +74,9 @@ print(round(p[0]), round(p[1]))'; }
 there() { place "$1" > "$W/place" 2>/dev/null; }
 seen()  { if until_ 5 there "$1"; then ok "$2"; else bad "$2 (\"$1\" is not on the screen)"; fi; }
 mouse() { python3 "$here/lib/vpointer.py" "${size%x*}" "${size#*x}" "$@"; }
-click() { until_ 5 there "$1" || { bad "\"$1\" is not on the screen"; return; }
+# Nothing is clicked while it still makes its way to its place, as after a window has changed its size.
+rests() { there "$1" && cp "$W/place" "$W/place.was" && sleep 0.05 && there "$1" && cmp -s "$W/place" "$W/place.was"; }
+click() { until_ 5 rests "$1" || { bad "\"$1\" is not on the screen"; return; }
           local x y; read -r x y < "$W/place"; mouse click "$x" "$y"; sleep 0.25; }
 key()   { wtype -s 120 "$@"; sleep 0.15; }
 shot()  { [ -n "${SHOTS:-}" ] && command -v grim >/dev/null && { mkdir -p "$SHOTS"; sleep 0.4; PATH="${PATH#"$W/bin:"}" grim "$SHOTS/desk-$1.png"; }; return 0; }

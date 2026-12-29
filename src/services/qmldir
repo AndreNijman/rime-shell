@@ -11,6 +11,8 @@ singleton Earbuds 1.0 ./earbuds/Earbuds.qml
 singleton WatchService 1.0 WatchService.qml
 # A phone's alarms and timers (rime-clock).
 singleton ClockService 1.0 ClockService.qml
+# A phone's calendars (rime-calendar).
+singleton CalendarService 1.0 CalendarService.qml
 AudioControl AudioControl.qml
 singleton MemService 1.0 ./system/MemService.qml
 singleton NetService 1.0 ./system/NetService.qml
