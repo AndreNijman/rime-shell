@@ -57,6 +57,9 @@ chmod +x "$W/bin/"*
 # As a new phone is: Rime's own picture. MODE=light is by day.
 headless_rime_palette "${MODE:-dark}"
 printf '{"currentWall":"%s","mode":"%s"}' "$root/src/mobile/wallpaper.jpg" "${MODE:-dark}" > "$HOME/.config/rime-shell/src/user_data/wallpaper.json"
+# Somewhere it is midday. The readings are of the first minutes of today, and just
+# after midnight they are news ("60 bpm now") and not yet the day's average.
+export TZ="Noon$(( 10#$(date -u +%H) - 12 ))"
 export LC_ALL=C.UTF-8 RIME_SHELL_DIR="$root" XDG_DATA_DIRS="$W/none"
 printf '{"items":[{"row":5,"col":4,"app":"org.rimeos.Health"}]}' > "$HOME/.config/rime-shell/src/user_data/mobile-home.json"
 mkdir -p "$XDG_DATA_HOME/applications" "$XDG_DATA_HOME/icons/hicolor/scalable/apps"

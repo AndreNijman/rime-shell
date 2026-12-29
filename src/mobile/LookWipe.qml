@@ -17,7 +17,7 @@ PanelWindow {
     property real left: 1               // of the picture
 
     screen: Phone.screen
-    visible: root.wanted && picture.status === Image.Ready
+    visible: Phone.here && root.wanted && picture.status === Image.Ready
     anchors { top: true; bottom: true; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"

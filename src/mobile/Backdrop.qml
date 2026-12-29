@@ -20,7 +20,7 @@ Item {
         id: picture
         anchors.fill: parent
         source: root.wall
-        sourceSize: Qt.size(Phone.width, Phone.height)
+        sourceSize: Phone.pixels(Phone.width, Phone.height)
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
     }

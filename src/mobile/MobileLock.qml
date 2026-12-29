@@ -76,7 +76,7 @@ WlSessionLock {
 
     // Its pictures, ready before it is: the surface is made anew for each lock,
     // and would show its plain colour until they were read.
-    readonly property Image _photo: Image { source: PhoneLook.layer(""); sourceSize: Qt.size(Phone.width, Phone.height); fillMode: Image.PreserveAspectCrop; asynchronous: true }
+    readonly property Image _photo: Image { source: PhoneLook.layer(""); sourceSize: Phone.pixels(Phone.width, Phone.height); fillMode: Image.PreserveAspectCrop; asynchronous: true }
     readonly property Image _tower: Image { source: PhoneLook.own ? PhoneLook.layer("front", ".png") : ""; asynchronous: true }
 
     // PIN pad or letters, as last used.
@@ -384,6 +384,7 @@ WlSessionLock {
 
             // An alarm is stopped without unlocking, and over whatever else is here.
             AlarmCard {
+                under: anchors.bottomMargin
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom
                           leftMargin: surface.theme.px(12); rightMargin: surface.theme.px(12); bottomMargin: Phone.navHeight + surface.theme.px(12) }
             }
@@ -391,5 +392,7 @@ WlSessionLock {
         // Off is black as well: where the output cannot be switched off (a screen
         // the bootloader set up), an OLED panel is dark all the same.
         Rectangle { anchors.fill: parent; color: "black"; visible: IdleDimService.screenIsOff || surface.black > 0; opacity: IdleDimService.screenIsOff ? 1 : surface.black }
+        // Over everything and in nobody's way: a finger woke it, not the power key.
+        Item { anchors.fill: parent; PointHandler { onActiveChanged: if (active) MobileIpc.notTheKey() } }
     }
 }

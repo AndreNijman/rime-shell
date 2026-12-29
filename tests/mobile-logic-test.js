@@ -54,6 +54,8 @@ is("still going up, it is home from a tenth on",
    [0.1, 0.2, 0.6].map(up =>           G.navRelease(up,   0,    0.2, 0, "app",      1, 0, false)), ["home", "home", "home"]);
 is("up and stopped is the switcher from any height",
    [0.05, 0.2, 0.6].map(up =>           G.navRelease(up,   0,    0,   0, "app",      1, 0, true)), ["switcher", "switcher", "switcher"]);
+is("brought back down after the stop, it stays",
+   ["app", "home", "switcher"].map(v =>  G.navRelease(0,    0,    0,   0, v,          1, 0, true)), ["stay", "stay", "stay"]);
 is("a drift after the stop is still the switcher", G.navRelease(0.3, 0, 0.3, 0, "app", 1, 0, true), "switcher");
 is("a flick after the stop is home",    G.navRelease(0.3,  0,    2,   0, "app",      1, 0, true), "home");
 is("thrown back down stays",            G.navRelease(0.3,  0,   -2,   0, "app",      1, 0, true), "stay");
@@ -185,6 +187,10 @@ const some = n => ({ id: n }), home = { dock: [some("p"), null, null, null], cel
 const d = P.defaults(["Zed", "Firefox", "Camera", "Phone", "Chatty", "WhatsApp"].map(n => ({ id: n, name: n })));
 is("a new phone's dock", d.dock.map(x => x.id), ["Phone", "Chatty", "Firefox", "Camera"]);
 is("and the lowest row fills first, from the thumb's side", d.cells, [{ c: 3, r: 0, item: some("WhatsApp") }, { c: 2, r: 0, item: some("Zed") }]);
+const old = P.fromFile({ dock: ["gone.a", null, "gone.b"], items: [{ row: 5, col: 4, app: "Settings" }] }), known = id => id === "Settings";
+is("a layout kept from when hardly anything was installed gives way", P.bare(old, known, 40), true);
+is("but not on a phone that still has hardly anything", P.bare(old, known, 3), false);
+is("nor one with an app in the dock", P.bare(old, id => known(id) || id === "gone.a", 40), false);
 is("a tool and what runs in a terminal are not put there", P.defaults([{ id: "gammastep-indicator", name: "Gammastep Indicator" }, { id: "nvim", name: "Neovim", terminal: true }, { id: "org.rimeos.Settings", name: "Rime Settings" }]),
    { dock: [some("org.rimeos.Settings"), null, null, null], cells: [] });
 is("moved to a free place", P.move(home, { c: 3, r: 0 }, { c: 0, r: 4 }).cells, [{ c: 2, r: 0, item: some("b") }, { c: 0, r: 4, item: some("a") }]);

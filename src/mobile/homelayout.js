@@ -56,6 +56,14 @@ function defaults(apps) {
     return { dock: dock, cells: cells.slice(0, 8).map(function (it, k) { return { c: at[k].c, r: at[k].r, item: it }; }) };
 }
 
+// Kept from a time when hardly anything was installed: nothing in the dock and next
+// to nothing over it, on a phone that has plenty by now. Nobody made it so.
+// seen(id): installed. count: how many apps are.
+function bare(l, seen, count) {
+    function there(it) { return !!it && (it.apps ? it.apps.some(seen) : seen(it.id)); }
+    return count >= 8 && !l.dock.some(there) && l.cells.filter(function (x) { return there(x.item); }).length <= 2;
+}
+
 // The file, as a person would write one. Rows count from the top there, and an
 // app is its desktop entry's id or its name.
 //   { "columns": 4, "rows": 5, "dock": ["Phone", ...],
@@ -147,4 +155,4 @@ function rename(l, at, name) {
 }
 
 if (typeof module !== "undefined")
-    module.exports = { COLUMNS: COLUMNS, ROWS: ROWS, stackAt: stackAt, defaults: defaults, fromFile: fromFile, toFile: toFile, resolve: resolve, get: get, move: move, add: add, has: has, remove: remove, rename: rename };
+    module.exports = { COLUMNS: COLUMNS, ROWS: ROWS, stackAt: stackAt, bare: bare, defaults: defaults, fromFile: fromFile, toFile: toFile, resolve: resolve, get: get, move: move, add: add, has: has, remove: remove, rename: rename };
