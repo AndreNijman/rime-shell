@@ -42,7 +42,8 @@ RimeCamera::RimeCamera(QObject *parent) : QObject(parent), m_builtin(builtinLook
     m_tilesSoon.setSingleShot(true); m_tilesSoon.setInterval(0);
     connect(&m_tilesSoon, &QTimer::timeout, this, &RimeCamera::readTiles);
     readLooks();
-    if (qEnvironmentVariable("RIME_CAMERA_ENCODER") == QLatin1String("phone") && Encoder::there()) m_finest = 2160;      // the processor is too slow for it
+    if (qEnvironmentVariable("RIME_CAMERA_ENCODER") == QLatin1String("phone") && Encoder::there()) m_finest = 2160, m_quickest = 120;      // the processor is too slow for these
+    if (qEnvironmentVariable("RIME_CAMERA_FAKE_FPS").toDouble() >= 120) m_quickest = 120;
     // A list of a folder that isn't there is a list of wherever the app was started.
     QDir().mkpath(folder());
     // What kinds of photo there are, from the one that makes them.
@@ -396,6 +397,7 @@ static float ratio(const QString &words)
     const float a = words.left(at).toFloat(), b = at < 0 ? 0 : words.mid(at + 1).toFloat();
     return a > 0 && b > 0 ? std::min(std::max(a, b) / std::min(a, b), 2.4f) : 4 / 3.f;
 }
+static bool isSlow(const RimeCamera::Want &w, int quickest) { return w.mode == QLatin1String("video") && w.rate >= 120 && quickest >= 120 && w.lapse <= 1; }
 static bool isFine(const RimeCamera::Want &w, int finest) { return w.mode == QLatin1String("video") && w.lines > 1080 && finest > 1080 && w.filmAspect == QLatin1String("16:9"); }
 
 // What of the sensor is wanted, as it lies.
@@ -458,7 +460,7 @@ void RimeCamera::run()
     std::unique_ptr<Source> source;
     std::vector<LensInfo> lenses;
     std::optional<size_t> open;
-    Meter meter; Whites whites; Focus focus; Steady steady;
+    Meter meter; Measured measured; Whites whites; Focus focus; Steady steady;
     std::optional<Box> spot; Box focusBox{ 0.36f, 0.36f, 0.28f, 0.28f };
     std::deque<Raw> ring;
     std::deque<std::shared_ptr<Take>> takes; bool planned = false; qreal progress = -1;
@@ -480,7 +482,7 @@ void RimeCamera::run()
     };
     const auto close = [&] {
         drop(); before.reset();
-        { const std::lock_guard held(m_lock); m_shown.reset(); }
+        { const std::lock_guard held(m_lock); m_shown.reset(); m_undrawn.clear(); }
         if (open && source) source->stop();
         open.reset(); tell({});
     };
@@ -508,7 +510,8 @@ void RimeCamera::run()
             const size_t which = pick(lenses, w);
             // Every pixel of 4K is worked for and warms the phone: only for a film of it.
             const bool fine = isFine(w, m_finest);
-            const int across = fine ? 3840 : 0;
+            const bool slow = !fine && isSlow(w, m_quickest);
+            const int across = fine ? 3840 : slow ? 1920 : 0;      // the smallest a film can be made of is the quickest
             if (!open || *open != which || across != ran) {
                 const bool same = open && *open == which;
                 drop(); before.reset(); spot.reset();
@@ -528,7 +531,7 @@ void RimeCamera::run()
             }
             const LensInfo &lens = lenses[*open];
             // A film's own number, so that none is drawn to be thrown away; for the screen, what a screen shows.
-            const double pace = w.mode == QLatin1String("video") && (w.rate < 60 || w.lapse > 1 || fine) ? 30 : 60;
+            const double pace = w.mode == QLatin1String("video") && (w.rate < 60 || w.lapse > 1 || fine) ? 30 : slow && filming ? 120 : 60;
             if (pace != paced) { source->pace(pace); paced = pace; }
 
             const Raw r = source->next(200);
@@ -547,13 +550,16 @@ void RimeCamera::run()
                 spot = Box{ std::clamp(x - bw / 2, 0.f, 1 - bw), std::clamp(y - bh / 2, 0.f, 1 - bh), bw, bh };
                 focusBox = *spot; focus.free(); focus.search();
             }
-            const Measured m = measure(r.view, focusBox);
-            const bool busy = !takes.empty();
+            // At 120 a second every fourth one says enough.
+            const bool pass = slow && filming && before && serial % 4;
+            if (!pass) measured = measure(r.view, focusBox);
+            const Measured &m = measured;
+            const bool busy = pass || !takes.empty();
             const double ev = w.ev;
             Range range = lens.range;
             if (w.mode == QLatin1String("night")) range.maxUs = std::min(lens.longestUs, 66000.0);
             // A film of 60 has no time for more light.
-            if (w.mode == QLatin1String("video") && pace > 30) range.maxUs = std::min(range.maxUs, 16000.0);
+            if (w.mode == QLatin1String("video") && pace > 30) range.maxUs = std::min(range.maxUs, slow ? 8000.0 : 16000.0);
             if (!busy) {
                 if (!w.locked || light <= 0) light = meter.next(m, r.taken, spot, float(ev));
                 Exposure e = divide(light, range, 10000);
@@ -577,7 +583,7 @@ void RimeCamera::run()
             // ── The live picture ────────────────────────────────────────────
             const bool film = w.mode == QLatin1String("video");
             // A film of 4K has no pixels to spare around it: there the lens steadies alone.
-            const float room = film && w.steady && !fine ? 0.05f : 0;
+            const float room = film && w.steady && !fine && !slow ? 0.05f : 0;
             auto s = std::make_shared<Shown>();
             s->raw = r; s->serial = ++serial;
             s->lookAsked = w.lookAsked;
@@ -589,7 +595,7 @@ void RimeCamera::run()
             s->place = steady.place();
             // As it was measured last, where two frames were not taken alike.
             const float gained = before ? float(std::sqrt(r.taken.gain / before->raw.taken.gain)) : 1;
-            const float fresh = before && about(r.taken.us, before->raw.taken.us, 0.01) && about(r.taken.gain, before->raw.taken.gain, 0.01) ? noise(before->raw.view, r.view) : 0;
+            const float fresh = before && !pass && about(r.taken.us, before->raw.taken.us, 0.01) && about(r.taken.gain, before->raw.taken.gain, 0.01) ? noise(before->raw.view, r.view) : 0;
             s->noise = !before ? fresh : fresh > 0 ? (before->noise > 0 ? before->noise + 0.2f * (fresh - before->noise) : fresh) : before->noise * gained;
             restless += 0.1 * (std::hypot(shift.x, shift.y) - restless);
             if (room > 0) { l.crop.x = std::clamp(l.crop.x + shift.x, 0.f, 1 - l.crop.w); l.crop.y = std::clamp(l.crop.y + shift.y, 0.f, 1 - l.crop.h); }
@@ -607,7 +613,11 @@ void RimeCamera::run()
             }
             rime::look(m, float(toneEv), l, before ? &before->live : nullptr);
             before = s;
-            { const std::lock_guard held(m_lock); m_shown = s; }
+            {
+                const std::lock_guard held(m_lock);
+                m_shown = s;
+                if (slow && m_film) { m_undrawn.push_back(s); if (m_undrawn.size() > 6) m_undrawn.pop_front(); } else m_undrawn.clear();
+            }
             QMetaObject::invokeMethod(this, &RimeCamera::frame, Qt::QueuedConnection);
 
             // ── Photos ──────────────────────────────────────────────────────
@@ -639,7 +649,7 @@ void RimeCamera::run()
                     keep(t, r, true); takes.pop_front(); planned = false; progress = -1;
                 }
             } else {
-                const size_t most = std::min<size_t>(source->spare() / 2, 6);
+                const size_t most = slow && filming ? 0 : std::min<size_t>(source->spare() / 2, 6);
                 ring.push_back(r);
                 while (ring.size() > most) ring.pop_front();
             }
@@ -811,7 +821,8 @@ bool RimeCamera::startFilm()
     }
     // A time lapse leaves most of them out anyway.
     s.fps = m_want.rate >= 60 && s.every == 1 && !fine ? 60 : 30;
-    if (m_sound && s.every == 1) s.channels = std::clamp(m_sound->channels(), 0, 2);
+    if (!fine && isSlow(m_want, m_quickest)) { s.fps = 30; s.slow = 4; }
+    if (m_sound && s.every == 1 && s.slow == 1) s.channels = std::clamp(m_sound->channels(), 0, 2);
     s.ffmpeg = qEnvironmentVariable("RIME_FFMPEG", QStringLiteral("ffmpeg")).toStdString();
     s.encoder = qEnvironmentVariable("RIME_CAMERA_ENCODER").toStdString();
     try {

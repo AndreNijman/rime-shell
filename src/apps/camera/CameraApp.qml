@@ -121,7 +121,7 @@ FocusScope {
             }
             Line {
                 visible: !cam.filming; anchors.centerIn: parent; size: PhoneLook.text.small; quiet: true
-                text: [app.film && cam.lapse > 1 ? "Time lapse " + cam.lapse + "×" : "", !app.film && cam.raw !== "" ? "RAW" : "", cam.mode === "photo" && cam.ready && cam.now.dark ? "Dark: try Night" : ""].filter(s => s).join("  ·  ")
+                text: [app.film && cam.lapse > 1 ? "Time lapse " + cam.lapse + "×" : app.film && cam.rate >= 120 && cam.quickest >= 120 ? "Slow motion, no sound" : "", !app.film && cam.raw !== "" ? "RAW" : "", cam.mode === "photo" && cam.ready && cam.now.dark ? "Dark: try Night" : ""].filter(s => s).join("  ·  ")
             }
         }
 

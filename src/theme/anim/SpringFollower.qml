@@ -37,13 +37,16 @@ QtObject {
 
     property real value: 0
     property real velocity: 0
-    readonly property bool running: f._frames.running
+    readonly property bool running: f._moving
 
     readonly property var _p: Motion.spring(f.role)
     property bool _born: false
+    // Whether the frame clock runs. A value of its own, because a target can change while the clock object isn't there
+    // (seen on Hyprland: "Value is null" out of snap()).
+    property bool _moving: false
 
     function snap() {
-        f._frames.running = false
+        f._moving = false
         f.velocity = 0
         f.value = f.target
     }
@@ -51,20 +54,20 @@ QtObject {
     function _go() {
         if (!f._born || !f.live || !(f._p.response > 0)) { f.snap(); return }
         if (S.atRest(f.value, f.velocity, f.target, f.epsilon)) {
-            f._frames.running = false
+            f._moving = false
             f.value = f.target
             f.velocity = 0
             return
         }
         // A (re)start: Qt measures the first tick's frameTime from here.
-        f._frames.running = true
+        f._moving = true
     }
     onTargetChanged: f._go()
     onLiveChanged: if (!f.live) f.snap()
     Component.onCompleted: { f.snap(); f._born = true }
 
     property FrameAnimation _frames: FrameAnimation {
-        running: false
+        running: f._moving
         onTriggered: {
             // The frame clock (ns; Date.now() counted whole ms), clamped: a
             // stalled frame costs one slower step, not a teleport.
@@ -73,10 +76,10 @@ QtObject {
                 const r = S.step(f.value, f.velocity, f.target, f._p.response, f._p.damping, dt)
                 f.velocity = r[1]
                 f.value = r[0]
-                if (!running) return
+                if (!f._moving) return
             }
             if (S.atRest(f.value, f.velocity, f.target, f.epsilon)) {
-                running = false
+                f._moving = false
                 f.velocity = 0
                 f.value = f.target
             }
