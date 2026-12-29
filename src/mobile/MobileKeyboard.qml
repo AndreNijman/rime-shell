@@ -26,6 +26,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
     Binding { target: OskService; property: "height"; value: root.implicitHeight }
+    Binding { target: OskService; property: "drawn"; value: root.visible }
     onVisibleChanged: if (visible) pane.reset(); else up.hold(0)
     mask: Region { item: OskService.open ? whole : none }
     Item { id: none }

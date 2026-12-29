@@ -59,6 +59,7 @@ QtObject {
     readonly property color pageRaised:    root.surface       // a group of rows, a field
     readonly property color pageHigh:      root.raised        // a second button on it, a slider's track
     readonly property color switchOff:     root.dark ? "#343434" : "#cdc8be"
+    readonly property color pageTab:       root.dark ? "#343434" : "#dad6cd"      // a chosen day that is not today
     readonly property color pageDivider:   root.dark ? "#323232" : "#e9e6df"
     readonly property color pageInk:       root.ink
     readonly property color pageSecond:    root.second
@@ -69,7 +70,7 @@ QtObject {
     // The one coloured block. Its buttons are filled with blockInk, or have a line of it.
     readonly property color block:       root.own ? "#ffb48f" : root._blockOf(Theme.active)
     readonly property color blockInk:    "#1c1310"
-    readonly property color blockSecond: "#6b4636"
+    readonly property color blockSecond: root.own ? "#6b4636" : Qt.alpha(root.blockInk, 0.68)
     // The two cards behind the front one of a stack.
     readonly property color stack2: root.dark ? "#8f6a58" : "#f3cdb9"
     readonly property color stack3: root.dark ? "#4b3b34" : "#ecdcd3"

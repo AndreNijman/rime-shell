@@ -123,6 +123,7 @@ Item {
         MouseArea { anchors.fill: parent; onClicked: notice.opacity = 0 }
         Accessible.role: Accessible.AlertMessage; Accessible.name: words.text
     }
+    readonly property alias noticed: notice.opacity     // for what would show from under it
     function say(text, bad) {
         if (!text) return
         words.text = text

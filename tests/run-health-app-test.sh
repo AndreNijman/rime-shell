@@ -111,7 +111,7 @@ start() { t tap 930 1851; until_ 10 app "s['size'][0] > 0" && until_ 5 shell "s[
 until_ 20 shell "s['ready']" || { bad "the shell is not ready"; tail -20 "$W/qs.log"; exit 1; }
 sleep 1.5; start
 want "it opens on today, with a month to go back through" "s['day'] == '$today' and s['days'] == 30 and s['nights'] == 1"
-seen "Steps, 9,000, 6.0 km, 2,210 kcal" "the watch's steps, ahead of the Android phone's, and the repeated batch once"
+seen "Steps, 9,000 steps, 6.0 km, 2,210 kcal" "the watch's steps, ahead of the Android phone's, and the repeated batch once"
 seen "Heart rate, 71 bpm, Average, from 44 to 162" "one heart rate out of both"
 shot today
 t swipe 540 1500 540 500 250; sleep 0.8; shot today-lower
@@ -127,7 +127,7 @@ tap Today; want "and back" "s['page'] == 'today' and s['day'] == '$today'"
 echo "── readings that arrive ──"
 quickshell kill -p "$root/app-health.qml" >/dev/null; until_ 5 shell "s['view'] == 'home' and not s['moving']"; sleep 0.5
 rm -r "$kept"; python3 -W ignore "$here/health-readings.py" watch; start
-seen "Steps, 9,000" "a watch alone is enough"
+seen "Steps, 9,000 steps" "a watch alone is enough"
 want "its night has no stages, and is still a night" "s['nights'] == 1"; shot watch-only
 quickshell kill -p "$root/app-health.qml" >/dev/null; until_ 5 shell "s['view'] == 'home' and not s['moving']"; sleep 0.5
 rm -r "$kept"; start
