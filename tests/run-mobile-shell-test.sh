@@ -288,6 +288,10 @@ grep -q after_sleep "$root/dots-extra/mobile/hypridle.conf" && bad "hypridle lig
     chmod +x "$W/bin/loop"; loop() { RIME_SHELL_QUICKSHELL=loop rime-shell-mobile; }
     ( unset QSG_RENDER_LOOP; export QML_IMPORT_PATH=/none QML2_IMPORT_PATH=; loop; QML_IMPORT_PATH="/none:$W/qml" loop; QSG_RENDER_LOOP=threaded loop )
     [ "$(tr -d '\n' < "$W/loop")" = "[basic][][threaded]" ] || { echo "which loop: $(cat "$W/loop")"; exit 1; }
+    # Letters in greys, for the shell and what it starts, unless told otherwise.
+    printf '#!/bin/sh\necho "[$QSG_DISTANCEFIELD_ANTIALIASING]" >> "%s/letters"\n' "$W" > "$W/bin/letters"; chmod +x "$W/bin/letters"
+    ( unset QSG_DISTANCEFIELD_ANTIALIASING; RIME_SHELL_QUICKSHELL=letters rime-shell-mobile; QSG_DISTANCEFIELD_ANTIALIASING=subpixel RIME_SHELL_QUICKSHELL=letters rime-shell-mobile )
+    [ "$(tr -d '\n' < "$W/letters")" = "[gray][subpixel]" ] || { echo "letters: $(cat "$W/letters")"; exit 1; }
     # The panel's highest rate at its own size, set before the shell starts; one there already is left alone.
     mkdir "$W/rate"; printf '#!/bin/sh\n[ $# -eq 0 ] || { echo "$*" >> "%s/panel"; exit; }\ncat "%s/modes"\n' "$W" "$W" > "$W/rate/wlr-randr"; chmod +x "$W/rate/wlr-randr"
     printf '#!/bin/sh\necho shell >> "%s/panel"\n' "$W" > "$W/bin/panel"; chmod +x "$W/bin/panel"
