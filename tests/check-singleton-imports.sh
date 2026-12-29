@@ -43,7 +43,7 @@ for f in sorted(files):
     code = re.sub(r'/\*.*?\*/', '', txt, flags=re.S)
     code = "\n".join(l.split("//", 1)[0] for l in code.split("\n"))
     bare = re.sub(r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'|`(?:[^`\\]|\\.)*`', '""', code)
-    used = {n for n in names if re.search(r'(?<![\w.])' + n + r'\s*\.', bare)}
+    used = names & set(re.findall(r'(?<![\w.])(\w+)\s*\.', bare))
     if not used:
         continue
     visible = set(exports.get(f.parent.resolve(), set()))
