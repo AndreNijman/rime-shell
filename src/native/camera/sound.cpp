@@ -19,14 +19,19 @@ struct Sound::Inside {
     pw_core *core = nullptr;
     pw_registry *registry = nullptr;
     pw_proxy *metadata = nullptr;
-    spa_hook coreHook{}, registryHook{}, metadataHook{}, streamHook{};
+    spa_hook coreHook{}, registryHook{}, metadataHook{};
     std::map<uint32_t, std::unique_ptr<Node>> nodes;
     std::string usual, wanted;
-    bool on = false;
-    pw_stream *stream = nullptr;
-    std::string streamFor; int streamChannels = 0;
-    std::atomic<int> channels{ 0 };
-    std::atomic<float> loud[2]{ 0, 0 };
+    bool on = false, two = false;
+    struct Line {
+        Inside *in; bool beside;
+        pw_stream *stream = nullptr;
+        spa_hook hook{};
+        std::string from; int wanted = 0; bool own = false;
+        std::atomic<int> channels{ 0 };
+        std::atomic<float> loud[2]{ 0, 0 };
+    };
+    Line line{ this, false }, along{ this, true };
 
     struct Held { pw_thread_loop *l; explicit Held(pw_thread_loop *l) : l(l) { pw_thread_loop_lock(l); } ~Held() { pw_thread_loop_unlock(l); } };
 
@@ -39,6 +44,12 @@ struct Sound::Inside {
         if (const Node *n = find(usual)) return n;
         return nodes.empty() ? nullptr : nodes.begin()->second.get();
     }
+    const Node *own() const
+    {
+        const Node *best = nullptr;
+        for (const auto &[id, n] : nodes) if (!n->mic.outside && (!best || n->mic.rank > best->mic.rank)) best = n.get();
+        return best;
+    }
 
     // ── What there is ───────────────────────────────────────────────────────
     static void nodeInfo(void *data, const pw_node_info *info)
@@ -48,7 +59,9 @@ struct Sound::Inside {
             const int c = std::atoi(get(info->props, "audio.channels")), r = std::atoi(get(info->props, "audio.rate"));
             if (c > 0) n->mic.channels = c;
             if (r > 0) n->mic.rate = r;
-            if (std::strcmp(get(info->props, "device.api"), "bluez5") == 0) n->mic.bluetooth = true;
+            if (std::strcmp(get(info->props, "device.api"), "bluez5") == 0) n->mic.bluetooth = n->mic.outside = true;
+            if (std::strcmp(get(info->props, "device.bus"), "usb") == 0) n->mic.outside = true;
+            if (const int rank = std::atoi(get(info->props, "priority.session"))) n->mic.rank = rank;
         }
         if (info->change_mask & PW_NODE_CHANGE_MASK_PARAMS)
             for (uint32_t i = 0; i < info->n_params; i++)
@@ -103,7 +116,7 @@ struct Sound::Inside {
         n->mic.title = get(props, PW_KEY_NODE_DESCRIPTION);
         if (n->mic.title.empty()) n->mic.title = get(props, PW_KEY_NODE_NICK);
         if (n->mic.title.empty()) n->mic.title = n->mic.id;
-        n->mic.bluetooth = n->mic.id.rfind("bluez_", 0) == 0;
+        n->mic.bluetooth = n->mic.outside = n->mic.id.rfind("bluez_", 0) == 0;
         if (n->mic.bluetooth && n->mic.title == n->mic.id) n->mic.title = "Bluetooth microphone";      // the name has the device's address in it
         n->serial = get(props, PW_KEY_OBJECT_SERIAL);
         n->proxy = static_cast<pw_proxy *>(pw_registry_bind(in->registry, id, type, PW_VERSION_NODE, 0));
@@ -127,67 +140,74 @@ struct Sound::Inside {
     // ── What is heard ───────────────────────────────────────────────────────
     static void heard(void *data)
     {
-        auto *in = static_cast<Inside *>(data);
-        pw_buffer *b = pw_stream_dequeue_buffer(in->stream);
+        auto *l = static_cast<Line *>(data);
+        Inside *in = l->in;
+        pw_buffer *b = pw_stream_dequeue_buffer(l->stream);
         if (!b) return;
         const spa_data &d = b->buffer->datas[0];
-        const int ch = in->channels;
+        const int ch = l->channels;
         if (d.data && ch > 0) {
             const auto offset = std::min(d.chunk->offset, d.maxsize), size = std::min(d.chunk->size, d.maxsize - offset);
             const auto *s = reinterpret_cast<const float *>(static_cast<const uint8_t *>(d.data) + offset);
             const size_t frames = size / sizeof(float) / size_t(ch);
             for (int c = 0; c < ch && c < 2; c++) {
-                float top = in->loud[c];
+                float top = l->loud[c];
                 for (size_t i = 0; i < frames; i++) top = std::max(top, std::fabs(s[i * size_t(ch) + size_t(c)]));
-                in->loud[c] = top;
+                l->loud[c] = top;
             }
             // PipeWire knows how long the sound took to get here, Bluetooth included, as far as the other end says so.
             pw_time t{};
-            pw_stream_get_time_n(in->stream, &t, sizeof t);
-            int64_t ns = t.now;
+            pw_stream_get_time_n(l->stream, &t, sizeof t);
+            int64_t ns = b->time ? int64_t(b->time) : t.now;      // when this piece came, not when there was time for it
             if (!ns) { timespec now; ::clock_gettime(CLOCK_MONOTONIC, &now); ns = int64_t(now.tv_sec) * 1000000000 + now.tv_nsec; }
             else if (t.rate.denom) ns -= int64_t(double(t.delay) * t.rate.num / t.rate.denom * 1e9);
             ns -= int64_t(frames) * 1000000000 / kRate;
-            if (frames && in->told.heard) in->told.heard(s, frames, ns);
+            if (frames && in->told.heard) in->told.heard({ s, frames, ch, ns, l->own, l->beside });
         }
-        pw_stream_queue_buffer(in->stream, b);
+        pw_stream_queue_buffer(l->stream, b);
     }
     static void format(void *data, uint32_t id, const spa_pod *p)
     {
-        auto *in = static_cast<Inside *>(data);
         spa_audio_info_raw i{};
-        if (id == SPA_PARAM_Format && p && spa_format_audio_raw_parse(p, &i) >= 0) in->channels = int(i.channels);
+        if (id == SPA_PARAM_Format && p && spa_format_audio_raw_parse(p, &i) >= 0) static_cast<Line *>(data)->channels = int(i.channels);
     }
     static void state(void *data, pw_stream_state, pw_stream_state now, const char *error)
     {
-        auto *in = static_cast<Inside *>(data);
-        if (now == PW_STREAM_STATE_ERROR && in->told.failed) in->told.failed(error ? error : "The microphone stopped.");
+        const auto *l = static_cast<Line *>(data);
+        Inside *in = l->in;
+        if (now == PW_STREAM_STATE_ERROR && !l->beside && in->told.failed) in->told.failed(error ? error : "The microphone stopped.");
     }
-    void close()
+    static void close(Line &l)
     {
-        if (stream) { spa_hook_remove(&streamHook); pw_stream_destroy(stream); }
-        stream = nullptr; streamFor.clear(); streamChannels = 0; channels = 0; loud[0] = 0; loud[1] = 0;
+        if (l.stream) { spa_hook_remove(&l.hook); pw_stream_destroy(l.stream); }
+        l.stream = nullptr; l.from.clear(); l.wanted = 0; l.channels = 0; l.loud[0] = 0; l.loud[1] = 0;
     }
     // The stream fits what is wanted and what is there: earbuds may come and go while the camera is open.
     void tend()
     {
-        const Node *n = on ? chosen() : nullptr;
+        const Node *n = on ? chosen() : nullptr, *mine = own();
+        open(line, n, n && n == mine);
+        open(along, n && two && n != mine ? mine : nullptr, true);
+    }
+    void open(Line &l, const Node *n, bool isOwn)
+    {
         const int ch = n ? std::clamp(n->mic.channels, 0, 2) : 0;
-        if (!n || !ch) { if (stream) close(); return; }      // how many channels it has is about to be told
-        if (stream && streamFor == n->mic.id && streamChannels == ch) return;
-        close();
-        streamFor = n->mic.id; streamChannels = ch;
-        stream = pw_stream_new(core, "Camera", pw_properties_new(PW_KEY_MEDIA_TYPE, "Audio", PW_KEY_MEDIA_CATEGORY, "Capture", PW_KEY_MEDIA_ROLE, "Production",
+        if (!n || !ch) { if (l.stream) close(l); return; }      // how many channels it has is about to be told
+        l.own = isOwn;
+        if (l.stream && l.from == n->mic.id && l.wanted == ch) return;
+        close(l);
+        l.from = n->mic.id; l.wanted = ch;
+        l.stream = pw_stream_new(core, "Camera", pw_properties_new(PW_KEY_MEDIA_TYPE, "Audio", PW_KEY_MEDIA_CATEGORY, "Capture", PW_KEY_MEDIA_ROLE, "Production",
             PW_KEY_APP_NAME, "Camera", PW_KEY_APP_ID, "org.rimeos.Camera", PW_KEY_TARGET_OBJECT, n->serial.empty() ? n->mic.id.c_str() : n->serial.c_str(), PW_KEY_NODE_LATENCY, "2048/48000", nullptr));
-        if (!stream) return;
+        if (!l.stream) return;
         static const pw_stream_events events = [] { pw_stream_events e{}; e.version = PW_VERSION_STREAM_EVENTS; e.process = heard; e.param_changed = format; e.state_changed = state; return e; }();
-        pw_stream_add_listener(stream, &streamHook, &events, this);
+        pw_stream_add_listener(l.stream, &l.hook, &events, &l);
         uint8_t room[1024]; spa_pod_builder b; spa_pod_builder_init(&b, room, sizeof room);
         spa_audio_info_raw i{};
         i.format = SPA_AUDIO_FORMAT_F32; i.rate = kRate; i.channels = uint32_t(ch);
         i.position[0] = ch == 1 ? SPA_AUDIO_CHANNEL_MONO : SPA_AUDIO_CHANNEL_FL; i.position[1] = SPA_AUDIO_CHANNEL_FR;
         const spa_pod *params[1] = { spa_format_audio_raw_build(&b, SPA_PARAM_EnumFormat, &i) };
-        pw_stream_connect(stream, PW_DIRECTION_INPUT, PW_ID_ANY, pw_stream_flags(PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS), params, 1);
+        pw_stream_connect(l.stream, PW_DIRECTION_INPUT, PW_ID_ANY, pw_stream_flags(PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS), params, 1);
     }
 };
 
@@ -213,7 +233,7 @@ Sound::~Sound()
     {
         const Inside::Held held(in->loop);
         in->told = {};
-        in->close();
+        Inside::close(in->line); Inside::close(in->along);
         for (auto &[id, n] : in->nodes) { spa_hook_remove(&n->hook); pw_proxy_destroy(n->proxy); }
         in->nodes.clear();
         if (in->metadata) { spa_hook_remove(&in->metadataHook); pw_proxy_destroy(in->metadata); }
@@ -235,8 +255,10 @@ std::vector<Mic> Sound::mics() const
 }
 void Sound::listen(const std::string &id) { if (!in->core) return; const Inside::Held held(in->loop); in->wanted = id; in->on = true; in->tend(); }
 void Sound::stop() { if (!in->core) return; const Inside::Held held(in->loop); in->on = false; in->tend(); }
-bool Sound::listening() const { return in->channels > 0; }
-int Sound::channels() const { return in->channels; }
-std::array<float, 2> Sound::loudest() { const int c = in->channels; const float l = in->loud[0].exchange(0), r = in->loud[1].exchange(0); return { l, c > 1 ? r : l }; }
+void Sound::beside(bool on) { if (!in->core) return; const Inside::Held held(in->loop); in->two = on; in->tend(); }
+std::string Sound::from() const { if (!in->core) return {}; const Inside::Held held(in->loop); return in->line.from; }
+bool Sound::listening() const { return in->line.channels > 0; }
+int Sound::channels() const { return in->line.channels; }
+std::array<float, 2> Sound::loudest() { const int c = in->line.channels; const float l = in->line.loud[0].exchange(0), r = in->line.loud[1].exchange(0); return { l, c > 1 ? r : l }; }
 
 }

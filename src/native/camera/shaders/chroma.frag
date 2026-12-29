@@ -1,16 +1,10 @@
 #version 440
-// Two pairs of colour differences in one, each for a square of four pixels.
+// Two pairs of colour differences in one, for the same reason.
 layout(location = 0) in vec2 at;
 layout(location = 0) out vec4 colour;
-layout(binding = 1) uniform sampler2D picture;
-vec2 pair(float x)
-{
-    vec3 c = texture(picture, vec2(x, at.y)).rgb;
-    float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    return vec2((c.b - y) / 1.8556, (c.r - y) / 1.5748);
-}
+layout(binding = 1) uniform sampler2D differences;
 void main()
 {
-    float w = float(textureSize(picture, 0).x), x = floor(at.x * w * 0.25) * 4.0;
-    colour = (128.0 + 224.0 * vec4(pair((x + 1.0) / w), pair((x + 3.0) / w))) / 255.0;
+    ivec2 s = textureSize(differences, 0), p = ivec2(at * vec2(float(s.x) * 0.5, float(s.y)));
+    colour = vec4(texelFetch(differences, ivec2(p.x * 2, p.y), 0).rg, texelFetch(differences, ivec2(p.x * 2 + 1, p.y), 0).rg);
 }

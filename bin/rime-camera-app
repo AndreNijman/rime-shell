@@ -6,6 +6,11 @@
 #
 #      rime-camera-app ipc call camera status
 #
+#  A file goes to its looks (a .cube, a folder of them or a .zip), whether the app
+#  runs already or not:
+#
+#      rime-camera-app ~/Downloads/looks.zip
+#
 #  QS_APP_ID makes the window's app id org.rimeos.Camera, which
 #  org.rimeos.Camera.desktop names, and -n refuses a second instance. The
 #  Rime.Camera plugin is found through QML_IMPORT_PATH, and rime-photo and ffmpeg
@@ -15,6 +20,14 @@ shellDir="${RIME_SHELL_DIR:-/usr/share/rime-shell}"
 qs="${RIME_CAMERA_QUICKSHELL:-quickshell}"
 app="$shellDir/app-camera.qml"
 [ -n "${RIME_PHONE:-}" ] || export RIME_DESK=1
+if [ $# -eq 1 ]; then
+    case "$1" in file://*|/*|./*|*.cube|*.zip)
+        # Already open: it takes the file, and nothing is started twice.
+        file="$1"; case "$file" in file://*|/*) ;; *) file="$PWD/$file" ;; esac
+        if "$qs" -p "$app" ipc call camera looks "$file" 2>/dev/null; then exit 0; fi
+        export RIME_CAMERA_LOOKS="$file"; shift ;;
+    esac
+fi
 if [ $# -gt 0 ]; then exec "$qs" -p "$app" "$@"; fi
 # The live picture is drawn by shaders. A shell that found no graphics card paints
 # with Qt's own painter, which has none, and says so to what it starts.
