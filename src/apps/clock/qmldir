@@ -18,8 +18,6 @@ Press 1.0 Press.qml
 Back 1.0 Back.qml
 Digits 1.0 Digits.qml
 BigWheel 1.0 BigWheel.qml
-Choice 1.0 Choice.qml
-Ruled 1.0 Ruled.qml
 NameRow 1.0 NameRow.qml
 AlarmEditorPhone 1.0 AlarmEditorPhone.qml
 TimerEditorPhone 1.0 TimerEditorPhone.qml
