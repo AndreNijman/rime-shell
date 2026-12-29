@@ -12,8 +12,9 @@ QtObject {
     property bool counts: false
     property bool zebra: false
     property bool peaking: false
+    property var liked: []              // looks, by id
 
-    readonly property var _own: ["timer", "grid", "counts", "zebra", "peaking"]
+    readonly property var _own: ["timer", "grid", "counts", "zebra", "peaking", "liked"]
     readonly property var _cams: ["aspect", "look", "strength", "raw", "steady", "rate", "lines", "mic", "micShift", "trails", "seconds"]
     property bool _read: false
     property string _was: ""
@@ -21,7 +22,7 @@ QtObject {
     function _load(text) {
         let o = {}
         try { o = JSON.parse(text) || {} } catch (e) { }
-        const put = (on, k) => { if (typeof o[k] === typeof on[k]) on[k] = o[k] }
+        const put = (on, k) => { if (typeof o[k] === typeof on[k] && Array.isArray(o[k]) === Array.isArray(on[k])) on[k] = o[k] }
         for (const k of root._own) put(root, k)
         for (const k of root._cams) put(root.camera, k)
         root._was = root._all(); root._read = true
@@ -32,6 +33,7 @@ QtObject {
     onCountsChanged: root.later()
     onZebraChanged: root.later()
     onPeakingChanged: root.later()
+    onLikedChanged: root.later()
     readonly property Connections _heard: Connections { target: root.camera; function onChanged() { root.later() } }
     readonly property Timer _soon: Timer { interval: 400; onTriggered: { const now = root._all(); if (now !== root._was) { root._was = now; _file.setText(now) } } }
     readonly property FileView _file: FileView {

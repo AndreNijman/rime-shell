@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -132,10 +133,13 @@ struct Look {
     Cube cube;
     float grain = 0, halation = 0, fade = 0;
 };
-Cube readCube(const std::string &path);
+Cube readCube(std::string_view text);
+Cube openCube(const std::string &path);
 std::vector<Look> builtinLooks();
 // A built-in look's id, a path to a .cube file, or "" for none.
 Look findLook(const std::string &which);
+// A .cube file, a folder or a .zip into the folder of looks; what came of it, as JSON.
+std::string addLooks(const std::string &file, const std::string &into);
 
 // ── The picture ─────────────────────────────────────────────────────────────
 struct Picture { int w = 0, h = 0; std::vector<uint8_t> rgb; };

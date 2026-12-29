@@ -1,8 +1,7 @@
 // Looks: a table from colour to colour, with the film's own habits beside it.
 #include "photo.h"
+#include <charconv>
 #include <fstream>
-#include <locale>
-#include <sstream>
 #include <stdexcept>
 
 namespace rime {
@@ -37,45 +36,66 @@ void Cube::apply(float &r, float &g, float &b) const
 }
 
 // Files come from anywhere, so every number is checked.
-Cube readCube(const std::string &path)
+Cube readCube(std::string_view text)
 {
-    std::ifstream in(path);
-    if (!in) throw std::runtime_error("the look can't be opened");
     Cube c;
-    std::string line;
-    size_t lines = 0, want = 0;
-    const auto number = [](std::istringstream &s) {
-        float v; s >> v;
-        if (!s || !std::isfinite(v) || std::fabs(v) > 1e4f) throw std::runtime_error("the look's file has something in it that is no number");
-        return v;
-    };
-    while (std::getline(in, line)) {
-        if (++lines > 400000 || line.size() > 1000) throw std::runtime_error("the look's file is too large");
-        const size_t first = line.find_first_not_of(" \t\r\xEF\xBB\xBF");
-        if (first == std::string::npos || line[first] == '#') continue;
-        line.erase(0, first);
-        std::istringstream s(line);
-        s.imbue(std::locale::classic());
-        if (std::isalpha(static_cast<unsigned char>(line[0]))) {
-            std::string word; s >> word;
-            if (word == "LUT_1D_SIZE") throw std::runtime_error("this look only changes brightness curves (a 1D LUT); a 3D one is needed");
-            if (word == "LUT_3D_SIZE") {
-                if (!(s >> c.n) || c.n < 2 || c.n > 65) throw std::runtime_error("the look's size is not one between 2 and 65");
+    size_t want = 0;
+    if (text.substr(0, 3) == "\xEF\xBB\xBF") text.remove_prefix(3);
+    const auto blank = [](char x) { return x == ' ' || x == '\t' || x == '\r'; };
+    while (!text.empty()) {
+        const size_t end = std::min(text.find('\n'), text.size());
+        std::string_view line = text.substr(0, end);
+        text.remove_prefix(std::min(end + 1, text.size()));
+        const auto word = [&] {
+            while (!line.empty() && blank(line.front())) line.remove_prefix(1);
+            size_t n = 0; while (n < line.size() && !blank(line[n])) n++;
+            const std::string_view w = line.substr(0, n);
+            line.remove_prefix(n);
+            return w;
+        };
+        const auto number = [&] {
+            std::string_view w = word();
+            if (!w.empty() && w.front() == '+') w.remove_prefix(1);
+            float v = 0;
+            const auto [stop, wrong] = std::from_chars(w.data(), w.data() + w.size(), v);
+            if (w.empty() || wrong == std::errc::invalid_argument || stop != w.data() + w.size() || !std::isfinite(v) || std::fabs(v) > 1e4f) throw std::runtime_error("the look's file has something in it that is no number");
+            return v;
+        };
+        while (!line.empty() && blank(line.front())) line.remove_prefix(1);
+        if (line.empty() || line.front() == '#') continue;
+        if (std::isalpha(static_cast<unsigned char>(line.front()))) {
+            const std::string_view w = word();
+            if (w == "LUT_1D_SIZE") throw std::runtime_error("this look only changes brightness curves (a 1D LUT); a 3D one is needed");
+            if (w == "LUT_3D_SIZE") {
+                const float n = number();
+                if (!(n >= 2 && n <= 65) || n != std::floor(n)) throw std::runtime_error("the look's size is not one between 2 and 65");
+                c.n = int(n);
                 want = size_t(c.n) * size_t(c.n) * size_t(c.n) * 3;
-                c.rgb.reserve(want);
-            } else if (word == "DOMAIN_MIN") for (float &v : c.low) v = number(s);
-            else if (word == "DOMAIN_MAX") for (float &v : c.high) v = number(s);
-            else if (word == "LUT_3D_INPUT_RANGE") { c.low.fill(number(s)); c.high.fill(number(s)); }
+                c.rgb.clear(); c.rgb.reserve(want);
+            } else if (w == "DOMAIN_MIN") for (float &v : c.low) v = number();
+            else if (w == "DOMAIN_MAX") for (float &v : c.high) v = number();
+            else if (w == "LUT_3D_INPUT_RANGE") { c.low.fill(number()); c.high.fill(number()); }
             continue;      // a title, or another program's own words
         }
         if (!want) throw std::runtime_error("this is not a .cube look");
         if (c.rgb.size() >= want) throw std::runtime_error("the look has more colours than it says");
-        for (int i = 0; i < 3; i++) c.rgb.push_back(std::clamp(number(s), 0.f, 1.f));
+        for (int i = 0; i < 3; i++) c.rgb.push_back(std::clamp(number(), 0.f, 1.f));
     }
     if (!want) throw std::runtime_error("this is not a .cube look");
     if (c.rgb.size() != want) throw std::runtime_error("the look's file is cut short");
     for (size_t i = 0; i < 3; i++) if (!(c.high[i] - c.low[i] > 1e-6f)) throw std::runtime_error("the look's range makes no sense");
     return c;
+}
+
+Cube openCube(const std::string &path)
+{
+    std::ifstream in(path, std::ios::binary | std::ios::ate);
+    const std::streamoff size = in ? std::streamoff(in.tellg()) : -1;
+    if (size < 0) throw std::runtime_error("the look can't be opened");
+    if (size > (64 << 20)) throw std::runtime_error("the look's file is too large");
+    std::string text(size_t(size), 0);
+    in.seekg(0); in.read(text.data(), size);
+    return readCube(std::string_view(text));
 }
 
 namespace {
@@ -169,7 +189,7 @@ std::vector<Look> builtinLooks()
 Look findLook(const std::string &which)
 {
     if (which.empty()) return {};
-    if (which.find('/') != std::string::npos) return { which, "", readCube(which), 0, 0, 0 };
+    if (which.find('/') != std::string::npos) return { which, "", openCube(which), 0, 0, 0 };
     for (Look &l : builtinLooks()) if (l.id == which) return l;
     throw std::runtime_error("there is no look called " + which);
 }

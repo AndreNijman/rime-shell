@@ -48,6 +48,25 @@ function time(seconds) {
 }
 function zoom(z) { return z < 0.995 ? z.toFixed(1).replace(/^0/, "") : z.toFixed(1).replace(/\.0$/, "") }
 
+// The rows of looks: those that are liked, Rime's own, and a row for each pack.
+function packs(looks, liked) {
+    const out = [""]
+    for (const l of looks || []) if (l.pack && !out.includes(l.pack)) out.push(l.pack)
+    return ((liked || []).some(id => (looks || []).some(l => l.id === id)) ? [LIKED] : []).concat(out)
+}
+const LIKED = "\u2665"
+function packName(pack) { return pack === "" ? "Rime" : pack === LIKED ? "Liked" : pack }
+// One of them. The picture as it is always comes first.
+function row(looks, liked, pack) { return (looks || []).filter(l => l.id === "" || (pack === LIKED ? (liked || []).includes(l.id) : l.pack === pack)) }
+function like(liked, id) { return liked.includes(id) ? liked.filter(l => l !== id) : liked.concat([id]) }
+// What came of a file of looks, in words.
+function added(what) {
+    const n = what.added, packs = what.packs || []
+    if (n === 0) return what.same > 1 ? "You have all of these already." : "You have this one already."
+    const left = [what.bad > 0 ? what.bad + " couldn't be read." : "", what.presets > 0 ? what.presets + (what.presets === 1 ? " Lightroom preset was" : " Lightroom presets were") + " left out." : ""].filter(t => t)
+    return [n === 1 ? "Added." : n + " looks added" + (packs.length === 1 ? ", under " + packs[0] : packs.length > 1 ? ", in " + packs.length + " packs" : "") + "."].concat(left).join(" ")
+}
+
 // The zooms that have a button: each camera at the back, and what the main one gives without making pixels up.
 function stops(lenses) {
     const back = (lenses || []).filter(l => l.role !== "front").map(l => l.zoom)

@@ -20,6 +20,8 @@ const PATHS = {
     timer: '<circle cx="12" cy="13.5" r="7"/><path d="M12 10v3.5l2.3 1.6M10 3.5h4M12 3.5v3"/>',
     sliders: '<path d="M4 8h8.5M17.5 8H20M4 16h2.5M11.5 16H20"/><circle cx="15" cy="8" r="2.4"/><circle cx="9" cy="16" r="2.4"/>',
     looks: '<circle cx="12" cy="8.8" r="4.8"/><circle cx="8.4" cy="15" r="4.8"/><circle cx="15.6" cy="15" r="4.8"/>',
+    heart: '<path d="M12 19.5S4 14.9 4 9.3A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.3c0 5.6-8 10.2-8 10.2Z"/>',
+    hearted: '<path d="M12 19.5S4 14.9 4 9.3A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.3c0 5.6-8 10.2-8 10.2Z" fill="currentColor"/>',
     lock: '<rect x="5.5" y="11" width="13" height="8.8" rx="2.4"/><path d="M8.5 11V8.2a3.5 3.5 0 0 1 7 0V11"/>',
     mic: '<rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5.8 11.5a6.2 6.2 0 0 0 12.4 0M12 17.7v2.8"/>',
     ears: '<path d="M7 4.5a3.3 3.3 0 0 1 2 6v8a1.6 1.6 0 0 1-3.2 0V11a3.3 3.3 0 0 1 1.2-6.5ZM17 4.5a3.3 3.3 0 0 0-2 6v8a1.6 1.6 0 0 0 3.2 0V11A3.3 3.3 0 0 0 17 4.5Z"/>',

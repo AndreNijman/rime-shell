@@ -3,6 +3,7 @@
 //     rime-photo develop <burst> --jpeg <file> [--dng <file>] [--scale <1 to 2>] [--quality <n>] [--look <id or .cube>] [--strength <0 to 1>] [--remove]
 //     rime-photo looks                    the built-in looks, as JSON
 //     rime-photo check <file.cube>        is this a look it can use?
+//     rime-photo add <file> <folder>      a .cube, a folder of them or a .zip, into the folder of looks
 //
 // A process of its own: the camera is ready for the next picture at once, and
 // a photo is finished even when the app has been closed.
@@ -82,8 +83,9 @@ int main(int argc, char **argv)
             std::printf("]\n");
             return 0;
         }
-        if (what == "check" && argc == 3) { std::printf("{\"size\":%d}\n", readCube(argv[2]).n); return 0; }
-        std::fprintf(stderr, "rime-photo develop <burst> --jpeg <file> [--dng <file>] | looks | check <file.cube>\n");
+        if (what == "check" && argc == 3) { std::printf("{\"size\":%d}\n", openCube(argv[2]).n); return 0; }
+        if (what == "add" && argc == 4) { std::printf("%s\n", addLooks(argv[2], argv[3]).c_str()); return 0; }
+        std::fprintf(stderr, "rime-photo develop <burst> --jpeg <file> [--dng <file>] | looks | check <file.cube> | add <file> <folder>\n");
         return 2;
     } catch (const std::exception &e) {
         std::fprintf(stderr, "rime-photo: %s\n", e.what());

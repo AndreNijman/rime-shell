@@ -10,6 +10,7 @@
 #include <QImage>
 #include <QObject>
 #include <QPointer>
+#include <QThreadPool>
 #include <QTimer>
 #include <QVariant>
 #include <condition_variable>
@@ -63,7 +64,8 @@ class RimeCamera : public QObject
     Q_PROPERTY(bool filming READ filming NOTIFY filmed)
     Q_PROPERTY(qreal filmed READ filmedSeconds NOTIFY told)
     Q_PROPERTY(int late READ late NOTIFY told)
-    Q_PROPERTY(QVariantList looks READ looks NOTIFY looksChanged)
+    Q_PROPERTY(QVariantList looks READ looks NOTIFY looksChanged)                       // id, name, own (it can be taken away), pack
+    Q_PROPERTY(bool adding READ adding NOTIFY looksChanged)                             // looks are being read out of a file
     Q_PROPERTY(QVariantList mics READ mics NOTIFY micsChanged)
     Q_PROPERTY(QVariantMap level READ level NOTIFY levelChanged)                        // left, right, channels
     Q_PROPERTY(QString folder READ folder CONSTANT)
@@ -122,6 +124,7 @@ public:
     qreal filmedSeconds() const { return m_film ? m_film->seconds() : 0; }
     int late() const { return m_film ? m_film->late() : 0; }
     QVariantList looks() const { return m_looks; }
+    bool adding() const { return m_adding > 0; }
     QVariantList mics() const { return m_mics; }
     QVariantMap level() const { return m_level; }
     QString folder() const;
@@ -132,8 +135,10 @@ public:
     Q_INVOKABLE void lookAround();                  // by itself again
     Q_INVOKABLE bool startFilm();
     Q_INVOKABLE void stopFilm();
-    Q_INVOKABLE QString importLook(const QUrl &file);      // "" or what is wrong with it
+    Q_INVOKABLE void addLooks(const QString &file);        // a .cube, a folder of them or a .zip; looksAdded or notAdded says how it went
     Q_INVOKABLE void removeLook(const QString &id);
+    Q_INVOKABLE void removePack(const QString &pack);
+    void showTile(const QString &look, int by);            // one more, or one less, place shows this look's small picture
     QImage tile(const QString &look) const;
 
     // For the view, from the drawing thread.
@@ -146,6 +151,8 @@ signals:
     void took();                                    // the moment the picture was taken: blink now
     void saved(const QString &path, const QString &kind);      // photo or film
     void failed(const QString &why);
+    void looksAdded(const QVariantMap &what);       // added, same, bad, presets, packs, first
+    void notAdded(const QString &why);
 
 private:
     struct Said { bool ready = false, settled = false, focused = false, focusing = false, held = false; qreal shutter = 0, iso = 0, kelvin = 0, distance = 0, progress = -1; QVariantList histogram; };
@@ -160,10 +167,11 @@ private:
     void develop();
     void leftovers();
     void readLooks();
+    void readTiles();
     void readMics();
     std::string micName() const;        // of the one that is wanted, for PipeWire
     QString freshName(const char *ending) const;
-    std::shared_ptr<const rime::Look> cubeOf(const QString &id);
+    std::shared_ptr<const rime::Look> cubeOf(const QString &id) const;
 
     mutable std::mutex m_lock;
     std::condition_variable m_wake;
@@ -177,7 +185,11 @@ private:
     QString m_error;
     QVariantList m_lenses, m_looks, m_mics;
     QHash<QString, QImage> m_tiles;
-    QHash<QString, std::shared_ptr<const rime::Look>> m_cubes;
+    // What the small pictures need: who shows which, and coarse tables, read on a thread of their own.
+    QHash<QString, int> m_shows;
+    QHash<QString, std::shared_ptr<const rime::Look>> m_coarse;
+    QTimer m_tilesSoon;
+    int m_adding = 0;
     std::vector<rime::Look> m_builtin;
     std::unique_ptr<rime::Sound> m_sound;
     QVariantMap m_level;
@@ -187,4 +199,5 @@ private:
     std::deque<Page> m_pages; std::condition_variable m_pageWake; std::mutex m_pageLock;
     std::thread m_eye, m_writer;
     std::vector<std::thread> m_closing;             // films being finished
+    QThreadPool m_reading;                          // last: it is waited for before the rest goes
 };

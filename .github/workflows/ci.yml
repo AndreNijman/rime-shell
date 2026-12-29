@@ -3517,7 +3517,7 @@ jobs:
             src/native/camera/build-camera.sh "$RUNNER_TEMP/camera" "$lib/moc" "$lib/rcc" "$(command -v qsb)"
             src/native/camera/build-photo.sh "$RUNNER_TEMP/rime-photo"
             ./tests/run-camera-test.sh' 2>&1 | tee camera-parts.log
-          grep -qx 'run-camera-test: passed=3 failed=0' camera-parts.log
+          grep -qx 'run-camera-test: passed=8 failed=0' camera-parts.log
           out=$(readlink -f result)
           args=(); for p in quickshell labwc wlr-randr grim nodejs dbus glib gawk coreutils findutils python3 mesa wtype ffmpeg-headless pipewire wireplumber; do args+=("nixpkgs#$p"); done
           mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
@@ -3530,7 +3530,7 @@ jobs:
             RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/camera-shots" RIME_CAPTURE_BUS=private \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
             ./tests/run-camera-app-test.sh 2>&1 | tee camera.log
-          grep -qx 'run-camera-app-test: passed=56 failed=0' camera.log
+          grep -qx 'run-camera-app-test: passed=62 failed=0' camera.log
           if grep -E '^ *SKIP' camera.log; then exit 1; fi
 
       # Both apps again as windows on a desktop, with a mouse and a keyboard. A SKIP fails.

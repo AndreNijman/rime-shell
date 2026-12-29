@@ -154,11 +154,34 @@ PY
 echo "nothing" > "$HOME/Downloads/broken.cube"
 want "the camera is back" "s['ready'] and not s['front']"
 for _ in 1 2 3; do swipe 380 640 60 640 150; sleep 0.4; done
-press "Add a look"; press "broken, In Downloads"; sleep 0.4; shot looks
+press "Add a look"; press "broken, In Downloads"; want "it is read" "not s['adding']"; sleep 0.4; shot looks
 is "s['options'] == 'looks'" && ok "a file that isn't a look is refused" || bad "it took a broken file"
 press "Red only, In Downloads"; want "a real one is put on" "s['look'].endswith('/Red only.cube') and s['options'] == ''"
 press "Take a photo"; until_ 25 has jpg 7
 ffmpeg -v error -i "$folder/$(newest jpg)" -vf scale=1:1 -f rawvideo -pix_fmt rgb24 - | python3 -c 'import sys; r, g, b = sys.stdin.buffer.read(3); sys.exit(0 if r > 30 and g < 12 and b < 12 else 1)' && ok "and the photo is all red" || bad "the photo doesn't have it"
+
+echo "── a whole zip of them ──"
+python3 - "$HOME/Downloads/Coast_Pack.zip" <<'PY'
+import sys, zipfile
+def cube(f): return "LUT_3D_SIZE 2\n" + "".join("%g %g %g\n" % f(i & 1, i >> 1 & 1, i >> 2) for i in range(8))
+with zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED) as z:
+    z.writestr("Coast Pack/LUT - Low tide 10.cube", cube(lambda r, g, b: (0, 0, b)))
+    z.writestr("Coast Pack/LUT - Low tide 2.cube", cube(lambda r, g, b: (0, g, 0)))
+    z.writestr("Coast Pack/LUT - Bare.cube", cube(lambda r, g, b: (g, g, g)))
+    z.writestr("Coast Pack/LUT - Bare again.cube", cube(lambda r, g, b: (g, g, g)))
+    z.writestr("Coast Pack/LUT - Cut short.cube", "LUT_3D_SIZE 2\n0 0 0\n")
+    # One that would land outside is refused, as is one that is cut short.
+    z.writestr("../../../LUT - Way out.cube", cube(lambda r, g, b: (r, 0, 0)))
+    z.writestr("Coast Pack/preset.xmp", "x"); z.writestr("__MACOSX/._LUT - Bare.cube", "x")
+PY
+have="$(state | python3 -c 'import json, sys; print(json.load(sys.stdin)["looks"])')"
+"$root/bin/rime-camera-app" "$HOME/Downloads/Coast_Pack.zip"
+want "opened from Files, its looks are added, each once" "s['looks'] == $have + 3 and '/looks/' in s['look']"
+[ -z "$(find "$HOME" -maxdepth 6 -name '*Way out.cube' -not -path '*/rime-camera/looks/*' 2>/dev/null)" ] && ok "none of them outside the folder of looks" || bad "a look got out of its folder"
+sleep 0.4; shot pack
+press "Rime"; press "Look Slide"; want "Rime's own have their row" "s['look'] == 'slide'"
+press "Look Slide"; press "Keep it under Liked"; shot liked; press "Done"; press "Liked"; press "Look Slide"; want "a liked one is under Liked" "s['tray'] == 'strength'"
+press "Done"; press "Yours"; press "Look Red only"; want "one kept by itself is under Yours" "s['look'].endswith('/Red only.cube')"
 
 echo "── what was taken ──"
 press "The last picture"; want "it opens, and the camera is let go of" "s['viewer'] and not s['active']"; sleep 0.8; shot viewer

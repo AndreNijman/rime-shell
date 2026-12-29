@@ -52,6 +52,8 @@ FocusScope {
         app.take()
     }
     function take() { Haptics.play("click"); if (app.film) cam.startFilm(); else cam.shoot() }
+    // Opened with a file of looks.
+    Component.onCompleted: if (Quickshell.env("RIME_CAMERA_LOOKS")) cam.addLooks(Quickshell.env("RIME_CAMERA_LOOKS"))
     Timer { interval: 1000; repeat: true; running: app.count > 0; onTriggered: { app.count--; if (app.count === 0) app.take(); else Haptics.play("tick") } }
     onInFrontChanged: if (!app.inFront) app.count = 0
 
@@ -61,6 +63,12 @@ FocusScope {
         counting: keep.counts
         onTook: finder.blink()
         onFailed: why => app.say(why)
+        onLooksAdded: what => {
+            app.say(Cam.added(what))
+            if (what.first !== "") { cam.strength = 1; cam.look = what.first; looks.find() }
+            options.close(); app.tray = tray.over || cam.mode === "long" || cam.mode === "pro" ? "looks" : "usual"
+        }
+        onNotAdded: why => { if (!options.open) app.say("Nothing was added: " + why + ".") }
         onSaved: (path, kind) => {
             if (kind === "film") posters.again(path.split("/").pop())
             if (kind === "film" && cam.late > 0) app.say("Saved. " + cam.late + " pictures of it came too late.")
@@ -150,7 +158,7 @@ FocusScope {
             readonly property bool over: app.film || cam.aspect === "16:9"
             readonly property string what: cam.filming || app.count > 0 ? "" : app.tray === "strength" ? "strength" : app.tray === "looks" ? "looks" : cam.mode === "pro" ? "pro" : cam.mode === "long" ? "long" : tray.over ? "" : "looks"
             anchors { bottom: modes.top; bottomMargin: tray.over ? app.theme.px(PhoneLook.gap) : 0; left: parent.left; right: parent.right }
-            height: app.theme.px(118); color: tray.over ? PhoneLook.page : "transparent"
+            height: app.theme.px(118) + (tray.what === "looks" ? looks.height - app.theme.px(92) : 0); color: tray.over ? PhoneLook.page : "transparent"
             visible: tray.what !== ""
             MouseArea { anchors.fill: parent }
             Looks {
@@ -158,7 +166,7 @@ FocusScope {
                 onVisibleChanged: Qt.callLater(() => { cam.tiles = looks.visible })
                 Component.onCompleted: cam.tiles = looks.visible
                 visible: tray.what === "looks"; anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                camera: cam
+                camera: cam; liked: keep.liked
                 onStrength: app.tray = "strength"
                 onMore: options.about = "looks"
             }
@@ -171,10 +179,15 @@ FocusScope {
             Item {
                 id: strong
                 visible: tray.what === "strength"; anchors { fill: parent; leftMargin: app.theme.px(PhoneLook.edge); rightMargin: app.theme.px(PhoneLook.edge) }
-                readonly property var look: cam.looks.find(l => l.id === cam.look) || { name: "", own: false }
+                readonly property var look: cam.looks.find(l => l.id === cam.look) || { id: "", name: "", own: false }
                 PillButton { id: done; anchors.verticalCenter: said.verticalCenter; small: true; label: "Done"; onTapped: app.tray = tray.over || cam.mode === "long" || cam.mode === "pro" ? "looks" : "usual" }
-                Line { id: said; y: app.theme.px(14); anchors.horizontalCenter: parent.horizontalCenter; text: strong.look.name + ", " + Math.round(cam.strength * 100) + "%"; wrapMode: Text.NoWrap }
-                PillButton { visible: strong.look.own; anchors { right: parent.right; verticalCenter: said.verticalCenter } small: true; glyph: "bin"; name: "Take this look away"; onTapped: { cam.removeLook(cam.look); app.tray = "usual" } }
+                Line { id: said; y: app.theme.px(14); anchors { left: done.right; leftMargin: app.theme.px(PhoneLook.gap) } width: Math.max(0, strong.width - 2 * done.width - app.theme.px(76)); text: strong.look.name + ", " + Math.round(cam.strength * 100) + "%"; wrapMode: Text.NoWrap; elide: Text.ElideMiddle }
+                PillButton {
+                    readonly property bool on: keep.liked.includes(strong.look.id)
+                    anchors { right: gone.visible ? gone.left : parent.right; rightMargin: gone.visible ? app.theme.px(PhoneLook.tight) : 0; verticalCenter: said.verticalCenter } small: true
+                    glyph: on ? "hearted" : "heart"; name: on ? "Don't keep it under Liked" : "Keep it under Liked"; onTapped: { Haptics.play("tick"); keep.liked = Cam.like(keep.liked, strong.look.id) }
+                }
+                PillButton { id: gone; visible: strong.look.own; anchors { right: parent.right; verticalCenter: said.verticalCenter } small: true; glyph: "bin"; name: "Take this look away"; onTapped: { cam.removeLook(cam.look); app.tray = "usual" } }
                 Ruler { anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: app.theme.px(PhoneLook.tight) } name: "How strong the look is"; steps: Cam.STRENGTHS; value: cam.strength; onMoved: v => cam.strength = v }
             }
         }

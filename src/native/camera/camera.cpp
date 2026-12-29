@@ -37,6 +37,9 @@ static bool about(double a, double b, double by) { return std::fabs(a / b - 1) <
 
 RimeCamera::RimeCamera(QObject *parent) : QObject(parent), m_builtin(builtinLooks())
 {
+    m_reading.setMaxThreadCount(2);
+    m_tilesSoon.setSingleShot(true); m_tilesSoon.setInterval(0);
+    connect(&m_tilesSoon, &QTimer::timeout, this, &RimeCamera::readTiles);
     readLooks();
     if (qEnvironmentVariable("RIME_CAMERA_ENCODER") == QLatin1String("phone") && Encoder::there()) m_finest = 2160;      // the processor is too slow for it
     m_levelTimer.setInterval(50);
@@ -105,46 +108,95 @@ void RimeCamera::setLook(const QString &id)
     after();
 }
 
-std::shared_ptr<const Look> RimeCamera::cubeOf(const QString &id)
+std::shared_ptr<const Look> RimeCamera::cubeOf(const QString &id) const
 {
     if (id.isEmpty()) return nullptr;
-    if (const auto c = m_cubes.constFind(id); c != m_cubes.cend()) return *c;
-    std::shared_ptr<const Look> out;
-    for (const Look &l : m_builtin) if (QString::fromStdString(l.id) == id) out = std::make_shared<Look>(l);
-    if (!out && id.startsWith(QLatin1Char('/'))) {
-        try { out = std::make_shared<Look>(findLook(id.toStdString())); } catch (const std::exception &) { }      // gone, or not a look any more
+    for (const Look &l : m_builtin) if (QString::fromStdString(l.id) == id) return std::make_shared<Look>(l);
+    if (id.startsWith(QLatin1Char('/'))) {
+        try { return std::make_shared<Look>(findLook(id.toStdString())); } catch (const std::exception &) { }      // gone, or not a look any more
     }
-    if (out) m_cubes.insert(id, out);
-    return out;
+    return nullptr;
 }
 
+// "Blue 2" before "Blue 10".
+static bool before(const QString &a, const QString &b)
+{
+    qsizetype i = 0, j = 0;
+    while (i < a.size() && j < b.size()) {
+        if (a[i].isDigit() && b[j].isDigit()) {
+            const qsizetype i0 = i, j0 = j;
+            while (i < a.size() && a[i].isDigit()) i++;
+            while (j < b.size() && b[j].isDigit()) j++;
+            const qulonglong x = a.mid(i0, i - i0).toULongLong(), y = b.mid(j0, j - j0).toULongLong();
+            if (x != y) return x < y;
+        } else {
+            const QChar x = a[i++].toCaseFolded(), y = b[j++].toCaseFolded();
+            if (x != y) return x < y;
+        }
+    }
+    return a.size() - i != b.size() - j ? a.size() - i < b.size() - j : a < b;
+}
+
+// Natural, Rime's, those kept one by one, and then every folder of them, a pack.
 void RimeCamera::readLooks()
 {
-    m_looks = { QVariantMap{ { QStringLiteral("id"), QString() }, { QStringLiteral("name"), QStringLiteral("Natural") }, { QStringLiteral("own"), false } } };
-    for (const Look &l : m_builtin) m_looks << QVariantMap{ { QStringLiteral("id"), QString::fromStdString(l.id) }, { QStringLiteral("name"), QString::fromStdString(l.name) }, { QStringLiteral("own"), false } };
-    const QFileInfoList own = QDir(looksDir()).entryInfoList({ QStringLiteral("*.cube") }, QDir::Files, QDir::Name | QDir::IgnoreCase);
-    for (const QFileInfo &f : own) m_looks << QVariantMap{ { QStringLiteral("id"), f.absoluteFilePath() }, { QStringLiteral("name"), f.completeBaseName() }, { QStringLiteral("own"), true } };
+    const auto one = [](const QString &id, const QString &name, bool own, const QString &pack) {
+        return QVariantMap{ { QStringLiteral("id"), id }, { QStringLiteral("name"), name }, { QStringLiteral("own"), own }, { QStringLiteral("pack"), pack } };
+    };
+    m_looks = { one({}, QStringLiteral("Natural"), false, {}) };
+    for (const Look &l : m_builtin) m_looks << one(QString::fromStdString(l.id), QString::fromStdString(l.name), false, {});
+    const QDir all(looksDir());
+    QStringList packs = all.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+    std::sort(packs.begin(), packs.end(), before);
+    packs.prepend(QStringLiteral("."));
+    for (const QString &pack : std::as_const(packs)) {
+        QFileInfoList files = QDir(all.filePath(pack)).entryInfoList({ QStringLiteral("*.cube") }, QDir::Files);
+        std::sort(files.begin(), files.end(), [](const QFileInfo &a, const QFileInfo &b) { return before(a.completeBaseName(), b.completeBaseName()); });
+        const bool loose = pack == QLatin1String(".");
+        for (const QFileInfo &f : std::as_const(files)) m_looks << one(QDir::cleanPath(f.absoluteFilePath()), f.completeBaseName(), true, loose ? QStringLiteral("Yours") : pack);
+    }
     emit looksChanged();
 }
 
-QString RimeCamera::importLook(const QUrl &file)
+void RimeCamera::addLooks(const QString &file)
 {
-    const QString from = file.isLocalFile() ? file.toLocalFile() : file.toString();
-    try { readCube(from.toStdString()); } catch (const std::exception &e) { return QString::fromUtf8(e.what()); }
+    const QUrl url(file);
+    const QString from = url.isLocalFile() ? url.toLocalFile() : file;
     QDir().mkpath(looksDir());
-    const QString to = looksDir() + QLatin1Char('/') + QFileInfo(from).completeBaseName() + QStringLiteral(".cube");
-    if (QFileInfo(from).absoluteFilePath() != to) { QFile::remove(to); if (!QFile::copy(from, to)) return QStringLiteral("The look couldn't be kept."); }
-    m_cubes.remove(to);
-    readLooks();
-    setLook(to);
-    return {};
+    auto *p = new QProcess(this);
+    m_adding++; emit looksChanged();
+    const auto done = [this, p](bool well) {
+        p->deleteLater(); m_adding--;
+        const QVariantMap what = QJsonDocument::fromJson(p->readAllStandardOutput()).object().toVariantMap();
+        QString why = QString::fromUtf8(p->readAllStandardError()).trimmed().section(QLatin1Char('\n'), -1);
+        readLooks(); m_coarse.clear(); m_tilesSoon.start();
+        if (well && !what.isEmpty()) return emit looksAdded(what);
+        why = why.startsWith(QLatin1String("rime-photo: ")) ? why.mid(12) : QStringLiteral("it can't be read");
+        emit notAdded(why);
+    };
+    connect(p, &QProcess::finished, this, [done](int code, QProcess::ExitStatus s) { done(s == QProcess::NormalExit && code == 0); });
+    connect(p, &QProcess::errorOccurred, this, [done](QProcess::ProcessError e) { if (e == QProcess::FailedToStart) done(false); });
+    p->start(qEnvironmentVariable("RIME_PHOTO", QStringLiteral("rime-photo")), { QStringLiteral("add"), from, looksDir() });
 }
 
 void RimeCamera::removeLook(const QString &id)
 {
-    if (!id.startsWith(looksDir() + QLatin1Char('/'))) return;
-    QFile::remove(id); m_cubes.remove(id);
+    if (!id.startsWith(looksDir() + QLatin1Char('/')) || QDir::cleanPath(id) != id) return;
+    QFile::remove(id);
+    if (QFileInfo(id).path() != looksDir()) QDir().rmdir(QFileInfo(id).path());      // a pack goes with its last look
     if (m_want.look == id) setLook({});
+    readLooks();
+}
+
+void RimeCamera::removePack(const QString &pack)
+{
+    if (pack.isEmpty() || pack.contains(QLatin1Char('/')) || pack.startsWith(QLatin1Char('.'))) return;
+    // "Yours" are those kept one by one, unless a pack has that very name.
+    const bool loose = pack == QLatin1String("Yours") && !QFileInfo(looksDir() + QLatin1String("/Yours")).isDir();
+    const QString dir = loose ? looksDir() : looksDir() + QLatin1Char('/') + pack;
+    if (QFileInfo(m_want.look).path() == dir) setLook({});
+    for (const QString &f : QDir(dir).entryList({ QStringLiteral("*.cube") }, QDir::Files)) QFile::remove(dir + QLatin1Char('/') + f);
+    if (!loose) QDir().rmdir(dir);
     readLooks();
 }
 
@@ -193,13 +245,45 @@ QString RimeCamera::freshName(const char *ending) const
 void RimeCamera::setTiles(bool on)
 {
     if (on == m_want.tiles) return;
-    std::shared_ptr<std::vector<std::pair<QString, std::shared_ptr<const Look>>>> all;
-    if (on) {
-        all = std::make_shared<std::vector<std::pair<QString, std::shared_ptr<const Look>>>>();
-        for (const QVariant &l : std::as_const(m_looks)) { const QString id = l.toMap()[QStringLiteral("id")].toString(); all->push_back({ id, cubeOf(id) }); }
-    }
-    { const std::lock_guard held(m_lock); m_want.tiles = on; m_want.all = all; }
+    { const std::lock_guard held(m_lock); m_want.tiles = on; }
+    readTiles();
     after();
+}
+
+void RimeCamera::showTile(const QString &look, int by)
+{
+    int &n = m_shows[look];
+    n += by;
+    if (n <= 0) m_shows.remove(look);
+    m_tilesSoon.start();
+}
+
+// Only the small pictures somebody can see are made: there may be hundreds of looks.
+void RimeCamera::readTiles()
+{
+    auto all = std::make_shared<std::vector<std::pair<QString, std::shared_ptr<const Look>>>>();
+    if (m_want.tiles) for (auto i = m_shows.cbegin(); i != m_shows.cend(); ++i) {
+        const QString id = i.key();
+        if (id.isEmpty() || m_coarse.contains(id)) { all->push_back({ id, m_coarse.value(id) }); continue; }
+        if (m_coarse.size() > 400) m_coarse.clear();
+        m_coarse.insert(id, nullptr);      // being read
+        m_reading.start([this, id] {
+            const std::shared_ptr<const Look> whole = cubeOf(id);
+            if (!whole) return;
+            auto small = std::make_shared<Look>();
+            constexpr int n = 17;
+            small->cube.n = n;
+            for (int b = 0; b < n; b++) for (int g = 0; g < n; g++) for (int r = 0; r < n; r++) {
+                float c[3] = { float(r) / (n - 1), float(g) / (n - 1), float(b) / (n - 1) };
+                whole->cube.apply(c[0], c[1], c[2]);
+                small->cube.rgb.insert(small->cube.rgb.end(), c, c + 3);
+            }
+            QMetaObject::invokeMethod(this, [this, id, small] { m_coarse.insert(id, small); m_tilesSoon.start(); }, Qt::QueuedConnection);
+        });
+    }
+    std::erase_if(*all, [](const auto &t) { return !t.first.isEmpty() && !t.second; });
+    const std::lock_guard held(m_lock);
+    m_want.all = all;
 }
 
 void RimeCamera::lookAt(qreal x, qreal y)
@@ -310,6 +394,7 @@ void RimeCamera::run()
     Exposure asked{ 10000, 1 }; double light = 0;
     int ran = 0; uint32_t serial = 0; int empty = 0; double restless = 1, paced = 0;
     int64_t toldAt = 0, tilesAt = 0;
+    const void *tiled = nullptr;      // the looks the small pictures were last made for
 
     const auto drop = [&] {
         // What a photo has is what it is made of: the app may be gone from the screen in the middle of it.
@@ -504,8 +589,8 @@ void RimeCamera::run()
                 }
                 tell(a);
             }
-            if (w.tiles && w.all && r.ns - tilesAt > 350000000) {
-                tilesAt = r.ns;
+            if (w.tiles && w.all && (r.ns - tilesAt > 350000000 || tiled != w.all.get())) {
+                tilesAt = r.ns; tiled = w.all.get();
                 Live plain = l; plain.look.reset();
                 // As tall as they are shown; the looks are put on afterwards, one after the other.
                 const std::vector<uint32_t> base = small(r.view, plain, 72, 96);
