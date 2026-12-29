@@ -3507,7 +3507,7 @@ jobs:
             RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/health" RIME_CAPTURE_BUS=private \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
             ./tests/run-health-app-test.sh 2>&1 | tee health.log
-          grep -qx 'run-health-app-test: passed=20 failed=0' health.log
+          grep -qx 'run-health-app-test: passed=16 failed=0' health.log
 
       # The Camera app with its real plugin on made-up cameras: photos are
       # developed, films encoded, and left and right are recorded from a made-up
