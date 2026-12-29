@@ -39,7 +39,9 @@ class Source {
 public:
     virtual ~Source() = default;
     virtual std::vector<LensInfo> lenses() = 0;
-    virtual void start(size_t lens) = 0;      // throws std::runtime_error with words for a person
+    // `across`: at least so many pixels along the sensor's long side, or 0 for what suits a phone's screen. Throws
+    // std::runtime_error with words for a person.
+    virtual void start(size_t lens, int across = 0) = 0;
     virtual void stop() = 0;
     virtual Raw next(int ms) = 0;     // empty when none came in time
     // Both hold from some frame on; Raw::taken says from which.
@@ -52,8 +54,8 @@ public:
 };
 
 // Which of a sensor's sizes to run it in: the largest whose pixels are joined on the sensor already, as they are of a
-// phone's screen or of a film. The full ones are slow, and warm.
-size_t suited(const std::vector<std::pair<int, int>> &sizes);
+// phone's screen or of a film. The full ones are slow, and warm. With `across`, the smallest that has so many.
+size_t suited(const std::vector<std::pair<int, int>> &sizes, int across = 0);
 
 std::unique_ptr<Source> makeV4l2Source();
 // `what` is "scene", or a folder with a burst for each camera: main, wide, front.

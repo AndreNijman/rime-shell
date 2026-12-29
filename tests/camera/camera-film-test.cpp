@@ -51,7 +51,7 @@ int main(int argc, char **argv)
         // White for a tenth of a second and a click at 2 s, on a sensor that gives 27 pictures a second and skips some.
         // "phone": with the phone's own encoder, which keeps the times as they were.
         const bool phone = argc > 2 && !std::strcmp(argv[2], "phone");
-        FilmSettings s; s.path = argv[1]; s.width = 320; s.height = 240; s.fps = 30; s.channels = 2; if (phone) s.encoder = "phone";
+        FilmSettings s; s.path = argv[1]; s.width = 320; s.height = 240; s.fps = 30; s.channels = 2; if (phone) { s.encoder = "phone"; s.shown = 90; }
         Film f(s);
         CHECK(phone == bool(f.phone()), "not the encoder that was asked for");
         const int64_t start = 7000000000;

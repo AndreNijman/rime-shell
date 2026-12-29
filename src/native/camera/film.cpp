@@ -125,6 +125,8 @@ Film::Film(FilmSettings settings) : s(std::move(settings)), clock(std::max(s.cha
     ::fcntl(v[1], F_SETPIPE_SZ, 1 << 20);
     std::vector<std::string> args{ s.ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-y" };
     const auto add = [&](std::initializer_list<std::string> l) { args.insert(args.end(), l); };
+    // Counted the other way round.
+    if (s.shown) add({ "-display_rotation:v:0", std::to_string(-s.shown) });
     if (own) add({ "-f", "mpegts", "-fpsprobesize", "0", "-thread_queue_size", "64", "-i", "pipe:0" });
     else add({ "-f", "rawvideo", "-pix_fmt", "nv12", "-s", std::to_string(s.width) + "x" + std::to_string(s.height), "-r", std::to_string(s.fps),
         "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-thread_queue_size", "8", "-i", "pipe:0" });

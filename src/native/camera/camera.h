@@ -43,6 +43,8 @@ class RimeCamera : public QObject
     Q_PROPERTY(int seconds READ seconds WRITE setSeconds NOTIFY changed)                // long: how long
     Q_PROPERTY(bool steady READ steady WRITE setSteady NOTIFY changed)                  // film: the shake taken out
     Q_PROPERTY(int rate READ rate WRITE setRate NOTIFY changed)                         // film: pictures a second, 30 or 60
+    Q_PROPERTY(int lines READ lines WRITE setLines NOTIFY changed)                      // film: 1080, or 2160 where finest says so
+    Q_PROPERTY(int finest READ finest CONSTANT)
     Q_PROPERTY(int lapse READ lapse WRITE setLapse NOTIFY changed)                      // film: 1, or that many times faster
     Q_PROPERTY(int turn READ turn WRITE setTurn NOTIFY changed)                         // how the phone is held: 0, 90, 180, 270
     Q_PROPERTY(bool tiles READ tiles WRITE setTiles NOTIFY changed)                     // small pictures of every look
@@ -72,7 +74,7 @@ public:
     struct Want {
         bool active = false, front = false, locked = false, raw = false, trails = false, steady = true, tiles = false, counting = false, hearing = false;
         qreal zoom = 1, strength = 1, ev = 0, shutter = 0, iso = 0, kelvin = 0, distance = -1;
-        int seconds = 4, lapse = 1, rate = 30, turn = 0, micShift = 0;
+        int seconds = 4, lapse = 1, rate = 30, lines = 1080, turn = 0, micShift = 0;
         QString mode = QStringLiteral("photo"), aspect = QStringLiteral("4:3"), look, mic;
         std::shared_ptr<const rime::Look> cube;
         std::shared_ptr<const std::vector<std::pair<QString, std::shared_ptr<const rime::Look>>>> all;      // for the tiles
@@ -96,6 +98,7 @@ public:
     RIME_WANT(int, lapse, setLapse)
     RIME_WANT(int, rate, setRate)
     RIME_WANT(int, turn, setTurn)
+    RIME_WANT(int, lines, setLines)
     RIME_WANT(int, micShift, setMicShift)
     RIME_WANT(QString, mode, setMode)
     RIME_WANT(QString, aspect, setAspect)
@@ -122,6 +125,7 @@ public:
     QVariantList mics() const { return m_mics; }
     QVariantMap level() const { return m_level; }
     QString folder() const;
+    int finest() const { return m_finest; }
 
     Q_INVOKABLE void shoot();
     Q_INVOKABLE void lookAt(qreal x, qreal y);      // focus and light by this place on the live picture, 0 to 1
@@ -168,6 +172,7 @@ private:
     std::shared_ptr<const rime::Shown> m_shown;
     std::shared_ptr<rime::Film> m_film;
     Said m_saidThere, m_said;
+    int m_finest = 1080;
     bool m_quit = false;
     QString m_error;
     QVariantList m_lenses, m_looks, m_mics;

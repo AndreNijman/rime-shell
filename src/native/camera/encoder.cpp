@@ -61,6 +61,13 @@ std::unique_ptr<Encoder> Encoder::open(int width, int height, int fps, bool h264
     return e;
 }
 
+bool Encoder::there()
+{
+    const int fd = find(V4L2_PIX_FMT_HEVC);
+    if (fd >= 0) ::close(fd);
+    return fd >= 0;
+}
+
 bool Encoder::start(int w, int h, int fps, bool h264)
 {
     width = w; height = h;

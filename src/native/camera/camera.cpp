@@ -38,6 +38,7 @@ static bool about(double a, double b, double by) { return std::fabs(a / b - 1) <
 RimeCamera::RimeCamera(QObject *parent) : QObject(parent), m_builtin(builtinLooks())
 {
     readLooks();
+    if (qEnvironmentVariable("RIME_CAMERA_ENCODER") == QLatin1String("phone") && Encoder::there()) m_finest = 2160;      // the processor is too slow for it
     m_levelTimer.setInterval(50);
     connect(&m_levelTimer, &QTimer::timeout, this, [this] {
         if (!m_sound) return;
@@ -307,7 +308,7 @@ void RimeCamera::run()
     std::shared_ptr<const Shown> before;
     std::array<float, 3> wb{ 1.9f, 1, 1.7f };
     Exposure asked{ 10000, 1 }; double light = 0;
-    uint32_t serial = 0; int empty = 0; double restless = 1, paced = 0;
+    int ran = 0; uint32_t serial = 0; int empty = 0; double restless = 1, paced = 0;
     int64_t toldAt = 0, tilesAt = 0;
 
     const auto drop = [&] {
@@ -347,22 +348,29 @@ void RimeCamera::run()
                 QMetaObject::invokeMethod(this, [this, l] { m_lenses = l; emit told(); }, Qt::QueuedConnection);
             }
             const size_t which = pick(lenses, w);
-            if (!open || *open != which) {
+            // Every pixel of 4K is worked for and warms the phone: only for a film of it.
+            const bool fine = w.mode == QLatin1String("video") && w.lines > 1080 && m_finest > 1080;
+            const int across = fine ? 3840 : 0;
+            if (!open || *open != which || across != ran) {
+                const bool same = open && *open == which;
                 drop(); before.reset(); spot.reset();
                 if (open) source->stop();
                 open.reset();
-                source->start(which);
-                open = which;
+                source->start(which, across);
+                open = which; ran = across;
                 lenses = source->lenses();
-                meter.reset(); whites = Whites(lenses[which].whites); steady.reset();
-                focus = Focus(lenses[which].farthest, std::max(lenses[which].nearest, lenses[which].farthest));
-                asked = { 10000, 1 }; empty = 0; restless = 1; paced = 0;
+                steady.reset();
+                if (!same) {
+                    meter.reset(); whites = Whites(lenses[which].whites); asked = { 10000, 1 };
+                    focus = Focus(lenses[which].farthest, std::max(lenses[which].nearest, lenses[which].farthest));
+                }
+                empty = 0; restless = 1; paced = 0;
                 source->expose(asked);
                 say({});
             }
             const LensInfo &lens = lenses[*open];
             // A film's own number, so that none is drawn to be thrown away; for the screen, what a screen shows.
-            const double pace = w.mode == QLatin1String("video") && (w.rate < 60 || w.lapse > 1) ? 30 : 60;
+            const double pace = w.mode == QLatin1String("video") && (w.rate < 60 || w.lapse > 1 || fine) ? 30 : 60;
             if (pace != paced) { source->pace(pace); paced = pace; }
 
             const Raw r = source->next(200);
@@ -410,7 +418,8 @@ void RimeCamera::run()
 
             // ── The live picture ────────────────────────────────────────────
             const bool film = w.mode == QLatin1String("video");
-            const float room = film && w.steady ? 0.05f : 0;
+            // A film of 4K has no pixels to spare around it: there the lens steadies alone.
+            const float room = film && w.steady && !fine ? 0.05f : 0;
             auto s = std::make_shared<Shown>();
             s->raw = r; s->serial = ++serial;
             Live &l = s->live;
@@ -627,8 +636,15 @@ bool RimeCamera::startFilm()
     const bool lying = m_want.turn == 90 || m_want.turn == 270;
     s.width = lying ? 1920 : 1080; s.height = lying ? 1080 : 1920; s.turn = m_want.turn;
     s.every = std::clamp(m_want.lapse, 1, 120);
+    std::shared_ptr<const Shown> live = shown();
+    const bool fine = m_want.lines > 1080 && m_finest > 1080 && live;
+    if (fine) {
+        // As the sensor lies, which is the only way the encoder takes 4K: a player turns it.
+        s.width = 3840; s.height = 2160;
+        s.shown = (live->live.rotate + m_want.turn) % 360; s.turn = (m_want.turn - s.shown + 360) % 360;
+    }
     // A time lapse leaves most of them out anyway.
-    s.fps = m_want.rate >= 60 && s.every == 1 ? 60 : 30;
+    s.fps = m_want.rate >= 60 && s.every == 1 && !fine ? 60 : 30;
     if (m_sound && s.every == 1) s.channels = std::clamp(m_sound->channels(), 0, 2);
     s.ffmpeg = qEnvironmentVariable("RIME_FFMPEG", QStringLiteral("ffmpeg")).toStdString();
     s.encoder = qEnvironmentVariable("RIME_CAMERA_ENCODER").toStdString();

@@ -34,8 +34,8 @@ print("  the click is heard at %.3f s, the flash seen at %.3f s" % (click, flash
 one together "$W/film.mp4"
 if [[ "$(ffmpeg -hide_banner -encoders 2>/dev/null)" = *libx265* ]]; then
     phone() { LD_PRELOAD="$W/encoder.so" timeout 60 "$W/film" "$@" > "$1.said" 2>&1 || { tail -5 "$1.said"; return 1; }; }
-    pictures() { [ "$(ffprobe -v error -count_frames -select_streams v -show_entries stream=nb_read_frames,color_space -of csv=p=0 "$1")" = "bt709,$2" ]; }
-    # A film; one shorter than the encoder's own row of pictures; and an encoder that stops answering.
+    pictures() { [ "$(ffprobe -v error -count_frames -select_streams v -show_entries stream=nb_read_frames,color_space:stream_side_data=rotation -of csv=p=0 "$1")" = "bt709,$2,-90" ]; }
+    # Each is marked to be turned a quarter clockwise. A film; one shorter than the encoder's own row of pictures; and an encoder that stops answering.
     phone "$W/phone.mp4" phone & a=$!
     phone "$W/short.mp4" phone 3 & b=$!
     (export STAND_IN_BREAK=quiet; phone "$W/quiet.mp4" phone 60) & c=$!

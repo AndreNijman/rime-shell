@@ -44,6 +44,7 @@ private:
 struct FilmSettings {
     std::string path;
     int width = 1080, height = 1920, fps = 30, turn = 0;      // turn: clockwise, more than the live picture's own
+    int shown = 0;                    // clockwise, what a player still has to turn it by
     int channels = 0;                 // 0: no sound
     int soundRate = 48000;
     int every = 1;                    // time lapse: one picture in so many

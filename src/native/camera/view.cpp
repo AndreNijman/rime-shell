@@ -61,7 +61,7 @@ class Renderer final : public QQuickRhiItemRenderer
     std::unique_ptr<QRhiTexture> raw, around, look;
     Target light, luma, chroma;
     // A film's frame, as an encoder takes it, and the tables that make it (shaders/film.glsl).
-    Target bright, differences, tones, colours; Pass toning, colouring, y, uv, shown;
+    Target bright, differences, tones, colours; Pass toning, colouring, y, straight, uv, shown;
     std::shared_ptr<const Look> tabled; float strength = -1;
     const Film *framed = nullptr;     // whose frame is the newest
     Target *newY = nullptr, *newUv = nullptr;      // and where it is
@@ -117,10 +117,10 @@ class Renderer final : public QQuickRhiItemRenderer
         cb->endPass(after);
     }
     // Little noise needs no cure, and costs no battery then.
-    void soothe(QRhiCommandBuffer *cb, QRhiResourceUpdateBatch *&up)
+    void soothe(QRhiCommandBuffer *cb, QRhiResourceUpdateBatch *&up, bool noisy)
     {
         const QSize size = light.texture->pixelSize();
-        if (now->noise < (latest >= 0 ? 0.008f : 0.010f) || !rhi_->isTextureFormatSupported(QRhiTexture::RGBA16F, QRhiTexture::RenderTarget)) { latest = -1; return; }
+        if (!noisy || !rhi_->isTextureFormatSupported(QRhiTexture::RGBA16F, QRhiTexture::RenderTarget)) { latest = -1; return; }
         const bool known = latest >= 0 && calm[latest].texture->pixelSize() == size;
         const int to = known ? 1 - latest : 0;
         for (Target &t : calm) t.make(rhi_, QRhiTexture::RGBA16F, size);
@@ -154,6 +154,7 @@ class Renderer final : public QQuickRhiItemRenderer
         std::memcpy(b.v, v, sizeof v);
     }
 
+    static int red(const RawView &v) { for (int i = 0; i < 4; i++) if (v.cfa[size_t(i)] == 0) return i; return 0; }
     // One step of a film's: its numbers, then the drawing.
     void step(QRhiCommandBuffer *cb, QRhiResourceUpdateBatch *&up, Pass &p, const char *frag, Target &to, const QList<QRhiTexture *> &textures, std::initializer_list<float> numbers)
     {
@@ -227,7 +228,7 @@ class Renderer final : public QQuickRhiItemRenderer
         cb->endExternal();
         return fd;
     }
-    void frame(QRhiCommandBuffer *cb, QRhiResourceUpdateBatch *&up, const Live &l, QSize size, QRhiTexture *from, Shared *into)
+    void frame(QRhiCommandBuffer *cb, QRhiResourceUpdateBatch *&up, const Live &l, QSize size, QRhiTexture *from, Shared *into, bool direct)
     {
         if (!into) { bright.make(rhi_, QRhiTexture::R8, size); differences.make(rhi_, QRhiTexture::RG8, size / 2); }
         newY = into ? &into->y : &bright; newUv = into ? &into->uv : &differences;
@@ -242,9 +243,15 @@ class Renderer final : public QQuickRhiItemRenderer
             tabled = l.look; strength = l.strength;
         }
         step(cb, up, toning, "film-tone.frag", tones, {}, { 1, 0, 0, 0, l.tone.gain, l.tone.lift, l.tone.black, 0, kAcross, kDown, 0, 0 });
+        if (direct) {
+            const RawView &v = now->raw.view;
+            step(cb, up, straight, "film-y.frag", *newY, { raw.get(), around.get(), tones.texture.get(), colours.texture.get() }, { 1, 0, 0, 0,
+                float(v.width), float(v.height), 0, 0, v.black, 1 / (v.white - v.black), 0, 0, float(red(v) % 2), float(red(v) / 2), 0, 0, l.wb[0], l.wb[1], l.wb[2], 0,
+                l.ccm[0], l.ccm[1], l.ccm[2], 0, l.ccm[3], l.ccm[4], l.ccm[5], 0, l.ccm[6], l.ccm[7], l.ccm[8], 0, kAcross, kDown, float(kTile), 0 });
+        }
         const auto p = placing(l);
         for (const bool colour : { false, true })
-            step(cb, up, colour ? uv : y, "film-light.frag", colour ? *newUv : *newY, { from, around.get(), tones.texture.get(), colours.texture.get() }, { 1, 0, 0, 0,
+            if (colour || !direct) step(cb, up, colour ? uv : y, "film-light.frag", colour ? *newUv : *newY, { from, around.get(), tones.texture.get(), colours.texture.get() }, { 1, 0, 0, 0,
                 p[0], p[1], p[2], 0, p[3], p[4], p[5], 0, l.wb[0], l.wb[1], l.wb[2], 0,
                 l.ccm[0], l.ccm[1], l.ccm[2], 0, l.ccm[3], l.ccm[4], l.ccm[5], 0, l.ccm[6], l.ccm[7], l.ccm[8], 0, kAcross, kDown, float(kTile), 0, colour ? 1.f : 0.f, 0, 0, 0 });
     }
@@ -282,7 +289,10 @@ class Renderer final : public QQuickRhiItemRenderer
         const QSize screenSize = renderTarget()->pixelSize();
         const bool lying = l.rotate == 90 || l.rotate == 270;
         const float have = l.crop.w * float(v.width) / 2, want = float(lying ? screenSize.height() : screenSize.width());
-        const bool all = recorder || have < want * 0.7f;
+        // A film with the sensor's own pixels, as they lie, is made of raw in one step.
+        const bool noisy = now->noise >= (latest >= 0 ? 0.008f : 0.010f);
+        const bool direct = recorder && !noisy && QSize(recorder->width(), recorder->height()) == sensor && !((l.rotate + recorder->turn()) % 360) && l.crop.w > 0.9999f && l.crop.h > 0.9999f;
+        const bool all = (recorder && !direct) || have < want * 0.7f;
         if (fresh || wasWhole != all) {
             const QSize packed(v.stride, v.height);
             if (!raw || raw->pixelSize() != packed) { raw.reset(rhi_->newTexture(QRhiTexture::R8, packed)); raw->create(); }
@@ -296,14 +306,13 @@ class Renderer final : public QQuickRhiItemRenderer
             light.make(rhi_, rhi_->isTextureFormatSupported(QRhiTexture::RGB10A2, QRhiTexture::RenderTarget) ? QRhiTexture::RGB10A2 : QRhiTexture::RGBA8, all ? sensor : sensor / 2);
             Pass &p = all ? whole : unpack;
             prepare(p, all ? "full.frag" : "quad.frag", light.to.get(), { raw.get() }, true);
-            int red = 0; for (int i = 0; i < 4; i++) if (v.cfa[size_t(i)] == 0) red = i;
-            Block b{}; const float s[] = { 1, 0, 0, 0, float(v.width), float(v.height), 0, 0, v.black, 1 / (v.white - v.black), 0, 0, float(red % 2), float(red / 2), 0, 0 };
+            Block b{}; const float s[] = { 1, 0, 0, 0, float(v.width), float(v.height), 0, 0, v.black, 1 / (v.white - v.black), 0, 0, float(red(v) % 2), float(red(v) / 2), 0, 0 };
             std::memcpy(b.v, s, sizeof s);
             up->updateDynamicBuffer(p.block.get(), 0, sizeof b, &b);
             run(cb, p, light.to.get(), up);
             up = rhi_->nextResourceUpdateBatch();
             wasWhole = all;
-            soothe(cb, up);
+            soothe(cb, up, noisy);
         }
         if (!look || lookIn != l.look) {
             lookIn = l.look;
@@ -321,7 +330,7 @@ class Renderer final : public QQuickRhiItemRenderer
             const QSize size(recorder->width(), recorder->height());
             share(cb);
             const int place = sharing ? recorder->take(now->raw.ns) : -1;
-            frame(cb, up, f, size, in[0], place >= 0 ? &shared[size_t(place)] : nullptr); framed = recorder.get();
+            frame(cb, up, f, size, in[0], place >= 0 ? &shared[size_t(place)] : nullptr, direct); framed = recorder.get();
             if (place >= 0) recorder->give(place, now->raw.ns, fence(cb));
             else if (!sharing) {
                 luma.make(rhi_, QRhiTexture::RGBA8, QSize(size.width() / 4, size.height()), QRhiTexture::UsedAsTransferSource);

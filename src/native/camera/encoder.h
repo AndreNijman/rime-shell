@@ -20,6 +20,7 @@ public:
     using Out = std::function<void(const uint8_t *data, size_t size, int64_t ns, bool whole)>;
     // Nothing when there is no such encoder or it won't take this size.
     static std::unique_ptr<Encoder> open(int width, int height, int fps, bool h264, Out out);
+    static bool there();              // whether this phone has one
     ~Encoder();
     // NV12 in one piece: brightness from the start, colour from `chroma` on, both `stride` bytes a line.
     struct Picture { int fd = -1; int stride = 0; size_t chroma = 0, size = 0; };

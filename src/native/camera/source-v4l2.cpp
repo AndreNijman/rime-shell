@@ -174,7 +174,7 @@ public:
     std::vector<LensInfo> lenses() override { if (cameras.empty()) find(); return infos; }
     size_t spare() const override { return pool && pool->buffers.size() > 5 ? pool->buffers.size() - 5 : 0; }
 
-    void start(size_t which) override
+    void start(size_t which, int across) override
     {
         stop();
         if (cameras.empty()) find();
@@ -194,7 +194,7 @@ public:
             if (call(sensor.fd, VIDIOC_SUBDEV_ENUM_FRAME_SIZE, &s) < 0) break;
             sizes.push_back({ int(s.max_width), int(s.max_height) });
         }
-        if (!sizes.empty()) { const auto &s = sizes[suited(sizes)]; f.format.width = uint32_t(s.first); f.format.height = uint32_t(s.second); }
+        if (!sizes.empty()) { const auto &s = sizes[suited(sizes, across)]; f.format.width = uint32_t(s.first); f.format.height = uint32_t(s.second); }
         if (call(sensor.fd, VIDIOC_SUBDEV_S_FMT, &f) < 0) bad(errno == EBUSY ? "Another app is using the camera." : "The camera refused its own picture's size.");
         uint32_t pixels;
         switch (f.format.code) {

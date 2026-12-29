@@ -76,7 +76,7 @@ class Fake final : public Source {
     std::vector<float> hiss;
     struct Pending { uint32_t from; Exposure e; int focus; };
     std::deque<Pending> pending;
-    int width = 0, height = 0;
+    int width = 0, height = 0; double step = 0.5;      // step: of a pixel, in the scene's
     bool still = false, moving = false;
     double fps = 30, most = 0;
 
@@ -149,11 +149,12 @@ public:
         for (float &v : hiss) v = normal(rng);
     }
     std::vector<LensInfo> lenses() override { std::vector<LensInfo> l; for (const Scene &s : scenes) l.push_back(s.info); return l; }
-    void start(size_t i) override
+    void start(size_t i, int across) override
     {
         if (i >= scenes.size()) throw std::runtime_error("This camera isn't there.");
         which = i; running = true; pending.clear(); set = { 10000, 1 }; number = 0; due = now();
-        width = scenes[i].w * 2 & ~3; height = scenes[i].h * 2 & ~1;
+        width = scenes[i].w * 2 & ~3; height = scenes[i].h * 2 & ~1; step = 0.5;
+        if (across > width) { step = double(scenes[i].w) / across; width = across & ~3; height = across * 9 / 16 & ~1; }
     }
     void stop() override { running = false; }
     size_t spare() const override { return 8; }
@@ -187,11 +188,11 @@ public:
             std::vector<uint16_t> line(static_cast<size_t>(width));
             for (int y = from; y < to; y++) {
                 uint32_t r = seed ^ uint32_t(y) * 40503u;
-                const float sy = float((y + 0.5) / 2 - 0.5 + hy);
+                const float sy = float((y + 0.5 - height * 0.5) * step + s.h * 0.5 - 0.5 + hy);
                 const float cy = std::clamp(sy, 0.f, float(s.h - 1)); const int y0 = int(cy), y1 = std::min(y0 + 1, s.h - 1); const float fy = cy - y0;
                 for (int x = 0; x < width; x++) {
                     const Image &c = p[size_t(std::array<int, 4>{ 0, 1, 1, 2 }[size_t((y & 1) * 2 + (x & 1))])];
-                    const float cx = std::clamp(float((x + 0.5) / 2 - 0.5 + hx), 0.f, float(s.w - 1)); const int x0 = int(cx), x1 = std::min(x0 + 1, s.w - 1); const float fx = cx - x0;
+                    const float cx = std::clamp(float((x + 0.5) * step - 0.5 + hx), 0.f, float(s.w - 1)); const int x0 = int(cx), x1 = std::min(x0 + 1, s.w - 1); const float fx = cx - x0;
                     const float a = c.at(x0, y0) + fx * (c.at(x1, y0) - c.at(x0, y0)), b = c.at(x0, y1) + fx * (c.at(x1, y1) - c.at(x0, y1));
                     float v = (a + fy * (b - a)) * k;
                     r = r * 1664525u + 1013904223u;

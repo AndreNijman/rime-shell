@@ -72,8 +72,9 @@ Item {
                     Section { width: parent.width; text: "Video" }
                     Group {
                         width: parent.width
-                        SwitchRow { width: parent.width; label: "Steady"; detail: "Takes the shake out, and a little off the edges"; on: root.camera.steady; onTapped: root.camera.steady = !root.camera.steady }
-                        Pick { label: "Pictures a second"; options: [{ value: 30, name: "30" }, { value: 60, name: "60" }]; value: root.camera.rate; onChosen: v => root.camera.rate = v }
+                        SwitchRow { width: parent.width; label: "Steady"; detail: root.camera.finest > 1080 && root.camera.lines > 1080 ? "Not in 4K: there only the lens steadies" : "Takes the shake out, and a little off the edges"; on: root.camera.steady; onTapped: root.camera.steady = !root.camera.steady }
+                        Pick { visible: root.camera.finest > 1080; label: "Size"; options: [{ value: 1080, name: "1080p" }, { value: 2160, name: "4K" }]; value: root.camera.lines; onChosen: v => root.camera.lines = v }
+                        Pick { visible: root.camera.finest <= 1080 || root.camera.lines <= 1080; label: "Pictures a second"; options: [{ value: 30, name: "30" }, { value: 60, name: "60" }]; value: root.camera.rate; onChosen: v => root.camera.rate = v }
                         Pick { label: "Time lapse"; options: Cam.LAPSES.map(n => ({ value: n, name: n === 1 ? "Off" : n + "×" })); value: root.camera.lapse; onChosen: v => root.camera.lapse = v }
                         Row2 { width: parent.width; label: "Microphone"; end: root.camera.mic === "off" ? "Off" : root.camera.mic === "" ? "Usual" : (root.camera.mics.find(m => m.id === root.camera.mic) || { title: "Not connected" }).title; onTapped: { view.contentY = 0; root._shown = "mic" } }
                     }
