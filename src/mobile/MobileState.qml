@@ -690,15 +690,16 @@ Singleton {
             else root._whole(up, side)
             return
         }
-        if (root.sheet !== "")    { root.gesturing = false; if (verdict !== "stay") root.closeSheet(); return }
+        if (root.sheet !== "")    { root.gesturing = false; if (verdict !== "stay") root.closeSheet(); root._settled(); return }
         // The last of its way out is not it being open: the finger means what is under it.
-        if (root.shade > 0 && !root.shadeLeaving) { root.gesturing = false; if (up === undefined || root._navOf !== "shade") root.setShade(verdict === "stay"); else root.letShade(-up); return }
+        if (root.shade > 0 && !root.shadeLeaving) { root.gesturing = false; if (up === undefined || root._navOf !== "shade") root.setShade(verdict === "stay"); else root.letShade(-up); root._settled(); return }
         switch (verdict) {
         case "home":     root.goHome(up, side); break
         case "switcher": root.openSwitcher(up, side); break
         case "drawer":   root.gesturing = false
                          if (root._navOf === "drawer") root.setDrawer(Gestures.panelRelease(root.drawer, up / root.drawerReach), up)
                          else root.setDrawer(!root.drawerOpen)
+                         root._settled()     // what came to rest under the finger said so to nobody
                          break
         case "older":    root._beside(1, up, side); break
         case "newer":    root._beside(-1, up, side); break
@@ -754,6 +755,7 @@ Singleton {
     function status() {
         return JSON.stringify({
             ready: root.ready, view: root.view, moving: root.moving, stage: root.stageUp,
+            springs: ["_x", "_y", "_w", "_choice", "_home", "_shade", "_drawer", "_reveal", "_arrive"].filter(k => root[k].running).join(" "),
             shade: Math.round(root.shade * 100) / 100, drawer: Math.round(root.drawer * 100) / 100,
             sheet: root.sheet, apps: root.recents.map(t => t.appId), index: root.index,
             front: root.view === "app" && root.current ? root.current.appId : "",
