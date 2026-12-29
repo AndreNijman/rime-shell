@@ -63,6 +63,7 @@ Singleton {
     readonly property int statusHeight: root.theme.px(40)
     readonly property int lip:          root.theme.px(28)
     readonly property int navHeight:    SettingsService.navButtons ? root.theme.px(68) : root.lip
+    readonly property int navFade:      root.theme.px(14)       // over the app's last lines (MobileNavBar)
     // Whether a swipe in from that edge is Back. The buttons have their own.
     readonly property bool backLeft:  SettingsService.backLeft && !SettingsService.navButtons
     readonly property bool backRight: SettingsService.backRight && !SettingsService.navButtons
