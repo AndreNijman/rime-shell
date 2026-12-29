@@ -86,6 +86,7 @@ stand_in rime <<X
 case "\$*" in
     "permissions list --json") cat "$here/fixtures/permissions-list.json" ;;
     "permissions revoke"*) echo "\$*" >> "$W/rime.log" ;;
+    "remote earbuds"*) echo "\$*" >> "$W/rime.log"; exec "$here/fixtures/rime-remote-earbuds" "\$3" ;;
     "remote computers list --json") cat "$W/computers.json" ;;
     "remote computers add"*) read -r code; echo "\$* \$code" >> "$W/rime.log"
         [ "\$code" = 123456 ] || { echo "rime: That was not the code. Show a new one." >&2; exit 1; }
@@ -95,6 +96,11 @@ case "\$*" in
 esac
 X
 echo "[]" > "$W/computers.json"
+# A desktop's wallpaper daemon that does not answer: the phone draws its own.
+stand_in awww <<X
+#!/bin/sh
+echo "\$*" >> "$W/awww.log"; sleep 0.5; exit 1
+X
 mkdir "$W/buds"; export RIME_BUDS_DIR="$W/buds"
 cp "$here/fixtures/rime-buds-state.json" "$W/buds/buds.json"
 ln -s "$here/fixtures/rime-buds" "$W/bin/rime-buds"
@@ -199,6 +205,9 @@ press "Display"; page "display" display
 press "Larger"; logged "a size is asked of the compositor" randr "--output HEADLESS-1 --scale 3"; kept "and kept" appScale 3
 kept "what else was in the file still is" notchRadius 11
 press "Normal"; logged "and back" randr "--output HEADLESS-1 --scale 2.5"
+mode() { until_ 4 grep -qE "\"mode\": *\"$1\"" "${settings%/*}/wallpaper.json"; }
+press "Dark theme"; if mode light; then ok "light at once"; else bad "light: $(cat "${settings%/*}/wallpaper.json")"; fi; sleep 0.8; shot light
+press "Dark theme"; if mode dark && [ ! -e "$W/awww.log" ]; then ok "and dark, waiting for no wallpaper daemon"; else bad "dark, daemon asked: $(cat "$W/awww.log" 2>/dev/null)"; fi; sleep 0.8
 press "Tinted"; kept "tinted icons" iconStyle '"tinted"'
 # A swipe shows a window that is told its scale then: the icons load again under their tint.
 t swipe 540 2385 540 1300 120; sleep 1.5; want "home stands with tinted icons" "s['view'] == 'home'"
@@ -305,8 +314,14 @@ buds 's["wearing"] = {"left": False, "right": False}'
 eq "with neither worn, noise control is not tried" "$(cat "$W/buds/buds.log")" ""; shot budsoff
 buds 's["wearing"] = {"left": True, "right": True}; s["link"] = "busy"'; shot budsbusy
 press "Try again"; asked "another try, when they were in use elsewhere" "refresh"
+logged "after asking your other computers to let go" rime "remote earbuds controls --json"
 buds 's["device"]["connected"] = False'
 eq "gone with the earbuds" "$(call phonesettings where "Ambient")" ""
+sleep 0.4; shot budsaway
+if [ -n "$(call phonesettings where "Connected to desk. Left 80%, right 75%")" ]; then ok "and says which computer has them"; else bad "nothing says where they are"; fi
+press "Use here"; logged "Use here asks the other computers" rime "remote earbuds here --json"
+sleep 0.8; if [ -n "$(call phonesettings where "Ambient")" ]; then ok "and the controls are back"; else bad "no controls after Use here"; fi
+eq "asked where they are once, not over and over" "$(grep -c "earbuds where" "$W/rime.log")" 1
 
 echo "── the PIN ──"
 call phonesettings open lock >/dev/null; page "lock" lock; shot lock

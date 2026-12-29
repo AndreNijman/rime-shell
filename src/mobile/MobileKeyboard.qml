@@ -9,7 +9,7 @@ PanelWindow {
     id: root
     readonly property ThemeSet theme: Phone.theme
     screen: Phone.screen
-    visible: !LockState.locked && (OskService.open || up.value > 0)
+    visible: Phone.here && !LockState.locked && (OskService.open || up.value > 0)
     // It comes up from the bottom edge and goes back there. The app has its new
     // size from the start, and is given the old one only once the keys are gone.
     Glide { id: up; role: "homeBack"; epsilon: 0.002 }
@@ -33,6 +33,9 @@ PanelWindow {
     Item { id: whole; anchors.fill: parent }
     Connections { target: OskService; function onFieldChanged() { pane.reset() } }
 
+    // An app has given up this place while the keys are on their way: its own
+    // colour goes on behind them, or there would be black.
+    Rectangle { anchors.fill: parent; visible: MobileState.view === "app" && !MobileState.stageUp; color: Strips.bottom }
     Rectangle {
         id: board
         width: parent.width; height: parent.height; y: height * (1 - Math.min(1, up.value))

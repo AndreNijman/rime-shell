@@ -500,6 +500,21 @@ CfgScroll {
                     }
                 }
 
+                CfgRow {
+                    objectName: "computerSwitch_earbuds"
+                    // Neither does one from before earbuds could be moved.
+                    visible: comp.live && comp.c.earbuds !== null
+                    plainText: true
+                    label: "Share your earbuds"
+                    disabledReason: comp.c.trusted ? "" : "Allow this computer first."
+                    description: "For Sony earbuds paired with both. \"Use here\" on one pauses what plays to them on the other."
+                    CfgSwitch {
+                        checked: comp.c.earbuds === true
+                        enabled: ComputersService.busyFor === ""
+                        onToggled: function(v) { ComputersService.setSwitch(comp.computerId, "earbuds", v) }
+                    }
+                }
+
                 // ── Agent sessions across computers (M4) ─────────────────────
                 // `agents`: what that computer may do with the agent sessions
                 // HERE. The Shell only lowers it, to off; every other level is

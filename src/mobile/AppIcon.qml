@@ -26,7 +26,7 @@ Item {
     readonly property string title: (root.entry ? root.entry.name : root.fallback) || "?"
 
     readonly property string under: Icons.GROUNDS.indexOf(String(root.ground)) < 0 ? "" : Qt.resolvedUrl("icons/on-" + String(root.ground).slice(1) + ".png")
-    Image { anchors.fill: parent; visible: !root.bare; source: root.under; sourceSize: Qt.size(Math.max(1, width), Math.max(1, height)) }
+    Image { anchors.fill: parent; visible: !root.bare; source: root.under; sourceSize: Phone.pixels(width, height) }
     Rectangle { anchors.fill: parent; visible: !root.bare && root.under === ""; radius: width * 0.3; color: root.ground }
 
     component Letters: Text {
@@ -48,7 +48,7 @@ Item {
             anchors.centerIn: parent
             width: root.sign !== "" ? root.width : Math.round(root.width * 0.68); height: width
             source: root.source
-            sourceSize: Qt.size(Math.max(1, width), Math.max(1, height))
+            sourceSize: Phone.pixels(width, height)
             asynchronous: true
             fillMode: Image.PreserveAspectFit
         }

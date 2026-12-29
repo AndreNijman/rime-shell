@@ -1,0 +1,77 @@
+.pragma library
+// What the Camera app works out by itself. Node reads it too (tests/camera-app-logic-test.js).
+
+const MODES = [
+    { id: "long", name: "Long" },
+    { id: "night", name: "Night" },
+    { id: "photo", name: "Photo" },
+    { id: "video", name: "Video" },
+    { id: "pro", name: "Pro" }
+]
+const TIMERS = [0, 3, 10]
+const LAPSES = [1, 10, 30, 120]
+const SECONDS = [1, 2, 4, 8, 15, 30, 60]
+
+// Thirds of a stop, by the names photographers know them.
+const SHUTTERS = [8000, 6400, 5000, 4000, 3200, 2500, 2000, 1600, 1250, 1000, 800, 640, 500, 400, 320, 250, 200, 160, 125, 100, 80, 60, 50, 40, 30, 25, 20, 15, 13, 10, 8, 6, 5, 4]
+    .map(n => ({ value: 1e6 / n, name: "1/" + n, whole: [8000, 4000, 2000, 1000, 500, 250, 125, 60, 30, 15, 8, 4].includes(n) }))
+const ISOS = [50, 64, 80, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200]
+    .map(n => ({ value: n, name: String(n), whole: [50, 100, 200, 400, 800, 1600, 3200].includes(n) }))
+const KELVINS = _range(2000, 10000, 100).map(n => ({ value: n, name: n + " K", whole: n % 1000 === 0 }))
+const DISTANCES = _range(0, 100, 2).map(n => ({ value: n / 100, name: n === 0 ? "Far" : n === 100 ? "Near" : String(n), whole: n % 20 === 0 }))
+const EVS = _range(-12, 12, 1).map(n => ({ value: n / 3, name: ev(n / 3), whole: n % 3 === 0 }))
+const STRENGTHS = _range(0, 100, 5).map(n => ({ value: n / 100, name: n + "%", whole: n % 25 === 0 }))
+const SHIFTS = _range(-300, 300, 10).map(n => ({ value: n, name: n === 0 ? "None" : n + " ms", whole: n % 100 === 0 }))
+
+function _range(from, to, by) { const out = []; for (let v = from; v <= to; v += by) out.push(v); return out }
+
+function ev(v) { const r = Math.round(v * 10) / 10; return r === 0 ? "0" : (r > 0 ? "+" : "−") + Math.abs(r).toFixed(1).replace(/\.0$/, "") }
+function shutter(us) { return us <= 0 ? "" : us >= 300000 ? (us / 1e6).toFixed(1) + " s" : nearest(SHUTTERS, us).name }
+function kelvin(k) { return Math.round(k / 50) * 50 + " K" }
+
+// The step nearest to a value; light goes by how many times more it is.
+function index(steps, value) {
+    const far = steps[0].value > 0 && steps[steps.length - 1].value > 0 ? s => Math.abs(Math.log(s.value / Math.max(value, 1e-9))) : s => Math.abs(s.value - value)
+    let best = 0
+    for (let i = 1; i < steps.length; i++) if (far(steps[i]) < far(steps[best])) best = i
+    return best
+}
+function nearest(steps, value) { return steps[index(steps, value)] }
+
+function next(list, now) { return list[(list.indexOf(now) + 1) % list.length] }
+// The mode beside this one, or this one at the end of the row.
+function beside(mode, by) { const i = MODES.findIndex(m => m.id === mode); return MODES[Math.max(0, Math.min(MODES.length - 1, i + by))].id }
+
+function time(seconds) {
+    const s = Math.floor(seconds), two = n => String(n).padStart(2, "0")
+    return s >= 3600 ? Math.floor(s / 3600) + ":" + two(Math.floor(s / 60) % 60) + ":" + two(s % 60) : Math.floor(s / 60) + ":" + two(s % 60)
+}
+function zoom(z) { return z < 0.995 ? z.toFixed(1).replace(/^0/, "") : z.toFixed(1).replace(/\.0$/, "") }
+
+// The zooms that have a button: each camera at the back, and what the main one gives without making pixels up.
+function stops(lenses) {
+    const back = (lenses || []).filter(l => l.role !== "front").map(l => l.zoom)
+    const out = back.slice()
+    for (const z of [2, 5]) if (back.length > 0 && !back.some(b => Math.abs(b - z) < 0.3)) out.push(z)
+    return out.sort((a, b) => a - b)
+}
+// Which of them the zoom is at: the last one it has reached.
+function stop(list, z) { let at = 0; for (let i = 0; i < list.length; i++) if (z >= list[i] - 0.01) at = i; return at }
+
+// 0 to 1 for a meter: 60 dB below full to full, as ears hear it.
+function loud(v) { return v <= 0 ? 0 : Math.max(0, Math.min(1, 1 + 20 * Math.log10(v) / 60)) }
+
+function hears(mic) {
+    if (!mic) return ""
+    return (mic.channels > 1 ? "Left and right" : "One microphone") + (mic.rate > 0 ? ", " + (mic.rate / 1000).toFixed(1).replace(/\.0$/, "") + " kHz" : "")
+}
+// "20260102_030405_2.jpg", said by a person. `now` is a Date.
+function when(file, now) {
+    const m = /^(\d{4})(\d\d)(\d\d)_(\d\d)(\d\d)/.exec(file)
+    if (!m) return file.replace(/\.[^.]+$/, "")
+    const day = new Date(+m[1], +m[2] - 1, +m[3]), today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+    const ago = Math.round((today - day) / 86400000)
+    const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+    return (ago === 0 ? "Today" : ago === 1 ? "Yesterday" : +m[3] + " " + months[+m[2] - 1] + (+m[1] === now.getFullYear() ? "" : " " + m[1])) + ", " + +m[4] + ":" + m[5]
+}
+function film(file) { return /\.mp4$/i.test(file) }

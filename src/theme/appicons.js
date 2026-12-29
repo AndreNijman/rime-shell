@@ -23,6 +23,7 @@ var SIGNS = {
     "org.gnome.calculator": "calc",
     "org.gnome.calendar": "cal",
     "org.gnome.clocks": "clock",
+    "org.rimeos.camera": "cam",
     "org.rimeos.clock": "clock",
     "org.rimeos.health": "health",
     "org.rimeos.computers": "pc",

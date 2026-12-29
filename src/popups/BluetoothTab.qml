@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell.Io
 import "../"
+import "../services"
 import "../components/controls"
 import "../components"
 
@@ -264,6 +265,8 @@ Item {
     }
 
     function _connect(mac) {
+        // Sony earbuds: whatever plays to them on another computer of yours stops first.
+        if (mac === Earbuds.address) { root._pairingMac = ""; Earbuds.useHere(); return }
         root._actionMac = mac
         root._pairingMac = ""
         actionProc.command = ["bluetoothctl", "connect", mac]
@@ -299,6 +302,7 @@ Item {
     }
 
     Component.onCompleted: _loadDevices()
+    Connections { target: Earbuds; function onConnectedChanged() { root._loadDevices() } }
 
     // ── Scan rings ────────────────────────────────────────────────────────────
     component ScanRings: Item {
@@ -342,7 +346,7 @@ Item {
         required property bool isPaired
 
         readonly property bool isConnected:     device.connected
-        readonly property bool inAction:        root._actionMac   === device.mac
+        readonly property bool inAction:        root._actionMac   === device.mac || Earbuds.moving && Earbuds.address === device.mac
         readonly property bool inRemove:        root._removingMac === device.mac
         readonly property bool isPairingOpen:   root._pairingMac  === device.mac
         readonly property bool isRemovePending: root._removeMac   === device.mac
@@ -733,6 +737,8 @@ Item {
 
             Column {
                 id: devCol; width: parent.width; height: implicitHeight; spacing: 4
+
+                EarbudsPanel { width: devCol.width - 26; x: 12; topPadding: 4; bottomPadding: 12; looking: root.settled && Popups.networkOpen && root.visible }
 
                 Item { width: parent.width; height: visible ? pLbl.implicitHeight + 4 : 0; visible: root._paired.length > 0
                     SectionLabel { id: pLbl; text: "PAIRED" } }

@@ -167,6 +167,9 @@ jobs:
       - name: What Rime Computers says and the keys it names
         run: node tests/computers-app-logic-test.js
 
+      - name: What the Camera app works out by itself
+        run: node tests/camera-app-logic-test.js
+
       - name: What Rime Apps says about an app
         run: node tests/store-app-logic-test.js
 
@@ -176,8 +179,8 @@ jobs:
       - name: The phone's Settings, its search and what it reads from tools
         run: node tests/mobile-settings-test.js
 
-      - name: The phone's earbud controls, and what they ask rime-buds for
-        run: node tests/mobile-earbuds-test.js
+      - name: The earbud controls, what they ask rime-buds for, and where the earbuds are
+        run: node tests/earbuds-test.js
 
       - name: The words the phone's keyboard offers, and what it remembers
         run: node tests/mobile-words-test.js
@@ -1956,6 +1959,12 @@ jobs:
       - name: The VPN, Bluetooth and hotspot panes answer the keyboard
         run: ./tests/run-netpanes-keys-test.sh
 
+      # Sony earbuds in the same panel, against stand-ins for rime-buds and
+      # `rime remote earbuds`: where they are, "Use here", noise control, and
+      # nothing asked while it is closed. Skips cleanly without labwc/wtype.
+      - name: The earbuds in the Bluetooth panel
+        run: ./tests/run-earbuds-desktop-test.sh
+
       # The notification centre and the clipboard history on the keyboard, on
       # a private bus (the shell owns org.freedesktop.Notifications there): a
       # card dismissed and a default action invoked, read off the bus with
@@ -3417,7 +3426,8 @@ jobs:
           nix develop --inputs-from "$RIME_OS_FLAKE" nixpkgs#labwc -c sh -ec '
             wl=$(pkg-config --list-all | sed -n "s/^\(wlroots-0[^ ]*\).*/\1/p" | head -n 1)
             $CC -shared -fPIC -O1 -DWLR_USE_UNSTABLE -o "$RUNNER_TEMP/touch-shim.so" \
-              tests/mobile-touch-shim.c $(pkg-config --cflags --libs "$wl" wayland-server pixman-1) -ldl'
+              tests/mobile-touch-shim.c $(pkg-config --cflags --libs "$wl" wayland-server pixman-1) -ldl
+            $CC -shared -fPIC -O1 -o "$RUNNER_TEMP/clock-shim.so" tests/clock-shim.c'
           # Rime.Frames, with the Qt this quickshell is linked to.
           # shellcheck disable=SC2016  # the inner shell's
           nix develop --inputs-from "$RIME_OS_FLAKE" nixpkgs#quickshell -c sh -ec '
@@ -3432,7 +3442,7 @@ jobs:
             QML_IMPORT_PATH="$RUNNER_TEMP/frames:$out/lib/qt-6/qml" \
             __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
             LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
-            RIME_FRAMES_IMPORTS="$RUNNER_TEMP/frames" RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/mobile" RIME_CAPTURE_BUS=private \
+            RIME_FRAMES_IMPORTS="$RUNNER_TEMP/frames" RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" RIME_CLOCK_SHIM="$RUNNER_TEMP/clock-shim.so" SHOTS="$RUNNER_TEMP/mobile" RIME_CAPTURE_BUS=private \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
             sh -c './tests/run-mobile-shell-test.sh 2>&1 | tee mobile.log; ./tests/run-mobile-settings-test.sh 2>&1 | tee mobile-settings.log; ./tests/run-computers-app-test.sh 2>&1 | tee computers.log; ./tests/run-store-app-test.sh 2>&1 | tee store.log; ./tests/run-calendar-app-test.sh 2>&1 | tee calendar.log; ./tests/run-frames-test.sh 2>&1 | tee frames.log'
           grep -qx 'run-frames-test: passed=5 failed=0' frames.log
@@ -3499,6 +3509,38 @@ jobs:
             ./tests/run-health-app-test.sh 2>&1 | tee health.log
           grep -qx 'run-health-app-test: passed=16 failed=0' health.log
 
+      # The Camera app with its real plugin on made-up cameras: photos are
+      # developed, films encoded, and left and right are recorded from a made-up
+      # pair of earbuds. A SKIP fails.
+      - name: The phone's Camera app, driven by touch
+        timeout-minutes: 25
+        run: |
+          set -o pipefail
+          export PATH_JPEG; PATH_JPEG=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#libjpeg_turbo.dev)
+          PATH_FFMPEG=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#ffmpeg-headless.bin); export PATH_FFMPEG
+          # shellcheck disable=SC2016  # the inner shell's
+          nix develop --inputs-from "$RIME_OS_FLAKE" nixpkgs#quickshell -c sh -ec '
+            export PKG_CONFIG_PATH="$PATH_JPEG/lib/pkgconfig:$PKG_CONFIG_PATH" PATH="$PATH_FFMPEG/bin:$PATH"
+            lib=$(pkg-config --variable=libexecdir Qt6Core)
+            src/native/camera/build-camera.sh "$RUNNER_TEMP/camera" "$lib/moc" "$lib/rcc" "$(command -v qsb)"
+            src/native/camera/build-photo.sh "$RUNNER_TEMP/rime-photo"
+            ./tests/run-camera-test.sh' 2>&1 | tee camera-parts.log
+          grep -qx 'run-camera-test: passed=3 failed=0' camera-parts.log
+          out=$(readlink -f result)
+          args=(); for p in quickshell labwc wlr-randr grim nodejs dbus glib gawk coreutils findutils python3 mesa wtype ffmpeg-headless pipewire wireplumber; do args+=("nixpkgs#$p"); done
+          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
+          dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+            RIME_CAMERA_IMPORTS="$RUNNER_TEMP/camera" RIME_PHOTO="$RUNNER_TEMP/rime-photo" \
+            RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/camera-shots" RIME_CAPTURE_BUS=private \
+            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
+            ./tests/run-camera-app-test.sh 2>&1 | tee camera.log
+          grep -qx 'run-camera-app-test: passed=55 failed=0' camera.log
+          if grep -E '^ *SKIP' camera.log; then exit 1; fi
+
       # Both apps again as windows on a desktop, with a mouse and a keyboard. A SKIP fails.
       - name: Clock and Health on a desktop
         timeout-minutes: 15
@@ -3549,6 +3591,8 @@ jobs:
             "bin/rime-shell-mobile"
             "app-clock.qml"
             "bin/rime-clock-app"
+            "app-camera.qml"
+            "bin/rime-camera-app"
             "app-health.qml"
             "bin/rime-health-app"
             "app-computers.qml"

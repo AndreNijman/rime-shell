@@ -17,7 +17,9 @@ import "../"
 // ─────────────────────────────────────────────────────────────────────────────
 QtObject {
     id: root
-    readonly property bool dark: Theme.background.hslLightness < 0.5
+    readonly property bool dark: root.always || Theme.background.hslLightness < 0.5
+    // An app that is dark whatever the hour sets this, in its own process: round a picture, a pale page changes how it looks.
+    property bool always: false
     // Rime's own picture, which comes in layers (src/mobile/wallpaper*.jpg).
     readonly property bool own: root._wall.endsWith("/src/mobile/wallpaper.jpg")
     property string _wall: ""
