@@ -2,7 +2,12 @@
 #include "film.h"
 #include <QFile>
 #include <QFloat16>
+#include <QOpenGLContext>
+#include <QOpenGLFunctions>
 #include <rhi/qrhi.h>
+#define EGL_NO_X11
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
 
 using namespace rime;
 
@@ -33,12 +38,22 @@ class Renderer final : public QQuickRhiItemRenderer
             to->setRenderPassDescriptor(pass.get());
             to->create();
         }
+        // Around a texture that is there already, which stays its maker's.
+        bool wrap(QRhi *r, QRhiTexture::Format f, QSize size, GLuint name)
+        {
+            texture.reset(r->newTexture(f, size, 1, QRhiTexture::RenderTarget));
+            if (!texture->createFrom({ quint64(name), 0 })) return false;
+            to.reset(r->newTextureRenderTarget({ QRhiColorAttachment(texture.get()) }));
+            pass.reset(to->newCompatibleRenderPassDescriptor());
+            to->setRenderPassDescriptor(pass.get());
+            return to->create();
+        }
     };
     struct Pass {
         std::unique_ptr<QRhiBuffer> block;
         std::unique_ptr<QRhiShaderResourceBindings> binds;
         std::unique_ptr<QRhiGraphicsPipeline> pipe;
-        QList<QRhiTexture *> bound; QRhiRenderPassDescriptor *made = nullptr;
+        QList<QRhiTexture *> bound; QList<quint32> made;      // the kind of target its pipeline is for
     };
 
     QRhi *rhi_ = nullptr;
@@ -48,7 +63,11 @@ class Renderer final : public QQuickRhiItemRenderer
     // A film's frame, as an encoder takes it, and the tables that make it (shaders/film.glsl).
     Target bright, differences, tones, colours; Pass toning, colouring, y, uv, shown;
     std::shared_ptr<const Look> tabled; float strength = -1;
-    const Film *framed = nullptr;     // whose frame `bright` holds
+    const Film *framed = nullptr;     // whose frame is the newest
+    Target *newY = nullptr, *newUv = nullptr;      // and where it is
+    // The encoder's own pictures, for a GPU that can draw where the encoder reads.
+    struct Shared { Target y, uv; GLuint names[2] = {}; EGLImageKHR images[2] = {}; };
+    std::vector<Shared> shared; std::weak_ptr<Film> sharedWith; bool sharing = false;
     // The picture without its noise: one is made from the other, by turns.
     Target calm[2]; Pass calming[2]; int latest = -1;
     Steady::Shift place; double brightness = 0;
@@ -67,15 +86,17 @@ class Renderer final : public QQuickRhiItemRenderer
     {
         if (!p.block) { p.block.reset(rhi_->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, sizeof(Block))); p.block->create(); }
         if (!p.binds || p.bound != textures) {
-            p.binds.reset(rhi_->newShaderResourceBindings());
+            // Other pictures of the same kind need no new pipeline: film and noise take turns between several.
+            const bool same = p.binds && p.bound.size() == textures.size();
+            if (!same) p.binds.reset(rhi_->newShaderResourceBindings());
             QList<QRhiShaderResourceBinding> b;
             if (numbers) b << QRhiShaderResourceBinding::uniformBuffer(0, QRhiShaderResourceBinding::FragmentStage, p.block.get());
             for (int i = 0; i < textures.size(); i++) b << QRhiShaderResourceBinding::sampledTexture(i + 1, QRhiShaderResourceBinding::FragmentStage, textures[i], exact ? nearest.get() : linear.get());
             p.binds->setBindings(b.cbegin(), b.cend());
-            p.binds->create();
-            p.bound = textures; p.pipe.reset();
+            if (same) p.binds->updateResources(); else { p.binds->create(); p.pipe.reset(); }
+            p.bound = textures;
         }
-        if (!p.pipe || p.made != to->renderPassDescriptor()) {
+        if (const QList<quint32> kind = to->renderPassDescriptor()->serializedFormat(); !p.pipe || p.made != kind) {
             p.pipe.reset(rhi_->newGraphicsPipeline());
             p.pipe->setShaderStages({ { QRhiShaderStage::Vertex, shader("fill.vert") }, { QRhiShaderStage::Fragment, shader(frag) } });
             p.pipe->setVertexInputLayout({});
@@ -83,7 +104,7 @@ class Renderer final : public QQuickRhiItemRenderer
             p.pipe->setRenderPassDescriptor(to->renderPassDescriptor());
             p.pipe->setSampleCount(to->sampleCount());
             p.pipe->create();
-            p.made = to->renderPassDescriptor();
+            p.made = kind;
         }
     }
     void run(QRhiCommandBuffer *cb, Pass &p, QRhiRenderTarget *to, QRhiResourceUpdateBatch *before = nullptr, QRhiResourceUpdateBatch *after = nullptr)
@@ -142,10 +163,75 @@ class Renderer final : public QQuickRhiItemRenderer
         run(cb, p, to.to.get(), up);
         up = rhi_->nextResourceUpdateBatch();
     }
-    void frame(QRhiCommandBuffer *cb, QRhiResourceUpdateBatch *&up, const Live &l, QSize size, QRhiTexture *from)
+    template <typename F> static F egl(const char *name) { return reinterpret_cast<F>(QOpenGLContext::currentContext()->getProcAddress(name)); }
+    static EGLDisplay display() { const auto f = egl<EGLDisplay (*)()>("eglGetCurrentDisplay"); return f ? f() : EGL_NO_DISPLAY; }
+    void unshare()
     {
+        QOpenGLContext *gl = QOpenGLContext::currentContext();
+        const auto destroy = gl && !shared.empty() ? egl<PFNEGLDESTROYIMAGEKHRPROC>("eglDestroyImageKHR") : nullptr;
+        newY = newUv = nullptr; framed = nullptr;
+        for (Shared &p : shared) {
+            const std::array<GLuint, 2> names{ p.names[0], p.names[1] }; const std::array<EGLImageKHR, 2> images{ p.images[0], p.images[1] };
+            p.y = {}; p.uv = {};
+            if (gl) gl->functions()->glDeleteTextures(2, names.data());
+            for (EGLImageKHR i : images) if (i && destroy) destroy(display(), i);
+        }
+        shared.clear(); sharing = false;
+    }
+    // Once for each film. Where the GPU can't, the film's pictures are read back and copied.
+    void share(QRhiCommandBuffer *cb)
+    {
+        if (sharedWith.lock() == recorder) return;
+        cb->beginExternal();
+        unshare(); sharedWith = recorder;
+        QOpenGLContext *gl = rhi_->backend() == QRhi::OpenGLES2 && recorder->phone() ? QOpenGLContext::currentContext() : nullptr;
+        const auto make = gl ? egl<PFNEGLCREATEIMAGEKHRPROC>("eglCreateImageKHR") : nullptr;
+        const auto use = gl ? egl<PFNGLEGLIMAGETARGETTEXTURE2DOESPROC>("glEGLImageTargetTexture2DOES") : nullptr;
+        const EGLDisplay d = gl ? display() : EGL_NO_DISPLAY;
+        if (make && use && d != EGL_NO_DISPLAY) {
+            QOpenGLFunctions *f = gl->functions();
+            while (f->glGetError() != GL_NO_ERROR) { }
+            sharing = true; shared.resize(size_t(recorder->phone()->count()));
+            for (int i = 0; i < recorder->phone()->count() && sharing; i++) {
+                const Encoder::Picture &p = recorder->phone()->picture(i); Shared &to = shared[size_t(i)];
+                f->glGenTextures(2, to.names);
+                for (int k = 0; k < 2 && sharing; k++) {
+                    const QSize size(recorder->width() >> k, recorder->height() >> k);
+                    const EGLint how[] = { EGL_WIDTH, size.width(), EGL_HEIGHT, size.height(), EGL_LINUX_DRM_FOURCC_EXT, k ? 0x38385247 : 0x20203852,      // GR88, R8
+                        EGL_DMA_BUF_PLANE0_FD_EXT, p.fd, EGL_DMA_BUF_PLANE0_OFFSET_EXT, k ? EGLint(p.chroma) : 0, EGL_DMA_BUF_PLANE0_PITCH_EXT, p.stride,
+                        EGL_DMA_BUF_PLANE0_MODIFIER_LO_EXT, 0, EGL_DMA_BUF_PLANE0_MODIFIER_HI_EXT, 0, EGL_NONE };
+                    to.images[k] = make(d, EGL_NO_CONTEXT, EGL_LINUX_DMA_BUF_EXT, nullptr, how);
+                    if (!to.images[k]) { sharing = false; break; }
+                    f->glBindTexture(GL_TEXTURE_2D, to.names[k]);
+                    use(GL_TEXTURE_2D, to.images[k]);
+                    sharing = f->glGetError() == GL_NO_ERROR && (k ? to.uv : to.y).wrap(rhi_, k ? QRhiTexture::RG8 : QRhiTexture::R8, size, to.names[k]);
+                }
+            }
+            f->glBindTexture(GL_TEXTURE_2D, 0);
+        }
+        if (!sharing && recorder->phone()) { const std::weak_ptr<Film> with = sharedWith; unshare(); sharedWith = with; qWarning("camera: the encoder's memory can't be drawn in; its pictures are copied"); }
+        cb->endExternal();
+    }
+    // A file that can be read once the GPU has drawn everything up to here; -1 when it has already.
+    int fence(QRhiCommandBuffer *cb)
+    {
+        cb->beginExternal();
+        const auto create = egl<PFNEGLCREATESYNCKHRPROC>("eglCreateSyncKHR"); const auto destroy = egl<PFNEGLDESTROYSYNCKHRPROC>("eglDestroySyncKHR");
+        const auto file = egl<PFNEGLDUPNATIVEFENCEFDANDROIDPROC>("eglDupNativeFenceFDANDROID");
+        QOpenGLFunctions *f = QOpenGLContext::currentContext()->functions();
+        const EGLDisplay d = display();
+        const EGLSyncKHR s = create && destroy && file ? create(d, EGL_SYNC_NATIVE_FENCE_ANDROID, nullptr) : EGL_NO_SYNC_KHR;
+        int fd = -1;
+        if (s != EGL_NO_SYNC_KHR) { f->glFlush(); fd = file(d, s); destroy(d, s); }
+        if (fd < 0) f->glFinish();
+        cb->endExternal();
+        return fd;
+    }
+    void frame(QRhiCommandBuffer *cb, QRhiResourceUpdateBatch *&up, const Live &l, QSize size, QRhiTexture *from, Shared *into)
+    {
+        if (!into) { bright.make(rhi_, QRhiTexture::R8, size); differences.make(rhi_, QRhiTexture::RG8, size / 2); }
+        newY = into ? &into->y : &bright; newUv = into ? &into->uv : &differences;
         constexpr int kTile = 48; constexpr float kAcross = 128, kDown = 32;
-        bright.make(rhi_, QRhiTexture::R8, size); differences.make(rhi_, QRhiTexture::RG8, size / 2);
         tones.make(rhi_, rhi_->isTextureFormatSupported(QRhiTexture::R16F, QRhiTexture::RenderTarget) ? QRhiTexture::R16F : QRhiTexture::RGBA16F, QSize(int(kAcross), int(kDown)));
         const Cube *c = l.look && l.look->cube.n ? &l.look->cube : nullptr;
         if (!colours.texture || tabled != l.look || strength != l.strength) {
@@ -158,15 +244,17 @@ class Renderer final : public QQuickRhiItemRenderer
         step(cb, up, toning, "film-tone.frag", tones, {}, { 1, 0, 0, 0, l.tone.gain, l.tone.lift, l.tone.black, 0, kAcross, kDown, 0, 0 });
         const auto p = placing(l);
         for (const bool colour : { false, true })
-            step(cb, up, colour ? uv : y, "film-light.frag", colour ? differences : bright, { from, around.get(), tones.texture.get(), colours.texture.get() }, { 1, 0, 0, 0,
+            step(cb, up, colour ? uv : y, "film-light.frag", colour ? *newUv : *newY, { from, around.get(), tones.texture.get(), colours.texture.get() }, { 1, 0, 0, 0,
                 p[0], p[1], p[2], 0, p[3], p[4], p[5], 0, l.wb[0], l.wb[1], l.wb[2], 0,
                 l.ccm[0], l.ccm[1], l.ccm[2], 0, l.ccm[3], l.ccm[4], l.ccm[5], 0, l.ccm[6], l.ccm[7], l.ccm[8], 0, kAcross, kDown, float(kTile), 0, colour ? 1.f : 0.f, 0, 0, 0 });
     }
 
+    ~Renderer() override { unshare(); }
     void initialize(QRhiCommandBuffer *) override
     {
         if (rhi_ == rhi()) return;
         rhi_ = rhi();
+        unshare(); sharedWith.reset();
         linear.reset(rhi_->newSampler(QRhiSampler::Linear, QRhiSampler::Linear, QRhiSampler::None, QRhiSampler::ClampToEdge, QRhiSampler::ClampToEdge));
         nearest.reset(rhi_->newSampler(QRhiSampler::Nearest, QRhiSampler::Nearest, QRhiSampler::None, QRhiSampler::ClampToEdge, QRhiSampler::ClampToEdge));
         linear->create(); nearest->create();
@@ -231,21 +319,26 @@ class Renderer final : public QQuickRhiItemRenderer
             Live f = l;
             f.mirror = false; f.rotate = (l.rotate + recorder->turn()) % 360;
             const QSize size(recorder->width(), recorder->height());
-            frame(cb, up, f, size, in[0]); framed = recorder.get();
-            luma.make(rhi_, QRhiTexture::RGBA8, QSize(size.width() / 4, size.height()), QRhiTexture::UsedAsTransferSource);
-            chroma.make(rhi_, QRhiTexture::RGBA8, QSize(size.width() / 4, size.height() / 2), QRhiTexture::UsedAsTransferSource);
-            prepare(packY, "luma.frag", luma.to.get(), { bright.texture.get() }, true, false);
-            prepare(packUv, "chroma.frag", chroma.to.get(), { differences.texture.get() }, true, false);
-            // Both come back when the GPU is done with them, in order.
-            struct Back { QRhiReadbackResult y, uv; };
-            auto *back = new Back;
-            const std::shared_ptr<Film> to = recorder; const int64_t ns = now->raw.ns;
-            back->uv.completed = [back, to, ns] { to->picture(ns, back->y.data, back->uv.data); delete back; };
-            QRhiResourceUpdateBatch *a = rhi_->nextResourceUpdateBatch(), *c = rhi_->nextResourceUpdateBatch();
-            a->readBackTexture(QRhiReadbackDescription(luma.texture.get()), &back->y);
-            c->readBackTexture(QRhiReadbackDescription(chroma.texture.get()), &back->uv);
-            run(cb, packY, luma.to.get(), nullptr, a);
-            run(cb, packUv, chroma.to.get(), nullptr, c);
+            share(cb);
+            const int place = sharing ? recorder->take(now->raw.ns) : -1;
+            frame(cb, up, f, size, in[0], place >= 0 ? &shared[size_t(place)] : nullptr); framed = recorder.get();
+            if (place >= 0) recorder->give(place, now->raw.ns, fence(cb));
+            else if (!sharing) {
+                luma.make(rhi_, QRhiTexture::RGBA8, QSize(size.width() / 4, size.height()), QRhiTexture::UsedAsTransferSource);
+                chroma.make(rhi_, QRhiTexture::RGBA8, QSize(size.width() / 4, size.height() / 2), QRhiTexture::UsedAsTransferSource);
+                prepare(packY, "luma.frag", luma.to.get(), { bright.texture.get() }, true, false);
+                prepare(packUv, "chroma.frag", chroma.to.get(), { differences.texture.get() }, true, false);
+                // Both come back when the GPU is done with them, in order.
+                struct Back { QRhiReadbackResult y, uv; };
+                auto *back = new Back;
+                const std::shared_ptr<Film> to = recorder; const int64_t ns = now->raw.ns;
+                back->uv.completed = [back, to, ns] { to->picture(ns, back->y.data, back->uv.data); delete back; };
+                QRhiResourceUpdateBatch *a = rhi_->nextResourceUpdateBatch(), *c = rhi_->nextResourceUpdateBatch();
+                a->readBackTexture(QRhiReadbackDescription(luma.texture.get()), &back->y);
+                c->readBackTexture(QRhiReadbackDescription(chroma.texture.get()), &back->uv);
+                run(cb, packY, luma.to.get(), nullptr, a);
+                run(cb, packUv, chroma.to.get(), nullptr, c);
+            }
         }
 
         if (fresh) ++*counter;
@@ -258,7 +351,7 @@ class Renderer final : public QQuickRhiItemRenderer
             const auto a = placing(l), b = placing(f);
             const float d = b[0] * b[4] - b[1] * b[3];
             const auto to = [&](float u, float v, int row) { return row ? (b[0] * v - b[3] * u) / d : (b[4] * u - b[1] * v) / d; };
-            prepare(shown, "film-show.frag", renderTarget(), { bright.texture.get(), differences.texture.get() }, false);
+            prepare(shown, "film-show.frag", renderTarget(), { newY->texture.get(), newUv->texture.get() }, false);
             Block k{}; const float v[] = { flip, 0, 0, 0, to(a[0], a[3], 0), to(a[1], a[4], 0), to(a[2] - b[2], a[5] - b[5], 0), 0, to(a[0], a[3], 1), to(a[1], a[4], 1), to(a[2] - b[2], a[5] - b[5], 1), 0 };
             std::memcpy(k.v, v, sizeof v);
             up->updateDynamicBuffer(shown.block.get(), 0, sizeof k, &k);

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <random>
 #include <thread>
 using namespace rime;
@@ -48,14 +49,18 @@ int main(int argc, char **argv)
     drift(0, false); drift(200, false); drift(-300, false); drift(150, true);
     if (argc > 1) {
         // White for a tenth of a second and a click at 2 s, on a sensor that gives 27 pictures a second and skips some.
-        FilmSettings s; s.path = argv[1]; s.width = 320; s.height = 240; s.fps = 30; s.channels = 2;
+        // "phone": with the phone's own encoder, which keeps the times as they were.
+        const bool phone = argc > 2 && !std::strcmp(argv[2], "phone");
+        FilmSettings s; s.path = argv[1]; s.width = 320; s.height = 240; s.fps = 30; s.channels = 2; if (phone) s.encoder = "phone";
         Film f(s);
+        CHECK(phone == bool(f.phone()), "not the encoder that was asked for");
         const int64_t start = 7000000000;
         QByteArray y(320 * 240, char(16)), white(320 * 240, char(235)), uv(320 * 120, char(128));
         int64_t heard = 0;
-        for (int i = 0; i < 27 * 5; i++) {
+        const int pictures = argc > 3 ? std::atoi(argv[3]) : 27 * 5; const double length = pictures / 27.0;
+        for (int i = 0; i < pictures; i++) {
             const double t = i / 27.0;
-            std::this_thread::sleep_for(std::chrono::milliseconds(8));      // four times as fast as it was, which any encoder keeps up with
+            std::this_thread::sleep_for(std::chrono::milliseconds(phone ? 37 : 8));      // four times as fast as it was, which x264 keeps up with
             if (i % 20 != 7) f.picture(start + int64_t(t * 1e9), t >= 2 && t < 2.1 ? white : y, uv);
             while (double(heard) / 48000 < t) {
                 std::vector<float> p(480 * 2);
@@ -64,8 +69,9 @@ int main(int argc, char **argv)
             }
         }
         const std::string wrong = f.finish();
+        if (std::getenv("STAND_IN_BREAK")) { std::printf("said: %s\n", wrong.c_str()); return wrong.find("went quiet") == std::string::npos; }
         CHECK(wrong.empty(), "%s", wrong.c_str());
-        CHECK(std::fabs(f.seconds() - 5) < 0.1, "%.2f seconds, not 5", f.seconds());
+        CHECK(std::fabs(f.seconds() - length) < 0.1, "%.2f seconds, not %.2f", f.seconds(), length);
         CHECK(f.late() == 0, "%d pictures came too fast", f.late());
     }
     if (!failures) std::printf("ok\n");

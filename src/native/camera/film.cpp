@@ -70,19 +70,68 @@ static bool writeAll(int fd, const void *data, size_t size)
     return true;
 }
 
+// ── The film's pieces with their times, as an MPEG transport stream: the simplest thing that carries both ─────────────
+namespace {
+constexpr int kTable = 0x1000, kVideo = 0x100;
+uint32_t crc(const std::string &s, size_t from)
+{
+    uint32_t c = 0xffffffff;
+    for (size_t i = from; i < s.size(); i++) { c ^= uint32_t(uint8_t(s[i])) << 24; for (int b = 0; b < 8; b++) c = c << 1 ^ (c & 0x80000000u ? 0x04c11db7u : 0u); }
+    return c;
+}
+std::string bytes(std::initializer_list<int> l) { std::string s; for (int v : l) s.push_back(char(v)); return s; }
+void packets(std::string &out, int pid, unsigned &counter, const std::string &head, const uint8_t *data, size_t size, int64_t clock, bool whole)
+{
+    const size_t all = head.size() + size; size_t at = 0;
+    while (at < all) {
+        const bool first = !at;
+        std::string adapt;
+        if (first && clock >= 0) adapt = bytes({ 0x10 | (whole ? 0x40 : 0), int(clock >> 25 & 255), int(clock >> 17 & 255), int(clock >> 9 & 255), int(clock >> 1 & 255), int((clock & 1) << 7 | 0x7e), 0 });
+        const size_t room = 184 - (adapt.empty() ? 0 : adapt.size() + 1), n = std::min(room, all - at);
+        bool extra = !adapt.empty();
+        if (n < room) {      // what is left over is filled up in front
+            if (!extra) { extra = true; if (n < 183) { adapt.push_back(0); adapt.append(182 - n, '\xff'); } }
+            else adapt.append(room - n, '\xff');
+        }
+        out += bytes({ 0x47, (first ? 0x40 : 0) | pid >> 8, pid & 255, (extra ? 0x30 : 0x10) | int(counter++ & 15) });
+        if (extra) { out.push_back(char(adapt.size())); out += adapt; }
+        for (size_t left = n; left;) {
+            const size_t take = at < head.size() ? std::min(left, head.size() - at) : left;
+            if (at < head.size()) out.append(head, at, take); else out.append(reinterpret_cast<const char *>(data) + (at - head.size()), take);
+            at += take; left -= take;
+        }
+    }
+}
+void table(std::string &out, int pid, unsigned &counter, std::string section)
+{
+    section[3] = char(section.size() - 4 + 4);
+    const uint32_t c = crc(section, 1);
+    section += bytes({ int(c >> 24), int(c >> 16 & 255), int(c >> 8 & 255), int(c & 255) });
+    section.resize(184, '\xff');
+    packets(out, pid, counter, section, nullptr, 0, -1, false);
+}
+}
+
 Film::Film(FilmSettings settings) : s(std::move(settings)), clock(std::max(s.channels, 1), s.soundRate)
 {
     // The program closing the pipe must not take the app with it.
     ::signal(SIGPIPE, SIG_IGN);
+    if (s.encoder == "phone") {
+        own = Encoder::open(s.width, s.height, s.fps, false, [this](const uint8_t *d, size_t n, int64_t ns, bool whole) { piece(d, n, ns, whole); });
+        if (!own) s.encoder.clear();
+    }
     int v[2], a[2] = { -1, -1 }, e[2];
     if (::pipe2(v, O_CLOEXEC) || ::pipe2(e, O_CLOEXEC) || (s.channels && ::pipe2(a, O_CLOEXEC))) throw std::runtime_error("The film can't be started: no pipes left.");
     ::fcntl(v[1], F_SETPIPE_SZ, 1 << 20);
-    std::vector<std::string> args{ s.ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
-        "-f", "rawvideo", "-pix_fmt", "nv12", "-s", std::to_string(s.width) + "x" + std::to_string(s.height), "-r", std::to_string(s.fps),
-        "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-thread_queue_size", "8", "-i", "pipe:0" };
+    std::vector<std::string> args{ s.ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin", "-y" };
     const auto add = [&](std::initializer_list<std::string> l) { args.insert(args.end(), l); };
+    if (own) add({ "-f", "mpegts", "-fpsprobesize", "0", "-thread_queue_size", "64", "-i", "pipe:0" });
+    else add({ "-f", "rawvideo", "-pix_fmt", "nv12", "-s", std::to_string(s.width) + "x" + std::to_string(s.height), "-r", std::to_string(s.fps),
+        "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-thread_queue_size", "8", "-i", "pipe:0" });
     if (s.channels) add({ "-f", "f32le", "-ar", std::to_string(s.soundRate), "-ac", std::to_string(s.channels), "-thread_queue_size", "64", "-i", "pipe:3", "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", s.channels > 1 ? "256k" : "128k" });
-    if (s.encoder.empty()) add({ "-c:v", "libx264", "-preset", "ultrafast", "-crf", std::to_string(s.quality), "-tune", "zerolatency", "-g", std::to_string(s.fps * 2), "-pix_fmt", "yuv420p", "-bf", "0" });
+    // The encoder doesn't say which colours it was given.
+    if (own) add({ "-c:v", "copy", "-tag:v", "hvc1", "-bsf:v", "hevc_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0", "-video_track_timescale", "90000" });
+    else if (s.encoder.empty()) add({ "-c:v", "libx264", "-preset", "ultrafast", "-crf", std::to_string(s.quality), "-tune", "zerolatency", "-g", std::to_string(s.fps * 2), "-pix_fmt", "yuv420p", "-bf", "0" });
     else add({ "-c:v", s.encoder, "-b:v", "20M", "-g", std::to_string(s.fps * 2) });
     // Whole at every moment while it is written, and a plain file once it is finished.
     add({ "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+hybrid_fragmented", "-f", "mp4", s.path });
@@ -118,19 +167,13 @@ Film::~Film() { finish(); }
 void Film::picture(int64_t ns, const QByteArray &y, const QByteArray &uv)
 {
     if (y.size() < qsizetype(s.width) * s.height || uv.size() < qsizetype(s.width) * s.height / 2) { broken = true; return; }
-    const std::lock_guard held(lock);
-    if (ending) return;
-    if (!zero) {
-        zero = ns; clock.begin(ns);
-        std::vector<float> out;
-        for (const Early &e : early) clock.add(e.samples.data(), e.samples.size() / size_t(s.channels), e.ns, out);
-        early.clear();
-        if (!out.empty()) heard.push_back(std::move(out));
+    if (own) {
+        const int i = take(ns);
+        if (i >= 0) { own->fill(i, reinterpret_cast<const uint8_t *>(y.constData()), reinterpret_cast<const uint8_t *>(uv.constData())); give(i, ns, -1); }
+        return;
     }
-    int64_t slot;
-    if (s.every > 1) { if (seen++ % s.every) return; slot = lastSlot + 1; }
-    else slot = std::llround(double(ns - zero) * 1e-9 * s.fps);
-    if (slot <= lastSlot) return;
+    const std::lock_guard held(lock);
+    if (!begin(ns)) return;
     // The sensor's clock is not the film's: a slot nobody came for shows the picture before it again.
     const int times = int(std::min<int64_t>(slot - lastSlot, s.fps * 5));
     if (waiting.size() >= 10) { dropped++; waiting.back().times += times; lastSlot = slot; return; }      // the encoder is behind
@@ -139,6 +182,58 @@ void Film::picture(int64_t ns, const QByteArray &y, const QByteArray &uv)
     else if (times > 1 && lastSlot >= 0) waiting.push_back({ nullptr, times - 1 });
     waiting.push_back({ std::make_shared<const std::pair<QByteArray, QByteArray>>(y, uv), lastSlot < 0 ? times : 1 });
     lastSlot = slot;
+    wake.notify_all();
+}
+
+// With the lock held: whether the picture of this moment is wanted, and its place, `slot`.
+bool Film::begin(int64_t ns)
+{
+    if (ending) return false;
+    if (!zero) {
+        zero = ns; clock.begin(ns);
+        std::vector<float> out;
+        for (const Early &e : early) clock.add(e.samples.data(), e.samples.size() / size_t(s.channels), e.ns, out);
+        early.clear();
+        if (!out.empty()) heard.push_back(std::move(out));
+    }
+    if (s.every > 1) { if (seen++ % s.every) return false; slot = lastSlot + 1; }
+    else slot = std::llround(double(ns - zero) * 1e-9 * s.fps);
+    return slot > lastSlot;
+}
+
+int Film::take(int64_t ns)
+{
+    const std::lock_guard held(lock);
+    if (!begin(ns)) return -1;
+    const int i = own->take();
+    lastSlot = slot;
+    if (i < 0) { dropped++; return -1; }      // the encoder is behind; the picture before it stays a little longer
+    lastNs = s.every > 1 ? zero + slot * 1000000000 / s.fps : ns;
+    return i;
+}
+
+void Film::give(int i, int64_t ns, int fence)
+{
+    int64_t at;
+    { const std::lock_guard held(lock); at = lastNs; }
+    own->give(i, ns < 0 ? -1 : at, fence);
+}
+
+// From the encoder's thread.
+void Film::piece(const uint8_t *data, size_t size, int64_t ns, bool whole)
+{
+    const int64_t t = 90000 + (ns - zero) / 100000 * 9 + (ns - zero) % 100000 * 9 / 100000;
+    std::string p;
+    p.reserve(size + size / 40 + 1000);
+    if (whole) {
+        table(p, 0, counters[0], bytes({ 0, 0, 0xb0, 0, 0, 1, 0xc1, 0, 0, 0, 1, 0xe0 | kTable >> 8, kTable & 255 }));
+        table(p, kTable, counters[1], bytes({ 0, 2, 0xb0, 0, 0, 1, 0xc1, 0, 0, 0xe0 | kVideo >> 8, kVideo & 255, 0xf0, 0, 0x24, 0xe0 | kVideo >> 8, kVideo & 255, 0xf0, 0 }));
+    }
+    const std::string head = bytes({ 0, 0, 1, 0xe0, 0, 0, 0x84, 0x80, 5, 0x21 | int(t >> 29 & 14), int(t >> 22 & 255), int(t >> 14 & 254) | 1, int(t >> 7 & 255), int(t << 1 & 254) | 1 });
+    packets(p, kVideo, counters[2], head, data, size, t, whole);
+    const std::lock_guard held(lock);
+    pictures++; length = ns - zero + 1000000000 / s.fps;
+    pieces.push_back(std::move(p));
     wake.notify_all();
 }
 
@@ -164,7 +259,13 @@ void Film::writePictures()
         Item i;
         {
             std::unique_lock held(lock);
-            wake.wait(held, [&] { return !waiting.empty() || ending; });
+            wake.wait(held, [&] { return !waiting.empty() || !pieces.empty() || ending; });
+            if (!pieces.empty()) {
+                const std::string p = std::move(pieces.front()); pieces.pop_front();
+                held.unlock();
+                if (!broken && !writeAll(videoPipe, p.data(), p.size())) broken = true;
+                continue;
+            }
             if (waiting.empty()) break;
             i = std::move(waiting.front()); waiting.pop_front();
         }
@@ -195,11 +296,13 @@ void Film::writeSound()
 
 std::string Film::finish()
 {
+    // It still holds a few pictures: their pieces come first.
+    const std::string phone = own ? own->finish() : std::string();
     {
         const std::lock_guard held(lock);
         if (finished) return {};
         finished = true;
-        if (s.channels && s.every <= 1 && zero) { std::vector<float> rest; clock.fill(zero + int64_t(double(lastSlot + 1) / s.fps * 1e9), rest); if (!rest.empty()) heard.push_back(std::move(rest)); }
+        if (s.channels && s.every <= 1 && zero) { std::vector<float> rest; clock.fill(own ? zero + length : zero + int64_t(double(lastSlot + 1) / s.fps * 1e9), rest); if (!rest.empty()) heard.push_back(std::move(rest)); }
         ending = true;
     }
     wake.notify_all();
@@ -209,6 +312,7 @@ std::string Film::finish()
     if (child > 0) while (::waitpid(child, &status, 0) < 0 && errno == EINTR) { }
     child = -1;
     if (errorThread.joinable()) errorThread.join();
+    if (!phone.empty()) return phone;
     if (pictures == 0) { ::unlink(s.path.c_str()); return "Nothing was filmed."; }
     if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) return errors.empty() ? "The film couldn't be written." : errors.substr(0, errors.find('\n'));
     return {};
