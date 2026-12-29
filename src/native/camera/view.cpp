@@ -44,11 +44,15 @@ class Renderer final : public QQuickRhiItemRenderer
     QRhi *rhi_ = nullptr;
     std::unique_ptr<QRhiSampler> linear, nearest;
     std::unique_ptr<QRhiTexture> raw, around, look;
-    Target light, film, luma, chroma;
+    Target light, luma, chroma;
+    // A film's frame, as an encoder takes it, and the tables that make it (shaders/film.glsl).
+    Target bright, differences, tones, colours; Pass toning, colouring, y, uv, shown;
+    std::shared_ptr<const Look> tabled; float strength = -1;
+    const Film *framed = nullptr;     // whose frame `bright` holds
     // The picture without its noise: one is made from the other, by turns.
     Target calm[2]; Pass calming[2]; int latest = -1;
     Steady::Shift place; double brightness = 0;
-    Pass unpack, whole, screen, filmed, y, uv;
+    Pass unpack, whole, screen, packY, packUv;
     bool wasWhole = false;
     std::shared_ptr<const Shown> now;
     std::shared_ptr<const Look> lookIn;
@@ -62,7 +66,7 @@ class Renderer final : public QQuickRhiItemRenderer
     void prepare(Pass &p, const char *frag, QRhiRenderTarget *to, const QList<QRhiTexture *> &textures, bool exact, bool numbers = true)
     {
         if (!p.block) { p.block.reset(rhi_->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, sizeof(Block))); p.block->create(); }
-        if (p.bound != textures) {
+        if (!p.binds || p.bound != textures) {
             p.binds.reset(rhi_->newShaderResourceBindings());
             QList<QRhiShaderResourceBinding> b;
             if (numbers) b << QRhiShaderResourceBinding::uniformBuffer(0, QRhiShaderResourceBinding::FragmentStage, p.block.get());
@@ -127,6 +131,36 @@ class Renderer final : public QQuickRhiItemRenderer
             1.f / float(size.width()), 1.f / float(size.height()), 0, 0 };
         static_assert(sizeof v == sizeof b.v);
         std::memcpy(b.v, v, sizeof v);
+    }
+
+    // One step of a film's: its numbers, then the drawing.
+    void step(QRhiCommandBuffer *cb, QRhiResourceUpdateBatch *&up, Pass &p, const char *frag, Target &to, const QList<QRhiTexture *> &textures, std::initializer_list<float> numbers)
+    {
+        prepare(p, frag, to.to.get(), textures, false);
+        Block b{}; std::copy(numbers.begin(), numbers.end(), b.v);
+        up->updateDynamicBuffer(p.block.get(), 0, sizeof b, &b);
+        run(cb, p, to.to.get(), up);
+        up = rhi_->nextResourceUpdateBatch();
+    }
+    void frame(QRhiCommandBuffer *cb, QRhiResourceUpdateBatch *&up, const Live &l, QSize size, QRhiTexture *from)
+    {
+        constexpr int kTile = 48; constexpr float kAcross = 128, kDown = 32;
+        bright.make(rhi_, QRhiTexture::R8, size); differences.make(rhi_, QRhiTexture::RG8, size / 2);
+        tones.make(rhi_, rhi_->isTextureFormatSupported(QRhiTexture::R16F, QRhiTexture::RenderTarget) ? QRhiTexture::R16F : QRhiTexture::RGBA16F, QSize(int(kAcross), int(kDown)));
+        const Cube *c = l.look && l.look->cube.n ? &l.look->cube : nullptr;
+        if (!colours.texture || tabled != l.look || strength != l.strength) {
+            colours.make(rhi_, QRhiTexture::RGBA8, QSize(kTile * kTile, kTile));
+            step(cb, up, colouring, "film-colour.frag", colours, { look.get() }, { 1, 0, 0, 0, 0, 0, 0, l.strength, float(kTile), 0, 0, 0,
+                c ? float(c->n) : 0, c ? c->low[0] : 0, c ? c->low[1] : 0, c ? c->low[2] : 0,
+                c ? 1 / (c->high[0] - c->low[0]) : 1, c ? 1 / (c->high[1] - c->low[1]) : 1, c ? 1 / (c->high[2] - c->low[2]) : 1, 0 });
+            tabled = l.look; strength = l.strength;
+        }
+        step(cb, up, toning, "film-tone.frag", tones, {}, { 1, 0, 0, 0, l.tone.gain, l.tone.lift, l.tone.black, 0, kAcross, kDown, 0, 0 });
+        const auto p = placing(l);
+        for (const bool colour : { false, true })
+            step(cb, up, colour ? uv : y, "film-light.frag", colour ? differences : bright, { from, around.get(), tones.texture.get(), colours.texture.get() }, { 1, 0, 0, 0,
+                p[0], p[1], p[2], 0, p[3], p[4], p[5], 0, l.wb[0], l.wb[1], l.wb[2], 0,
+                l.ccm[0], l.ccm[1], l.ccm[2], 0, l.ccm[3], l.ccm[4], l.ccm[5], 0, l.ccm[6], l.ccm[7], l.ccm[8], 0, kAcross, kDown, float(kTile), 0, colour ? 1.f : 0.f, 0, 0, 0 });
     }
 
     void initialize(QRhiCommandBuffer *) override
@@ -197,15 +231,11 @@ class Renderer final : public QQuickRhiItemRenderer
             Live f = l;
             f.mirror = false; f.rotate = (l.rotate + recorder->turn()) % 360;
             const QSize size(recorder->width(), recorder->height());
-            film.make(rhi_, QRhiTexture::RGBA8, size);
+            frame(cb, up, f, size, in[0]); framed = recorder.get();
             luma.make(rhi_, QRhiTexture::RGBA8, QSize(size.width() / 4, size.height()), QRhiTexture::UsedAsTransferSource);
             chroma.make(rhi_, QRhiTexture::RGBA8, QSize(size.width() / 4, size.height() / 2), QRhiTexture::UsedAsTransferSource);
-            prepare(filmed, "live.frag", film.to.get(), in, false);
-            prepare(y, "luma.frag", luma.to.get(), { film.texture.get() }, false, false);
-            prepare(uv, "chroma.frag", chroma.to.get(), { film.texture.get() }, false, false);
-            Block b; fill(b, f, 1, 0, light.texture->pixelSize());
-            up->updateDynamicBuffer(filmed.block.get(), 0, sizeof b, &b);
-            run(cb, filmed, film.to.get(), up); up = rhi_->nextResourceUpdateBatch();
+            prepare(packY, "luma.frag", luma.to.get(), { bright.texture.get() }, true, false);
+            prepare(packUv, "chroma.frag", chroma.to.get(), { differences.texture.get() }, true, false);
             // Both come back when the GPU is done with them, in order.
             struct Back { QRhiReadbackResult y, uv; };
             auto *back = new Back;
@@ -214,16 +244,31 @@ class Renderer final : public QQuickRhiItemRenderer
             QRhiResourceUpdateBatch *a = rhi_->nextResourceUpdateBatch(), *c = rhi_->nextResourceUpdateBatch();
             a->readBackTexture(QRhiReadbackDescription(luma.texture.get()), &back->y);
             c->readBackTexture(QRhiReadbackDescription(chroma.texture.get()), &back->uv);
-            run(cb, y, luma.to.get(), nullptr, a);
-            run(cb, uv, chroma.to.get(), nullptr, c);
+            run(cb, packY, luma.to.get(), nullptr, a);
+            run(cb, packUv, chroma.to.get(), nullptr, c);
         }
 
-        prepare(screen, "live.frag", renderTarget(), in, false);
-        Block b; fill(b, l, rhi_->isYUpInNDC() ? -1 : 1, (zebra ? 1 : 0) + (peaking ? 2 : 0), light.texture->pixelSize());
-        up->updateDynamicBuffer(screen.block.get(), 0, sizeof b, &b);
-        run(cb, screen, renderTarget(), up);
         if (fresh) ++*counter;
         drawn = now->serial;
+        const float flip = rhi_->isYUpInNDC() ? -1 : 1;
+        if (recorder && framed == recorder.get() && !zebra && !peaking) {
+            // The screen shows the film's own frame: nothing is worked out twice. From a place on the screen by way of the
+            // sensor to a place in the film.
+            Live f = l; f.mirror = false; f.rotate = (l.rotate + recorder->turn()) % 360;
+            const auto a = placing(l), b = placing(f);
+            const float d = b[0] * b[4] - b[1] * b[3];
+            const auto to = [&](float u, float v, int row) { return row ? (b[0] * v - b[3] * u) / d : (b[4] * u - b[1] * v) / d; };
+            prepare(shown, "film-show.frag", renderTarget(), { bright.texture.get(), differences.texture.get() }, false);
+            Block k{}; const float v[] = { flip, 0, 0, 0, to(a[0], a[3], 0), to(a[1], a[4], 0), to(a[2] - b[2], a[5] - b[5], 0), 0, to(a[0], a[3], 1), to(a[1], a[4], 1), to(a[2] - b[2], a[5] - b[5], 1), 0 };
+            std::memcpy(k.v, v, sizeof v);
+            up->updateDynamicBuffer(shown.block.get(), 0, sizeof k, &k);
+            run(cb, shown, renderTarget(), up);
+            return;
+        }
+        prepare(screen, "live.frag", renderTarget(), in, false);
+        Block b; fill(b, l, flip, (zebra ? 1 : 0) + (peaking ? 2 : 0), light.texture->pixelSize());
+        up->updateDynamicBuffer(screen.block.get(), 0, sizeof b, &b);
+        run(cb, screen, renderTarget(), up);
     }
 };
 

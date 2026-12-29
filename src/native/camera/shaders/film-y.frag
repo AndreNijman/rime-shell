@@ -7,4 +7,4 @@ layout(std140, binding = 0) uniform Block { vec4 flip, size, levels, red, wb, m0
 #include "tone.glsl"
 #include "film.glsl"
 #include "bayer.glsl"
-void main() { colour = vec4(filmed(bayer(ivec2(at * u.size.xy))).r, 0.0, 0.0, 1.0); }
+void main() { colour = vec4(filmed(bayer(ivec2(at * u.size.xy)), at).r, 0.0, 0.0, 1.0); }
