@@ -103,8 +103,8 @@ want "nothing outside assignProfile starts an assignment" \
 wait_is_on_the_answer() {
     local b
     b="$(sed -n '/function refreshColour/,/^    }/p' "$svc")"
-    echo "$b" | grep -qE 'if \(!root\.engineProbed\) \{' \
-        && ! echo "$b" | grep -qE 'if \(!root\.engineProbed && !root\._capabilityProc'
+    <<<"$b" grep -qE 'if \(!root\.engineProbed\) \{' \
+        && ! <<<"$b" grep -qE 'if \(!root\.engineProbed && !root\._capabilityProc'
 }
 want "a colour read asked before the probe answers is remembered" wait_is_on_the_answer
 want "the probe serves the read it made someone wait for" \
@@ -161,8 +161,8 @@ reason_element_does_not_clip() {
     local b
     b="$(sed -n '/id: reason/,/^            }/p' "$page")"
     [ -n "$b" ] \
-        && echo "$b" | grep -q "wrapMode: Text.WordWrap" \
-        && ! echo "$b" | grep -qE 'elide|maximumLineCount'
+        && <<<"$b" grep -q "wrapMode: Text.WordWrap" \
+        && ! <<<"$b" grep -qE 'elide|maximumLineCount'
 }
 want "the element that shows the reason wraps it and never clips it" \
     reason_element_does_not_clip

@@ -217,7 +217,7 @@ short="$(printf '%s\n' "$ALLOW" | grep -v '^\s*$' | awk -F'|' 'length($3) < 20')
 unlisted="$(comm -23 <(printf '%s\n' "$found_lit" | grep .) <(printf '%s\n' "$allowed" | grep .) | sort | uniq -c)"
 stale="$(comm -13 <(printf '%s\n' "$found_lit" | grep . | sort -u) <(printf '%s\n' "$allowed" | grep . | sort -u))"
 N_UNLISTED=$(printf '%s\n' "$FIND" | awk -F'\t' '$1=="literal"' | while IFS=$'\t' read -r _ f v _; do
-    printf '%s\n' "$ALLOW" | grep -qF "$f|$v|" || echo x; done | grep -c .)
+    <<<"$ALLOW" grep -qF "$f|$v|" || echo x; done | grep -c .)
 
 # ── THE RATCHETS ──
 # Lower them as call sites move to Motion. Never raise one.

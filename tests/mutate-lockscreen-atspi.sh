@@ -129,7 +129,7 @@ run_suite() {
         TMPDIR="${TMPDIR:-/tmp}" "$SUITE" 2>&1
 }
 
-has_totals() { printf '%s\n' "$1" | grep -qF "$TOTALS_PREFIX"; }
+has_totals() { <<<"$1" grep -qF "$TOTALS_PREFIX"; }
 
 suite_failures() {
     printf '%s\n' "$1" \
@@ -321,7 +321,7 @@ echo
 echo "── baseline: green, or nothing below means anything ──"
 base="$(run_suite)"
 printf '%s\n' "$base" | grep -E '^lockscreen-atspi'
-if ! printf '%s' "$base" | grep -qE '^lockscreen-atspi: passed=[0-9]+ failed=0'; then
+if ! <<<"$base" grep -qE '^lockscreen-atspi: passed=[0-9]+ failed=0'; then
     echo "ABORT: the suite is not green to begin with" >&2
     printf '%s\n' "$base" | grep -E '^  (FAIL|SKIP)' >&2
     exit 3

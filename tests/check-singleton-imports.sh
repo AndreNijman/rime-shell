@@ -77,7 +77,7 @@ if old not in s: sys.exit(3)
 open(p, "w").write(s.replace(old, "", 1))
 PY
 then
-    scan "$MW/t" | grep -q '^src/state/IpcManager.qml WindowSwitcherService$' \
+    grep -q '^src/state/IpcManager.qml WindowSwitcherService$' < <(scan "$MW/t") \
         && ok "self-test IpcManager without ../services: caught" \
         || bad "self-test IpcManager without ../services: SURVIVED"
 else
@@ -88,13 +88,13 @@ fresh
 mkdir -p "$MW/t/src/scratch"
 printf 'import QtQuick\nimport "../"\nItem { Component.onCompleted: WindowSwitcherService.next() }\n' \
     > "$MW/t/src/scratch/Probe.qml"
-scan "$MW/t" | grep -q '^src/scratch/Probe.qml WindowSwitcherService$' \
+grep -q '^src/scratch/Probe.qml WindowSwitcherService$' < <(scan "$MW/t") \
     && ok "self-test a new file that cannot see its singleton: caught" \
     || bad "self-test a new file that cannot see its singleton: SURVIVED"
 
 printf 'import QtQuick\nimport "../"\nItem { // WindowSwitcherService.next()\n  property string s: "WindowSwitcherService.next()"\n}\n' \
     > "$MW/t/src/scratch/Probe.qml"
-scan "$MW/t" | grep -q 'src/scratch/Probe.qml' \
+grep -q 'src/scratch/Probe.qml' < <(scan "$MW/t") \
     && bad "self-test a name in a comment or a string: flagged (it must not be)" \
     || ok "self-test a name in a comment or a string: not flagged"
 

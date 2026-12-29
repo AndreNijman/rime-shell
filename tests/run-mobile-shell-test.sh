@@ -188,7 +188,7 @@ want() { if until_ 5 is "not s['moving'] and ($2)"; then ok "$1"; else bad "$1 (
 # said <app> <json text>: the app wrote it down (since `mark`)
 declare -A at=([Alpha]=0 [Beta]=0 [Gamma]=0)
 mark() { at[$1]=$(stat -c %s "$W/$1.log"); }
-said() { tail -c +$(( ${at[$1]} + 1 )) "$W/$1.log" | grep -qF "PROBE $1 $2"; }
+said() { grep -qF "PROBE $1 $2" < <(tail -c +$(( ${at[$1]} + 1 )) "$W/$1.log"); }
 heard() { if until_ 4 said "$2" "$3"; then ok "$1"; else bad "$1 (wanted $3; $(tail -c +$(( ${at[$2]} + 1 )) "$W/$2.log" | grep PROBE | tail -3 | tr '\n' ' '))"; fi; }
 # A hold, in ms. The shell calls it one after 420 (a key), 450 (an icon) or
 # pillHoldMs (the pill). A stalled runner can deliver the press and the release
@@ -222,7 +222,7 @@ const top = 2400 - px(28) - (rows * px(52) + px(8) + px(6)) + px(4);
 console.log(Math.round(px(3) + key.x + key.width / 2), Math.round(top + key.y + key.height / 2));' "$root" "$SCALE" "$@"; }
 # offer <0 left, 1 middle, 2 right>: one of the words above the keys
 offer() { sleep 0.3; t tap $(( 180 + 360 * $1 )) $((2400 - $(u 28) - 4 * $(u 52) - $(u 8) - $(u 6) - $(u 22))); }
-typedlast() { until_ 3 eval 'tail -c +$(( ${at['"$1"']} + 1 )) "$W/'"$1"'.log" | grep -qE "\"text\":\"([^\"]* )?'"$2"'\""'; }
+typedlast() { until_ 3 eval 'grep -qE "\"text\":\"([^\"]* )?'"$2"'\"" < <(tail -c +$(( ${at['"$1"']} + 1 )) "$W/'"$1"'.log")'; }
 words="$HOME/.config/rime-shell/src/user_data/mobile-words.json"
 key() { local x y; read -r x y <<<"$(k "$@")"; t tap "$x" "$y"; sleep 0.04; }
 typed() { local i; for ((i = 0; i < ${#1}; i++)); do key "${1:i:1}"; done; }
@@ -285,7 +285,7 @@ else
     until_ 5 panel off && sleep 0.5 && is "s['screen'] == 'off'" && ok "an output made anew by a sleep is put out again" || bad "the panel is $(cat "$W/panel-is") (state: $(state))"
     wtype -k XF86PowerOff; want "one press lights it" "s['screen'] == 'awake'"
     is "s['clock'] in ('$(date -d '+7 hours' +%H:%M)', '$(date -d '+7 hours -1 minute' +%H:%M)')" && ok "with the right time at once" || bad "the clock (state: $(state))"
-    until_ 5 eval 'wlr-randr | grep -q "Scale: 2.5"' && ok "at the size apps had" || bad "$(wlr-randr | grep Scale)"
+    until_ 5 eval 'grep -q "Scale: 2.5" < <(wlr-randr)' && ok "at the size apps had" || bad "$(wlr-randr | grep Scale)"
     echo 0 > "$W/shift"
 fi
 until_ 3 panel on || bad "the panel stayed off"; sleep 0.5; echo off > "$W/panel-is"
@@ -364,7 +364,7 @@ key enter
 if until_ 3 said Alpha '{"enter":'; then ok "Enter reaches the app"; else bad "Enter did not reach the app"; fi
 shot keyboard
 mark Alpha; still; typed "zzok"; sleep 0.4; felt "each key is felt" "8 30,8 30,8 30,8 30"
-if said Alpha '{"field":true}' && tail -c +$(( ${at[Alpha]} + 1 )) "$W/Alpha.log" | grep -q '"text":".*zzok"' && ! said Alpha '{"size":'; then ok "a field left and entered again at once keeps the keyboard, and every key"
+if said Alpha '{"field":true}' && grep -q '"text":".*zzok"' < <(tail -c +$(( ${at[Alpha]} + 1 )) "$W/Alpha.log") && ! said Alpha '{"size":'; then ok "a field left and entered again at once keeps the keyboard, and every key"
 else bad "a field entered again: $(tail -c +$(( ${at[Alpha]} + 1 )) "$W/Alpha.log" | grep PROBE | tail -6 | tr '\n' ' ')"; fi
 mark Alpha; t tap 965 $((2400 - NAV / 2))
 want "its button puts it away" "not s['keyboard']"
@@ -373,7 +373,7 @@ t tap 965 $((2400 - NAV / 2)); want "and brings it back" "s['keyboard']"
 mark Alpha
 # shellcheck disable=SC2046
 t hold $(k t) $HOLD
-if until_ 3 eval 'tail -c +$(( ${at[Alpha]} + 1 )) "$W/Alpha.log" | grep -q "zzok5\""'; then ok "a held key of the top row gives its digit"; else bad "the digit"; fi
+if until_ 3 eval 'grep -q "zzok5\"" < <(tail -c +$(( ${at[Alpha]} + 1 )) "$W/Alpha.log")'; then ok "a held key of the top row gives its digit"; else bad "the digit"; fi
 read -r x y <<<"$(k t)"
 mark Alpha; t swipe "$x" "$y" "$x" $((y + $(u 110))) 150; want "a finger down across the keys puts them away" "not s['keyboard']"
 sleep 0.2; if said Alpha '{"text":'; then bad "and typed on its way"; else ok "and types nothing"; fi
@@ -398,7 +398,7 @@ if typedlast Alpha "three"; then ok "Undo has every letter back"; else bad "Undo
 mark Alpha; t press "$x" "$y" 60 "then" on "$x" "$y" $((x - w * 5 / 2)) "$y" 200 "then" wait 100 "then" on $((x - w * 5 / 2)) "$y" $((x - w * 3 / 2)) "$y" 200 "then" wait 100 "then" up
 if typedlast Alpha "two "; then ok "slid back, the last one returns"; else bad "slid back: $(grep PROBE "$W/Alpha.log" | tail -3 | tr '\n' ' ')"; fi
 mark Alpha; key a; offer 1; sleep 0.3
-if tail -c +$(( ${at[Alpha]} + 1 )) "$W/Alpha.log" | grep -q "three"; then bad "Undo stayed after a new letter"; else ok "a new letter ends what Undo can bring back"; fi
+if grep -q "three" < <(tail -c +$(( ${at[Alpha]} + 1 )) "$W/Alpha.log"); then bad "Undo stayed after a new letter"; else ok "a new letter ends what Undo can bring back"; fi
 
 read -r x y <<<"$(k f)"
 above() { grim -g "$(python3 -c 'import sys; s, x, y = map(float, sys.argv[1:]); print("%d,%d 40x20" % (x / s - 20, y / s))' "$SCALE" "$x" $((y - $(u 62))))" -t ppm - | md5sum; }
@@ -484,7 +484,7 @@ heard "and has it" Beta '{"size":[960,432]}'; shot turned
 mark Beta; t tap 800 200; heard "a touch is turned with it" Beta '{"touch":[80,112]}'
 mark Beta; t swipe 15 1200 700 1200 120; want "the pill is along the new lower edge, and goes home" "s['view'] == 'home'"
 want "which stands the screen up again" "not s['turned']"
-until_ 3 eval '"$rr" | grep -q "Transform: normal"' && ok "for real" || bad "the screen is still turned"
+until_ 3 eval 'grep -q "Transform: normal" < <("$rr")' && ok "for real" || bad "the screen is still turned"
 tile 1; want "the film again" "s['film']"; heard "upright" Beta "{\"size\":[432,960]}"; mark Beta
 call mobile turn landscape >/dev/null; heard "turned" Beta '{"size":[960,432]}'
 # The button is at 350,360 of the app: with the screen on its side that is off a panel's left edge by its foot.
@@ -665,7 +665,7 @@ sleep 0.8; shot wrongpin; want "a wrong one stays locked" "s['locked'] and s['se
 pin "2599<<80>"; want "the right one, corrected on the way, unlocks" "not s['locked'] and not s['secure']"
 [ "$(received | tail -1)" = 2580 ] && ok "and PAM saw it corrected" || bad "PAM got: $(received | tail -1)"
 want "back in the app that was open" "s['view'] == 'app' and s['apps'][0] == 'Beta'"
-if tail -c +$(( ${at[Beta]} + 1 )) "$W/Beta.log" | grep -q 'PROBE Beta {"text"'; then bad "what was typed on the lock reached an app"; else ok "nothing typed on the lock reached the app"; fi
+if grep -q 'PROBE Beta {"text"' < <(tail -c +$(( ${at[Beta]} + 1 )) "$W/Beta.log"); then bad "what was typed on the lock reached an app"; else ok "nothing typed on the lock reached the app"; fi
 
 front "it is in front again" Beta
 call mobile power; want "the power key locks" "s['locked'] and s['secure']"; front "and none is in front" ""

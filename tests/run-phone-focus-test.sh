@@ -68,7 +68,7 @@ until_true() {  # seconds command...
     while [ "$SECONDS" -lt "$end" ]; do "$@" && return 0; sleep 0.2; done
     "$@"
 }
-log_has() { sed -e 's/\x1b\[[0-9;]*m//g' "$W/qs.log" | grep -q "$1"; }
+log_has() { grep -q "$1" < <(sed -e 's/\x1b\[[0-9;]*m//g' "$W/qs.log"); }
 log_count() { sed -e 's/\x1b\[[0-9;]*m//g' "$W/qs.log" | grep -c "$1"; }
 calls() { if [ -f "$RIME_LOG" ]; then wc -l < "$RIME_LOG"; else echo 0; fi; }
 last_call() { tail -1 "$RIME_LOG" 2>/dev/null; }

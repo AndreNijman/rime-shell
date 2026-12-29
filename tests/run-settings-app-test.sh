@@ -79,7 +79,7 @@ sleep 1
 echo "toplevels: $(toplevels | tr '\n' ' ')"
 [ "$(count_app)" = 1 ] && ok "one toplevel with app id org.rimeos.Settings" \
     || bad "expected one org.rimeos.Settings toplevel, compositor lists: $(toplevels | tr '\n' ' ')"
-toplevels | grep -qx 'org\.rimeos\.Settings|Rime Settings' && ok "titled Rime Settings" || bad "title"
+grep -qx 'org\.rimeos\.Settings|Rime Settings' < <(toplevels) && ok "titled Rime Settings" || bad "title"
 [ "$(count_all)" = 1 ] && ok "no other window" || bad "$(count_all) toplevels"
 grep -qx 'StartupWMClass=org.rimeos.Settings' "$root/dots-extra/settings-app/org.rimeos.Settings.desktop" \
     && ok "the .desktop file names the same app id" || bad ".desktop StartupWMClass"
