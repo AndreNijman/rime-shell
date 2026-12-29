@@ -3,26 +3,29 @@ import "../"
 import "../../"
 import "../../apps/kit"
 
-// What is left in a few things, as Rime's tall digits with a word under each.
-// `levels` is [{ value, word, low }].
-Row {
+// What is left in a few things, on the page's coloured block: Rime's tall
+// digits, with a word under each. `levels` is [{ value, word, low }].
+Card {
     id: root
     readonly property ThemeSet theme: Phone.theme
     property var levels: []
-    spacing: root.theme.px(38)
-    topPadding: root.theme.px(24); bottomPadding: root.theme.px(24)
-    Repeater {
-        model: root.levels
-        Column {
-            required property var modelData
-            spacing: root.theme.px(9)
-            Accessible.role: Accessible.StaticText
-            Accessible.name: modelData.word + ", " + modelData.value + "%"
-            TallDigits {
-                text: String(modelData.value); height: root.theme.px(78); wide: root.theme.px(34); stroke: root.theme.px(8); gap: root.theme.px(7)
-                ink: modelData.low ? PhoneLook.unread : PhoneLook.pageInk
+    width: parent ? parent.width : 0
+    block: true
+    Row {
+        width: parent.width
+        Repeater {
+            model: root.levels
+            Column {
+                id: one
+                required property var modelData
+                readonly property string word: modelData.word + (modelData.low ? ", low" : "")
+                width: parent.width / Math.max(1, root.levels.length)
+                spacing: root.theme.px(PhoneLook.gap)
+                Accessible.role: Accessible.StaticText
+                Accessible.name: one.word + ", " + modelData.value + "%"
+                TallDigits { text: String(one.modelData.value); height: root.theme.px(92); wide: root.theme.px(34); stroke: root.theme.px(8.5); gap: root.theme.px(7); ink: root.inks.ink }
+                Line { width: parent.width; text: one.word; size: PhoneLook.text.small; quiet: true; on: root.inks }
             }
-            Line { text: modelData.word; size: PhoneLook.text.plain; quiet: true }
         }
     }
 }

@@ -17,22 +17,22 @@ Item {
     signal moved(real value)
     signal glyphTapped()
     width: parent ? parent.width : 0
-    height: col.y + col.implicitHeight + root.theme.px(14)
+    height: col.y + col.implicitHeight + root.theme.px(16)
     opacity: root.enabled ? 1 : 0.4
-    Rectangle { visible: root.lined; width: parent.width; height: 1; color: PhoneLook.pageDivider }
+    SetGround { lined: root.lined }
     Column {
         id: col
-        y: root.theme.px(17); width: parent.width
+        y: root.theme.px(root.lined ? 16 : 14); width: parent.width
         spacing: root.theme.px(10)
         Item {
             width: parent.width; height: name.implicitHeight
             Line { id: name; text: root.label }
-            Line { anchors.right: parent.right; text: root.says; size: PhoneLook.text.plain; quiet: true }
+            Line { anchors.right: parent.right; text: root.says; size: PhoneLook.text.small; quiet: true }
         }
         TouchSlider {
             id: bar
-            width: parent.width; name: root.label; corner: root.theme.px(14)
-            track: PhoneLook.pageHigh; fill: PhoneLook.appAccent; ink: PhoneLook.page
+            width: parent.width; name: root.label
+            track: PhoneLook.pageHigh; fill: PhoneLook.pageButton; ink: PhoneLook.pageButtonInk
             onMoved: v => root.moved(v); onGlyphTapped: root.glyphTapped()
         }
     }

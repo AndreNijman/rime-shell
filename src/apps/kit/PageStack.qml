@@ -4,8 +4,8 @@ import "../../mobile"
 
 // An app's pages, one sliding over the other, which gives way a little. On a
 // spring: going back while a page still comes turns it round where it is. Back
-// is a button on every page
-// and the shell's side swipe, which arrives as Alt+Left.
+// is a button on every page and the shell's side swipe: the page comes with the
+// finger where the app says who it is (appId), and otherwise goes on Alt+Left.
 FocusScope {
     id: app
 
@@ -15,6 +15,7 @@ FocusScope {
     // pages would get singletons of their own.
     property string folder: ""
     property var owner: null
+    property alias appId: side.appId
     // Whether a person is looking at the app.
     property bool inFront: true
     // Back was asked for on the first page.
@@ -63,9 +64,10 @@ FocusScope {
         pages.append({ name: name, args: a, leaving: false })
         app._settle()
     }
-    function back() {
+    // speed: what a finger gave it, widths a second.
+    function back(speed) {
         for (let i = pages.count - 1; i > 0; i--)
-            if (!pages.get(i).leaving) { app._rest(); pages.setProperty(i, "leaving", true); app._settle(); return true }
+            if (!pages.get(i).leaving) { app._rest(); stack.itemAt(i).thrown = speed ?? 0; pages.setProperty(i, "leaving", true); app._settle(); return true }
         app.bottomed()
         return false
     }
@@ -78,6 +80,29 @@ FocusScope {
     }
 
     Shortcut { sequences: ["Alt+Left", "Back"]; context: Qt.ApplicationShortcut; onActivated: app.back() }
+
+    // The page under the finger. It is let go of by what became of it: another
+    // page may have come meanwhile, or this one gone.
+    property Item _held: null
+    SideSwipe {
+        id: side
+        deep: Math.max(0, app.topIndex)
+        picture: app.topIndex >= 0 && (stack.itemAt(app.topIndex)?.coloured ?? false)
+        onAt: part => {
+            if (!app._held && app.topIndex > 0) {
+                app._held = stack.itemAt(app.topIndex)
+                app._held.caught = app._held.off
+                stack.itemAt(app.topIndex - 1).covered = false
+            }
+            if (app._held && app._held.front) app._held.follow(part)
+        }
+        onEnd: (go, speed) => {
+            const page = app._held
+            app._held = null
+            if (go) app.back(speed)
+            else if (page && page.front) page.stay(speed)
+        }
+    }
 
     Rectangle { anchors.fill: parent; color: PhoneLook.page }
 
@@ -94,6 +119,7 @@ FocusScope {
             required property bool leaving
             readonly property bool front: holder.index === app.topIndex
             // A page with tabs is on its way between them.
+            readonly property bool coloured: loader.item?.coloured ?? false
             readonly property bool changing: loader.item?.moving ?? false
             width: app.width; height: app.height
             // 0 in place, 1 off to the right.
@@ -113,7 +139,11 @@ FocusScope {
                 Component.onCompleted: hold(holder.index > 0 ? 1 : 0)
                 onSettled: { if (holder.leaving) Qt.callLater(app._gone); else stack.cover() }
             }
-            onLeavingChanged: if (leaving) glide.run(1)
+            property real thrown: 0
+            property real caught: 0         // still on its way in when the finger came
+            function follow(part) { glide.hold(Math.min(1, holder.caught + part)) }
+            function stay(speed) { glide.run(0, speed) }
+            onLeavingChanged: if (leaving) { if (holder.thrown !== 0) glide.run(1, holder.thrown); else glide.run(1) }
             onFrontChanged: if (holder.front) holder.covered = false
             Rectangle { anchors.fill: parent; color: PhoneLook.page }
             MouseArea { anchors.fill: parent }          // nothing falls through to the page beneath

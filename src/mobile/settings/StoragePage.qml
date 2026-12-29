@@ -17,11 +17,9 @@ Column {
     SetFigure {
         visible: root.main !== null
         value: root.space ? root.space.value : 0
-        of: root.space ? root.space.of + " used" : ""
-        detail: root.space ? Math.round(100 * root.space.part) + "% full" : ""
-        low: root.space !== null && root.space.part >= 0.95
+        head: root.space ? (/MB/.test(root.space.of) ? "Megabytes" : "Gigabytes") + " used" : ""
+        detail: root.space ? root.space.of.replace(/^MB /, "") + ", " + Math.round(100 * root.space.part) + "% full" : ""
     }
-    SetMeter { visible: root.main !== null; value: root.space ? root.space.part : 0 }
     SetGroup {
         title: "Plugged in"; visible: root.others.length > 0
         Repeater {

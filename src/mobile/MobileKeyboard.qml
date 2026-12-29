@@ -27,11 +27,12 @@ PanelWindow {
 
     Binding { target: OskService; property: "height"; value: root.implicitHeight }
     Binding { target: OskService; property: "drawn"; value: root.visible }
-    onVisibleChanged: if (visible) pane.reset(); else up.hold(0)
+    property bool smiles: false
+    onVisibleChanged: { root.smiles = false; if (visible) pane.reset(); else up.hold(0) }
     mask: Region { item: OskService.open ? whole : none }
     Item { id: none }
     Item { id: whole; anchors.fill: parent }
-    Connections { target: OskService; function onFieldChanged() { pane.reset() } }
+    Connections { target: OskService; function onFieldChanged() { root.smiles = false; pane.reset() } }
 
     // An app has given up this place while the keys are on their way: its own
     // colour goes on behind them, or there would be black.
@@ -40,9 +41,19 @@ PanelWindow {
         id: board
         width: parent.width; height: parent.height; y: height * (1 - Math.min(1, up.value))
         color: PhoneLook.keyGround
-        SuggestionBar { id: bar; wiping: pane.wiping; visible: Suggest.offering; width: parent.width; height: implicitHeight }
+        SuggestionBar { id: bar; wiping: pane.wiping; smiles: root.smiles; onTurned: root.smiles = !root.smiles; visible: Suggest.offering; width: parent.width; height: implicitHeight }
+        Loader {
+            anchors.fill: pane
+            active: root.smiles && bar.visible
+            sourceComponent: EmojiPane {
+                onTyped: t => Suggest.smile(t)
+                onErase: Suggest.key("BackSpace", [])
+                onLetters: root.smiles = false
+            }
+        }
         KeyboardPane {
             id: pane
+            visible: !(root.smiles && bar.visible)
             sunk: board.y
             anchors { left: parent.left; right: parent.right; top: bar.visible ? bar.bottom : parent.top; topMargin: root.theme.px(4)
                       leftMargin: root.theme.px(3); rightMargin: root.theme.px(3) }

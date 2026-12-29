@@ -21,11 +21,14 @@ Column {
     PillButton {
         id: pair
         visible: root.watch.available && !root.watch.paired && !root.joining
-        width: parent.width; strong: true; label: "Pair a watch"
+        x: -root.theme.px(PhoneLook.inset - PhoneLook.edge); width: parent.width - 2 * x; strong: true; label: "Pair a watch"
         onTapped: root.watch.pair()
     }
     SetNote { wrong: true; text: !root.watch.paired && root.watch.pairing === "failed" ? root.watch.pairingError || "The watch did not pair" : "" }
-    SetRow { visible: !root.watch.paired && root.watch.pairing === "searching"; tappable: false; label: "Looking for a watch"; detail: "Keep it close, with Pair open on it" }
+    SetGroup {
+        visible: !root.watch.paired && root.watch.pairing === "searching"
+        SetRow { tappable: false; label: "Looking for a watch"; detail: "Keep it close, with Pair open on it" }
+    }
     Column {
         visible: !root.watch.paired && root.watch.pairing === "confirm"
         width: parent.width; spacing: root.theme.px(8); bottomPadding: root.theme.px(10)
@@ -49,43 +52,46 @@ Column {
     }
 
     // ── The one it has ──────────────────────────────────────────────────────
-    SetLevels { visible: root.watch.connected && root.watch.battery >= 0; levels: [{ value: root.watch.battery, word: root.watch.charging ? "Battery, charging" : "Battery", low: root.watch.battery <= 15 && !root.watch.charging }] }
+    SetFigure {
+        visible: root.watch.connected && root.watch.battery >= 0
+        value: root.watch.battery
+        head: root.watch.charging ? "Charging" : "Per cent charged"
+        detail: root.watch.battery <= 15 && !root.watch.charging ? "Charge it soon" : ""
+    }
     SetNote { text: !root.watch.paired || root.watch.connected ? "" : "Not connected. It joins again by itself once it is near." }
-    SetSwitch {
+    SetGroup {
         visible: root.watch.paired
-        label: "Notifications on the watch"; detail: "Do not disturb is one switch for both"
-        on: root.watch.notify
-        onToggled: root.watch.setNotify(!on)
-    }
-    SetSwitch {
-        visible: root.watch.paired
-        label: "Calls on the watch"; detail: "It rings, and you can answer there"
-        on: root.watch.calls
-        onToggled: root.watch.setCalls(!on)
-    }
-    SetSwitch {
-        visible: root.watch.paired
-        label: "Music on the watch"; detail: "What is playing, with its controls"
-        on: root.watch.media
-        onToggled: root.watch.setMedia(!on)
-    }
-    SetRow {
-        visible: root.watch.paired; enabled: root.watch.connected
-        acts: true
-        label: root.watch.finding ? "Stop ringing the watch" : "Ring the watch"
-        detail: root.watch.finding ? "It is ringing" : "To find it"
-        onTapped: root.watch.find(!root.watch.finding)
+        SetSwitch {
+            label: "Notifications on the watch"; detail: "Do not disturb is one switch for both"
+            on: root.watch.notify
+            onToggled: root.watch.setNotify(!on)
+        }
+        SetSwitch {
+            label: "Calls on the watch"; detail: "It rings, and you can answer there"
+            on: root.watch.calls
+            onToggled: root.watch.setCalls(!on)
+        }
+        SetSwitch {
+            label: "Music on the watch"; detail: "What is playing, with its controls"
+            on: root.watch.media
+            onToggled: root.watch.setMedia(!on)
+        }
+        SetRow {
+            enabled: root.watch.connected
+            label: root.watch.finding ? "Stop ringing the watch" : "Ring the watch"
+            detail: root.watch.finding ? "It is ringing" : "To find it"
+            onTapped: root.watch.find(!root.watch.finding)
+        }
     }
 
     WatchComputers { visible: root.watch.paired; width: parent.width }
 
     // ── The watch itself, while it is here to answer ────────────────────────
     WatchFaces { visible: root.watch.connected && root.watch.faces.length > 0 }
-    Column {
+    SetGroup {
         id: own
-        topPadding: root.theme.px(12)
+        title: "The watch itself"
         visible: root.watch.connected && root.watch.settings.length > 0
-        width: parent.width
         readonly property var autoBrightness: root.watch.setting("auto_brightness")
         component Switch: SetSwitch {
             property string key
@@ -121,16 +127,18 @@ Column {
             onChosen: v => root.watch.setSetting("screen_timeout", v)
         }
     }
-    SetRow {
+    SetGroup {
         visible: root.watch.paired
-        label: "Forget this watch"; acts: true
-        detail: "To pair it again, first remove this phone in the watch's Bluetooth settings"
-        onTapped: root.forgetting = !root.forgetting
-    }
-    Row {
-        visible: root.watch.paired && root.forgetting
-        width: parent.width; spacing: root.theme.px(8)
-        PillButton { width: (parent.width - parent.spacing) / 2; label: "Keep it"; onTapped: root.forgetting = false }
-        PillButton { width: (parent.width - parent.spacing) / 2; strong: true; label: "Forget"; onTapped: { root.forgetting = false; root.watch.forget() } }
+        SetRow {
+            label: "Forget this watch"
+            detail: "To pair it again, first remove this phone in the watch's Bluetooth settings"
+            onTapped: root.forgetting = !root.forgetting
+        }
+        Row {
+            visible: root.forgetting
+            width: parent.width; spacing: root.theme.px(8); bottomPadding: root.theme.px(14)
+            PillButton { width: (parent.width - parent.spacing) / 2; label: "Keep it"; onTapped: root.forgetting = false }
+            PillButton { width: (parent.width - parent.spacing) / 2; strong: true; label: "Forget"; onTapped: { root.forgetting = false; root.watch.forget() } }
+        }
     }
 }

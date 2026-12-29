@@ -29,7 +29,7 @@ Column {
             visible: root.changing
             width: parent.width; spacing: root.theme.px(8); topPadding: root.theme.px(4); bottomPadding: root.theme.px(14)
             // Filled, three rows of dots: each keeps its name over it.
-            component Named: Line { size: PhoneLook.text.small; quiet: true; weight: 600; topPadding: root.theme.px(4) }
+            component Named: Line { size: PhoneLook.text.small; quiet: true; topPadding: root.theme.px(4) }
             Named { text: "Current" }
             SetField { id: current; width: parent.width; secret: true; placeholder: "Current PIN or password"; onAccepted: wanted.take() }
             SetNote { wrong: true; text: root.atCurrent ? root.problem : "" }
@@ -48,7 +48,7 @@ Column {
             label: "Lock after"; end: Pages.seconds(SettingsService.screenTimeout); arrow: true
             onTapped: PhoneSettings.page = "display"
         }
-        SetRow { label: "Lock now"; acts: true; onTapped: LockState.lock() }
+        SetRow { label: "Lock now"; onTapped: LockState.lock() }
     }
     SetGroup {
         title: "Notifications while locked"
@@ -156,7 +156,7 @@ Column {
                                 model: one.controls
                                 PillButton {
                                     required property var modelData
-                                    label: modelData.label; enabled: !PermissionsService.busy
+                                    small: true; label: modelData.label; enabled: !PermissionsService.busy
                                     onTapped: PermissionsService.revoke(one.row, modelData.verb)
                                 }
                             }

@@ -42,6 +42,8 @@ Singleton {
     signal fieldChanged()
     // The word that ends at the cursor changed (rime-osk.py).
     signal wordTold(string word)
+    // The word before that one, "" at the start of a sentence, "," if it is no word, "?" where none could start.
+    signal leadTold(string lead)
 
     function show() { root.dismissed = false; root.manual = true }
     function hide() { root.dismissed = true; root.manual = false }
@@ -69,6 +71,8 @@ Singleton {
             root.fieldChanged()
         } else if (w[0] === "word") {
             root.wordTold(JSON.parse(line.slice(5)))
+        } else if (w[0] === "lead") {
+            root.leadTold(JSON.parse(line.slice(5)))
         } else if (w[0] === "wiped") {
             root.wiped = Number(w[1]) || 0
         } else if (w[0] === "inactive") {

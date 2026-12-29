@@ -20,12 +20,20 @@ const P = require(path.join(SRC, "mobile", "homelayout.js"));
 const S = require(path.join(SRC, "mobile", "strips.js"));
 const N = require(path.join(SRC, "mobile", "numerals.js"));
 
+const R = require(path.join(SRC, "mobile", "radio.js"));
+
 let passed = 0, failed = 0;
 function is(name, got, want) {
     const a = JSON.stringify(got), b = JSON.stringify(want);
     if (a === b) { passed++; console.log("  PASS  " + name); }
     else { failed++; console.log("  FAIL  " + name + "  [got " + a + ", wanted " + b + "]"); }
 }
+
+console.log("── airplane mode ──");
+is("Wi-Fi off, with no other radio up yet, is not it", R.airplane("wlan blocked\n"), false);
+is("nor beside a radio that is on", R.airplane("wlan blocked\nbluetooth unblocked\n"), false);
+is("every kind blocked is", R.airplane("wlan blocked\nbluetooth blocked\n"), true);
+is("no radios at all is not", R.airplane(""), false);
 
 console.log("── the big clock ──");
 {
@@ -212,6 +220,10 @@ is("on the other side as well", P.stackAt(taken([0, 0], [0, 1], [0, 2], [0, 3], 
 is("and nowhere on a full screen", P.stackAt(taken([1, 0], [1, 1], [1, 2], [1, 3], [1, 4])), null);
 is("and what is not a file at all is none", [null, 3, {}, []].map(P.fromFile), [null, null, null, null]);
 is("names become ids where they are known", P.resolve(home, n => n === "a" ? "org.a" : null).cells[0].item, some("org.a"));
+const here = ["org.gnome.clocks", "sm.puri.Chatty", "firefox", "rime-web-some-bank", "org.example.Notes"];
+is("an app asked for by its job is the one that does it", ["Clock", "Messages", "Browser", "Phone"].map(x => P.known(x, here)), ["org.gnome.clocks", "sm.puri.Chatty", "firefox", null]);
+is("Rime's own comes first, and takes the place of one that is gone", [P.known("Clock", here.concat("org.rimeos.Clock")), P.known("org.gnome.clocks", ["org.rimeos.Clock"])], ["org.rimeos.Clock", "org.rimeos.Clock"]);
+is("or by the last part of its id, if one alone fits", [P.known("Some Bank", here), P.known("notes", here), P.known("notes", here.concat("net.other.notes")), P.known("Bank", here)], ["rime-web-some-bank", "org.example.Notes", null, null]);
 
 console.log("── the strips ──");
 const px = (n, c) => Array(n).fill(c).join(" ");

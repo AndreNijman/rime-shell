@@ -90,13 +90,14 @@ Column {
     }
     SetGroup {
         visible: Earbuds.device !== null
-        SetRow { label: "Disconnect"; acts: true; onTapped: Earbuds.device.disconnect() }
+        SetRow { label: "Disconnect"; onTapped: Earbuds.device.disconnect() }
     }
 
     Column {
         width: parent.width
         visible: root.more && Earbuds.connected
         SetGroup {
+            apart: true
             title: "Sound"
             visible: Earbuds.has("equaliser") || Earbuds.has("dsee") || Earbuds.has("connection-mode")
             Choice { setting: "equaliser"; visible: options.length > 0; label: "Equaliser"; options: Buds.presets(root.state) }
@@ -114,6 +115,7 @@ Column {
             }
         }
         SetGroup {
+            apart: true
             title: "Devices"
             visible: Earbuds.has("multipoint") || (root.state?.devices ?? []).length > 0
             Switch { setting: "multipoint"; label: "Two devices at once"; detail: "A change reconnects the earbuds" }
@@ -131,6 +133,7 @@ Column {
             }
         }
         SetGroup {
+            apart: true
             title: "Touch and wearing"
             Choice { setting: "touch-left"; label: "Taps on the left"; options: root.taps }
             Choice { setting: "touch-right"; label: "Taps on the right"; options: root.taps }
@@ -141,20 +144,22 @@ Column {
                 options: [{ value: "auto", label: "Automatic" }, { value: "high", label: "Quiet talk" }, { value: "low", label: "Loud talk" }]
             }
             Choice {
-                setting: "speak-to-chat-timeout"; label: "Speak-to-Chat ends"; columns: 2
+                setting: "speak-to-chat-timeout"; label: "Speak-to-Chat ends"
                 options: [{ value: "short", label: "Soon" }, { value: "standard", label: "After a while" }, { value: "long", label: "Late" }, { value: "never", label: "By hand" }]
             }
         }
         SetGroup {
+            apart: true
             title: "Calls and voice"
             visible: Earbuds.has("sidetone") || Earbuds.has("voice-volume")
             Switch { setting: "sidetone"; label: "Hear your own voice in calls" }
-            Choice { setting: "voice-volume"; label: "Voice guidance volume"; columns: 5; options: [-2, -1, 0, 1, 2].map(v => ({ value: v, label: Buds.gain(v) })) }
+            Choice { setting: "voice-volume"; label: "Voice guidance volume"; options: [-2, -1, 0, 1, 2].map(v => ({ value: v, label: Buds.gain(v) })) }
         }
         SetGroup {
+            apart: true
             title: "Power"
             Choice {
-                setting: "auto-power-off"; label: "Turn off by themselves"; columns: 2
+                setting: "auto-power-off"; label: "Turn off by themselves"
                 options: [{ value: "when-removed", label: "When taken out" }, { value: "5-min", label: "5 minutes" }, { value: "15-min", label: "15 minutes" },
                           { value: "30-min", label: "30 minutes" }, { value: "1-hour", label: "1 hour" }, { value: "3-hours", label: "3 hours" }, { value: "never", label: "Never" }]
             }

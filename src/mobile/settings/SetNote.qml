@@ -8,7 +8,7 @@ Line {
     property bool wrong: false
     width: parent ? parent.width : 0
     visible: text !== ""
-    topPadding: Phone.theme.px(6); bottomPadding: Phone.theme.px(10)
-    quiet: true; size: 14.5; lineHeight: 1.12
-    color: wrong ? PhoneLook.appAccent : PhoneLook.pageSecond
+    topPadding: Phone.theme.px(y > 0 ? PhoneLook.tight : 14); bottomPadding: Phone.theme.px(14)
+    size: PhoneLook.text.small; lineHeight: 1.12
+    quiet: !wrong
 }

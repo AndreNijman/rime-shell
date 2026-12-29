@@ -3,26 +3,31 @@ import "../"
 import "../../"
 import "../../apps/kit"
 
-// The one number a page is about, and beside its foot what it is a number of.
-Item {
+// The one number a page is about, on its coloured block, and beside it what the
+// number says.
+Card {
     id: root
     readonly property ThemeSet theme: Phone.theme
     property int value: 0
-    property string of: ""
+    property string head: ""
     property string detail: ""
-    property bool low: false
-    width: parent ? parent.width : 0; height: digits.height + root.theme.px(46)
+    width: parent ? parent.width : 0
+    block: true
     Accessible.role: Accessible.StaticText
-    Accessible.name: root.value + " " + root.of + ", " + root.detail
-    TallDigits {
-        id: digits
-        y: root.theme.px(24)
-        text: String(root.value); height: root.theme.px(168); wide: root.theme.px(74); stroke: root.theme.px(16); gap: root.theme.px(12)
-        ink: root.low ? PhoneLook.unread : PhoneLook.pageInk
-    }
-    Column {
-        anchors { left: digits.right; leftMargin: root.theme.px(18); right: parent.right; bottom: digits.bottom }
-        Line { width: parent.width; text: root.of; size: PhoneLook.text.button; weight: 650 }
-        Line { width: parent.width; visible: text !== ""; text: root.detail; size: PhoneLook.text.plain; quiet: true }
+    Accessible.name: root.value + ", " + root.head + ", " + root.detail
+    Item {
+        width: parent.width; height: digits.height
+        Column {
+            anchors { left: parent.left; right: digits.left; rightMargin: root.theme.px(PhoneLook.edge) }
+            spacing: root.theme.px(PhoneLook.tight)
+            Line { width: parent.width; text: root.head; size: PhoneLook.text.card; on: root.inks; lineHeight: 1.08 }
+            Line { width: parent.width; visible: text !== ""; text: root.detail; size: PhoneLook.text.small; quiet: true; on: root.inks }
+        }
+        TallDigits {
+            id: digits
+            anchors.right: parent.right
+            text: String(root.value); height: root.theme.px(164); wide: root.theme.px(root.value > 99 ? 50 : 60); stroke: root.theme.px(15); gap: root.theme.px(PhoneLook.gap)
+            ink: root.inks.ink
+        }
     }
 }

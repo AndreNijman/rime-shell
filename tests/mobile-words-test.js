@@ -64,4 +64,13 @@ for (let i = 0; i <= W.KEEP; i++) mine["w" + "abcdefghij"[i % 10] + "x".repeat(i
 const pruned = W.learn(dict, mine, "Zorbla");
 eq(Object.keys(pruned).length <= W.KEEP && pruned.Zorbla === 1, true, "it does not grow for ever, and keeps the newest");
 
+// ── the next one, and emoji ──────────────────────────────────────────────────
+eq(W.next(""), ["I", "The", "Thanks"], "a sentence starts with a capital");
+eq(W.next("thank")[0], "you");
+eq(W.next("zorbla"), W.next(","), "after a word it has nothing for, the commonest");
+eq(W.next("constructor"), W.next(","));
+eq(W.next("?"), [], "and none where a word can't start");
+const smiles = fs.readFileSync(dir + "/words/emoji.txt", "utf8").trim().split("\n").map(l => l.split(" "));
+eq([smiles.length, new Set(smiles.flat()).size], [7, smiles.flat().length], "seven kinds of emoji, none twice");
+
 console.log("mobile-words-test: " + n + " checks passed");

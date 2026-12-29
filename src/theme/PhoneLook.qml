@@ -121,6 +121,9 @@ QtObject {
     readonly property var dusk:  ({ ink: "#ffffff", second: "#a3a3a3", off: "#343434", on: "#ffffff", inkOn: "#151515", strong: "#ffffff" })
 
     // Figtree, one file a weight: Qt picks between files, not along a variable one.
+    // They are called "Rime Figtree" inside: Qt goes by the name, not the file, and
+    // took a system's own Figtree for them. That one is variable, its letters made
+    // of pieces that overlap, and Qt leaves a notch where they do (h and n).
     readonly property var _faces: ["Regular", "Medium", "SemiBold"].map(w => _face.createObject(root, { source: Qt.resolvedUrl("../mobile/fonts/Figtree-" + w + ".ttf") }))
     readonly property Component _face: Component { FontLoader {} }
     readonly property string font: root._faces.every(f => f.status === FontLoader.Ready) ? root._faces[0].name : Theme.fontUi

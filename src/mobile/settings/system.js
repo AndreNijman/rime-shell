@@ -112,5 +112,16 @@ function access(a, name) {
              detail: a.controllable > 0 ? a.controllable + (a.controllable === 1 ? " permission" : " permissions") + " you can turn off" : "Nothing you can turn off" };
 }
 
+// What `rime-power sleep` says about sleeping by itself. null: this phone has no such
+// thing to switch. why: only where it was not the person who turned it off.
+function sleep(out, code) {
+    var t = String(out).trim(), m = /^off( until a restart)?(?:: (.*))?$/.exec(t);
+    if (code !== 0 || t !== "on" && !m || /doesn't sleep by itself/.test(t)) return null;
+    if (t === "on") return { on: true, why: "" };
+    var why = (m[2] || "").replace(/, last at .*$/, "");
+    if (why === "turned off by hand") why = "";
+    return { on: false, why: why === "" ? "" : "Turned itself off" + (m[1] || "") + ": " + why };
+}
+
 if (typeof module !== "undefined")
-    module.exports = { mainDisk: mainDisk, space: space, plugged: plugged, fields: fields, vpns: vpns, modem: modem, parts: parts, summary: summary, passwdProblem: passwdProblem, access: access };
+    module.exports = { sleep: sleep, mainDisk: mainDisk, space: space, plugged: plugged, fields: fields, vpns: vpns, modem: modem, parts: parts, summary: summary, passwdProblem: passwdProblem, access: access };

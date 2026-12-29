@@ -28,6 +28,7 @@ FocusScope {
         focus: true
         folder: "../computers/pages"
         owner: app
+        appId: "org.rimeos.Computers"
         inFront: app.inFront
     }
     function go(name, args) { stack.go(name, args) }

@@ -368,6 +368,7 @@ jobs:
           # own IpcHandler. This scans every file's imports statically.
           ./tests/check-singleton-imports.sh
           ./tests/check-phone-sizes.sh
+          ./tests/check-phone-fonts.sh
 
       - name: The frame's corners merge into its strips
         run: |

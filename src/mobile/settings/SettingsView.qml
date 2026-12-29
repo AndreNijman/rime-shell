@@ -44,7 +44,8 @@ FocusScope {
         for (let p = it.parent; p; p = p.parent) if (p === v.contentItem) inside = true
         if (inside && HardwareState.test === "") {
             const y = it.mapToItem(v, 0, 0).y
-            if (y + it.height > v.height || y < list.strip)
+            const page = second.at > 0 ? second : first.at > 0 ? first : list
+            if (y + it.height > page.seen || y < list.strip)
                 v.contentY = Math.max(0, Math.min(v.contentHeight - v.height, it.mapToItem(v.contentItem, 0, 0).y - v.height / 3))
         }
         return it.mapToItem(root, it.width / 2, it.height / 2)
@@ -74,20 +75,25 @@ FocusScope {
         title: "Settings"; backable: false
         fixed: list.searching; bare: list.searching
         visible: first.at < 1
-        x: -root.width * 0.2 * first.at
-        enabled: PhoneSettings.page === ""
+        x: root.aside(first.at)
 
         ThisPhone { width: parent.width; onTapped: PhoneSettings.page = "update" }
         Repeater {
-            model: Pages.PAGES.filter(p => !p.under)
-            SetRow {
-                required property var modelData
-                required property int index
-                lined: index > 0
-                whole: index > 0 && Pages.PAGES[index - 1].group !== modelData.group
-                sign: modelData.sign; label: modelData.title; arrow: true
-                end: root.says(modelData.id)
-                onTapped: PhoneSettings.page = modelData.id
+            model: [0, 1, 2]
+            SetGroup {
+                id: group
+                required property int modelData
+                Repeater {
+                    model: Pages.PAGES.filter(p => p.group === group.modelData)
+                    SetRow {
+                        required property var modelData
+                        required property int index
+                        lined: index > 0
+                        sign: modelData.sign; label: modelData.title; arrow: true
+                        end: root.says(modelData.id)
+                        onTapped: PhoneSettings.page = modelData.id
+                    }
+                }
             }
         }
 
@@ -96,26 +102,29 @@ FocusScope {
                 visible: list.searching
                 // The best is just above the field, where the thumb is.
                 x: list.side; width: parent.width - 2 * x; anchors.bottom: parent.bottom
-                readonly property var hits: Pages.find(search.text).slice(0, Math.max(1, Math.floor((parent.height - root.theme.px(12)) / root.theme.px(58))))
+                readonly property var hits: Pages.find(search.text).slice(0, Math.max(1, Math.floor((parent.height - root.theme.px(24)) / root.theme.px(64))))
                 id: found
-                Repeater {
-                    model: found.hits.slice().reverse()
-                    SetRow {
-                        required property var modelData
-                        required property int index
-                        lined: index > 0
-                        sign: modelData.sign; label: modelData.title; end: modelData.where; arrow: true
-                        onTapped: { const to = modelData.page; search.text = ""; PhoneSettings.page = to }
+                SetGroup {
+                    Repeater {
+                        model: found.hits.slice().reverse()
+                        SetRow {
+                            required property var modelData
+                            required property int index
+                            lined: index > 0
+                            sign: modelData.sign; label: modelData.title; end: modelData.where; arrow: true
+                            onTapped: { const to = modelData.page; search.text = ""; PhoneSettings.page = to }
+                        }
                     }
+                    SetNote { visible: found.hits.length === 0; text: "Nothing called that" }
                 }
-                SetNote { visible: found.hits.length === 0; text: "Nothing called that" }
             }
         ]
         bar: [
-            SetField {
+            Field {
                 id: search
-                width: parent.width
-                glyph: "search"; placeholder: "Search settings"
+                readonly property string placeholder: hint
+                width: parent.width; search: true
+                hint: "Search settings"
                 onAccepted: if (found.hits.length > 0) { const to = found.hits[0].page; text = ""; PhoneSettings.page = to }
             }
         ]
@@ -135,35 +144,54 @@ FocusScope {
     ServiceRef { service: DiskService; active: list.visible && DiskService.disks.length === 0 }
 
     // ── The pages over it ───────────────────────────────────────────────────
+    // Each comes in on a spring, so that going back while it still comes turns it
+    // round where it is, and what is under it gives way a little.
+    function aside(over) { return Motion.reduced ? 0 : -Math.round(root.width * 0.24 * over) }
     component Over: SetPage {
         id: over
-        property real at: 0
+        readonly property real at: move.value
         width: root.width; height: root.height
-        x: root.width * (1 - over.at)
+        x: Motion.reduced ? 0 : Math.round(root.width * (1 - over.at))
         visible: over.showing !== ""
         onBack: PhoneSettings.back()
         function go(id, still) {
             if (id !== "") over.showing = id
-            move.stop()
-            if (still) { over.at = id !== "" ? 1 : 0; if (id === "") over.showing = ""; return }
-            if (over.at === (id !== "" ? 1 : 0)) return
-            move.to = id !== "" ? 1 : 0
-            move.restart()
+            if (over.thrown !== 0) move.velocity = over.thrown
+            over.thrown = 0
+            move.target = id !== "" ? 1 : 0
+            if (still) move.snap()
+            if (!move.running && over.at === 0) over.showing = ""
         }
-        NumberAnimation {
-            id: move
-            target: over; property: "at"; duration: Motion.page
-            easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.emphasizedDecel
-            onFinished: if (over.at === 0) over.showing = ""
-        }
+        property real thrown: 0
+        property real caught: 0         // still on its way in when the finger came
+        function hold(at) { move.hold(at) }
+        function stay(speed) { move.run(1, speed) }
+        Glide { id: move; role: "release"; onSettled: if (over.at === 0) over.showing = "" }
     }
+    // Under a finger from the side: `part` of the way back.
+    property Item _held: null
+    function _front() { return PhoneSettings.page === second.showing ? second : PhoneSettings.page === first.showing ? first : null }
+    function pull(part) {
+        if (!root._held && (root._held = root._front())) root._held.caught = 1 - root._held.at
+        if (root._held && root._held === root._front()) root._held.hold(Math.max(0, 1 - root._held.caught - part))
+    }
+    function letGo(go, speed) {
+        const page = root._held
+        root._held = null
+        if (go) { if (page) page.thrown = -speed; PhoneSettings.back() }
+        else if (page && page === root._front()) page.stay(-speed)
+    }
+    // A page that is not in front takes no taps, and looks no different for it.
+    component Shield: MouseArea { property Item over; x: over.x; width: root.width; height: root.height }
+    Shield { over: list; visible: PhoneSettings.page !== "" }
     Over {
         id: first
-        x: root.width * (1 - first.at) - root.width * 0.2 * second.at
+        x: Motion.reduced ? 0 : Math.round(root.width * (1 - first.at)) + root.aside(second.at)
         visible: first.showing !== "" && second.at < 1
-        enabled: PhoneSettings.page === first.showing
     }
-    Over { id: second; enabled: PhoneSettings.page === second.showing }
+    Shield { over: first; visible: first.visible && PhoneSettings.page !== first.showing }
+    Over { id: second }
+    Shield { over: second; visible: second.visible && PhoneSettings.page !== second.showing }
 
     // A test that needs the whole window (HardwarePage).
     Loader {

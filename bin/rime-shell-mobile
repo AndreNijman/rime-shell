@@ -40,6 +40,11 @@ if [ $# -eq 0 ]; then
         for n in "${RIME_DRI_DIR:-/dev/dri}"/renderD*; do if [ -e "$n" ]; then gpu=1; fi; done
         if [ -z "$gpu" ]; then export QT_QUICK_BACKEND=software; fi
     fi
+    # Letters smoothed in greys. Qt would use red, green and blue in windows with a
+    # solid ground, for a panel with those three side by side: a phone's OLED has
+    # them in another order, and there it is a coloured edge. The apps started
+    # from here get it too.
+    export QSG_DISTANCEFIELD_ANTIALIASING="${QSG_DISTANCEFIELD_ANTIALIASING-gray}"
     # Rime.Frames (src/native/rime-frames-plugin.cpp) keeps what is under a finger
     # from being a refresh late. Without it Qt's plain render loop does so too,
     # with animations at 60 a second whatever the panel does.

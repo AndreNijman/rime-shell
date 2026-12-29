@@ -8,7 +8,7 @@ import "../../apps/kit"
 
 // Which of this person's computers get what the watch measures. None does until its switch is on (rime-remoted keeps
 // it), and what is asked is `rime remote computers`, as on a desktop.
-Column {
+SetGroup {
     id: root
     readonly property ThemeSet theme: Phone.theme
     readonly property var computers: ComputersService.computers.filter(c => c.trusted && c.health !== null)
@@ -21,7 +21,6 @@ Column {
         SetSwitch {
             required property string modelData
             readonly property var computer: ComputersService.row(modelData)
-            lined: true
             label: "Share readings with " + computer.name
             detail: ComputersService.noteFor === modelData && !ComputersService.noteOk ? ComputersService.note : "Steps, heart rate and sleep, for its Health app"
             enabled: ComputersService.busyFor === ""
@@ -30,7 +29,6 @@ Column {
         }
     }
     SetRow {
-        lined: true
         label: "See readings on a computer"; detail: "Pair one with this phone"
         onTapped: { root.adding = !root.adding; root.wrong = "" }
         LineSign { name: root.adding ? "up" : "down"; ink: PhoneLook.pageSecond; width: root.theme.px(20); height: width }

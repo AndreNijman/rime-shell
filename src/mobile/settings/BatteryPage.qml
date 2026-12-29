@@ -5,6 +5,7 @@ import "../../"
 import "../../components"
 import "../../services"
 import "pages.js" as Pages
+import "system.js" as Sys
 
 Column {
     id: root
@@ -12,20 +13,28 @@ Column {
     readonly property var battery: UPower.displayDevice
     ServiceRef { service: PowerProfileService; active: true }
 
+    // The phone can turn this off itself, when a sleep went wrong.
+    property var sleep: null
+    property string sleepWrong: ""
+    Ask { id: askSleep; onAnswered: (code, out) => root.sleep = Sys.sleep(out, code) }
+    Ask {
+        id: setSleep
+        onAnswered: (code, out) => { if (code === 0) root.sleep = Sys.sleep(out, code); else root.sleepWrong = "Sleeping did not change" }
+    }
+    Component.onCompleted: askSleep.ask(["rime-power", "sleep"])
+
     SetNote { visible: !PhoneBattery.present; text: "Rime found no battery in this phone." }
     SetFigure {
         visible: PhoneBattery.present
-        value: PhoneBattery.percent; of: "% charged"; low: PhoneBattery.percent <= 15 && !PhoneBattery.plugged
-        detail: {
-            if (PhoneBattery.full) return "Full"
-            if (PhoneBattery.plugged && !PhoneBattery.charging) return "Plugged in, but running down"
-            const m = Math.round((PhoneBattery.plugged ? root.battery.timeToFull : root.battery.timeToEmpty) / 60)
-            // Hardly drawing anything, it promises days: that is not a forecast.
-            if (m <= 0 || m > 48 * 60) return PhoneBattery.plugged ? "Charging" : ""
-            return "About " + (m < 60 ? m + " min" : Math.round(m / 60) + " h") + (PhoneBattery.plugged ? " to full" : " left")
-        }
+        value: PhoneBattery.percent
+        readonly property int minutes: Math.round((PhoneBattery.plugged ? root.battery.timeToFull : root.battery.timeToEmpty) / 60)
+        // Hardly drawing anything, it promises days: that is not a forecast.
+        readonly property bool known: minutes > 0 && minutes <= 48 * 60
+        readonly property string about: "About " + (minutes < 60 ? minutes + " min" : minutes < 90 ? "1 hour" : Math.round(minutes / 60) + " hours")
+        head: PhoneBattery.full ? "Full" : PhoneBattery.plugged && !PhoneBattery.charging ? "Plugged in, but running down"
+            : PhoneBattery.plugged ? "Charging" : known ? about + " left" : "Per cent charged"
+        detail: PhoneBattery.charging && known ? about + " to full" : PhoneBattery.percent <= 15 && !PhoneBattery.plugged ? "Charge it soon" : ""
     }
-    SetMeter { visible: PhoneBattery.present; value: PhoneBattery.percent / 100 }
     SetGroup {
         SetSwitch {
             label: "Battery saver"; detail: "60 Hz screen, slower processor"
@@ -37,6 +46,13 @@ Column {
             label: "Screen off after"; end: Pages.seconds(SettingsService.screenTimeout); arrow: true
             onTapped: PhoneSettings.page = "display"
         }
+        SetSwitch {
+            visible: root.sleep !== null
+            label: "Sleep when the screen is off"; detail: root.sleep?.why ?? ""
+            on: root.sleep?.on ?? false
+            onToggled: if (setSleep.ask(["sudo", "-n", "rime-power", "sleep", on ? "off" : "on"])) root.sleepWrong = ""
+        }
+        SetNote { wrong: true; text: root.sleepWrong }
     }
     SetGroup {
         title: "Now"; visible: PhoneBattery.present

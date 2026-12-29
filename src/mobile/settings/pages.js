@@ -22,7 +22,7 @@ var PAGES = [
     { id: "lock", title: "Lock and privacy", also: "security", sign: "lock", group: 1, file: "LockPage.qml",
       items: ["Change PIN|password passcode code", "Lock after|timeout screen", "Notifications while locked|lock screen hide private preview", "Microphone access|mute privacy", "App access|permissions camera location"] },
     { id: "battery", title: "Battery", also: "charge charging", sign: "batt", group: 2, file: "BatteryPage.qml",
-      items: ["Battery saver|power low energy", "Battery health|wear capacity worn"] },
+      items: ["Battery saver|power low energy", "Battery health|wear capacity worn", "Sleep when the screen is off|deep standby suspend"] },
     { id: "storage", title: "Storage", also: "disk space free", sign: "disk", group: 2, file: "StoragePage.qml", items: [] },
     { id: "hardware", title: "Hardware check", also: "", sign: "chip", group: 2, file: "HardwarePage.qml",
       items: ["Touch test|screen digitiser", "Colour test|dead pixel display", "Speaker test|sound tone", "Sensors|camera fingerprint gps nfc vibration torch"] },

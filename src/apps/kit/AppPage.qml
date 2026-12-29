@@ -41,6 +41,8 @@ Item {
     readonly property real _gone: root._moves.contentY - root._moves.originY
     readonly property real _small: root.fixed ? 1 : Math.max(0, Math.min(1, (root._under - root.theme.px(!root.large ? 60 : root.backable ? 50 : 28)) / root.theme.px(26)))
     // How far what is under the strip has gone: a picture goes first.
+    // A picture is at the very top, and not this page's colour.
+    readonly property bool coloured: root.bleed > 0 && root._under <= 0
     readonly property real _under: root._gone - Math.max(0, root.bleed - root.strip)
 
     Rectangle { anchors.fill: parent; color: PhoneLook.page }

@@ -11,18 +11,20 @@ Column {
     width: parent ? parent.width : 0
 
     ServiceRef { service: Earbuds }
-    SetSwitch {
-        visible: Radios.bluetooth !== null
-        label: "Bluetooth"; on: Radios.bluetoothOn
-        onToggled: Radios.toggleBluetooth()
-    }
-    SetRow { visible: Radios.bluetooth === null; tappable: false; label: "Bluetooth"; fault: true; detail: "Rime found no Bluetooth in this phone" }
-    SetSwitch {
-        visible: Radios.bluetoothOn
-        label: "Visible to other devices"
-        detail: Radios.bluetooth ? "As " + Radios.bluetooth.name : ""
-        on: Radios.bluetooth !== null && Radios.bluetooth.discoverable
-        onToggled: Radios.bluetooth.discoverable = !Radios.bluetooth.discoverable
+    SetGroup {
+        SetSwitch {
+            visible: Radios.bluetooth !== null
+            label: "Bluetooth"; on: Radios.bluetoothOn
+            onToggled: Radios.toggleBluetooth()
+        }
+        SetRow { visible: Radios.bluetooth === null; tappable: false; label: "Bluetooth"; fault: true; detail: "Rime found no Bluetooth in this phone" }
+        SetSwitch {
+            visible: Radios.bluetoothOn
+            label: "Visible to other devices"
+            detail: Radios.bluetooth ? "As " + Radios.bluetooth.name : ""
+            on: Radios.bluetooth !== null && Radios.bluetooth.discoverable
+            onToggled: Radios.bluetooth.discoverable = !Radios.bluetooth.discoverable
+        }
     }
     // What has a page of its own.
     SetGroup {

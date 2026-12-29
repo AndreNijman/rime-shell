@@ -129,5 +129,29 @@ function learn(dict, mine, word) {
     return out;
 }
 
+// The next word, before a letter of it is typed: what most often follows the one
+// before. "" is the start of a sentence.
+var NEXT = {
+    "": "I The Thanks", i: "am have don't", "i'm": "not going so", you: "can are have", we: "can are have", they: "are have were", he: "is was has",
+    she: "is was has", it: "is was will", "it's": "a not the", that: "is was the", this: "is one week", there: "is are was", what: "is are do", how: "are do much",
+    when: "you I we", where: "are is do", who: "is are was", why: "is do are", are: "you we they", is: "it the a", am: "not going so", was: "a the not", were: "you the not",
+    have: "you a to", has: "been a to", had: "a to the", "don't": "know have want", do: "you we not", "didn't": "know have get", can: "you I we", "can't": "wait be do",
+    could: "you be have", will: "be you have", "i'll": "be get have", would: "be you like", should: "be I we", to: "the be get", the: "same first other", a: "bit good lot",
+    and: "the I then", or: "the a not", but: "I it the", so: "I much that", because: "I it of", if: "you I it", then: "I we the", of: "the it course", in: "the a my", on: "the my a",
+    at: "the home work", for: "the a me", from: "the my a", with: "the you me", about: "the it that", by: "the a my", as: "well a soon", not: "sure a the", be: "a the there",
+    been: "a there in", just: "a the got", good: "morning luck idea", see: "you the if", thank: "you", thanks: "for so again", please: "let send don't", let: "me us you",
+    "let's": "go do see", me: "know to a", my: "phone name friend", your: "name phone day", our: "own new first", go: "to home back", going: "to on home", get: "the a it",
+    got: "a the it", want: "to the a", need: "to a the", like: "to a that", love: "you it to", know: "what if how", think: "it I that", hope: "you it I", sorry: "I for about",
+    yes: "I please it", no: "problem worries I", ok: "I cool thanks", okay: "I cool thanks", hey: "are can what", hi: "I how there", hello: "how I there", morning: "I how the",
+    much: "better more for", very: "good much well", really: "good like want", too: "much many late", all: "the good of", one: "of more day", some: "of more time", more: "than of time",
+    out: "of the for", up: "to the with", down: "the to there", back: "to in home", home: "now and from", now: "I and that", today: "I and at", tomorrow: "I at morning",
+    tonight: "I at and", after: "the school that", before: "the I we", next: "week time to", last: "week night time", right: "now there after", still: "have be in", well: "I done as"
+};
+var ANY = "the and to";
+function next(lead) {
+    if (lead === "?") return [];
+    return (Object.prototype.hasOwnProperty.call(NEXT, lead) ? NEXT[lead] : ANY).split(" ");
+}
+
 if (typeof module !== "undefined")
-    module.exports = { find: find, slips: slips, suggest: suggest, toLearn: toLearn, learn: learn, cased: cased, KEEP: KEEP };
+    module.exports = { find: find, slips: slips, suggest: suggest, toLearn: toLearn, learn: learn, cased: cased, next: next, KEEP: KEEP };

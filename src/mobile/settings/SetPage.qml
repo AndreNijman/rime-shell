@@ -20,6 +20,6 @@ AppPage {
         const f = root.Window.activeFocusItem, v = root.view
         if (!f || !f.cursorRectangle || root.showing === "") return
         const y = f.mapToItem(v.contentItem, 0, f.height + root.theme.px(72)).y
-        if (y > v.contentY + v.height) v.contentY = Math.max(0, Math.min(v.contentHeight - v.height, y - v.height))
+        if (y > v.contentY + root.seen) v.contentY = Math.max(0, Math.min(v.contentHeight - v.height, y - root.seen))
     }
 }
