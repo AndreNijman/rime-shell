@@ -138,7 +138,7 @@ if old not in s: sys.exit(3)
 open(p, "w").write(s.replace(old, new, 1))
 PY
     then bad "self-test $1: the mutation did not apply"; return; fi
-    if check_tree "$MW/t" | grep -q "^$5[^ ]* FAIL"; then ok "self-test $1: caught"
+    if grep -q "^$5[^ ]* FAIL" < <(check_tree "$MW/t"); then ok "self-test $1: caught"
     else bad "self-test $1: SURVIVED"; fi
 }
 mutant "a source edited and not rebuilt" src/shapes/fluid/fluiddrop.frag \
@@ -154,7 +154,7 @@ sed 's/h \* h \* k \* 0.25/h * h * k * 0.5/' src/shapes/fluid/fluiddrop.frag > "
 "$qsb" "${QSB_FLAGS[@]}" -o "$MW/t/src/shapes/fluid/fluiddrop.frag.qsb" "$MW/other.frag" >/dev/null 2>&1
 osha="$(sha256sum < "$MW/t/src/shapes/fluid/fluiddrop.frag.qsb" | cut -c1-64)"
 awk -v v="$qsb_version" -v o="$osha" '$1=="src/shapes/fluid/fluiddrop.frag"{$3=v; $4=o}1' "$LOCK" > "$MW/t/tests/shaders.lock"
-if check_tree "$MW/t" | grep -q "^REBUILD[^ ]* FAIL"; then ok "self-test a package built from other source, lock and all: caught"
+if grep -q "^REBUILD[^ ]* FAIL" < <(check_tree "$MW/t"); then ok "self-test a package built from other source, lock and all: caught"
 else bad "self-test a package built from other source, lock and all: SURVIVED"; fi
 mutant "a package the lock does not record" tests/shaders.lock \
        "$(awk '$1=="src/shapes/fluid/fluiddrop.frag"{print $4}' "$LOCK")" \
@@ -163,7 +163,7 @@ mutant "a package the lock does not record" tests/shaders.lock \
 # compared — so that path must PASS on the real tree, not fail everything.
 rm -rf "$MW/t"; mkdir -p "$MW/t/tests"; cp -r src "$MW/t/src"
 awk '{$3="0.0.0"}1' "$LOCK" > "$MW/t/tests/shaders.lock"
-if check_tree "$MW/t" | grep -q "^REBUILD[^ ]* PASS"; then
+if grep -q "^REBUILD[^ ]* PASS" < <(check_tree "$MW/t"); then
     ok "self-test: under another qsb version the interface is compared, and the real one matches"
 else
     bad "self-test: the interface comparison failed on the real tree"

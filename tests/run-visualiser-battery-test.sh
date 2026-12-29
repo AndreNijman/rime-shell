@@ -127,7 +127,7 @@ start_run() {  # on_battery(0|1) [players(local|phone)]
         timeout 120 quickshell -p "$staged" ) > "$W/qs.log" 2>&1 &
     qs_pid=$!
 }
-log_has() { sed -e 's/\x1b\[[0-9;]*m//g' "$W/qs.log" | grep -q "$1"; }
+log_has() { grep -q "$1" < <(sed -e 's/\x1b\[[0-9;]*m//g' "$W/qs.log"); }
 
 # ── 1. Plugged in: both run; the charger pulled: both stop; back: both run ───
 start_run 0

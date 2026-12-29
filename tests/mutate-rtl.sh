@@ -80,9 +80,9 @@ suite_failures() {
 # detected rather than assumed.
 classify() {
     local out="$1" want="$2"
-    if printf '%s' "$out" | grep -q "^FAIL  .*$want"; then
+    if <<<"$out" grep -q "^FAIL  .*$want"; then
         echo CAUGHT
-    elif printf '%s' "$out" | grep -q "^CANTRUN  .*$want"; then
+    elif <<<"$out" grep -q "^CANTRUN  .*$want"; then
         echo EXCUSED
     elif [ "$(suite_failures "$out")" -gt 0 ]; then
         echo MISSCORED
@@ -193,7 +193,7 @@ EDIT
 echo "── baseline: green, or nothing below means anything ──"
 base="$(run_suite)"
 printf '%s\n' "$base" | grep -E '^run-rtl-test'
-if ! printf '%s' "$base" | grep -qE '^run-rtl-test: [0-9]+ passed, 0 failed'; then
+if ! <<<"$base" grep -qE '^run-rtl-test: [0-9]+ passed, 0 failed'; then
     echo "ABORT: the suite is not green to begin with" >&2
     printf '%s\n' "$base" | grep -E '^(FAIL|SKIP)' >&2
     exit 3

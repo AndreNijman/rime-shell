@@ -56,7 +56,7 @@ mutate() {   # mutate <id> <expected FAIL substring> <sed expression>
     fi
     applied=$((applied + 1))
     out="$($SUITE 2>&1)"
-    if printf '%s' "$out" | grep -q "FAIL $want"; then
+    if <<<"$out" grep -q "FAIL $want"; then
         printf '%-4s CAUGHT    %s\n' "$id" "$want"
         caught=$((caught + 1))
     else
@@ -70,7 +70,7 @@ mutate() {   # mutate <id> <expected FAIL substring> <sed expression>
 echo "── baseline: green, or nothing below means anything ──"
 base="$($SUITE 2>&1)"
 printf '%s\n' "$base" | grep -E '^run-i18n'
-if ! printf '%s' "$base" | grep -qE '^run-i18n-test: passed=[0-9]+ failed=0'; then
+if ! <<<"$base" grep -qE '^run-i18n-test: passed=[0-9]+ failed=0'; then
     echo "ABORT: the suite is not green to begin with" >&2
     printf '%s\n' "$base" | grep -E 'FAIL' >&2
     exit 3

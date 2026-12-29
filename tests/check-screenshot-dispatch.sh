@@ -347,6 +347,8 @@ echo "── The clipboard copy must not hang the compositor ──────�
 shot clip grim slurp wl-copy notify-send \
      -- XDG_CURRENT_DESKTOP=labwc:wlroots STUB_WLCOPY_SLEEP=20 \
      -- output
+# …so it may not have started yet when the script is back.
+for _ in {1..50}; do called wl-copy && break; sleep 0.1; done
 want "the image is put on the clipboard"      called wl-copy
 want "the script does not wait for wl-copy"   test "$ELAPSED" -lt 10000
 echo "        returned in ${ELAPSED}ms with a wl-copy that stays up for 20s"

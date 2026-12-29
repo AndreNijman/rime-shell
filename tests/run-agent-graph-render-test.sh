@@ -124,17 +124,17 @@ out="$(QT_LOGGING_RULES="qml=true" timeout 90 quickshell -p "$staged" 2>&1 \
 
 echo "$out" | grep -E "PASS|FAIL|background=|passed=" || true
 
-if echo "$out" | grep -q "Failed to load configuration"; then
+if <<<"$out" grep -q "Failed to load configuration"; then
     echo "$out" | tail -25
     echo "RESULT: the test config failed to load"
     exit 1
 fi
-if ! echo "$out" | grep -q "agent-graph-render: passed="; then
+if ! <<<"$out" grep -q "agent-graph-render: passed="; then
     echo "$out" | tail -25
     echo "RESULT: the test did not run to completion"
     exit 1
 fi
-if echo "$out" | grep -q "  FAIL"; then
+if <<<"$out" grep -q "  FAIL"; then
     echo "RESULT: failing assertions"
     exit 1
 fi

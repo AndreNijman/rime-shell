@@ -608,9 +608,9 @@ EXPECT_TESTS=9
 # assertion for all of them — which is a mutation set that cannot tell its own
 # mutants apart.
 qt_case() {   # qt_case <pass label> <function name> <sentence>
-    if printf '%s\n' "$out" | grep -q "^PASS   : qmltestrunner::rtl::$2"; then
+    if <<<"$out" grep -q "^PASS   : qmltestrunner::rtl::$2"; then
         ok "[$1] $3"
-    elif printf '%s\n' "$out" | grep -q "qmltestrunner::rtl::$2"; then
+    elif <<<"$out" grep -q "qmltestrunner::rtl::$2"; then
         bad "[$1] $3" "$(printf '%s\n' "$out" | grep -m1 -A1 "FAIL!.*::$2" | tail -1 | sed 's/^ *//')"
     else
         bad "[$1] $3" "the fixture never ran $2"

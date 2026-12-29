@@ -125,7 +125,8 @@ relaunch_suite() {   # relaunch_suite <script> — sets RS_FAIL
     [[ "$r" -eq 2 ]] && rok "refuses a missing command" || rbad "missing command gave rc $r"
     # 4. a process still running after the deadline: nothing is started
     if [[ "${RELAUNCH_QUICK:-0}" != 1 ]]; then
-        rm -f "$out"; sleep 13 & p=$!; st="$(starttime "$p")"
+        # The script counts its waits, so on a busy machine its ten seconds are longer.
+        rm -f "$out"; sleep 60 & p=$!; st="$(starttime "$p")"
         t0="$(date +%s)"
         sh "$script" "$p" "$st" sh -c 'echo ran > "$1"' sh "$out"
         t1="$(date +%s)"
