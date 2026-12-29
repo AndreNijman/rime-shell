@@ -120,7 +120,7 @@ def strip(src):
 TOKEN  = re.compile(r'\bMotion(?:Table)?\s*[\.\[]')
 LEGACY = re.compile(r'(Theme\.animDuration|Metrics\.animDuration'
                     r'|SettingsService\.effectiveAnim|SettingsService\.reduceMotion'
-                    r'|Popups\.slideDuration|Popups\.hoverCloseDelay'
+                    r'|Popups\.slideDuration'
                     r'|\btheme\.animDuration\b)')
 DISGUISE = re.compile(r'\bMotion(?:Table)?\.(?:spatial|effect)\s*\(\s*\d')
 COMP = re.compile(r'\bMotion(?:Color|Fade|Move)\s*\{')

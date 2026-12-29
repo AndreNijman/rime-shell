@@ -639,7 +639,7 @@ Item {
                     onActivated: root._setPower(!root._btPowered)
                     Rectangle { anchors.fill: parent; radius: parent.radius; color: pwrBtn.stateLayer() }
                     Text {
-                        anchors.centerIn: parent; text: "⏻"; font.pixelSize: theme.fs(14)
+                        anchors.centerIn: parent; text: "󰐥"; font.pixelSize: theme.fs(14)   // the gear's own icon font, so both sit on one line
                         // Genuine state colour: accent while off (inviting it back on),
                         // a hover preview of the disable while on.
                         color: !root._btPowered ? Theme.active : pwrBtn.hovered ? Theme.danger : Theme.iconDefault

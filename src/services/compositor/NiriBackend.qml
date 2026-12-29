@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import "../../"
 import "boxes.js" as Boxes
 
@@ -147,6 +148,18 @@ QtObject {
     readonly property string layoutName:        ""
     readonly property int    layoutWindowCount: 0
     readonly property var    layouts:           []
+    // Shown: the active window of a workspace its monitor shows. niri scrolls, so
+    // a fullscreen window can be on the visible workspace and out of view. The
+    // protocols share no id; app id and title match the two, and the app id alone
+    // covers the moment a title has reached one of them and not the other.
+    function toplevelShown(t) {
+        const app = NiriService.windows.filter(w => w.appId === (t.appId || ""))
+        const exact = app.filter(w => w.title === (t.title || ""))
+        const ids = (exact.length > 0 ? exact : app).map(w => Number(w.handle))
+        if (ids.length === 0) return t === ToplevelManager.activeToplevel
+        return NiriService.workspaces.some(w => w.isActive && ids.indexOf(w.activeWindowId) >= 0)
+    }
+
     // niri draws its own overview (toggleOverview); no previews for ours.
     readonly property var    previewSources:    ({})
 

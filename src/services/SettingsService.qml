@@ -84,13 +84,6 @@ QtObject {
     // click now opens the calendar, and these are the settings in its place.
     property bool   clockSeconds:       false
     property bool   clockShowDate:      false
-    // Declutter shell (Settings → Layout & Behavior, first section). Off is
-    // the shell as it was. On: eight quick tiles and a More row on Home, the
-    // Clock card's clock alone, Agents, Tasks and Phone behind the Dashboard's
-    // More tab, the settings list folded to its common pages, the frame's
-    // hover and tap zones inert and the bar's hidden gestures off. Every
-    // keybind and IPC target keeps working either way. `declutter` over IPC.
-    property bool   declutterShell:     false
     property string recordingDir:       ""         // empty → ~/Videos/screen_recordings
     property string avatarPath:         ""         // empty → a still of the wallpaper
 
@@ -172,7 +165,7 @@ QtObject {
         "nightLightTemp",
         "showVolumePercent", "showBatteryPercent", "clockFormat", "recordingDir", "avatarPath",
         "windowLayout", "openReleaseNotes", "phoneFocus", "phoneClipboard",
-        "clockSeconds", "clockShowDate", "declutterShell",
+        "clockSeconds", "clockShowDate",
         "appScale", "screenTimeout", "backLeft", "backRight", "backEdge", "pillHoldMs", "navButtons", "suggestWords",
         "haptics", "keyHaptics",
         "lockNotifications", "iconStyle"
@@ -193,7 +186,6 @@ QtObject {
         phoneFocus: false,
         phoneClipboard: false,
         clockSeconds: false, clockShowDate: false,
-        declutterShell: false,
         appScale: 2.5, screenTimeout: 60,
         backLeft: true, backRight: true, backEdge: 12, pillHoldMs: 350, navButtons: false, suggestWords: true,
         haptics: "medium", keyHaptics: true,
@@ -313,7 +305,6 @@ QtObject {
     onOpenReleaseNotesChanged:  _scheduleSave()
     onPhoneFocusChanged:        _scheduleSave()
     onPhoneClipboardChanged:    _scheduleSave()
-    onDeclutterShellChanged:    _scheduleSave()
     onAppScaleChanged:          _scheduleSave()
     onScreenTimeoutChanged:     _scheduleSave()
     onBackLeftChanged:          _scheduleSave()

@@ -25,8 +25,7 @@ import "../components/controls"
 // the unlock.
 //
 // Built while open and destroyed on close (shell.qml's LazyLoader): nothing of
-// it runs while it is not on screen. It is the same in both modes of Declutter
-// shell.
+// it runs while it is not on screen.
 // ─────────────────────────────────────────────────────────────────────────────
 PanelWindow {
     id: root

@@ -639,21 +639,15 @@ StatCard {
     // whatever it was granted. See PluginTiles.qml.
     PluginTiles { id: pluginTiles }
 
-    // ── Declutter shell ──────────────────────────────────────────────────────
-    // Eight tiles: Wi-Fi, Bluetooth, Airplane Mode, Night Light, Caffeine,
-    // Focus Mode, Do Not Disturb and Screen Recording. Hotspot, Filter, the lid,
-    // the notepad and the plugins' tiles are in a second grid behind a More
-    // row that opens in place. Each of those is one component used twice: in
-    // the first grid, hidden under the setting, and in the second, which only
-    // exists under it. A tile holds no state of its own (it binds to this
-    // card and to services), so the two are the same tile, and the first grid
-    // with the setting off is the grid as it was.
-    readonly property bool declutter: SettingsService.declutterShell   // declutter-route: quick-tiles
+    // ── Eight tiles, and More ────────────────────────────────────────────────
+    // Wi-Fi, Bluetooth, Airplane Mode, Night Light, Caffeine, Focus Mode, Do Not
+    // Disturb and Screen Recording. Hotspot, Filter, the lid, the notepad and
+    // the plugins' tiles are in a second grid behind a More row that opens in
+    // place.
     property bool moreOpen: false
-    onDeclutterChanged: root.moreOpen = false
 
     // Where a tile's own settings are, for its chevron, a right-click or a
-    // long press under Declutter shell. The Dashboard closes on the way.
+    // long press. The Dashboard closes on the way.
     function openTileHome(target) {
         const at = target.indexOf(":")
         const kind = target.slice(0, at), arg = target.slice(at + 1)
@@ -847,8 +841,7 @@ StatCard {
                                                   y + item.height + 4 - flick.height)
                 }
 
-                // The four tiles the More grid holds under Declutter shell,
-                // one definition for both grids.
+                // The four tiles the More grid holds.
                 component HotspotTile: TglBtn {
                     homeTarget: "network:hotspot"
                     on: root.hotspotOn || root.hotspotBusy
@@ -891,7 +884,7 @@ StatCard {
                     required property string label
                     property  string sublabel: ""
                     // Where this tile's own settings are ("network:<tab>" or
-                    // "nexus:<page>"): under Declutter shell a chevron, a
+                    // "nexus:<page>"): a chevron, a
                     // right-click and a long press go there.
                     property  string homeTarget: ""
                     property  bool   _held: false
@@ -976,7 +969,7 @@ StatCard {
 
                     Loader {
                         anchors.fill: parent
-                        active: root.declutter && btn.homeTarget !== ""   // declutter-route: quick-tiles
+                        active: btn.homeTarget !== ""
                         sourceComponent: Item {
                             // A press starts clean: a long press whose release
                             // never arrived (the Dashboard closed under it)
@@ -989,9 +982,15 @@ StatCard {
                                 acceptedButtons: Qt.RightButton
                                 onTapped: root.openTileHome(btn.homeTarget)
                             }
-                            TapHandler {
-                                acceptedButtons: Qt.LeftButton
-                                onLongPressed: { btn._held = true; root.openTileHome(btn.homeTarget) }
+                            // The long press is timed off the tile's own press.
+                            // A left-button TapHandler here sits above the tile's
+                            // MouseArea and takes the press from it, so a click on
+                            // the tile did nothing at all.
+                            Timer {
+                                objectName: "tileHold"
+                                interval: Application.styleHints.mousePressAndHoldInterval
+                                running: btn.pressed
+                                onTriggered: { btn._held = true; root.openTileHome(btn.homeTarget) }
                             }
                             RimePressable {
                                 id: chevron
@@ -1054,11 +1053,6 @@ StatCard {
                         on: root.airplaneOn; icon: "󰀝"; label: "Airplane Mode"
                         onToggled: root._airplaneToggle()
                     }
-                    HotspotTile {
-                        id: hotspotTile
-                        visible: !root.declutter   // declutter-route: quick-tiles
-                        width: tileGrid.btnW; height: tileGrid.btnH
-                    }
                     TglBtn {
                         // NOT hidden on a capability any more. Every compositor
                         // this shell detects has a mechanism — hyprsunset on
@@ -1110,69 +1104,11 @@ StatCard {
                             }
                         }
                     }
-                    // Filter tile — opens picker, does not toggle directly.
-                    // Only Hyprland has a fullscreen-shader hook, which is what
-                    // can.screenShader answers.
-                    FilterTile {
-                        id: filterTile
-                        visible: CompositorService.can.screenShader && !root.declutter   // declutter-route: quick-tiles
-                        width: tileGrid.btnW; height: tileGrid.btnH
-                    }
-
-                    // Next to Caffeine deliberately: see the note above for
-                    // why they are not the same inhibitor. Never `visible:`-d
-                    // away — a machine that reports no lid says so on the tile
-                    // rather than losing it, for the same reason Caffeine and
-                    // Night Light are unconditional.
-                    LidTile {
-                        id: lidTileBtn
-                        visible: !root.declutter   // declutter-route: quick-tiles
-                        width: tileGrid.btnW; height: tileGrid.btnH
-                    }
-
-                    // The notepad (windows/Notepad.qml), opened where the
-                    // Dashboard is. Before the plugin tiles, for the reason
-                    // given there.
-                    NotepadTile {
-                        id: notepadTile
-                        visible: !root.declutter   // declutter-route: quick-tiles
-                        width: tileGrid.btnW; height: tileGrid.btnH
-                    }
-
-                    // ── Plugin tiles (roadmap §16) ────────────────────────
-                    // LAST, unconditionally, so the shell's own tiles keep the
-                    // positions users have muscle memory for. A plugin
-                    // appearing must not move Wi-Fi.
-                    //
-                    // The delegate is the same TglBtn every tile above uses,
-                    // which is the point of the extension point: the plugin
-                    // supplies four values and the shell draws its own tile.
-                    // A plugin cannot paint here, so it cannot draw something
-                    // that looks like the Airplane Mode switch. Every value
-                    // below has been through Manifest.quickTile(); see
-                    // PluginTiles.qml.
-                    Repeater {
-                        model: pluginTiles.tiles
-
-                        delegate: TglBtn {
-                            required property var modelData
-
-                            // Under Declutter shell they are in the More grid.
-                            visible: !root.declutter   // declutter-route: quick-tiles
-                            width: tileGrid.btnW; height: tileGrid.btnH
-                            on:       modelData.on
-                            icon:     modelData.icon
-                            label:    modelData.label
-                            sublabel: modelData.sublabel
-                            onToggled: pluginTiles.toggle(modelData.pluginId)
-                        }
-                    }
                 }
 
-                // ── Declutter shell: More, and the grid it opens ──────────
+                // ── More, and the grid it opens ───────────────────────────
                 Loader {
                     id: moreLoader
-                    active: root.declutter   // declutter-route: quick-tiles
                     anchors.left: parent.left; anchors.leftMargin: 4
                     y: tileGrid.y + tileGrid.height + tileGrid.spacing
                     width: tileGrid.width
@@ -1224,14 +1160,22 @@ StatCard {
                             width: parent.width
                             columns: 2; spacing: tileGrid.spacing
                             HotspotTile { width: tileGrid.btnW; height: tileGrid.btnH }
+                            // Opens the picker, does not toggle. Only Hyprland has
+                            // the fullscreen-shader hook it needs.
                             FilterTile {
                                 visible: CompositorService.can.screenShader
                                 width: tileGrid.btnW; height: tileGrid.btnH
                             }
+                            // Never hidden: a machine that reports no lid says so
+                            // on the tile.
                             LidTile { width: tileGrid.btnW; height: tileGrid.btnH }
                             NotepadTile { width: tileGrid.btnW; height: tileGrid.btnH }
+                            // Plugin tiles (roadmap §16) last, so the shell's own
+                            // keep their places. The delegate is the shell's own
+                            // tile: a plugin supplies four values, through
+                            // Manifest.quickTile(), and paints nothing itself.
                             Repeater {
-                                model: root.declutter ? pluginTiles.tiles : []   // declutter-route: quick-tiles
+                                model: pluginTiles.tiles
                                 delegate: TglBtn {
                                     required property var modelData
 

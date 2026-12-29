@@ -47,6 +47,8 @@ for s in awww swww; do
     rm -f "$HEADLESS_W/bin/$s"
     printf '#!/bin/sh\necho "%s $*" >> "%s"\n' "$s" "$SETTER_LOG" > "$HEADLESS_W/bin/$s"; chmod +x "$HEADLESS_W/bin/$s"
 done
+# "Choose…" is a Tab stop only where a file picker is installed: always here.
+ln -sf "$HEADLESS_W/bin/_stub" "$HEADLESS_W/bin/zenity"
 qs=""
 cleanup() { [ -n "$qs" ] && kill "$qs" 2>/dev/null; headless_cleanup; }
 trap cleanup EXIT INT TERM
@@ -117,8 +119,8 @@ if [ -n "${PROBE:-}" ]; then
 fi
 
 # ── Agents ───────────────────────────────────────────────────────────────────
-# Stops (PROBE=agents): the tab bar's list, its Settings action (a stop of its
-# own since a46ee749, TabSwitcher `action`), the guide's entry, the onboarding
+# Stops (PROBE=agents): the tab bar's list, its two actions (More and Settings,
+# TabSwitcher `action`), the guide's entry, the onboarding
 # card's two buttons. Frames: the guide covers the page (220,40 → 940,560) and
 # leaves the tab bar (0,0 → 960,40) alone. Return on the Settings action
 # closes the Dashboard for the Nexus, which changes the GUIDE box just as much
@@ -132,7 +134,7 @@ ALL="0,0,960,600"
 grab agents-pre
 ipc dashboard-agents toggle
 echo "  ....  the Dashboard is up (Δ from the desktop $(settle agents-0 agents-pre "$ALL" gt 5))"
-keys Tab Tab Tab Return
+keys Tab Tab Tab Tab Return
 d="$(settle agents-1-open agents-0 "$GUIDE" gt 8)"
 bar="$(delta agents-0 agents-1-open "$TABBAR")"
 awk -v d="$d" -v b="$bar" 'BEGIN { exit !(d > 8 && b < 2) }' \
@@ -161,7 +163,7 @@ ipc dashboard-agents toggle
 echo "  ....  the Dashboard is gone (Δ from the desktop $(settle agents-6-gone agents-pre "$ALL" lt 1))"
 
 # ── Settings (Nexus): Appearance ────────────────────────────────────────────
-# Stops (PROBE=nexus): the page list, Close, the profile picture's field, its
+# Stops (PROBE=nexus): the page list, the search field, Advanced, Close, the profile picture's field, its
 # Choose… and its Reset (3fbdd996 added those three), the lock background
 # field, its Reset, Rescan, then the wallpaper strip. (In the Dashboard's
 # Config tab it was seven: its tab bar and "Open in window" came first; Phase
@@ -170,10 +172,10 @@ echo "  ....  the Dashboard is gone (Δ from the desktop $(settle agents-6-gone 
 GEOM="0,0 1920x1080" grab nexus-pre
 ipc nexus open appearance
 echo "  ....  Nexus is up (Δ from the desktop $(GEOM="0,0 1920x1080" settle nexus-0 nexus-pre "0,0,1920,1080" gt 3))"
-keys Tab Tab Tab Tab Tab Tab Tab Tab Tab Right Return
+keys Tab Tab Tab Tab Tab Tab Tab Tab Tab Tab Tab Right Return
 for _ in $(seq 1 20); do grep -q 'bbb-second.png' "$SETTER_LOG" && break; sleep 0.25; done
 grep -q 'img .*bbb-second.png' "$SETTER_LOG" \
-    && ok "Tab ×9 to the wallpaper strip, Right, Return: the setter was told the second wallpaper" \
+    && ok "Tab ×11 to the wallpaper strip, Right, Return: the setter was told the second wallpaper" \
     || bad "the wallpaper strip by keyboard — the setter was told: $(tr '\n' '|' < "$SETTER_LOG")"
 # shellcheck disable=SC2088  # "~/.curr_wall" is prose in the verdicts, not a path
 [ "$(readlink "$HOME/.curr_wall" 2>/dev/null)" = "$HOME/Pictures/Wallpapers/bbb-second.png" ] \

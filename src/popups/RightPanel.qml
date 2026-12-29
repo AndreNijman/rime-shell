@@ -52,6 +52,17 @@ PanelWindow {
     readonly property SurfaceLifecycle life: root.anchorWindow.rightLife
     readonly property string pane: root.anchorWindow.rightPane
 
+    // ── What is above the body ──────────────────────────────────────────────
+    // Normally the bar's notch, which the bar draws: the body starts at its
+    // bottom edge and this window leaves the notch's own area empty. With the
+    // bar gone that area is a hole with the wallpaper or the film in it, so the
+    // body starts higher: at the screen's edge under a fullscreen window (the
+    // side strips are gone too), and at the thin strip in focus mode.
+    readonly property bool barGone: !root.anchorWindow.visible
+    readonly property bool noNotch: root.barGone || ShellState.focusMode
+    readonly property real strip:   root.barGone ? 0 : theme.borderWidth
+    readonly property real seam:    root.noNotch ? root.strip : theme.notchHeight
+
     // The bar's clock waits for this window to exist (see TopBar.rightHostReady).
     Component.onCompleted: {
         root.targetD = root.paneDepth
@@ -78,7 +89,7 @@ PanelWindow {
     }
 
     // y = 0 is the screen top: the band is drawn over the bar's strip, and
-    // the seam (the notch's bottom edge) is at y = notchHeight.
+    // the seam (the notch's bottom edge) is at y = root.seam.
     anchors.top:    true
     anchors.right:  !root.life.parked
     anchors.left:   !root.life.parked
@@ -184,7 +195,7 @@ PanelWindow {
     Item {
         id: bodyClip
         readonly property bool bandGone: !root.life.open && root.life.exitDuration <= 0
-        y: bodyClip.bandGone ? theme.notchHeight : 0
+        y: bodyClip.bandGone ? root.seam : 0
         width: root.width
         height: root.height - bodyClip.y
         clip: bodyClip.bandGone
@@ -202,10 +213,10 @@ PanelWindow {
             opacity:  root.life.alpha
             geometry: ({
                 winW:        root.width,
-                strip:       theme.borderWidth,
-                seam:        theme.notchHeight,
+                strip:       root.strip,
+                seam:        root.seam,
                 shoulder:    theme.notchShoulder,
-                notchBottom: theme.notchBottom,
+                notchBottom: root.noNotch ? 0 : theme.notchBottom,
                 notchW:      root.anchorWindow.rNaturalWidth,
                 w:           root.anchorWindow.rightTargetW,
                 h:           root.targetD,
@@ -229,7 +240,7 @@ PanelWindow {
         // as it would have had the bar been on top.
         MouseArea {
             width: parent.width
-            height: Math.max(0, theme.notchHeight - parent.y)
+            height: Math.max(0, root.seam - parent.y)
             enabled: root.grabbing
             onClicked: Popups.closeAll()
         }
@@ -294,7 +305,7 @@ PanelWindow {
                 key: "network"
                 readonly property int bodyW: theme.networkPopupWidth + theme.notchRadius
                 x: root.width - bodyW + theme.popupPadding
-                y: theme.notchHeight + theme.popupPadding
+                y: root.seam + theme.popupPadding
                 width:  bodyW - theme.popupPadding * 2
                 height: root.networkDepth - theme.popupPadding * 2
 
@@ -311,7 +322,7 @@ PanelWindow {
                 key: "notifications"
                 readonly property int bodyW: theme.notificationsWidth + theme.notchRadius
                 x: root.width - bodyW + theme.popupPadding
-                y: theme.notchHeight + theme.popupPadding
+                y: root.seam + theme.popupPadding
                 width:  bodyW - theme.popupPadding * 2
                 height: root.notificationsDepth - theme.popupPadding
 
@@ -328,7 +339,7 @@ PanelWindow {
                 // the fading audio content must not jump to the next pane's.
                 readonly property int bodyW: theme.px(Popups.audioPage === "mixer" ? 300 : 200) + theme.notchRadius
                 x: root.width - bodyW + theme.px(10)
-                y: theme.notchHeight + theme.px(12)
+                y: root.seam + theme.px(12)
                 width:  bodyW - theme.px(10) - theme.borderWidth - theme.px(6)
                 height: root.audioDepth - theme.px(24)
 
@@ -342,7 +353,7 @@ PanelWindow {
                 key: "battery"
                 readonly property int bodyW: theme.batteryPopupWidth + theme.notchRadius
                 x: root.width - bodyW + theme.popupPadding
-                y: theme.notchHeight + theme.popupPadding
+                y: root.seam + theme.popupPadding
                 width:  bodyW - theme.popupPadding * 2
                 height: battery.implicitHeight
 
@@ -358,7 +369,7 @@ PanelWindow {
             PaneSlot {
                 key: "toast"
                 x: root.width - toast.width
-                y: theme.notchHeight
+                y: root.seam
                 width:  toast.width
                 height: toast.bodyHeight
 

@@ -71,7 +71,6 @@ SRC="${RIME_WHEEL_SRC:-src}"
 # ── The allowlist: wheel sites that are navigation or scrolling ─────────────
 # file | what the wheel does there | why that is not a value edit
 ALLOW_RAW="
-src/modules/Left/Workspaces.qml|cycles the occupied workspaces|moving focus between workspaces, the way a wheel over a taskbar has always worked; nothing is stored
 src/components/TabSwitcher.qml|flips to the next or previous page|page selection inside a popup, the same wheel a browser tab strip takes; disabled outright when the settings column has more rows than room, so there the wheel scrolls the column instead
 src/modules/Center/CenterContent.qml|advances the status carousel|the handler drives statusList.contentY, so this IS the scroll of the thing under the pointer
 src/modules/Right/SysTray.qml|forwards the delta to the tray item|the StatusNotifierItem protocol defines wheel-over-icon; the value, if any, belongs to the other application
@@ -91,7 +90,7 @@ src/components/TimeInput.qml|root.incH()|the HH:MM spinners behind the sleep tim
 
 # Occurrences, not files, so a second handler added to a file that is already
 # listed still fails. A WheelHandler and the onWheel inside it are one site.
-EXPECT_TOTAL=6
+EXPECT_TOTAL=5
 
 TMP=$(mktemp -d) || exit 2
 trap 'rm -rf "$TMP"' EXIT

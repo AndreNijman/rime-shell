@@ -144,7 +144,7 @@ function paramAudit(name, fn, g) {
         const f = fine[k], c = coarse[k];
         if (f.step > 3 && f.step > c.step / 4)
             jumps.push(k + "@" + f.at.toFixed(4) + " (" + c.step.toFixed(2) + " → " + f.step.toFixed(2) + " px)");
-        if (EXEMPT[name + "." + k]) continue;
+        if (EXEMPT[name.split(",")[0] + "." + k]) continue;
         const lo = Math.min(p0[k], p1[k]) - 1, hi = Math.max(p0[k], p1[k]) + 1;
         if (f.min < lo || f.max > hi)
             overs.push(k + " " + f.min.toFixed(1) + ".." + f.max.toFixed(1) + " outside " + p0[k].toFixed(1) + "/" + p1[k].toFixed(1));
@@ -242,6 +242,19 @@ for (const scale of [0.85, 1.0, 1.5]) {
     sweep("pour", G.rightPour, rg,
           (r, g) => r.bounds.y === 0 && near(r.bounds.x + r.bounds.w, g.winW),
           ["W", "Dr"]);
+    // No bar above it: under a fullscreen window (the screen's own edge), and in
+    // focus mode (the thin strip). Whole from the top, no hole for a notch.
+    for (const [name, edge] of [["fullscreen", 0], ["focus mode", px(6)]]) {
+        const fg = Object.assign({}, rg, { strip: edge, seam: edge, notchBottom: 0, h: px(123) });
+        auditChecks("pour, " + name, G.rightPour, fg);
+        sweep("pour, " + name, G.rightPour, fg,
+              (r, g) => r.bounds.y === 0 && near(r.bounds.x + r.bounds.w, g.winW), ["W", "Dr"]);
+        const pts = polyline(G.rightPour(1, fg).segs, 32);
+        let holes = 0;
+        for (let y = edge + 0.5; y < fg.h; y += 1)
+            for (let x = fg.winW - fg.w + rg.r; x < fg.winW - rg.strip - rg.r; x += 7) if (!inside(pts, x, y)) holes++;
+        check("pour, " + name + ": the finished body has no hole", holes === 0, holes + " px");
+    }
     const r0 = G.rightPour(0, rg).params, r1 = G.rightPour(1, rg).params;
     check("pour p=0 is the notch (its width, no depth)", near(r0.W, rg.notchW) && near(r0.Dr, 0));
     check("pour p=1 is the panel, bottom edge level", near(r1.W, rg.w) && near(r1.Dr, rg.h) && near(r1.Dl, rg.h));

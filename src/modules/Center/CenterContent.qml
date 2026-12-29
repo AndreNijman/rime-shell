@@ -44,10 +44,11 @@ Item {
 	readonly property int fw: theme.notchRadius
 	readonly property int requiredWidth: theme.cNotchMinWidth
 	// ── MPRIS ─────────────────────────────────────────────────────────────────
+	// Music only, never a video (players.js, isMusic).
 	// A computer player ahead of a phone's (players.js): the media keys act on
 	// the computer's players first, and reach a phone's player only when the
 	// computer has none (rime-os's rime-media-key, via src/scripts/media-key.sh).
-	readonly property var    player:    Players.preferLocal(Mpris.players.values)
+	readonly property var    player:    Players.preferLocal(Players.music(Mpris.players.values))
 	readonly property bool   isPlaying: player?.playbackState === MprisPlaybackState.Playing
 	?? false
 	readonly property string artUrl:    player?.trackArtUrl ?? ""

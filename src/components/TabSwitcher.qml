@@ -95,7 +95,7 @@ Item {
 		var prev = horizontal ? Qt.Key_Left  : Qt.Key_Up
 		var i = root._places.indexOf(root.currentIndex)
 		if (i < 0) {
-			// The selection is on an action slot (Declutter shell's More,
+			// The selection is on an action slot (the Dashboard's More,
 			// selected while one of its pages is open) or on nothing: step to
 			// the place beside that slot, not from the first place.
 			var after = 0
@@ -300,7 +300,7 @@ Item {
 		return -1
 	}
 	// An action may stand for pages that have no slot of their own (the
-	// Dashboard's More under Declutter shell: `activeFor`), and is the
+	// Dashboard's More: `activeFor`), and is the
 	// selected slot while one of them is the page.
 	function _standsFor(entry) {
 		return entry.activeFor !== undefined && entry.activeFor.indexOf(root.currentPage) >= 0

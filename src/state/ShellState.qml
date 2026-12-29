@@ -146,29 +146,33 @@ QtObject {
     // interface: this has to keep working under niri, which the base ships as a
     // selectable session.
     //
-    // Exposed as the toplevel itself rather than a bool so each bar can check
-    // whether the fullscreen window is on ITS screen; a fullscreen game on one
-    // monitor should not blank the bar on another.
-    readonly property var activeFullscreenToplevel: {
-        var t = ToplevelManager.activeToplevel
-        return (t && t.fullscreen) ? t : null
+    // Every fullscreen window that is on show, whichever window has the focus.
+    // It used to be the focused window alone, so moving the pointer to another
+    // monitor put the bars back over the film on the first one. "On show" is the
+    // compositor's to say: a fullscreen window on a workspace nobody is looking
+    // at must not take the bar from the workspace that is.
+    readonly property var fullscreenToplevels: {
+        const all = (ToplevelManager.toplevels && ToplevelManager.toplevels.values) || []
+        return all.filter(t => t && t.fullscreen && CompositorService.toplevelShown(t))
     }
+    readonly property var activeFullscreenToplevel: root.fullscreenToplevels[0] || null
 
     /// Whether the bar on `screenName` should unmap. Popups are separate windows
-    /// anchored to the bar, so never unmap it while one is open — that would
-    /// leave a popup parented to a surface that no longer exists.
+    /// anchored to the bar, so never unmap it while one is open on that screen —
+    /// that would leave a popup parented to a surface that no longer exists.
     function fullscreenCovers(screenName) {
-        var t = root.activeFullscreenToplevel
-        if (!t)             return false
-        if (Popups.anyOpen) return false
-        var ss = t.screens
+        if (root.fullscreenToplevels.length === 0) return false
+        if (Popups.openOn(screenName)) return false
         // An empty/unknown screen list means the compositor did not tell us; the
         // safe reading is "it covers this output", because the alternative is
         // leaving the bar over a fullscreen game.
-        if (!ss || ss.length === 0) return true
-        for (var i = 0; i < ss.length; i++)
-            if (ss[i] && ss[i].name === screenName) return true
-        return false
+        return root.fullscreenToplevels.some(t => {
+            const ss = t.screens
+            if (!ss || ss.length === 0) return true
+            for (let i = 0; i < ss.length; i++)
+                if (ss[i] && ss[i].name === screenName) return true
+            return false
+        })
     }
 
     // WiFi — false when radio is off OR hotspot is using the interface

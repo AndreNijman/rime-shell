@@ -537,6 +537,10 @@ function rightPour(p, g) {
     // body has depth; the bar needs no state for it. notchPadding >= that
     // radius, so the cover never reaches the status icons.
     var cover = g.winW - g.notchW + g.notchBottom;
+    // With no notch above it (seam at the strip's own edge, or at the screen's:
+    // RightPanel.seam) the left side is only as tall as the body, so the shoulder
+    // grows in with the depth instead of standing above an empty edge.
+    if (H <= b) rs = Math.min(rs, Dl / 2);
     rbl = Math.max(0, Math.min(rbl, H + Dl - b - rs, W / 2));
 
     var P = new Path();

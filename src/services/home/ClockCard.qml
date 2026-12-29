@@ -284,10 +284,10 @@ StatCard {
             id: tabs
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             orientation: "horizontal"; width: parent.width
-            // Declutter shell: the clock alone, and one button where the tabs
+            // The clock alone, and one button where the tabs
             // were. The tabs come back once a timer, an alarm or the
             // stopwatch is showing, so the way back to the clock is there.
-            visible: !SettingsService.declutterShell || root._mode !== "clock"   // declutter-route: clock-tabs
+            visible: root._mode !== "clock"
             stackFallback: true   // all four labels at 1366x768, under their icons
             currentPage: root._mode
             model: [
@@ -300,7 +300,7 @@ StatCard {
         }
 
         Loader {
-            active: SettingsService.declutterShell && root._mode === "clock"   // declutter-route: clock-tabs
+            active: root._mode === "clock"
             anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: tabs.verticalCenter }
             sourceComponent: RimePressable {
                 id: timersBtn

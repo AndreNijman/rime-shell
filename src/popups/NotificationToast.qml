@@ -78,6 +78,16 @@ Item {
 		}
 	}
 
+	// Do Not Disturb turned on: what is showing goes, and nothing queued follows.
+	Connections {
+		target: ShellState
+		function onDndChanged() {
+			if (!ShellState.dnd) return
+			root.queue = []
+			if (root.current !== null && !root._advancePending) root.startDismiss()
+		}
+	}
+
 	function reply() {
 		const n = root.current
 		if (!n || !n.tracked || !n.hasInlineReply) return

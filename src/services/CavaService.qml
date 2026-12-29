@@ -64,11 +64,11 @@ QtObject {
         var a = []; for (var i = 0; i < 32; i++) a.push(0); return a
     })()
 
-    // isPlaying is true if ANY of this computer's MPRIS players is playing.
+    // isPlaying is true if ANY of this computer's MPRIS players is playing music.
     // This ensures bars flow regardless of which player index is active in PlayerCard.
     // A phone's player (Rime Remote) does not count: its sound comes out of the
     // phone, so cava would only capture silence here (players.js).
-    readonly property bool isPlaying: Players.localPlaying(Mpris.players.values, MprisPlaybackState.Playing)
+    readonly property bool isPlaying: Players.localPlaying(Players.music(Mpris.players.values), MprisPlaybackState.Playing)
 
     // Flatten the bars when cava stops, so the visualiser does not freeze
     // mid-waveform on whatever frame happened to arrive last.

@@ -768,24 +768,7 @@ QtObject {
         }
     }
 
-    // Declutter shell (Settings → Layout & Behavior). Saved like the switch:
-    // `qs ipc call declutter toggle` survives a restart.
-    property var declutter: IpcHandler {
-        target: "declutter"
-        function toggle(): bool {
-            SettingsService.set("declutterShell", !SettingsService.declutterShell)   // declutter-route: the-setting
-            return SettingsService.declutterShell   // declutter-route: the-setting
-        }
-        function set(on: bool): bool {
-            SettingsService.set("declutterShell", on)
-            return SettingsService.declutterShell   // declutter-route: the-setting
-        }
-        function state(): bool {
-            return SettingsService.declutterShell   // declutter-route: the-setting
-        }
-    }
-
-    // The keyboard shortcut sheet (windows/CheatSheet.qml), in both modes.
+    // The keyboard shortcut sheet (windows/CheatSheet.qml).
     property var cheatSheet: IpcHandler {
         target: "cheatsheet-toggle"
         function toggle() {
