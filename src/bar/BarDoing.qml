@@ -25,7 +25,12 @@ BarButton {
         NumberAnimation { target: root; property: "opacity"; to: 1; duration: Motion.fadeIn }
     }
 
-    readonly property string text: ({
+    // While its plate slides away it goes on saying what it said last.
+    property string text: ""
+    on_NowChanged: Qt.callLater(root._say)      // once BarActivity knows it too
+    onWhatChanged: Qt.callLater(root._say)
+    function _say() { if (BarActivity.doing.includes(root.what)) root.text = root._now }
+    readonly property string _now: ({
         record: ScreenRecService.elapsedDisplay, update: "Updating",
         timer: ClockState.timerDisplay, stopwatch: ClockState.swDisplay,
         voice: PushToTalkService.indicatorLabel, touchpad: TouchpadService.name

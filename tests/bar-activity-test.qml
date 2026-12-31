@@ -72,6 +72,7 @@ ShellRoot {
             t.seen.push({
                 off: Math.abs((g.x0 + g.x3) / 2 - host.bar.width / 2), wide: g.x3 - g.x0,
                 over: !c.visible ? 0 : c.clip ? Math.max(g.x1 - c.x, c.x + c.width - g.x2) : 999,
+                out: Math.max(g.x1 - clock.parent.mapToItem(null, 0, 0).x, clock.parent.mapToItem(null, clock.parent.width, 0).x - g.x2),
                 both: Math.min(l.opacity, clock.opacity)
             })
         }
@@ -83,6 +84,7 @@ ShellRoot {
         const widths = new Set(t.seen.map(f => Math.round(f.wide))).size
         t.check(name + ": centred on every frame", t.seen.length > 5 && top("off") <= 1, t.seen.length + " frames, " + top("off"))
         t.check(name + ": the level stays inside its plate", top("over") <= 1, top("over"))
+        t.check(name + ": the time and the date stay inside theirs", top("out") <= 1, top("out"))
         t.check(name + ": the time and the level are never up together", top("both") < 0.02, top("both"))
         t.check(name + (moves ? ": the plates move there" : ": no movement"), moves ? widths > 5 : widths <= 2, widths + " widths")
     }
@@ -143,10 +145,12 @@ ShellRoot {
                 t.check(name + ": each says what it is", t.named("barDoing").Accessible.name.length > 3 && t.named("barMusic").Accessible.name.indexOf("Somebody") > 0)
                 PushToTalkService.micOpen = false; PushToTalkService.indicatorLabel = ""; TouchpadService.live = false
                 BarActivity.updating = false; ScreenRecService.recording = false
+                ClockState.swStarted = ClockState.swRunning = false; ClockState.swDisplay = "00:00"
                 ClockState.timerStarted = ClockState.timerRunning = false
                 t.then(1300)
             },
             () => {
+                t.check(name + ": what leaves goes on saying what it said", t.named("barDoing").text === "Typing", t.named("barDoing").text)
                 t.check(name + ": all of it at rest", t.resting())
                 t.look(); OsdState._trigger("volume", 0.64, false, "", "64%"); t.then(1000)
             },
