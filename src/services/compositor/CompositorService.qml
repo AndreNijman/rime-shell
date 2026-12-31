@@ -462,7 +462,7 @@ QtObject {
     // reads this through services/KeyboardLayoutService.
     readonly property var keyboardLayouts: (root.can.keyboardLayouts && root.backend && root.backend.keyboardLayouts)
         ? root.backend.keyboardLayouts : ({ labels: [], names: [], index: 0 })
-    // dir: "next" or "prev"
+    // dir: "next", "prev", or a layout's place in the list (a number)
     function switchKeyboardLayout(dir)  { return root._act("keyboardLayouts", "switchKeyboardLayout", [dir]) }
 
     // ── Screen shader ─────────────────────────────────────────────────────────

@@ -101,7 +101,7 @@ names = {
     "src/services/home/QuickSettings.qml":         ['label: "Screen Recording"'],
     "src/services/config_tab/KeybindService.qml":  ['label: "Screen Recording"'],
     "src/modules/Left/ControlPanel.qml":           ['label: "Power menu"'],
-    "src/services/PowerMenu.qml":                  ['label:   "Shut Down"'],
+    "src/services/PowerActions.qml":                 ['label:   "Shut Down"'],
     "src/services/search.js":                      ['title: "Shut Down"'],
     "src/popups/ContextMenu.qml":                  ['label: "Apps"'],
     "src/state/DashboardLayout.qml":               ['label: "Apps"'],

@@ -21,6 +21,13 @@ Row {
 
     readonly property bool seen: !ShellState.fullscreenCovers(root.screenName)
     spacing: 0
+    function _panel(key) {
+        const up = Popups.barPanel === key
+        Popups.closeAll()
+        if (up) return
+        BarState.asked = root.screenName
+        Popups.barPanel = key
+    }
 
     BarButton {
         id: mark
@@ -56,22 +63,15 @@ Row {
         objectName: "barLayout"
         visible: CompositorService.can.tilingLayout
         ink: root.ink
-        open: menu.visible
+        open: Popups.barPanel === "layout"
         readonly property string name: Layouts.name(CompositorService.layoutName)
         label: "Window layout: " + tiling.name + ". Choose a layout"
         tip: tiling.name === "" ? "Window layout"
            : CompositorService.layoutName === "monocle" && CompositorService.layoutWindowCount > 1
              ? "Window layout: " + tiling.name + " (" + CompositorService.layoutWindowCount + " windows, Alt+Tab switches)"
              : "Window layout: " + tiling.name
-        onActivated: menu.toggle()
+        onActivated: root._panel("layout")
         BarIcon { art: Icons.layout(CompositorService.layoutName); color: root.ink; size: root.theme.px(16) }
-        LayoutMenu {
-            id: menu
-            target: tiling
-            layouts: CompositorService.layouts
-            current: CompositorService.layoutName
-            onChosen: layout => CompositorService.setLayout(layout)
-        }
         ServiceRef { service: CompositorService.layoutRef; active: tiling.visible && root.seen }
     }
 
@@ -83,27 +83,46 @@ Row {
         screenName: root.screenName
         ink: root.ink
         itemWidth: root.theme.px(32); itemHeight: root.theme.px(36)
-        availableWidth: Math.max(0, root._left)
+        availableWidth: Math.max(0, root._left - (rest.visible ? rest.width : 0))
+    }
+    // The apps the dock has no room for: every window, in a list.
+    BarButton {
+        id: rest
+        objectName: "barRest"
+        visible: dock.applications.length > 5 || dock.visible && dock.applications.length * root.theme.px(34) > root._left
+        ink: root.ink
+        open: Popups.barPanel === "windows"
+        label: "All open windows"
+        onActivated: root._panel("windows")
+        BarIcon { name: "chevron"; color: root.ink; size: root.theme.px(16) }
     }
 
     ServiceRef { service: CompositorService.titleRef; active: app.visible && root.seen }
-    BarText {
+    BarButton {
         id: app
         objectName: "barApp"
-        k: root.theme.scale
         visible: !dock.visible && root._left > root.theme.px(60)
-        height: root.theme.px(36)
-        width: Math.min(implicitWidth, root._left)
-        leftPadding: root.theme.px(10)
-        color: root.ink
-        font.weight: Font.DemiBold
-        elide: Text.ElideRight
-        textFormat: Text.PlainText
-        text: {
-            const id = CompositorService.focusedAppName
-            DesktopEntries.applications.values   // look again when the app list changes
-            const e = id && id !== "Desktop" ? DesktopEntries.heuristicLookup(id) : null
-            return Title.appLabel(id, e ? e.name : "", Terms.keyForAppId(id) !== "" ? Terms.displayName(id) : "")
+        ink: root.ink
+        pad: root.theme.px(10)
+        open: Popups.barPanel === "windows"
+        label: name.text + ". Show the open windows"
+        tip: "Open windows"
+        onActivated: root._panel("windows")
+        BarText {
+            id: name
+            objectName: "barAppName"
+            k: root.theme.scale
+            width: Math.min(implicitWidth, root._left - 2 * app.pad)
+            color: root.ink
+            font.weight: Font.DemiBold
+            elide: Text.ElideRight
+            textFormat: Text.PlainText
+            text: {
+                const id = CompositorService.focusedAppName
+                DesktopEntries.applications.values   // look again when the app list changes
+                const e = id && id !== "Desktop" ? DesktopEntries.heuristicLookup(id) : null
+                return Title.appLabel(id, e ? e.name : "", Terms.keyForAppId(id) !== "" ? Terms.displayName(id) : "")
+            }
         }
     }
 }

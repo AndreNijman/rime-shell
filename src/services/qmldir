@@ -1,4 +1,6 @@
 PowerMenu    PowerMenu.qml
+# What a power menu offers and what each action runs, for both bars.
+singleton PowerActions 1.0 PowerActions.qml
 SystemStats  ./system/SystemStats.qml
 BatteryStatus  BatteryStatus.qml
 BatteryWarning BatteryWarning.qml

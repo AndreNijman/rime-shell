@@ -11,7 +11,8 @@ import "../components/controls"
 // Driven entirely by Popups.confirm* props.
 // Call Popups.showConfirm() to open, Popups.cancelConfirm() to close.
 //
-// Supported confirmAction values — all routed through scripts/PowerControl.sh:
+// Supported confirmAction values — all routed through scripts/PowerControl.sh
+// (services/PowerActions.qml, shared with the power menus):
 //   "shutdown"        → hyprshutdown --post-cmd "systemctl poweroff"
 //   "reboot"          → hyprshutdown --post-cmd "systemctl reboot"
 //   "logout"          → hyprshutdown
@@ -102,67 +103,25 @@ PanelWindow {
 
     // ── Action dispatch ───────────────────────────────────────────────────────
     function confirm() {
-        const powerScript = Quickshell.shellDir + "/src/scripts/PowerControl.sh"
-        const gfxScript   = Quickshell.shellDir + "/src/scripts/GfxSwitch.sh"
+        const action = Popups.confirmAction
+        if (action !== "gpu-switch-envy") {
+            if (!["shutdown", "reboot", "logout", "lock", "suspend", "gamingmode", "windows"].includes(action)) return
+            Popups.cancelConfirm()
+            PowerActions.run(action)
+            return
+        }
 
-        // Every action here but lock can end this shell with SIGTERM, which
-        // runs no QML: the notepad's last edit goes to disk first, for at
-        // most 200 ms, and the action runs whatever the notepad does.
+        // It ends in a restart, so the notepad's last edit goes to disk first
+        // here too (PowerActions.run).
         let ran = false
         const run = function () { if (ran) return; ran = true; proc.running = true }
-        const start = Popups.confirmAction === "lock" ? run : function () {
-            try { NotepadState.beforePower(run) }
-            catch (e) { console.warn("ConfirmDialog: the notepad was not written first: " + e); run() }
-        }
-
-        switch (Popups.confirmAction) {
-            case "shutdown":
-                Popups.cancelConfirm()
-                proc.pendingCmd = ["bash", powerScript, "shutdown"]
-                start()
-                break
-            case "reboot":
-                Popups.cancelConfirm()
-                proc.pendingCmd = ["bash", powerScript, "reboot"]
-                start()
-                break
-            case "logout":
-                Popups.cancelConfirm()
-                proc.pendingCmd = ["bash", powerScript, "logout"]
-                start()
-                break
-            case "lock":
-                Popups.cancelConfirm()
-                proc.pendingCmd = ["bash", powerScript, "lock"]
-                start()
-                break
-            case "suspend":
-                Popups.cancelConfirm()
-                proc.pendingCmd = ["bash", powerScript, "suspend"]
-                start()
-                break
-            // Gaming Mode: records the greeter's next session, then ends this
-            // one. Routed through PowerControl.sh like every other power action
-            // so the privileged call lives in one place.
-            case "gamingmode":
-                Popups.cancelConfirm()
-                proc.pendingCmd = ["bash", powerScript, "gamingmode"]
-                start()
-                break
-            case "windows":
-                Popups.cancelConfirm()
-                proc.pendingCmd = ["bash", powerScript, "windows"]
-                start()
-                break
-            case "gpu-switch-envy":
-                // Capture mode BEFORE cancelConfirm() clears Popups state.
-                const gfxMode   = Popups.confirmGfxMode
-                reboot.command  = ["bash", powerScript, "reboot"]
-                proc.pendingCmd = ["pkexec", "bash", gfxScript, gfxMode]
-                Popups.cancelConfirm()
-                start()
-                break
-        }
+        // Capture mode BEFORE cancelConfirm() clears Popups state.
+        const gfxMode   = Popups.confirmGfxMode
+        reboot.command  = ["bash", Quickshell.shellDir + "/src/scripts/PowerControl.sh", "reboot"]
+        proc.pendingCmd = ["pkexec", "bash", Quickshell.shellDir + "/src/scripts/GfxSwitch.sh", gfxMode]
+        Popups.cancelConfirm()
+        try { NotepadState.beforePower(run) }
+        catch (e) { console.warn("ConfirmDialog: the notepad was not written first: " + e); run() }
     }
 
     function cancel() {

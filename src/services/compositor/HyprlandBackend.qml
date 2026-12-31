@@ -661,7 +661,8 @@ QtObject {
     property var _kbLst: null
 
     function switchKeyboardLayout(dir) {
-        root._start(root._kbActProc, ["hyprctl", "switchxkblayout", "all", dir === "prev" ? "prev" : "next"])
+        const to = typeof dir === "number" ? String(Math.max(0, Math.floor(dir))) : dir === "prev" ? "prev" : "next"
+        root._start(root._kbActProc, ["hyprctl", "switchxkblayout", "all", to])
     }
     function _refreshKeyboardLayouts() {
         if (!root._kbReadProc.running) root._kbReadProc.running = true

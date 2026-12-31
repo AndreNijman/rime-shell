@@ -4263,6 +4263,31 @@ jobs:
           grep -Eq '^RESULT: network-panel: passed=[0-9]+ failed=0, 8 mutants caught$' right-panels.log
           grep -Eq '^RESULT: right-panels: passed=[0-9]+ failed=0, 5 mutants caught$' right-panels.log
 
+      # The left side's panels, the tray's, update and keyboard. Power commands
+      # are written down, never run; the tray's apps are real items on a
+      # private bus (python3 with gi).
+      - name: The new top bar's left panels and tray menus
+        background: true
+        shell: bash tests/ci-step.sh bash -e {0}
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          args=(); for p in quickshell labwc wlr-randr dbus glib gawk coreutils findutils mesa wtype; do args+=("nixpkgs#$p"); done
+          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
+          dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
+          glib=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#glib.out)
+          py=$(nix build --no-link --print-out-paths --impure --expr "(builtins.getFlake \"$RIME_OS_FLAKE\").inputs.nixpkgs.legacyPackages.\${builtins.currentSystem}.python3.withPackages (q: [ q.pygobject3 ])")
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            LEFT_PY="$py/bin" GI_TYPELIB_PATH="$glib/lib/girepository-1.0" \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" RIME_CAPTURE_BUS=private \
+            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
+            bash -c 'export PATH="$LEFT_PY:$PATH"; ./tests/run-left-panel-test.sh && ./tests/run-tray-panel-test.sh' 2>&1 | tee left-panel.log
+          grep -Eq '^RESULT: left-panel: passed=[0-9]+ failed=0, 5 mutants caught$' left-panel.log
+          grep -Eq '^RESULT: tray-panel: passed=[0-9]+ failed=0, 3 mutants caught$' left-panel.log
+
       - name: The phone's Camera app, driven by touch
         timeout-minutes: 25
         run: |
