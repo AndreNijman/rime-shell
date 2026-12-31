@@ -112,6 +112,12 @@ Singleton {
     //     ServiceRef { service: RemoteAgentService; active: root.onScreen }
     // `refCount` is the name components/ServiceRef.qml expects.
     property int refCount: 0
+    // Settings → Misc → Agent features. Off, no sweep starts, whoever asks.
+    readonly property bool enabled: SettingsService.agentsEnabled
+    onEnabledChanged: {
+        if (!root.enabled) root._standDown()
+        else if (root.refCount > 0) root._beginSweep(false)
+    }
 
     // ── Tunables, all named so the CI check can point at them ────────────────
     // Between the end of one sweep and the start of the next, while watched.
@@ -192,6 +198,7 @@ Singleton {
     function refresh() { root._beginSweep(true) }
 
     function _beginSweep(force) {
+        if (!root.enabled) return
         if (root.refCount <= 0 && !force) return
 
         // Something is already in flight. Never two sweeps at once — that is

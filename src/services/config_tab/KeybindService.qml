@@ -372,10 +372,18 @@ QtObject {
 
     // The actions by group, in the order the groups first appear in
     // _defaults: the Keybinds page's sections and the shortcut sheet's.
+    // While agent features are off, their shortcuts are left out unless they
+    // hold a key: that row stays, so the key can be seen and freed. A string,
+    // so the rows are rebuilt only when this changes, not on every edit.
+    readonly property var agentActions: ["dashboard-agents", "voice-ptt"]
+    readonly property string _hiddenActions: SettingsService.agentsEnabled ? ""
+        : root.agentActions.filter(a => root.shortcutText(a) === "").join(" ")
     readonly property var groupedActions: {
+        var hidden = root._hiddenActions.split(" ")
         var groups = {}; var order = []
         var ks = Object.keys(root._defaults)
         for (var i = 0; i < ks.length; i++) {
+            if (hidden.indexOf(ks[i]) >= 0) continue
             var g = root._defaults[ks[i]].group
             if (!groups[g]) { groups[g] = []; order.push(g) }
             groups[g].push(ks[i])
