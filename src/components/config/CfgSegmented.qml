@@ -51,7 +51,9 @@ Item {
             root._cellMin = least
             root.naturalWidth = root.implicitWidth = n * least + 2 * pad
             const room = Math.max(least, Math.floor(root.width - 2 * pad))
-            root._cols = Math.max(1, Math.min(n, Math.floor(room / least)))
+            // Closer together before a second row: 8 px each side still parts them.
+            const tight = least > theme.px(44) ? least - theme.px(14) : least
+            root._cols = n * tight <= room ? Math.max(1, n) : Math.max(1, Math.min(n, Math.floor(room / least)))
             root._cell = Math.floor(room / root._cols)
             for (let i = 0; i < n; i++) at.push({ x: pad + root._cell * (i % root._cols), y: pad + tall * Math.floor(i / root._cols) })
             root._places = at
