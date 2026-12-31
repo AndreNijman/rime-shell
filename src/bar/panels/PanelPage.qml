@@ -58,7 +58,7 @@ Item {
         root._own = Motion.spring("plate").response > 0 ? 0 : 100
         root.arriving()
     }
-    NumberAnimation { id: leave; target: root; property: "opacity"; to: 0; duration: Motion.fadeOut }
+    NumberAnimation { id: leave; target: root; property: "opacity"; to: 0; duration: Motion.fadeOut; easing.type: Easing.OutCubic }
     FrameAnimation {
         running: root._own < 90
         onTriggered: {
