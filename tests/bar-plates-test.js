@@ -28,6 +28,33 @@ function extent(d) {
     return xs.length ? [Math.min(...xs), Math.max(...xs)] : null;
 }
 
+const ys = d => d.match(/-?[\d.]+ -?[\d.]+/g).map(q => +q.split(" ")[1]);
+
+// The sharpest turn where one piece of an outline meets the next, in degrees.
+function kink(d, hangs) {
+    let worst = 0;
+    for (const sub of d.split("Z").filter(Boolean)) {
+        const seg = [];
+        let at = null, start = null;
+        for (const m of sub.matchAll(/([MLQ])([^MLQ]*)/g)) {
+            const v = m[2].trim().split(/\s+/).map(Number);
+            if (m[1] === "M") { at = start = v; continue; }
+            const pts = m[1] === "L" ? [at, v] : [at, v.slice(0, 2), v.slice(2)];
+            at = pts[pts.length - 1];
+            const far = pts.filter(p => Math.hypot(p[0] - pts[0][0], p[1] - pts[0][1]) > 0.3);
+            if (!far.length) continue;
+            const back = pts.filter(p => Math.hypot(p[0] - at[0], p[1] - at[1]) > 0.3).pop() || pts[0];
+            seg.push({ edge: at[1] === 0 && hangs, in: Math.atan2(far[0][1] - pts[0][1], far[0][0] - pts[0][0]), out: Math.atan2(at[1] - back[1], at[0] - back[0]) });
+        }
+        seg.forEach((s, i) => {
+            if (s.edge) return;     // the tip of a fillet lies along the screen's edge: a point by design
+            let a = Math.abs(seg[(i + 1) % seg.length].in - s.out) * 180 / Math.PI;
+            worst = Math.max(worst, Math.min(a, 360 - a));
+        });
+    }
+    return worst;
+}
+
 const sp = M.spring("plate", 1, false);
 const STATES = [[70, 0, 0], [36, 118, 0], [36, 118, 88], [36, 0, 88], [70, 0, 0], [36, 118, 60], [330, 118, 60], [440, 0, 0], [70, 0, 0]];
 for (const name of ["drift", "floe", "thaw"]) {
@@ -75,11 +102,28 @@ for (const name of ["drift", "floe", "thaw"]) {
           L.flareL === 10 && R.flareR === 10 && L.flareR + C.flareL + C.flareR + R.flareL === 0);
     const one = P.layout(d, 960, 130, 0, 0, 1);
     check("drift: the clock alone curves in on both sides", one.plates.length === 1 && one.plates[0].flareL === 10 && one.plates[0].flareR === 10);
-    check("drift: its path starts at the screen's edge, outside its own side", P.group(d, one, 1).startsWith("M885 0H1035"), P.group(d, one, 1).slice(0, 30));
+    check("drift: it meets the screen's edge outside its own sides", /^M884\.99 0L1035\.01 0Q/.test(P.group(d, one, 1)), P.group(d, one, 1).slice(0, 40));
     const f = P.style("floe"), fg = P.layout(f, 960, 80, P.room(f, 118, 1), 0, 1);
-    check("floe: floats 6 px below the edge, 30 high, round all over", P.group(f, fg, 1).indexOf(" 0") < 0 || extent(P.group(f, fg, 1)) !== null && /M[\d.]+ 6H/.test(P.group(f, fg, 1)) && / 36H/.test(P.group(f, fg, 1)));
+    check("floe: floats 6 px below the edge, 30 high, round all over", Math.min(...ys(P.group(f, fg, 1))) === 6 && Math.max(...ys(P.group(f, fg, 1))) === 36);
     check("a plate with nothing in it takes no room and is not drawn", P.room(d, 0, 1) === 0 && P.layout(d, 960, 80, 0, 0, 1).plates.length === 1);
     check("an unknown style is drift", P.style("nope") === P.STYLES.drift);
+}
+// The outline itself, at rest and swollen by speed, small and large.
+{
+    let worst = 0, where = "", bad = 0, still = 0;
+    for (const hang of [[14, 14], [10, 0.01], [null, null]])
+        for (const [w, h] of [[80, 36], [372, 420], [900, 520]])
+            for (const v of [-2400, -600, 0, 600, 2400]) {
+                const b = P.bulge(v, 0.024, -7, Math.min(34, w * 0.1));
+                const d = P.shape([[500, 0], [500 + w, 0], [500 + w, h], [500, h]], [0, 0, b, 0], [12, 12, 12, 12], hang[0], hang[1]);
+                if (!/^M[-\d. MLQZ]+Z$/.test(d)) bad++;
+                const k = hang[1] === 0.01 ? 0 : kink(d, hang[0] !== null);
+                if (k > worst) { worst = k; where = [w, h, v, hang].join(); }
+                if (v === 0) still = Math.max(still, Math.abs(Math.max(...ys(d)) - h));
+            }
+    check(`the outline has no kink at any speed (sharpest ${worst.toFixed(2)} degrees)`, worst < 3 && bad === 0, where);
+    check("a side is straight at rest", still < 0.01);
+    check("swelling has a limit both ways", P.bulge(1e9, 0.024, -7, 34) <= 34 && P.bulge(-1e9, 0.024, -7, 34) >= -7 && P.bulge(0, 0.024, -7, 34) === 0);
 }
 console.log("\nbar-plates: passed=" + passed + " failed=" + failed);
 process.exit(failed ? 1 : 0);

@@ -55,33 +55,78 @@ function layout(s, mid, clock, left, right, k) {
     return { x0: x0, x1: x1, x2: x2, x3: x3, plates: plates };
 }
 
-// One plate as an SVG path. `h` its height, `y` its top, `bar` the bar's own
-// height (a cut runs over that and is straight below it), `r` the bottom
-// corners. A plate at y 0 hangs from the edge; any other is round all over.
-function path(p, y, h, bar, r) {
-    var l = p.l, rt = p.r, w = rt - l;
-    if (h < 1 || w < 0.5) return "";
-    var R = Math.min(r, h / 2, w / 2);
+// ── The one outline ──────────────────────────────────────────────────────────
+// Every black shape of the bar is drawn by this: four corners and four sides.
+// A side is a single arc that swells by `bow` (its spring's speed, bulge()) and
+// is straight at rest; a corner is fitted to the two arcs it joins, so there is
+// no kink at any moment. Where the shape hangs from the screen's edge, `fl` and
+// `fr` say how far its left and right side flow outwards into that edge; null
+// is an ordinary round corner.
+//   P    corners: top left, top right, bottom right, bottom left
+//   bow  how far each side swells: top, right, bottom, left
+//   rad  the corners' radii, in P's order
+function shape(P, bow, rad, fl, fr) {
     function n(v) { return (Math.round(v * 100) / 100).toString(); }
-    function pt(a, b) { return n(a) + " " + n(b); }
-    if (y > 0)
-        return "M" + pt(l + R, y) + "H" + n(rt - R) + "Q" + pt(rt, y) + " " + pt(rt, y + R)
-             + "V" + n(y + h - R) + "Q" + pt(rt, y + h) + " " + pt(rt - R, y + h)
-             + "H" + n(l + R) + "Q" + pt(l, y + h) + " " + pt(l, y + h - R)
-             + "V" + n(y + R) + "Q" + pt(l, y) + " " + pt(l + R, y) + "Z";
-    var m = Math.min(h, bar) / 2;
-    function X(b, c, at) { return b + (m - Math.min(at, 2 * m)) * c; }
+    function pt(p) { return n(p[0]) + " " + n(p[1]); }
+    var E = [];
+    for (var i = 0; i < 4; i++) {
+        var a = P[i], b = P[(i + 1) % 4], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
+        E.push({ a: a, b: b, L: L, c: [(a[0] + b[0]) / 2 + dy / L * 2 * bow[i], (a[1] + b[1]) / 2 - dx / L * 2 * bow[i]] });
+    }
+    // On side `e`: the point at t, the control point of its piece s..t, its direction at t.
+    function at(e, t) { return [0, 1].map(function (k) { return (1 - t) * (1 - t) * e.a[k] + 2 * t * (1 - t) * e.c[k] + t * t * e.b[k]; }); }
+    function sub(e, s, t) { return [0, 1].map(function (k) { return (1 - s) * (1 - t) * e.a[k] + ((1 - s) * t + s * (1 - t)) * e.c[k] + s * t * e.b[k]; }); }
+    function tan(e, t) { return [0, 1].map(function (k) { return 2 * (1 - t) * (e.c[k] - e.a[k]) + 2 * t * (e.b[k] - e.c[k]); }); }
+    // Where the line through p along u crosses the one through q along v.
+    function meet(p, u, q, v) {
+        var d = u[0] * v[1] - u[1] * v[0];
+        if (Math.abs(d) < 1e-6) return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+        var k = ((q[0] - p[0]) * v[1] - (q[1] - p[1]) * v[0]) / d;
+        return [p[0] + u[0] * k, p[1] + u[1] * k];
+    }
+    function R(i, e) { return Math.min(0.499, rad[i] / e.L); }
+    function corner(e, t, f, s) { return "Q" + pt(meet(at(e, t), tan(e, t), at(f, s), tan(f, s))) + " " + pt(at(f, s)); }
+    var T = E[0], Ri = E[1], Bo = E[2], Le = E[3], hangsL = fl !== null, hangsR = fr !== null;
+    var s1 = hangsR ? Math.min(0.6, fr / Ri.L) : R(1, Ri), e1 = 1 - R(2, Ri), s2 = R(2, Bo), e2 = 1 - R(3, Bo), s3 = R(3, Le);
+    var e3 = 1 - (hangsL ? Math.min(0.6, fl / Le.L) : R(0, Le)), d, x;
+    if (hangsR) {
+        x = meet(at(Ri, s1), tan(Ri, s1), [0, P[1][1]], [1, 0]);
+        d = pt([x[0] + fr, P[1][1]]) + "Q" + pt(x) + " " + pt(at(Ri, s1));
+    } else d = pt(at(T, 1 - R(1, T))) + corner(T, 1 - R(1, T), Ri, s1);
+    d += "Q" + pt(sub(Ri, s1, e1)) + " " + pt(at(Ri, e1)) + corner(Ri, e1, Bo, s2)
+       + "Q" + pt(sub(Bo, s2, e2)) + " " + pt(at(Bo, e2)) + corner(Bo, e2, Le, s3)
+       + "Q" + pt(sub(Le, s3, e3)) + " " + pt(at(Le, e3));
+    if (hangsL) {
+        x = meet(at(Le, e3), tan(Le, e3), [0, P[0][1]], [1, 0]);
+        return "M" + pt([x[0] - fl, P[0][1]]) + "L" + d + "Q" + pt(x) + " " + pt([x[0] - fl, P[0][1]]) + "Z";
+    }
+    var t0 = R(0, T), t1 = 1 - R(1, T);
+    if (hangsR) return "M" + pt(at(T, t0)) + "L" + d + corner(Le, e3, T, t0) + "Z";
+    return "M" + pt(at(T, t0)) + "Q" + pt(sub(T, t0, t1)) + " " + d + corner(Le, e3, T, t0) + "Z";
+}
+
+// How far a side swells at speed `v`: `k` px per px/s at first, never past
+// `lo` (inwards, negative) or `hi`.
+function bulge(v, k, lo, hi) {
+    var x = v * k;
+    return x > 0 ? hi * (1 - Math.exp(-x / Math.max(0.01, hi))) : lo * (1 - Math.exp(-x / Math.min(-0.01, lo)));
+}
+
+// One plate as an SVG path. `h` its height, `y` its top, `bar` the bar's own
+// height, `r` the bottom corners, `vh` how fast its height is changing.
+function path(p, y, h, bar, r, vh) {
+    var w = p.r - p.l, k = bar / 36;
+    if (h < 1 || w < 0.5) return "";
+    // The slanted cut belongs to the low bar; it straightens as a plate grows.
+    var low = Math.max(0, Math.min(1, (62 * k - h) / (22 * k)));
+    var a = p.cutL * low, b = p.cutR * low, m = Math.min(h, bar) / 2, speed = Math.abs(vh || 0);
+    var R = Math.min(r + (h > 40 * k ? 20 * k * Math.min(1, speed / (2400 * k)) : 0), h / 2, w / 2);
     // The corner at a cut is tighter: a wide one would leave a notch in the gap.
-    function corner(c) { return c > 0 ? R + (R / 2 - R) * Math.min(1, c / CUT) : R; }
-    var fl = Math.min(p.flareL, h / 2), fr = Math.min(p.flareR, h / 2), a = corner(p.cutL), b = corner(p.cutR);
-    return "M" + pt(X(l, p.cutL, 0) - fl, 0) + "H" + n(X(rt, p.cutR, 0) + fr)
-         + "Q" + pt(X(rt, p.cutR, 0), 0) + " " + pt(X(rt, p.cutR, fr), fr)
-         + "L" + pt(X(rt, p.cutR, h - b), h - b)
-         + "Q" + pt(X(rt, p.cutR, h), h) + " " + pt(X(rt, p.cutR, h) - b, h)
-         + "H" + n(X(l, p.cutL, h) + a)
-         + "Q" + pt(X(l, p.cutL, h), h) + " " + pt(X(l, p.cutL, h - a), h - a)
-         + "L" + pt(X(l, p.cutL, fl), fl)
-         + "Q" + pt(X(l, p.cutL, 0), 0) + " " + pt(X(l, p.cutL, 0) - fl, 0) + "Z";
+    function corner(c) { return R + (Math.min(R, 6 * k) - R) * Math.min(1, c / CUT); }
+    var B = bulge(vh || 0, 0.024, -7 * k, Math.min(34 * k, w * 0.1)), hangs = y <= 0;
+    return shape([[p.l + m * a, y], [p.r + m * b, y], [p.r - m * b, y + h], [p.l - m * a, y + h]],
+                 [0, 0, B, 0], [R, R, corner(b), corner(a)],
+                 hangs ? Math.min(p.flareL, h / 2) + 0.01 : null, hangs ? Math.min(p.flareR, h / 2) + 0.01 : null);
 }
 
 // Every plate of a group as one path.
@@ -92,4 +137,4 @@ function group(s, g, k) {
 }
 
 if (typeof module !== "undefined" && module.exports)
-    module.exports = { CUT: CUT, STYLES: STYLES, style: style, room: room, layout: layout, path: path, group: group };
+    module.exports = { CUT: CUT, STYLES: STYLES, style: style, room: room, layout: layout, path: path, shape: shape, bulge: bulge, group: group };

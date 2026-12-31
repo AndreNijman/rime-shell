@@ -126,6 +126,12 @@ QtObject {
         return ya > yb ? (ya + 0.05) / (yb + 0.05)
                        : (yb + 0.05) / (ya + 0.05)
     }
+    // A status colour on a surface that is not the palette's: the new bar's
+    // sides, whose ground is the wallpaper. The light scheme's values where
+    // that ground is light (tests/bar-ink-test.js holds the two together).
+    readonly property var _onLight: ({ danger: "#8c1d18", warning: "#7a4a00", success: "#17752f", attention: "#6b3fa0" })
+    function statusOn(kind, light) { return light ? root._onLight[kind] : root[kind] }
+
     function onStatus(fill) {
         return contrastRatio(root.fixedDark, fill)
                >= contrastRatio(root.fixedLight, fill)

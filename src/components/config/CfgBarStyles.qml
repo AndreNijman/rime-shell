@@ -96,7 +96,7 @@ Row {
                     anchors.fill: parent
                     visible: !card.fresh
                     Rectangle { anchors.fill: parent; color: "transparent"; radius: parent.parent.radius
-                                border.width: 3 * screenArea.k; border.color: Theme.background }
+                                border.width: 6 * screenArea.k; border.color: Theme.background }
                     Repeater {
                         model: [0, 1, 2]
                         delegate: Rectangle {

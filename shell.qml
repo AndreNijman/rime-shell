@@ -2,6 +2,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import "./src/windows"
+import "./src/bar"
 import "./src/popups"
 import "./src/nexus"
 import "./src/services"
@@ -156,7 +157,8 @@ ShellRoot {
                         required property var modelData
 
                         // ── Windows ──────────────────────────────────────
-                        TopBar    { id: topBar;        screen: modelData }
+                        // The classic bar or the new one (Settings → Appearance).
+                        BarHost   { id: topBar;        screen: modelData }
 
                         Border    { id: leftBorder;    screen: modelData; edge: "left"   }
                         Border    { id: rightBorder;   screen: modelData; edge: "right"  }
@@ -164,7 +166,7 @@ ShellRoot {
 
                         // ── Overlays ─────────────────────────────────────
                         // Dismisses all popups on click-outside or Escape
-                        PopupDismiss { screen: modelData; screenName: modelData.name; topBar: topBar }
+                        PopupDismiss { screen: modelData; screenName: modelData.name; topBar: topBar.bar }
 
                         // GPU mode change confirmation modal
                         ConfirmDialog { screen: modelData }
@@ -172,7 +174,7 @@ ShellRoot {
                         // ── All popups ───────────────────────────────────
                         // Add new popups in src/popups/PopupLayer.qml only
                         PopupLayer {
-                            topBar:       topBar
+                            topBar:       topBar.bar
                             leftBorder:   leftBorder
                             rightBorder:  rightBorder
                             bottomBorder: bottomBorder
@@ -190,7 +192,7 @@ ShellRoot {
                         // Standalone settings window. Not part of PopupLayer on
                         // purpose: it is a window you leave open, so it must not be
                         // subject to the popup fleet's click-outside dismissal.
-                        Nexus { screen: modelData; screenName: modelData.name; topBar: topBar }
+                        Nexus { screen: modelData; screenName: modelData.name; topBar: topBar.bar }
 
                         // Keep / Put it back, after a temporary display apply.
                         //

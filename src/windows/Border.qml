@@ -50,7 +50,8 @@ PanelWindow {
     // surfaces the compositor draws over a fullscreen game, purely decorative.
     // Unmap them with the bar. See ShellState.fullscreenCovers.
     property string screenName: screen ? screen.name : ""
-    visible: !ShellState.fullscreenCovers(root.screenName)
+    // The new top bar has no frame round the screen.
+    visible: !ShellState.fullscreenCovers(root.screenName) && !SettingsService.newBar
 
     anchors {
         left: (edge === "left" || edge === "bottom")

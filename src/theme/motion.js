@@ -121,7 +121,11 @@ var SPRINGS = {
     selection:    { response: BASE.selection / 1000,  damping: 0.86 },
     page:         { response: BASE.page / 1000,       damping: 1.0 },
     // The plates of the new top bar (src/bar/) arriving, leaving and opening.
-    plate:        { response: 0.42, damping: 0.86 },
+    plate:        { response: 0.33, damping: 0.80 },
+    // The two ends of a marker that travels along the bar: the one in front
+    // runs ahead, the other follows, so it stretches on the way.
+    markerLead:   { response: 0.20, damping: 0.92 },
+    markerTrail:  { response: 0.38, damping: 0.95 },
     // An indicator catching up with its value.
     valueFollow:  { response: BASE.valueFollow / 1000, damping: 1.0 },
     // A control's knob or thumb travelling (a switch flipping): quick, with a

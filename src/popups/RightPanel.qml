@@ -66,6 +66,11 @@ PanelWindow {
     // The bar's clock waits for this window to exist (see TopBar.rightHostReady).
     Component.onCompleted: {
         root.targetD = root.paneDepth
+        root._meet()
+    }
+    // …and so does the next bar's, when the style of bar is changed (BarHost).
+    onAnchorWindowChanged: root._meet()
+    function _meet() {
         root.anchorWindow.rightSurface = body
         root.anchorWindow.rightHostReady = true
     }
