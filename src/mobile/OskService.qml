@@ -38,7 +38,8 @@ Singleton {
     // How many words slid away on Backspace can come back.
     property int wiped: 0
 
-    // A field took focus: the keyboard starts again at its first page.
+    // A field took focus, another kind or after a while: the keyboard starts
+    // again at its first page.
     signal fieldChanged()
     // The word that ends at the cursor changed (rime-osk.py).
     signal wordTold(string word)
@@ -61,12 +62,16 @@ Singleton {
             root.ready = true
             if (w[1] !== "1") console.warn("rime-osk: no input-method protocol here; the keyboard only opens by hand")
         } else if (w[0] === "active") {
+            const hint = Number(w[1]) || 0, purpose = Number(w[2]) || 0
+            // From one field straight to another of its kind: the page stays, so
+            // a PIN's digits do too. (Qt 6.12.1 leaves and enters for that.)
+            const alike = _left.running && root.fieldActive && hint === root.hint && purpose === root.purposeId
             _left.stop()
-            root.hint = Number(w[1]) || 0
-            root.purposeId = Number(w[2]) || 0
+            root.hint = hint
+            root.purposeId = purpose
             root.fieldActive = true
             root.dismissed = false
-            root.fieldChanged()
+            if (!alike) root.fieldChanged()
         } else if (w[0] === "word") {
             root.wordTold(JSON.parse(line.slice(5)))
         } else if (w[0] === "wiped") {
