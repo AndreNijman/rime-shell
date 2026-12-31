@@ -98,7 +98,7 @@ ShellRoot {
             // Asking first.
             () => {
                 t.wipe(); t.press("Shut down"); t.press("askYes"); t.press("askYes")
-                t.check("its answer is red from the first frame", t.all(t.named("askYes"), o => Qt.colorEqual(o.color, Theme.dangerFill), []).length === 1)
+                t.check("its answer is red from the first frame", t.all(t.named("askYes"), o => o.color !== undefined && Qt.colorEqual(o.color, Theme.dangerFill), []).length === 1)
                 t.check("a click beside the body as it shrinks does not close it", t.guard() === true); t.then(200)
             },
             () => { t.press("askYes"); t.then(300) },
