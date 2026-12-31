@@ -84,7 +84,8 @@ ShellRoot {
         try { t.steps[step]() } catch (e) { t.check("step " + step + " ran", false, e + " " + e.stack); t.finish() }
     } }
     function then(ms) { pause.interval = ms; pause.restart() }
-    function finish() { console.warn("dash-panel: passed=" + t.passed + " failed=" + t.failed); Qt.exit(t.failed ? 1 : 0) }
+    // The stand-in player goes before the shell does, so that nothing is told of its end while it quits.
+    function finish() { BarActivity.player = null; ClockState.testPlayers = []; console.warn("dash-panel: passed=" + t.passed + " failed=" + t.failed); Qt.exit(t.failed ? 1 : 0) }
     function go(page) { IpcManager.toggleDashboard(page) }
 
     property var  tiles: ({})

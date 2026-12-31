@@ -49,17 +49,20 @@ BarPanel {
     on_CoverChanged: root._settle()
     property real fade: 1
     property int  trip: 0                // counts openings and closings: where things are now
+    property bool _off: false            // the black is there to travel on
+    Connections { target: root.body; function onReadyChanged() { if (root.shown && root.body.ready) root._off = true } }
     SpringFollower {
         id: go
         role: root.shown ? "plate" : "foldUp"; epsilon: 0.002
         onValueChanged: root._settle()
-        target: root.shown && (go.value > 0 || !root.body || root.body.ready) ? 1 : 0
+        target: root.shown && root._off ? 1 : 0
     }
     onShownChanged: {
         root.trip++
         if (!root.shown && root.body) root._tall = root.body.frame.y + root.body.frame.h
         root._there = false
         leave.stop()
+        root._off = go.value > 0 || !root.body || root.body.ready
         if (root.shown) root.fade = 1
         else leave.start()
     }
