@@ -34,10 +34,12 @@ mutant "the level runs out over its neighbours" src/bar/BarPlates.qml "        c
         visible: level.opacity > 0" "        visible: level.opacity > 0"
 mutant "the time stays under the level" src/bar/BarPlates.qml "Math.max(0, 1 - root._swap / 0.35)" "1 - root._swap * 0.5"
 mutant "the group is not centred" src/bar/plates.js "var x0 = mid - (L + clock + R) / 2" "var x0 = mid - (L + clock) / 2"
-mutant "the recording is not the most important" src/bar/state/BarActivity.qml 'out.push("record")' 'out.unshift("record"), out.reverse()'
+mutant "the recording is not the most important" src/bar/state/BarActivity.qml 'out.push("update")' 'out.unshift("update")'
 mutant "an open microphone waits behind a dot" src/bar/state/BarActivity.qml 'PushToTalkService.micOpen ? "voice"' 'false ? "voice"'
 mutant "the bars listen while it is paused" src/bar/BarMusic.qml "root.seen && root.visible && BarActivity.playing" "root.seen && root.visible"
 mutant "Reduce Motion is ignored" src/bar/BarPlates.qml 'readonly property SpringFollower _left:  SpringFollower { role: "plate"' 'readonly property SpringFollower _left:  SpringFollower { _p: ({ response: 0.4, damping: 0.9 }); role: "plate"'
 mutant "the next message does not wait" src/popups/ToastQueue.qml "root.queue = [...root.queue, n]" "root.startShow(n)"
 mutant "a message leaves its window behind" src/bar/BarMessage.qml "open: toast.showing || body.alive" "open: root.bar !== null"
+mutant "the date stands out of the plate" src/bar/BarPlates.qml "Math.min(clock._more, face.room)" "clock._more"
+mutant "a plate that leaves changes what it says" src/bar/BarDoing.qml "if (BarActivity.doing.includes(root.what)) root.text" "root.text"
 bar_end

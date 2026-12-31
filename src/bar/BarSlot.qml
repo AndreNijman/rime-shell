@@ -105,6 +105,7 @@ Item {
         id: leaving
         property: "opacity"; to: 0
         duration: Motion.fadeOut
+        easing.type: Easing.OutCubic     // most of it at once: two texts are never readable together
         function take(p) { leaving.finishNow(); leaving.target = p; leaving.start() }
         function release(p) { if (leaving.target === p) { leaving.stop(); leaving.target = null } }
         function finishNow() { if (leaving.target) { leaving.stop(); leaving._gone() } }
@@ -203,7 +204,16 @@ Item {
                 cut: body.alive && (body.moving || !root.ready)
                 readonly property var goes: leaving.target
                 readonly property real wide: root.panel ? root.panel.width : 0
-                readonly property real tall: root.panel ? root.panel.fullHeight : 0
+                // A panel that gets shorter stays whole until the body has shrunk
+                // over it: as tall as it has been since the body last stood still.
+                readonly property real now: root.panel ? root.panel.fullHeight : 0
+                property real most: 0
+                readonly property real tall: Math.max(reveal.now, reveal.most)
+                onNowChanged: if (reveal.now > reveal.most) reveal.most = reveal.now
+                Connections {
+                    target: body
+                    function onMovingChanged() { if (!body.moving) reveal.most = reveal.now }
+                }
                 x: Math.floor(reveal.goes ? Math.min(root._x, reveal.goes.x) : root._x)
                 y: Math.floor(reveal.goes ? Math.min(root._y, reveal.goes.y) : root._y)
                 width:  Math.ceil((reveal.goes ? Math.max(root._x + reveal.wide, reveal.goes.x + reveal.goes.width) : root._x + reveal.wide) - reveal.x)
