@@ -17,7 +17,10 @@ PanelWindow {
 
     readonly property bool here: BarState.screen === root.bar.screenName
     readonly property bool open: root.here && BarState.key !== ""
-    readonly property bool grabbing: root.open
+    // One that takes no keyboard (`keys: false`) leaves it to the app under it,
+    // and takes no click beside itself.
+    readonly property bool quiet: root.open && BarState.panels[BarState.key].keys === false
+    readonly property bool grabbing: root.open && !root.quiet || BarState.aiming
     readonly property bool closing: root.alive && !root.open
     readonly property var  slots: [card, sheet, left, right, point]
     readonly property bool alive: right.alive || left.alive || card.alive || sheet.alive || point.alive
@@ -41,7 +44,7 @@ PanelWindow {
         id: life
         name: "bar-panels"
         // The bodies carry the movement (BarBody); this keeps the window.
-        open: root.open || root.alive
+        open: root.open || root.alive || BarState.aiming
         enterDuration: 0; exitDuration: 0
         surface: stage
         keepWindow: true
@@ -49,7 +52,7 @@ PanelWindow {
     }
 
     // With the keyboard it must also take the click beside it (QuickControl).
-    mask: Region { item: life.parked ? null : root.grabbing ? outside : null }
+    mask: Region { item: life.parked ? null : root.grabbing ? outside : root.quiet ? (root.slots.find(s => s.alive) || right).hold : null }
 
     Item {
         id: stage
@@ -73,11 +76,21 @@ PanelWindow {
             enabled: root.grabbing
             acceptedButtons: Qt.AllButtons
             onClicked: Popups.closeAll()
+            // Where the pointer is, for a panel that opens there.
+            hoverEnabled: BarState.aiming
+            onEntered: BarState.aim(root.bar.screenName, mouseX, mouseY)
+            onPositionChanged: e => BarState.aim(root.bar.screenName, e.x, e.y)
+        }
+        // Not just now: the panel has changed under the pointer (BarPanel.steady).
+        MouseArea {
+            anchors.fill: parent
+            enabled: root.grabbing && root.slots.some(s => s.panel !== null && s.panel.shown && s.panel.steady)
+            acceptedButtons: Qt.AllButtons
         }
         // A click on one of the bar's icons is that icon's.
         MouseArea {
             width: parent.width; height: root.bar.barHeight
-            enabled: root.grabbing
+            enabled: root.grabbing && !BarState.aiming
             onClicked: e => { if (!root.bar.press(e.x, e.y)) Popups.closeAll() }
         }
 

@@ -122,6 +122,16 @@ for (const k of [1, 1.5]) for (const [kind, edge, o] of kinds) {
         live("right", true, 1, 1700, 388, 520, at, f => { if (last) worst = Math.max(worst, Math.abs(f.b.h - last.b.h) - Math.max(Math.abs(last.b.dh), Math.abs(f.b.dh)) / 60); last = f; }); }
     check("closed half way, it never jumps", worst < 6, worst);
 }
+// A sheet near the bar's height is the clock's own plates, and one piece above.
+for (const name of ["drift", "floe"]) for (const k of [1, 1.5]) {
+    const s = P.style(name), g = P.layout(s, 960, 90 * k, P.room(s, 150 * k, k), P.room(s, 60 * k, k), k);
+    const plate = { l: g.x0, r: g.x3, y: s.y * k, h: s.h * k };
+    const at = (up, wide) => P.outline({ l: g.x0 - wide, r: g.x3 + wide, y: plate.y, h: plate.h + up * k, dl: 0, dr: 0, dy: 0, dh: 0 }, "sheet", s.y === 0, 1920, plate, k, s, g)[0];
+    check(name + " x" + k + ": down at the bar a sheet is exactly the clock's plates", at(0, 0) === P.group(s, g, k), at(0, 0));
+    const gap = (up, wide) => { let n = 0; for (let x = g.x0 - wide + 20 * k; x < g.x3 + wide - 20 * k; x += 0.25) if (!inside(at(up, wide), x, plate.y + plate.h / 2)) n += 0.25; return n; };
+    const n = [0, 3, 6, 9, 12, 40].map(u => gap(u, u));
+    check(name + " x" + k + ": it parts little by little, and higher up it is whole", n[0] > 6 && n.every((v, i) => !i || v <= n[i - 1]) && n[2] > 0.5 && n[2] < n[0] && n[4] === 0 && n[5] === 0, n.join());
+}
 check("on every frame of all of these, a path has one piece", holes === 0, holes);
 console.log(`\nbar-body: passed=${passed} failed=${failed}`);
 process.exit(failed ? 1 : 0);
