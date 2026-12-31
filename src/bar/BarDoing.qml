@@ -29,6 +29,7 @@ BarButton {
     property string text: ""
     on_NowChanged: Qt.callLater(root._say)      // once BarActivity knows it too
     onWhatChanged: Qt.callLater(root._say)
+    Connections { target: BarActivity; function onDoingChanged() { Qt.callLater(root._say) } }
     function _say() { if (BarActivity.doing.includes(root.what)) root.text = root._now }
     readonly property string _now: ({
         record: ScreenRecService.elapsedDisplay, update: "Updating",
