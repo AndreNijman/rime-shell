@@ -28,7 +28,7 @@ jobs:
           mesa=$(built mesa); dbus=$(built dbus.out)
           pil=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#python3Packages.pillow)
           mkdir -p ~/.local/share/fonts
-          for f in nerd-fonts.jetbrains-mono jetbrains-mono; do cp -rL "$(built $f)"/share/fonts/. ~/.local/share/fonts/; done; chmod -R u+w ~/.local/share/fonts; fc-cache -f || true
+          for f in jetbrains-mono nerd-fonts.jetbrains-mono; do chmod -R u+w ~/.local/share/fonts; cp -rL "$(built $f)"/share/fonts/. ~/.local/share/fonts/; done; chmod -R u+w ~/.local/share/fonts; fc-cache -f || true
           for want in false true; do
             sed "s/\"agentsEnabled\":[a-z]*/\"agentsEnabled\":$want/" tests/visual/capture-pages.sh > tests/visual/capture-$want.sh; chmod +x tests/visual/capture-$want.sh
             nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
