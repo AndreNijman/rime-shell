@@ -12,7 +12,7 @@ Item {
     property int    _was: 0
     property int    _side: 1
     readonly property int _at: root.pages.findIndex(p => p.key === root.current)
-    readonly property var page: { const l = root._at >= 0 ? all.itemAt(root._at) : null; return l ? l.item : null }
+    property Item page: null             // the one in front
     height: root.page ? root.page.height : 0
 
     Repeater {
@@ -32,15 +32,17 @@ Item {
                 root._side = index >= root._was ? 1 : -1
                 root._was = index
                 one.visited = true
-                if (one.item) { one.item.side = root._side; one.item.current = true }
+                if (one.item) { one.item.side = root._side; one.item.current = true; root.page = one.item }
             }
             onFrontChanged: one.look()
             Component.onCompleted: one.look()
             onLoaded: {
+                item.key = one.modelData.key
                 item.panel = root.panel
                 item.room = Qt.binding(() => root.room)
                 item.side = root._side
                 item.current = one.front
+                if (one.front) root.page = item
             }
             onStatusChanged: if (status === Loader.Error) console.warn("Rime bar: " + modelData.file + " did not load")
         }

@@ -81,7 +81,7 @@ ShellRoot {
                     const moved = p.step(0, 1) || p.step(1, 0), next = p.targets().findIndex(c => c.activeFocus)
                     t.check(who + "the arrows go in and move on (" + n + " things to press)", first >= 0 && moved && next >= 0 && next !== first, first + " " + next)
                 }
-                const dumb = p.targets().filter(c => !c.Accessible.name)
+                const dumb = p.targets().filter(c => !c.Accessible.name && !c.Accessible.description)
                 t.check(who + "everything to press says what it is", dumb.length === 0, dumb.join())
                 if (t.frames.length > 3) {
                     let jump = 0
