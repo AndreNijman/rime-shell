@@ -16,12 +16,14 @@ set -uo pipefail
 BAR_WTYPE="$(command -v wtype)" || { echo "SKIP: wtype is not installed"; exit 0; }
 export BAR_WTYPE
 bar_begin bar-panel
-bar_shipped 30
+bar_shipped 33
 mutant "the old popup comes up as well" src/popups/PopupLayer.qml "elsewhere: Popups.barPanels.quick !== undefined" ""
 mutant "the body stays open" src/bar/BarSlot.qml "            body.open = false
             return" "            return"
 mutant "the white icons are off by a pixel" src/bar/BarSlot.qml "x: root.bar.rightX" "x: root.bar.rightX + 1"
-mutant "the keyboard stays outside" src/bar/BarSlot.qml ";(next.focusItem || next).forceActiveFocus()" ""
+mutant "the keyboard stays outside" src/bar/BarSlot.qml "if (root.def.keys !== false) (next.focusItem || next).forceActiveFocus()" ""
 mutant "it opens in one jump" src/bar/BarBody.qml "p.response > 0 ?" "p.response > 9 ?"
 mutant "the parts' clock never stops" src/bar/BarSlot.qml "c > 0.9 ? 100 : c" "Math.min(c, 1)"
+mutant "a layer stays on at rest" src/bar/BarSlot.qml "cut: body.alive && (body.moving || !root.ready)" "cut: body.alive"
+mutant "the parts are cut inside the body" src/bar/BarSlot.qml "x: Math.floor(reveal.goes" "x: 10 + Math.floor(reveal.goes"
 bar_end

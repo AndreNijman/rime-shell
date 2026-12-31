@@ -1,6 +1,7 @@
 import Quickshell
 import QtQuick
 import "../"
+import "../services"
 
 // One output's top bar: the classic one (TopBar.qml) or the new one
 // (bar/BarWindow.qml), as SettingsService.barStyle says, changed while running.
@@ -32,7 +33,8 @@ Scope {
     Component.onCompleted: root._pick()
     Connections {
         target: SettingsService
-        function onNewBarChanged() { root._pick() }
+        // The next bar's toast must not take the last bar's for a new one.
+        function onNewBarChanged() { NotificationService.lastToast = null; root._pick() }
     }
 
     LazyLoader { id: classic; TopBar { screen: root.screen } }

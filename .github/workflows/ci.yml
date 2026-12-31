@@ -1292,7 +1292,7 @@ jobs:
             && grep -qE 'open: +root\.rightWanted !== "" && root\.rightHostReady' src/windows/TopBar.qml \
             || { echo "✗ the right panel's clock no longer waits for the panel it drives"; fail=1; }
           grep -q 'function applyOpenState() { toast.applyOpenState() }' src/popups/RightPanel.qml \
-            && grep -q 'function applyOpenState' src/popups/NotificationToast.qml \
+            && grep -q 'function applyOpenState' src/popups/ToastQueue.qml \
             || { echo "✗ the toast pane cannot claim the notification that built its panel"; fail=1; }
 
           # The toast's own flag is written ONLY by the toast, so gating its
@@ -4184,7 +4184,7 @@ jobs:
       - name: The new top bar's panels, and its workspace numbers
         background: true
         shell: bash tests/ci-step.sh bash -e {0}
-        timeout-minutes: 15
+        timeout-minutes: 30
         run: |
           set -o pipefail
           out=$(readlink -f result)
@@ -4196,9 +4196,10 @@ jobs:
             __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
             LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
-            bash -c './tests/run-bar-panel-test.sh && ./tests/run-bar-workspaces-test.sh' 2>&1 | tee bar-panel.log
-          grep -Eq '^RESULT: bar-panel: passed=[0-9]+ failed=0, 6 mutants caught$' bar-panel.log
+            bash -c './tests/run-bar-panel-test.sh && ./tests/run-bar-workspaces-test.sh && ./tests/run-bar-activity-test.sh' 2>&1 | tee bar-panel.log
+          grep -Eq '^RESULT: bar-panel: passed=[0-9]+ failed=0, 8 mutants caught$' bar-panel.log
           grep -Eq '^RESULT: bar-workspaces: passed=[0-9]+ failed=0, 2 mutants caught$' bar-panel.log
+          grep -Eq '^RESULT: bar-activity: passed=[0-9]+ failed=0, 9 mutants caught$' bar-panel.log
 
       - name: The new top bar's panels on the right
         background: true

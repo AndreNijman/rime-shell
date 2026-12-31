@@ -18,7 +18,8 @@ Singleton {
     readonly property var panels: Object.assign({}, Right.PANELS, Left.PANELS, Centre.PANELS, Cards.PANELS)
 
     // What the flags ask for, whether or not the new bar has a panel for it.
-    readonly property string wanted: Popups.barPanel !== ""     ? Popups.barPanel
+    readonly property string wanted: WindowSwitcherService.open ? "switcher"
+        : Popups.barPanel !== ""     ? Popups.barPanel
         : Popups.quickOpen         ? "quick"
         : Popups.networkOpen       ? (Popups.networkPage || "wifi")
         : Popups.audioOpen         ? "sound"
@@ -31,7 +32,27 @@ Singleton {
         : Popups.overviewOpen      ? "overview"
         : Popups.contextMenuOpen   ? "desktop"
         : Popups.cheatSheetOpen    ? "shortcuts" : ""
-    readonly property string key: SettingsService.newBar && root.panels[root.wanted] ? root.wanted : ""
+    readonly property string key: SettingsService.newBar && root.panels[root.wanted] && !root.aiming ? root.wanted : ""
+
+    // A panel at the pointer (kind "point") first has to learn where that is. A
+    // window is only told when the pointer enters it, so every output maps its
+    // panel window (BarPanels) and the first that hears of it says so here. A
+    // key opened it, and none does: the middle of the output in use.
+    readonly property bool _points: SettingsService.newBar && root.panels[root.wanted] !== undefined && root.panels[root.wanted].kind === "point"
+    property bool  _aimed: false
+    readonly property bool aiming: root._points && !root._aimed
+    property point pointer: Qt.point(0, 0)
+    property bool  centred: false
+    on_PointsChanged: { root._aimed = false; if (root._points) lost.restart(); else lost.stop() }
+    function aim(screenName, x, y) {
+        if (!root.aiming) return
+        lost.stop()
+        root.pointer = Qt.point(x, y)
+        root.centred = x < 0
+        if (screenName !== "") root.asked = screenName
+        root._aimed = true
+    }
+    Timer { id: lost; interval: 120; onTriggered: root.aim("", -1, -1) }
 
     // The output it is on: the one whose icon was pressed, the one the caller
     // named, or the one in use.
