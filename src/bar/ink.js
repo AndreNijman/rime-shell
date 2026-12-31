@@ -34,6 +34,10 @@ function judge(rgba, w, h, from, to) {
 // A picture that could not be read: white on a strong shade is right most often.
 var UNKNOWN = { dark: false, busy: true, worst: 1 };
 
+// How wide the shade behind a group `g` wide in the middle is: whole under all of it
+// (it fades over a fifth at each end, BarShade.qml), `k` the output's scale.
+function middle(g, k) { return Math.max(g + 220 * k, (g + 24 * k) / 0.6); }
+
 // The shade's strength: at the screen's edge, half way down, and at its end.
 function shade(j) {
     if (!j.busy && j.worst >= 7) return [0.08, 0.04, 0];    // it reads as it is: more would show as a patch
@@ -50,4 +54,4 @@ function strip(iw, ih, w, h, sh) {
 }
 
 if (typeof module !== "undefined" && module.exports)
-    module.exports = { DARK: DARK, LIGHT: LIGHT, UNKNOWN: UNKNOWN, channel: channel, judge: judge, shade: shade, strip: strip };
+    module.exports = { DARK: DARK, LIGHT: LIGHT, UNKNOWN: UNKNOWN, channel: channel, judge: judge, shade: shade, middle: middle, strip: strip };

@@ -15,6 +15,8 @@ QtObject {
     property real   outW: 1
     property real   outH: 1
     property var    plate: ({ l: 0, r: 0, y: 0, h: 0 })     // the clock's plates
+    property var    style: null          // their style and their group: a sheet parts into them
+    property var    group: null
     property real   from: 0              // the pressed icon's middle, or the pointer
     property real   fromY: 0
     property real   w: 0                 // the panel's size
@@ -25,7 +27,7 @@ QtObject {
     readonly property bool alive: root._alive
     readonly property var  frame: root._f        // {l, r, y, h, dl, dr, dy, dh}
     readonly property var  rest: Plates.rest(root.kind, root.edge, root.w, root.h, root.outW, root.outH, root.plate, root.k, root.from, root.fromY)
-    readonly property var _paths: root._alive && root._f.h > 0 ? Plates.outline(root._f, root.kind, root.edge, root.outW, root.plate, root.k) : ["", ""]
+    readonly property var _paths: root._alive && root._f.h > 0 ? Plates.outline(root._f, root.kind, root.edge, root.outW, root.plate, root.k, root.style, root.group) : ["", ""]
     readonly property string path: root._paths[0]
     readonly property string more: root._paths[1]        // the fillet at the screen's side, a card's neck
     readonly property bool moving: root._moving

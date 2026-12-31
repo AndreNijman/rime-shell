@@ -8,7 +8,9 @@ BarCard 1.0 BarCard.qml
 BarGlyphButton 1.0 BarGlyphButton.qml
 BarIcon 1.0 BarIcon.qml
 BarInk 1.0 BarInk.qml
+BarMessage 1.0 BarMessage.qml
 BarMusic 1.0 BarMusic.qml
+BarCut 1.0 BarCut.qml
 BarDoing 1.0 BarDoing.qml
 BarLevel 1.0 BarLevel.qml
 BarLeft 1.0 BarLeft.qml

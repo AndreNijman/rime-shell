@@ -208,7 +208,7 @@ ShellRoot {
                         // Built while open only.
                         LazyLoader {
                             active: {
-                                if (!Popups.cheatSheetOpen && !Popups.cheatSheetMapped) return false
+                                if (!Popups.cheatSheetOpen && !Popups.cheatSheetMapped || Popups.barPanels.shortcuts) return false
                                 const all = Quickshell.screens
                                 for (let i = 0; i < all.length; i++)
                                     if (all[i].name === Popups.cheatSheetScreen)
