@@ -25,6 +25,13 @@ QtObject {
     property int  notchRadius:  15
     property int  notchHeight:  40
 
+    // ── The top bar (Settings → Appearance → Top bar) ────────────────────────
+    // "classic" is the bar with three notches (windows/TopBar.qml). The others
+    // are three shapes of one new bar (src/bar/), marked Experimental. The
+    // choice also picks the palette: the new bar is black (theme/Colors.qml).
+    property string barStyle:   "classic"  // "classic" | "drift" | "floe" | "thaw"
+    readonly property bool newBar: barStyle !== "classic"
+
     // Layout & behavior
     // Read by nothing that draws: the top bar is always shown (outside a
     // fullscreen window and Focus Mode). Its switch in Settings → Layout did
@@ -112,6 +119,14 @@ QtObject {
     // PhoneClipboardService does not watch the clipboard at all.
     property bool   phoneClipboard:     false
 
+    // ── Agent features ───────────────────────────────────────────────────────
+    // Everything the Shell shows or runs for coding agents: the Dashboard's
+    // Agents page, the Agents settings, their search rows, shortcuts, IPC
+    // answers and notifications, push to talk, and the polling behind them. Off
+    // by default. It is only the Shell's side: `rime agent` works the same
+    // either way, and so does keeping agent work running with the lid closed.
+    property bool   agentsEnabled:      false
+
     // ── Rime on a phone (2026-12-28) ─────────────────────────────────────────
     // Read by the phone shell only (src/mobile/), set in its Settings app.
     // appScale: the compositor's scale on the phone's panel (PhoneScale).
@@ -157,21 +172,21 @@ QtObject {
 
     // ── Ordered schema — drives (de)serialization & reset ─────────────────────
     readonly property var _keys: [
-        "cornerRadius", "borderWidth", "notchRadius", "notchHeight",
+        "cornerRadius", "borderWidth", "notchRadius", "notchHeight", "barStyle",
         "barEnabled", "spacing", "exclusionGap", "reduceMotion",
         "motionSpeed", "motionScale",
         "dashboardWidth", "dashboardHeight", "notificationsWidth",
         "lockBackground", "scaleMode", "scaleManual", "scaleScreen",
         "nightLightTemp",
         "showVolumePercent", "showBatteryPercent", "clockFormat", "recordingDir", "avatarPath",
-        "windowLayout", "openReleaseNotes", "phoneFocus", "phoneClipboard",
+        "windowLayout", "openReleaseNotes", "phoneFocus", "phoneClipboard", "agentsEnabled",
         "clockSeconds", "clockShowDate",
         "appScale", "screenTimeout", "backLeft", "backRight", "backEdge", "pillHoldMs", "navButtons", "suggestWords",
         "haptics", "keyHaptics",
         "lockNotifications", "iconStyle"
     ]
     readonly property var _defaults: ({
-        cornerRadius: 17, borderWidth: 6, notchRadius: 15, notchHeight: 40,
+        cornerRadius: 17, borderWidth: 6, notchRadius: 15, notchHeight: 40, barStyle: "classic",
         barEnabled: false, spacing: 10, exclusionGap: 34,
         reduceMotion: false, motionSpeed: "balanced", motionScale: 1.0,
         dashboardWidth: 900, dashboardHeight: 520,
@@ -185,6 +200,7 @@ QtObject {
         openReleaseNotes: true,
         phoneFocus: false,
         phoneClipboard: false,
+        agentsEnabled: false,
         clockSeconds: false, clockShowDate: false,
         appScale: 2.5, screenTimeout: 60,
         backLeft: true, backRight: true, backEdge: 12, pillHoldMs: 350, navButtons: false, suggestWords: true,
@@ -233,6 +249,7 @@ QtObject {
     // hand-edited typo — falls back to the default instead of reaching Motion
     // as a preset name nobody defined.
     readonly property var _choices: ({
+        barStyle: ["classic", "drift", "floe", "thaw"],
         motionSpeed: ["snappy", "balanced", "relaxed"],
         clockFormat: ["system", "12", "24"],
         lockNotifications: ["hidden", "all", "none"],
@@ -280,6 +297,7 @@ QtObject {
     onBorderWidthChanged:       _scheduleSave()
     onNotchRadiusChanged:       _scheduleSave()
     onNotchHeightChanged:       _scheduleSave()
+    onBarStyleChanged:          _scheduleSave()
     onBarEnabledChanged:        _scheduleSave()
     onSpacingChanged:           _scheduleSave()
     onExclusionGapChanged:      _scheduleSave()
@@ -305,6 +323,7 @@ QtObject {
     onOpenReleaseNotesChanged:  _scheduleSave()
     onPhoneFocusChanged:        _scheduleSave()
     onPhoneClipboardChanged:    _scheduleSave()
+    onAgentsEnabledChanged:     _scheduleSave()
     onAppScaleChanged:          _scheduleSave()
     onScreenTimeoutChanged:     _scheduleSave()
     onBackLeftChanged:          _scheduleSave()
@@ -427,5 +446,19 @@ QtObject {
         _saveProc.running = true
     }
 
-    Component.onCompleted: _initProc.running = true
+    // Everything else in the file may arrive a moment after the shell starts;
+    // which bar to build may not, or every login would show the classic bar
+    // first and then swap it. So this one key is read before anything is built.
+    property FileView _early: FileView {
+        path: root._cfgPath
+        blockLoading: true
+        printErrors: false
+    }
+    Component.onCompleted: {
+        try {
+            const s = JSON.parse(root._early.text() || "{}").barStyle
+            if (s !== undefined) root.barStyle = root._choice("barStyle", String(s))
+        } catch (e) {}   // _initProc below reports a file that does not parse
+        _initProc.running = true
+    }
 }

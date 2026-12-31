@@ -3,3 +3,6 @@ singleton NexusState   1.0 NexusState.qml
 NavPane   NavPane.qml
 Nexus     Nexus.qml
 SettingsHost SettingsHost.qml
+singleton Badges 1.0 Badges.qml
+LookNav    LookNav.qml
+LookHeader LookHeader.qml

@@ -96,7 +96,9 @@ want "the service never runs sudo" \
 want "the page never runs sudo as a command" \
     bash -c '! grep -qE "\"sudo\"|pkexec|polkit" "$1"' _ "$cpage"
 want "the install line has no button beside it" \
-    bash -c '! sed -n "/title: \"Not installed yet\"/,/^    }$/p" "$1" | grep -q "CfgButton"' _ "$cpage"
+    bash -c 'b=$(sed -n "/title: \"Not installed yet\"/,/^                }$/p" "$1"); [ -n "$b" ] && ! grep -q "CfgButton" <<<"$b"' _ "$cpage"
+want "nor in the new look, which has the command and a copy button" \
+    bash -c 'b=$(sed -n "/title: \"Not installed yet\"/,/^    }$/p" "$1"); grep -q "LookCommand" <<<"$b" && ! grep -q "CfgButton" <<<"$b"' _ "$root/src/services/config_tab/pages/GamingLook.qml"
 want "the page still tells the user the command to run" \
     grep -q "installLine" "$cpage"
 

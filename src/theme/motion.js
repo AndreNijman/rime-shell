@@ -120,6 +120,24 @@ var SPRINGS = {
     // A selection travelling (a tab pill, a nav highlight), a page retarget.
     selection:    { response: BASE.selection / 1000,  damping: 0.86 },
     page:         { response: BASE.page / 1000,       damping: 1.0 },
+    // The plates of the new top bar (src/bar/) arriving, leaving and opening.
+    plate:        { response: 0.33, damping: 0.80 },
+    // A panel of that bar (src/bar/BarBody.qml). It pours out of its icon:
+    // sideways first, then down; back is quicker and does not bounce.
+    pourSide:     { response: 0.30, damping: 0.80 },
+    pourDown:     { response: 0.38, damping: 0.80 },
+    foldSide:     { response: 0.29, damping: 0.96 },
+    foldEdge:     { response: 0.52, damping: 0.96 },   // the side at the screen's edge
+    foldUp:       { response: 0.24, damping: 0.98 },
+    // A card falls out of the clock's plate and is swallowed by it again.
+    dropSide:     { response: 0.45, damping: 0.80 },
+    dropDown:     { response: 0.45, damping: 0.80 },
+    dropFall:     { response: 0.46, damping: 0.80 },
+    dropBack:     { response: 0.33, damping: 0.94 },
+    // The two ends of a marker that travels along the bar: the one in front
+    // runs ahead, the other follows, so it stretches on the way.
+    markerLead:   { response: 0.20, damping: 0.92 },
+    markerTrail:  { response: 0.38, damping: 0.95 },
     // An indicator catching up with its value.
     valueFollow:  { response: BASE.valueFollow / 1000, damping: 1.0 },
     // A control's knob or thumb travelling (a switch flipping): quick, with a

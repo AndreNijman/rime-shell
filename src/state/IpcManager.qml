@@ -59,7 +59,7 @@ QtObject {
             Popups.dashboardScreen = focusedScreenName()
             Popups.dashboardPage = page
             Popups.dashboardOpen = true
-        } else if (Popups.dashboardOpen && Popups.dashboardPage !== page) {
+        } else if (Popups.dashboardOpen && DashboardLayout.pageOr(Popups.dashboardPage) !== page) {
             Popups.dashboardPage = page
         } else {
             var next = !Popups.dashboardOpen
@@ -118,9 +118,19 @@ QtObject {
         function toggle() { root.toggleDashboard("stats") }
     }
 
+    // The agent targets keep their names while agent features are off, so a
+    // keybind or script that calls one still finds it: it does nothing and
+    // answers with this.
+    readonly property string agentsOff: "agent features are off (Settings → Misc → Agent features)"
+
     property var dashboardAgents: IpcHandler {
         target: "dashboard-agents"
-        function toggle() { root.toggleDashboard("agents") }
+        function toggle(): string {
+            if (LockState.sealed) return root.sealedAnswer
+            if (!SettingsService.agentsEnabled) return root.agentsOff
+            root.toggleDashboard("agents")
+            return ""
+        }
     }
 
     property var dashboardKanban: IpcHandler {
@@ -292,6 +302,7 @@ QtObject {
 
         function toggle(): string {
             if (LockState.sealed) return root.sealedAnswer
+            if (!SettingsService.agentsEnabled) return root.agentsOff
             if (AgentHelp.panelOpen) {
                 AgentHelp.close()
                 return "agent help closed"
@@ -305,6 +316,7 @@ QtObject {
         }
 
         function close(): string {
+            if (!SettingsService.agentsEnabled) return root.agentsOff
             AgentHelp.close()
             return "agent help closed"
         }
@@ -312,29 +324,34 @@ QtObject {
         // Permanent, and the one call the first-run card's button makes.
         function dismiss(): string {
             if (LockState.sealed) return root.sealedAnswer
+            if (!SettingsService.agentsEnabled) return root.agentsOff
             AgentHelp.dismissOnboarding()
             return "first-run card dismissed"
         }
 
         function reset(): string {
             if (LockState.sealed) return root.sealedAnswer
+            if (!SettingsService.agentsEnabled) return root.agentsOff
             AgentHelp.resetOnboarding()
             return "first-run card restored"
         }
 
         function state(): string {
             if (LockState.sealed) return root.sealedAnswer
+            if (!SettingsService.agentsEnabled) return root.agentsOff
             return (AgentHelp.panelOpen ? "guide open at " + AgentHelp.section : "guide closed")
                  + ", first-run card "
                  + (AgentHelp.showOnboarding ? "shown" : "dismissed")
         }
 
         function sections(): string {
+            if (!SettingsService.agentsEnabled) return root.agentsOff
             return root.agentHelpSections()
         }
     }
 
     function openAgentHelp(section) {
+        if (!SettingsService.agentsEnabled) return root.agentsOff
         const id = (section === undefined || section === null) ? "" : String(section)
         if (id !== "" && !agentHelpHas(id))
             return "unknown section: " + id + " (try: " + agentHelpSections() + ")"
@@ -508,6 +525,20 @@ QtObject {
             var next = !Popups.quickOpen
             Popups.closeAll()
             Popups.quickOpen = next
+        }
+    }
+
+    // Any panel of the new top bar by its name (bar/panels/*.js), for a
+    // shortcut: the way to those that have no call of their own.
+    property var bar: IpcHandler {
+        target: "bar-panel"
+        function toggle(name: string): string {
+            if (LockState.sealed) return root.sealedAnswer
+            if (!Popups.barPanels[name]) return "no panel " + name + "; there are: " + Object.keys(Popups.barPanels).join(", ")
+            const next = Popups.barPanel === name ? "" : name
+            Popups.closeAll()
+            Popups.barPanel = next
+            return next === "" ? "closed" : "open"
         }
     }
 
@@ -717,9 +748,12 @@ QtObject {
     readonly property bool overviewSupported:
         CompositorService.can.workspaces && CompositorService.can.windowGeometry
         && CompositorService.can.windowPreview && CompositorService.workspaceSlots > 0
+    // The new top bar's own shows what the compositor can tell, on niri and labwc
+    // too (bar/panels/OverviewPanel.qml).
+    readonly property bool _barOverview: Popups.barPanels.overview !== undefined && CompositorService.can.workspaces
     function toggleOverview() {
         if (LockState.sealed) return
-        if (!root.overviewSupported) {
+        if (!root.overviewSupported && !root._barOverview) {
             CompositorService.toggleOverview()
             return
         }
@@ -777,12 +811,13 @@ QtObject {
         target: "voice-ptt"
         function toggle(): string {
             if (LockState.sealed && !PushToTalkService.micOpen) return root.sealedAnswer
+            if (!SettingsService.agentsEnabled) return root.agentsOff
             PushToTalkService.toggle()
             return PushToTalkService.indicatorLabel
         }
         function state(): string {
             if (LockState.sealed) return root.sealedAnswer
-            return PushToTalkService.phase
+            return SettingsService.agentsEnabled ? PushToTalkService.phase : root.agentsOff
         }
     }
 

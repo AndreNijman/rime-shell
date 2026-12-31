@@ -1,6 +1,7 @@
 pragma Singleton
 import QtQuick
 import "."
+import "../services"
 import "roles.js" as Roles
 
 QtObject {
@@ -10,14 +11,18 @@ QtObject {
     // Use a unique ID to avoid namespace collision with the 'Colors' singleton
     property var _loader: ColorLoader { id: internalLoader }
 
+    // The new top bar brings its own palette (roles.js, BLACK), and this is the
+    // one place that chooses: every role below, and so every surface, follows.
+    readonly property var _p: SettingsService.newBar ? Roles.BLACK : internalLoader
+
     // ── Colors — bound to loader, update automatically when matugen runs ──────
-    property color background: internalLoader.background
-    property color active:     internalLoader.active
-    property color text:       internalLoader.text
-    property color subtext:    internalLoader.subtext
-    property color icon:       internalLoader.icon
-    property color border:     internalLoader.border
-    property color iconFont:   internalLoader.iconFont
+    property color background: root._p.background
+    property color active:     root._p.active
+    property color text:       root._p.text
+    property color subtext:    root._p.subtext
+    property color icon:       SettingsService.newBar ? Roles.BLACK.text : internalLoader.icon
+    property color border:     root._p.border
+    property color iconFont:   root._p.iconFont
 
     // ── Is the surface we are painting on dark? ───────────────────────────────
     // The one thing a status colour has to know about the palette. Relative
@@ -121,6 +126,12 @@ QtObject {
         return ya > yb ? (ya + 0.05) / (yb + 0.05)
                        : (yb + 0.05) / (ya + 0.05)
     }
+    // A status colour on a surface that is not the palette's: the new bar's
+    // sides, whose ground is the wallpaper. The light scheme's values where
+    // that ground is light (tests/bar-ink-test.js holds the two together).
+    readonly property var _onLight: ({ danger: "#8c1d18", warning: "#7a4a00", success: "#17752f", attention: "#6b3fa0" })
+    function statusOn(kind, light) { return light ? root._onLight[kind] : root[kind] }
+
     function onStatus(fill) {
         return contrastRatio(root.fixedDark, fill)
                >= contrastRatio(root.fixedLight, fill)
@@ -136,6 +147,8 @@ QtObject {
     // nobody reads them as "the accent's foreground" and reuses them wrongly.
     property color fixedLight: "#ffffff"
     property color fixedDark:  "#1e1e2e"
+    // The new bar's black, for drawing it while another palette is on.
+    readonly property color fixedBlack: Roles.BLACK.background
 
     // ── Destructive filled control ────────────────────────────────────────────
     // The confirm button on a "this deletes things" dialog. A *fill*, so it is
@@ -152,7 +165,8 @@ QtObject {
     // with the fallback rule applied and reported; tests/color-roles-test.js
     // holds every one to its contrast target on all twelve shipped palettes.
     readonly property var _roleSet: Roles.resolve({ background: root.background,
-                                                    active: root.active, text: root.text })
+                                                    active: root.active, text: root.text,
+                                                    steps: root._p.steps })
     function _c(o) { return Qt.rgba(o.r, o.g, o.b, 1) }
     on_RoleSetChanged: if (root._roleSet.fired.length > 0)
         console.info("Rime colour roles: this palette needed a fallback — "

@@ -506,9 +506,10 @@ PanelWindow {
         y: root.padY - (root.full ? 0 : root.restY)
         width: root.padW
         height: root.padH
-        radius: theme.radiusL
+        // The new top bars' panels have rounder corners and a fainter rim.
+        radius: SettingsService.newBar ? theme.px(24) : theme.radiusL
         color: Theme.background
-        border.color: NotepadState.holding ? Theme.outlineStrong : Theme.outlineSoft
+        border.color: NotepadState.holding ? Theme.outlineStrong : SettingsService.newBar ? Theme.surfaceSelected : Theme.outlineSoft
         border.width: 1
         opacity: life.content * life.alpha
         scale: life.cardScale()

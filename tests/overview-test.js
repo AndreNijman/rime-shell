@@ -78,6 +78,27 @@ check("digits 1–9 and 0 pick cells 0–8 and 9, anything else nothing",
       O.digitIndex("1") === 0 && O.digitIndex("9") === 8 && O.digitIndex("0") === 9
       && O.digitIndex("a") === -1 && O.digitIndex("") === -1 && O.digitIndex("12") === -1);
 
+console.log("── other grids and compositors ──");
+const c3 = O.cellSize(1920, 1080, 1000, 600, 12, 0.5, 3, 1);
+check("a grid of three fits its width", Math.abs(O.gridSize(c3, 12, 3, 1).w - 1000) < 1e-6 || O.gridSize(c3, 12, 3, 1).w < 1000);
+check("…and a point past its last cell is none", O.cellAt(2 * (c3.w + 12) + 5, 5, c3, 12, 3, 2) === -1
+      && O.cellAt(c3.w + 17, 5, c3, 12, 3, 2) === 1);
+check("arrows stay on the cells there are", O.step(1, "right", 3, 2) === 1 && O.step(2, "down", 3, 5) === 4 && O.step(4, "up", 3, 5) === 1);
+check("stacked by workspace ids", O.stacked([{ handle: "a", workspaceId: 41 }, { handle: "b", workspaceId: 7 }], 0, [41]).map(w => w.handle).join() === "a");
+check("the workspace on this output, not the focused one elsewhere",
+      O.activeOn([{ id: 3, output: "A", isActive: true, isFocused: true }, { id: 5, output: "B", isActive: true }], "B") === 5);
+check("…the focused one when this output has none, else 1", O.activeOn([{ id: 3, output: "A", isFocused: true }], "B") === 3 && O.activeOn([], "B") === 1);
+const two = O.strip([{ handle: "r", col: 2, tile: 1, w: 940, h: 1040 }, { handle: "l", col: 1, tile: 1, w: 940, h: 1040 }], 1920, 1080);
+check("columns lie side by side in their order, at their size", two.l.x < two.r.x && two.l.x + two.l.w <= two.r.x && two.l.w > 900);
+const long3 = O.strip([1, 2, 3].map(n => ({ handle: n, col: n, tile: 1, w: 940, h: 1040 })), 1920, 1080);
+check("a strip wider than the monitor is shown whole", long3[1].x >= 0 && long3[3].x + long3[3].w <= 1920 && long3[1].w < 940);
+const pile = O.strip([{ handle: "b", col: 1, tile: 2, w: 900, h: 500 }, { handle: "a", col: 1, tile: 1, w: 900, h: 500 }], 1920, 1080);
+check("two in a column stand under each other", pile.a.x === pile.b.x && pile.b.y >= pile.a.y + pile.a.h);
+const tabs = O.strip([{ handle: "a", col: 1, tile: 1, w: 900, h: 1000 }, { handle: "b", col: 1, tile: 2, w: 900, h: 1000 }], 1920, 1080);
+check("tabs lie behind each other", tabs.a.y === tabs.b.y);
+const fl = O.strip([{ handle: "f", w: 300, h: 200, x: 50, y: 60 }], 1920, 1080);
+check("a floating window is where it is", fl.f.x === 50 && fl.f.y === 60 && fl.f.w === 300);
+
 console.log("");
 console.log("overview: passed=" + pass + " failed=" + fail);
 process.exit(fail === 0 ? 0 : 1);

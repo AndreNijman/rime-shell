@@ -2,9 +2,14 @@ ProfileCard    ProfileCard.qml
 CalendarCard   CalendarCard.qml
 ClockCard      ClockCard.qml
 PlayerCard     PlayerCard.qml
+# What the player shows and the profile picture, without a face: also for the
+# new top bar (bar/panels).
+PlayerSource   PlayerSource.qml
+Avatar         Avatar.qml
 QuickSettings  QuickSettings.qml
 # The quick-settings-tile extension point's host (roadmap §16). Declared here
 # rather than relying on implicit sibling resolution: QuickSettings is loaded
 # THROUGH this qmldir, so this directory is not on the import path and
 # `PluginTiles is not a type` is what you get instead.
 PluginTiles    PluginTiles.qml
+QuickToggles   QuickToggles.qml

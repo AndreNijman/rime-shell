@@ -715,7 +715,11 @@ win_mirrored="$(grep -rlE '^\s*PanelWindow\b|^\s*FloatingWindow\b' "$root/src" 2
 # what grows out of the camera (src/mobile/MobileNotch.qml).
 # 29 the same day: the old look as the phone goes from dark to light
 # (src/mobile/LookWipe.qml), a picture that is wiped off.
-WIN_TOTAL_EXPECT=29
+# 32 since 2026-12-31: the new top bar, the window its panels open in, and the
+# one a notification grows in (src/bar/BarWindow.qml, BarPanels.qml, BarMessage.qml).
+# 33 the same day: the one that hears where the pointer rests, for a panel that
+# opens there (src/bar/BarAim.qml). It is empty.
+WIN_TOTAL_EXPECT=33
 WIN_MIRRORED_EXPECT=0
 [ "$win_total" -eq "$WIN_TOTAL_EXPECT" ] \
     && ok "the shell paints from $WIN_TOTAL_EXPECT window roots — counted $win_total" \

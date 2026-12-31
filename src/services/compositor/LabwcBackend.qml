@@ -75,6 +75,7 @@ QtObject {
         // activate a window, but no protocol moves a window between workspaces.
         windowMove:           false,
         windowClose:          true,
+        windowPlaces:         false,
         windowPreview:        false,
         overview:             false,
         // The border colour lives in themerc-override, which matugen generates
@@ -231,6 +232,7 @@ QtObject {
     readonly property var    layouts:           []
     // No window pixels from outside the compositor here (capability false).
     readonly property var    previewSources:    ({})
+    readonly property var    windowLayouts:     ({})
 
     readonly property string windowBoxScript: ""            // no geometry
     readonly property string outputBoxScript: Boxes.WLR_OUTPUTS

@@ -4,6 +4,7 @@ import "../"
 import "../services"
 import "../components/controls"
 import "../components"
+import "../services/network"
 
 // BluetoothTab — bluetooth device management.
 // _btPowered tracks adapter state; overlay shows when off.
@@ -15,47 +16,13 @@ Item {
     // How tall this tab wants to be — the header block (49) and its content —
     // as WifiTab reports it (UI/UX Phase 17). The panel sized every other tab
     // to a fixed 648 px, most of it empty.
-    readonly property real preferredHeight: 49 + devCol.height + (root._scanning ? 90 : 0)
+    readonly property real preferredHeight: 49 + devCol.height + (logic.scanning ? 90 : 0)
     // Set by NetworkPane: the panel has finished opening. Refreshes wait for it
     // (UI/UX Phase 22 — no process starts, no list rebuilt, under the pour).
     property bool settled: false
     readonly property ThemeSet theme: ThemeSet { scale: Theme.factorForSize(Screen.width, Screen.height) }   // P1-040: this output's sizes
 
-
-    property var    _allDevices:  []
-    property bool   _scanning:    false
-    property bool   _btPowered:   true
-    property string _actionMac:   ""
-    property string _removeMac:   ""
-    property string _removingMac: ""
-    property string _pairingMac:  ""
-
-    readonly property var _paired: {
-        var r = []
-        for (var i = 0; i < _allDevices.length; i++)
-            if (_allDevices[i].paired) r.push(_allDevices[i])
-        return r
-    }
-    readonly property var _available: {
-        var r = []
-        for (var i = 0; i < _allDevices.length; i++)
-            if (!_allDevices[i].paired) r.push(_allDevices[i])
-        return r
-    }
-
-    function _iconFromName(name) {
-        var n = name.toLowerCase()
-        if (n.match(/head(phone|set)|earphone|earpad|airpod|buds|wf-|wh-|ep-|tws/)) return "headphone"
-        if (n.match(/speaker|soundbar|boom|jbl|bose|harman|charge|flip|pulse/))      return "speaker"
-        if (n.match(/keyboard|kbd/))                                                   return "keyboard"
-        if (n.match(/mouse|trackpad|trackball|mx master|mx anywhere/))                return "mouse"
-        if (n.match(/phone|iphone|android|galaxy|pixel|oneplus|xperia|redmi/))        return "phone"
-        if (n.match(/macbook|laptop|thinkpad|xps|zenbook|surface/))                   return "laptop"
-        if (n.match(/watch|band|garmin|fitbit|amazfit|mi band|polar/))                return "watch"
-        if (n.match(/controller|gamepad|dualshock|dualsense|xbox|joycon|steam/))      return "gamepad"
-        if (n.match(/tv |television|bravia|smart-tv/))                                 return "tv"
-        return "default"
-    }
+    BluetoothLogic { id: logic; looking: root.settled && Popups.networkOpen && root.visible }
 
     function _glyph(t) {
         switch(t){
@@ -76,141 +43,12 @@ Item {
         target: Popups
         function onNetworkOpenChanged() {
             if (Popups.networkOpen && root.visible) {
-                root._pairingMac  = ""
-                root._removeMac   = ""
-                root._removingMac = ""
-                root._actionMac   = ""
+                logic.pairingMac  = ""
+                logic.removeMac   = ""
+                logic.removingMac = ""
+                logic.actionMac   = ""
             }
         }
-    }
-
-    // List query — includes POWERED check
-    Process {
-        id: listProc
-        command: [
-            "bash", "-c",
-            "echo 'POWERED:'; " +
-            "bluetoothctl show 2>/dev/null | awk '/Powered:/{print $2}'; " +
-            "echo 'PAIRED:'; " +
-            "bluetoothctl devices Paired    2>/dev/null | awk '{print $2}'; " +
-            "echo 'CONNECTED:'; " +
-            "bluetoothctl devices Connected 2>/dev/null | awk '{print $2}'; " +
-            "echo 'ALL:'; " +
-            "bluetoothctl devices           2>/dev/null"
-        ]
-        running: false
-        stdout: StdioCollector { onStreamFinished: root._parseDevices(text) }
-    }
-
-    // Scan — pipe commands into interactive bluetoothctl
-    Process {
-        id: scanProc
-        command: [
-            "bash", "-c",
-            "trap 'echo scan off | bluetoothctl 2>/dev/null' EXIT; " +
-            "(echo 'power on'; echo 'scan on'; sleep 8) | timeout 9 bluetoothctl 2>/dev/null"
-        ]
-        running: false
-        stdout: SplitParser {
-            onRead: function(line) {
-                var m = line.match(/\[NEW\]\s+Device\s+([0-9A-Fa-f:]{17})\s+(.+)/)
-                if (!m) return
-                var mac = m[1]; var name = m[2].trim()
-                var devs = root._allDevices.slice()
-                for (var i = 0; i < devs.length; i++) if (devs[i].mac === mac) return
-                devs.push({ mac: mac, name: name, paired: false, connected: false, iconType: root._iconFromName(name) })
-                root._allDevices = devs
-            }
-        }
-        onRunningChanged: if (!running) { root._scanning = false; scanPollTimer.stop(); root._loadDevices() }
-    }
-
-    Timer { id: scanPollTimer; interval: 2000; repeat: true; running: false; onTriggered: root._loadDevices() }
-
-    Process {
-        id: actionProc
-        command: []
-        running: false
-        onRunningChanged: if (!running) { root._actionMac = ""; root._loadDevices() }
-    }
-
-    Process {
-        id: removeProc
-        command: []
-        running: false
-        onRunningChanged: if (!running) { root._removingMac = ""; root._loadDevices() }
-    }
-
-    Process {
-        id: powerProc
-        command: []
-        running: false
-        onRunningChanged: if (!running) root._loadDevices()
-    }
-
-    Process { id: bluemanProc; command: ["blueman-manager"]; running: false }
-
-    // Refresh the device list while the tab is actually being looked at. This
-    // used to be `running: true`, so once the network popup had been opened even
-    // once, `bluetoothctl` ran every 8 seconds for the rest of the session — the
-    // same guard already used for the scan trigger at the top of this file.
-    Timer {
-        interval: 8000
-        repeat: true
-        // From the moment the panel has settled (it loads the devices then,
-        // triggeredOnStart), not from the moment it starts to open.
-        running: root.settled && Popups.networkOpen && root.visible
-        triggeredOnStart: true
-        onTriggered: if (!root._scanning) root._loadDevices()
-    }
-
-    function _loadDevices() {
-        if (listProc.running) return
-        listProc.running = false
-        listProc.running = true
-    }
-
-    function _parseDevices(raw) {
-        var lines = raw.split("\n")
-        var mode = ""; var paired = {}; var conn = {}; var known = {}
-
-        for (var i = 0; i < lines.length; i++) {
-            var line = lines[i].trim()
-            if (line === "POWERED:")   { mode = "powered";   continue }
-            if (line === "PAIRED:")    { mode = "paired";    continue }
-            if (line === "CONNECTED:") { mode = "connected"; continue }
-            if (line === "ALL:")       { mode = "all";       continue }
-            if (line === "")           continue
-
-            if (mode === "powered") {
-                var p = line.toLowerCase() === "yes"
-                root._btPowered = p
-                continue
-            }
-            if (mode === "paired")    { paired[line] = true; continue }
-            if (mode === "connected") { conn[line]   = true; continue }
-            if (mode === "all") {
-                var parts = line.split(" ")
-                if (parts.length < 3 || parts[0] !== "Device") continue
-                var mac = parts[1]; var name = parts.slice(2).join(" ")
-                if (mac && name) known[mac] = name
-            }
-        }
-
-        var seenMac = {}; var devs = []
-        for (var mac in known) {
-            if (seenMac[mac]) continue
-            seenMac[mac] = true
-            devs.push({ mac: mac, name: known[mac], paired: !!paired[mac], connected: !!conn[mac], iconType: root._iconFromName(known[mac]) })
-        }
-        var existing = root._allDevices
-        for (var j = 0; j < existing.length; j++) {
-            var d = existing[j]
-            if (seenMac[d.mac]) continue
-            seenMac[d.mac] = true
-            devs.push({ mac: d.mac, name: d.name, paired: !!paired[d.mac], connected: !!conn[d.mac], iconType: d.iconType })
-        }
-        root._allDevices = devs
     }
 
     // ── Keyboard (UI/UX roadmap v3 Phase 21) ────────────────────────────────
@@ -220,8 +58,8 @@ Item {
     // highlighted row's buttons, which are Tab stops only while it is
     // highlighted, so a list of many devices is not many times that in stops.
     property string _curMac: ""
-    readonly property var _rowMacs: root._paired.map(function (d) { return d.mac })
-                                     .concat(root._available.map(function (d) { return d.mac }))
+    readonly property var _rowMacs: logic.paired.map(function (d) { return d.mac })
+                                     .concat(logic.available.map(function (d) { return d.mac }))
     function _stepRow(d) {
         const list = root._rowMacs
         if (list.length === 0) return
@@ -241,69 +79,6 @@ Item {
         return null
     }
 
-    function _setPower(on) {
-        root._btPowered = on
-        if (!on) root._allDevices = []
-        powerProc.command = ["bluetoothctl", "power", on ? "on" : "off"]
-        powerProc.running = false
-        powerProc.running = true
-    }
-
-    function _startScan() {
-        if (!root._btPowered) return
-        if (root._scanning) {
-            root._scanning = false
-            scanProc.running = false
-            scanPollTimer.stop()
-            root._loadDevices()
-            return
-        }
-        root._scanning = true
-        scanProc.running = false
-        scanProc.running = true
-        scanPollTimer.restart()
-    }
-
-    function _connect(mac) {
-        // Sony earbuds: whatever plays to them on another computer of yours stops first.
-        if (mac === Earbuds.address) { root._pairingMac = ""; Earbuds.useHere(); return }
-        root._actionMac = mac
-        root._pairingMac = ""
-        actionProc.command = ["bluetoothctl", "connect", mac]
-        actionProc.running = false; actionProc.running = true
-    }
-
-    function _disconnect(mac) {
-        root._actionMac = mac
-        actionProc.command = ["bluetoothctl", "disconnect", mac]
-        actionProc.running = false; actionProc.running = true
-    }
-
-    function _pair(mac, pin) {
-        root._actionMac = mac; root._pairingMac = ""
-        actionProc.command = pin !== ""
-            ? ["bash", "-c",
-                "(echo 'default-agent'; echo \"trust $1\"; echo \"pair $1\"; sleep 1; printf '%s\\n' \"$2\"; sleep 4) | timeout 12 bluetoothctl 2>/dev/null",
-                "--", mac, pin]
-            : ["bash", "-c",
-                "(echo 'default-agent'; echo \"trust $1\"; echo \"pair $1\"; sleep 1; echo 'yes'; sleep 4) | timeout 12 bluetoothctl 2>/dev/null",
-                "--", mac]
-        actionProc.running = false; actionProc.running = true
-    }
-
-    function _remove(mac) {
-        root._removeMac = ""; root._removingMac = mac
-        removeProc.command = ["bash", "-c",
-            "bluetoothctl untrust \"$1\" 2>/dev/null; " +
-            "bluetoothctl disconnect \"$1\" 2>/dev/null; " +
-            "bluetoothctl remove \"$1\" 2>/dev/null",
-            "--", mac]
-        removeProc.running = false; removeProc.running = true
-    }
-
-    Component.onCompleted: _loadDevices()
-    Connections { target: Earbuds; function onConnectedChanged() { root._loadDevices() } }
-
     // ── Scan rings ────────────────────────────────────────────────────────────
     component ScanRings: Item {
         id: ringsRoot
@@ -319,7 +94,7 @@ Item {
                 border.color: Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.80)
                 border.width: 1.5; opacity: 0; scale: 0.08
                 SequentialAnimation {
-                    running: root._scanning && Motion.ambient; alwaysRunToEnd: true; loops: Animation.Infinite
+                    running: logic.scanning && Motion.ambient; alwaysRunToEnd: true; loops: Animation.Infinite
                     PauseAnimation { duration: index * Motion.scanStagger }
                     ParallelAnimation {
                         NumberAnimation { property: "scale";   from: 0.08; to: 1.0; duration: Motion.scanPeriod; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.standardDecel }
@@ -332,7 +107,7 @@ Item {
             anchors.centerIn: parent; text: ringsRoot.centerGlyph; font.pixelSize: ringsRoot.glyphSize
             color: Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.55)
             SequentialAnimation on opacity {
-                running: root._scanning && Motion.ambient; alwaysRunToEnd: true; loops: Animation.Infinite
+                running: logic.scanning && Motion.ambient; alwaysRunToEnd: true; loops: Animation.Infinite
                 NumberAnimation { to: 0.20; duration: Motion.pulseHalf; easing.type: Easing.InOutSine }
                 NumberAnimation { to: 0.80; duration: Motion.pulseHalf; easing.type: Easing.InOutSine }
             }
@@ -346,10 +121,10 @@ Item {
         required property bool isPaired
 
         readonly property bool isConnected:     device.connected
-        readonly property bool inAction:        root._actionMac   === device.mac || Earbuds.moving && Earbuds.address === device.mac
-        readonly property bool inRemove:        root._removingMac === device.mac
-        readonly property bool isPairingOpen:   root._pairingMac  === device.mac
-        readonly property bool isRemovePending: root._removeMac   === device.mac
+        readonly property bool inAction:        logic.actionMac   === device.mac || Earbuds.moving && Earbuds.address === device.mac
+        readonly property bool inRemove:        logic.removingMac === device.mac
+        readonly property bool isPairingOpen:   logic.pairingMac  === device.mac
+        readonly property bool isRemovePending: logic.removeMac   === device.mac
 
         width: parent?.width ?? 0
         height: baseRow.height + expandArea.height
@@ -362,9 +137,9 @@ Item {
         function primary() {
             if (dRow.inAction || dRow.inRemove) return
             if (dRow.isPaired) {
-                dRow.isConnected ? root._disconnect(dRow.device.mac) : root._connect(dRow.device.mac)
+                dRow.isConnected ? logic.disconnect(dRow.device.mac) : logic.connect(dRow.device.mac)
             } else {
-                root._removeMac = ""; root._pairingMac = ""; root._pair(dRow.device.mac, "")
+                logic.removeMac = ""; logic.pairingMac = ""; logic.pair(dRow.device.mac, "")
             }
         }
         Accessible.role: Accessible.ListItem
@@ -374,7 +149,7 @@ Item {
         // and the pane closes.
         Keys.onEscapePressed: function (event) {
             if (!dRow.open) { event.accepted = false; return }
-            root._removeMac = ""; root._pairingMac = ""
+            logic.removeMac = ""; logic.pairingMac = ""
             root._curMac = dRow.device.mac
             devFlick.forceActiveFocus()
         }
@@ -453,7 +228,7 @@ Item {
                     activeFocusOnTab: dRow.keyed || dRow.open
                     Accessible.name: (dRow.isConnected ? "Disconnect " : "Connect ") + dRow.device.name
                     // The button hides while the action runs; the keys go back to the list.
-                    onActivated: { dRow.isConnected ? root._disconnect(dRow.device.mac) : root._connect(dRow.device.mac); devFlick.forceActiveFocus() }
+                    onActivated: { dRow.isConnected ? logic.disconnect(dRow.device.mac) : logic.connect(dRow.device.mac); devFlick.forceActiveFocus() }
                     // On the selected row: Theme.surfaceOnSelected (roles.js says why).
                     Rectangle { anchors.fill: parent; radius: parent.radius; color: togBtn.tint(dRow.isConnected ? Theme.surfaceOnSelected : Theme.surfaceHigh); Behavior on color { MotionColor { role: "state" } } }
                     Text { id: togLbl; anchors.centerIn: parent; text: dRow.isConnected ? "Disconnect" : "Connect"; font.pixelSize: theme.typeCaption; font.weight: Font.Medium; color: Theme.textPrimary }
@@ -471,7 +246,7 @@ Item {
                     hitMargin: 2
                     activeFocusOnTab: dRow.keyed || dRow.open
                     Accessible.name: "Remove " + dRow.device.name
-                    onActivated: { root._pairingMac = ""; root._removeMac = dRow.isRemovePending ? "" : dRow.device.mac }
+                    onActivated: { logic.pairingMac = ""; logic.removeMac = dRow.isRemovePending ? "" : dRow.device.mac }
                     Rectangle { anchors.fill: parent; radius: parent.radius; color: rmBtn.tint(dRow.isConnected ? Theme.surfaceOnSelected : Theme.surfaceHigh); Behavior on color { MotionColor { role: "state" } } }
                     Text { id: rmLbl; anchors.centerIn: parent; text: "Remove"; font.pixelSize: theme.typeCaption; font.weight: Font.Medium; color: Theme.textPrimary }
                     RimeFocusRing { target: rmBtn }
@@ -490,7 +265,7 @@ Item {
                         activeFocusOnTab: dRow.keyed || dRow.open
                         Accessible.name: "Pair with " + dRow.device.name
                         // The row loses this button once pairing starts; the keys go back to the list.
-                        onActivated: { root._removeMac = ""; root._pairingMac = ""; root._pair(dRow.device.mac, ""); devFlick.forceActiveFocus() }
+                        onActivated: { logic.removeMac = ""; logic.pairingMac = ""; logic.pair(dRow.device.mac, ""); devFlick.forceActiveFocus() }
                         Rectangle { anchors.fill: parent; radius: parent.radius; color: pairBtn.tint(Theme.surfaceHigh); Behavior on color { MotionColor {} } }
                         Text { id: pairLbl; anchors.centerIn: parent; text: "Pair"; font.pixelSize: theme.typeCaption; font.weight: Font.Medium; color: Theme.textPrimary }
                         RimeFocusRing { target: pairBtn }
@@ -503,8 +278,8 @@ Item {
                         activeFocusOnTab: dRow.keyed || dRow.open
                         Accessible.name: dRow.isPairingOpen ? "Close PIN entry for " + dRow.device.name : "Enter PIN for " + dRow.device.name
                         onActivated: {
-                            root._removeMac  = ""
-                            root._pairingMac = dRow.isPairingOpen ? "" : dRow.device.mac
+                            logic.removeMac  = ""
+                            logic.pairingMac = dRow.isPairingOpen ? "" : dRow.device.mac
                             if (!dRow.isPairingOpen) Qt.callLater(function() { pinInput.forceActiveFocus() })
                             else pinInput.text = ""
                         }
@@ -541,7 +316,7 @@ Item {
                             id: cxBtn
                             width: cxLbl.implicitWidth + 20; height: theme.controlStandard; radius: theme.radiusS; hitMargin: 2
                             Accessible.name: "Keep " + dRow.device.name
-                            onActivated: { root._removeMac = ""; rmBtn.forceActiveFocus() }
+                            onActivated: { logic.removeMac = ""; rmBtn.forceActiveFocus() }
                             Rectangle { anchors.fill: parent; radius: parent.radius; color: cxBtn.tint(Theme.surfaceHigh); Behavior on color { MotionColor {} } }
                             Text { id: cxLbl; anchors.centerIn: parent; text: "Cancel"; font.pixelSize: theme.typeCaption; font.weight: Font.Medium; color: Theme.textPrimary }
                             RimeFocusRing { target: cxBtn }
@@ -552,7 +327,7 @@ Item {
                             id: rxBtn
                             width: rxLbl.implicitWidth + 20; height: theme.controlStandard; radius: theme.radiusS; hitMargin: 2
                             Accessible.name: "Remove " + dRow.device.name
-                            onActivated: { root._remove(dRow.device.mac); devFlick.forceActiveFocus() }
+                            onActivated: { logic.remove(dRow.device.mac); devFlick.forceActiveFocus() }
                             Rectangle { anchors.fill: parent; radius: parent.radius; color: Theme.dangerFill }
                             Rectangle {
                                 anchors.fill: parent; radius: parent.radius; color: Theme.dangerFillHover
@@ -595,14 +370,14 @@ Item {
                                 font.pixelSize: theme.fs(12); font.family: "JetBrains Mono"
                                 inputMethodHints: Qt.ImhDigitsOnly | Qt.ImhSensitiveData; maximumLength: 8
                                 selectionColor: Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.35); clip: true
-                                Keys.onReturnPressed: root._pair(dRow.device.mac, text)
+                                Keys.onReturnPressed: logic.pair(dRow.device.mac, text)
                             }
                         }
                         RimePressable {
                             id: pairConfBtn; width: pairConfLbl.implicitWidth + 20; height: theme.controlStandard; radius: theme.radiusS
                             Accessible.name: "Pair with " + dRow.device.name
                             // Pairing clears _pairingMac and collapses this row; the keys go back to the list.
-                            onActivated: { root._pair(dRow.device.mac, pinInput.text); devFlick.forceActiveFocus() }
+                            onActivated: { logic.pair(dRow.device.mac, pinInput.text); devFlick.forceActiveFocus() }
                             Rectangle { anchors.fill: parent; radius: parent.radius; color: pairConfBtn.tint(Theme.surfaceHigh); Behavior on color { MotionColor {} } }
                             Text { id: pairConfLbl; anchors.centerIn: parent; text: "Pair"; font.pixelSize: theme.typeCaption; font.weight: Font.Medium; color: Theme.textPrimary }
                             RimeFocusRing { target: pairConfBtn }
@@ -635,14 +410,14 @@ Item {
                 RimePressable {
                     id: pwrBtn
                     width: 32; height: 32; radius: 8
-                    Accessible.name: root._btPowered ? "Turn Bluetooth off" : "Turn Bluetooth on"
-                    onActivated: root._setPower(!root._btPowered)
+                    Accessible.name: logic.btPowered ? "Turn Bluetooth off" : "Turn Bluetooth on"
+                    onActivated: logic.setPower(!logic.btPowered)
                     Rectangle { anchors.fill: parent; radius: parent.radius; color: pwrBtn.stateLayer() }
                     Text {
                         anchors.centerIn: parent; text: "󰐥"; font.pixelSize: theme.fs(14)   // the gear's own icon font, so both sit on one line
                         // Genuine state colour: accent while off (inviting it back on),
                         // a hover preview of the disable while on.
-                        color: !root._btPowered ? Theme.active : pwrBtn.hovered ? Theme.danger : Theme.iconDefault
+                        color: !logic.btPowered ? Theme.active : pwrBtn.hovered ? Theme.danger : Theme.iconDefault
                         Behavior on color { MotionColor { role: "state" } }
                     }
                     RimeFocusRing { target: pwrBtn }
@@ -653,7 +428,7 @@ Item {
                     id: setBtn
                     width: 32; height: 32; radius: 8
                     Accessible.name: "Bluetooth device manager"
-                    onActivated: { bluemanProc.running = false; bluemanProc.running = true }
+                    onActivated: { logic.openSettings() }
                     Rectangle { anchors.fill: parent; radius: parent.radius; color: setBtn.stateLayer() }
                     Text { anchors.centerIn: parent; text: "󰒓"; font.pixelSize: theme.fs(14); color: setBtn.hovered ? Theme.textPrimary : Theme.iconDefault; Behavior on color { MotionColor {} } }
                     RimeFocusRing { target: setBtn }
@@ -667,26 +442,26 @@ Item {
                     id: scanBtn
                     width: scanRow.implicitWidth + 20; height: theme.controlStandard; radius: theme.radiusS
                     hitMargin: 2
-                    interactive: root._btPowered
-                    Accessible.name: root._scanning ? "Stop scanning" : "Scan for devices"
-                    onActivated: root._startScan()
+                    interactive: logic.btPowered
+                    Accessible.name: logic.scanning ? "Stop scanning" : "Scan for devices"
+                    onActivated: logic.startScan()
                     Rectangle {
                         anchors.fill: parent; radius: parent.radius
-                        color: root._scanning ? scanBtn.tint(Theme.surfaceSelected) : scanBtn.tint(Theme.surfaceHigh)
+                        color: logic.scanning ? scanBtn.tint(Theme.surfaceSelected) : scanBtn.tint(Theme.surfaceHigh)
                         Behavior on color { MotionColor { role: "state" } }
                     }
                     Row {
                         id: scanRow; anchors.centerIn: parent; spacing: 7
                         Rectangle {
                             width: 7; height: 7; radius: 4; anchors.verticalCenter: parent.verticalCenter
-                            color: root._scanning ? Theme.accentText : Theme.textSecondary
+                            color: logic.scanning ? Theme.accentText : Theme.textSecondary
                             Behavior on color { MotionColor { role: "state" } }
                             SequentialAnimation on opacity {
-                                running: root._scanning && Motion.ambient; alwaysRunToEnd: true; loops: Animation.Infinite; NumberAnimation { to: 0.15; duration: Motion.pulseHalf }
+                                running: logic.scanning && Motion.ambient; alwaysRunToEnd: true; loops: Animation.Infinite; NumberAnimation { to: 0.15; duration: Motion.pulseHalf }
                                 NumberAnimation { to: 1.0; duration: Motion.pulseHalf }
                             }
                         }
-                        Text { anchors.verticalCenter: parent.verticalCenter; text: root._scanning ? "Stop" : "Scan"; font.pixelSize: theme.typeCaption; font.weight: Font.Medium; color: root._scanning ? Theme.accentText : Theme.textPrimary; Behavior on color { MotionColor { role: "state" } } }
+                        Text { anchors.verticalCenter: parent.verticalCenter; text: logic.scanning ? "Stop" : "Scan"; font.pixelSize: theme.typeCaption; font.weight: Font.Medium; color: logic.scanning ? Theme.accentText : Theme.textPrimary; Behavior on color { MotionColor { role: "state" } } }
                     }
                     RimeFocusRing { target: scanBtn }
                 }
@@ -698,7 +473,7 @@ Item {
 
         // Scan animation strip
         Item {
-            width: parent.width; height: root._scanning ? 90 : 0; clip: true
+            width: parent.width; height: logic.scanning ? 90 : 0; clip: true
             Behavior on height { MotionMove { role: "surfaceEnterSmall" } }
             ScanRings { anchors.centerIn: parent; width: 52; height: 52; centerGlyph: "󰂯"; glyphSize: 14 }
             Text { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 6 }
@@ -708,7 +483,7 @@ Item {
         Flickable {
             id: devFlick
             width: parent.width
-            height: parent.height - 49 - (root._scanning ? 90 : 0)
+            height: parent.height - 49 - (logic.scanning ? 90 : 0)
             contentWidth: width; contentHeight: devCol.height
             clip: true; boundsBehavior: Flickable.StopAtBounds
             Behavior on height { MotionMove { role: "surfaceEnterSmall" } }
@@ -740,30 +515,30 @@ Item {
 
                 EarbudsPanel { width: devCol.width - 26; x: 12; topPadding: 4; bottomPadding: 12; looking: root.settled && Popups.networkOpen && root.visible }
 
-                Item { width: parent.width; height: visible ? pLbl.implicitHeight + 4 : 0; visible: root._paired.length > 0
+                Item { width: parent.width; height: visible ? pLbl.implicitHeight + 4 : 0; visible: logic.paired.length > 0
                     SectionLabel { id: pLbl; text: "PAIRED" } }
 
                 Repeater {
                     id: pairedRows
-                    model: root._paired
+                    model: logic.paired
                     delegate: DeviceRow { required property var modelData; width: devCol.width - 2; x: 1; device: modelData; isPaired: true }
                 }
 
-                Item { width: parent.width; height: 10; visible: root._paired.length > 0 && root._available.length > 0 }
+                Item { width: parent.width; height: 10; visible: logic.paired.length > 0 && logic.available.length > 0 }
 
-                Item { width: parent.width; height: visible ? aLbl.implicitHeight + 4 : 0; visible: root._available.length > 0
-                    SectionLabel { id: aLbl; text: root._scanning ? "DISCOVERED" : "AVAILABLE" } }
+                Item { width: parent.width; height: visible ? aLbl.implicitHeight + 4 : 0; visible: logic.available.length > 0
+                    SectionLabel { id: aLbl; text: logic.scanning ? "DISCOVERED" : "AVAILABLE" } }
 
                 Repeater {
                     id: availRows
-                    model: root._available
+                    model: logic.available
                     delegate: DeviceRow { required property var modelData; width: devCol.width - 2; x: 1; device: modelData; isPaired: false }
                 }
 
                 // Empty state
                 Item {
                     width: parent.width; height: 120
-                    visible: !root._scanning && root._allDevices.length === 0 && root._btPowered
+                    visible: !logic.scanning && logic.allDevices.length === 0 && logic.btPowered
                     // The shared empty state (UI/UX Phase 17).
                     EmptyState {
                         anchors.centerIn: parent; width: parent.width * 0.8
@@ -781,7 +556,7 @@ Item {
     // ── Bluetooth off overlay — anchors.fill + topMargin, no overflow ─────────
     Item {
         anchors { fill: parent; topMargin: 49 }
-        visible: !root._btPowered
+        visible: !logic.btPowered
         z: 2
 
         Rectangle { anchors.fill: parent; color: Qt.rgba(Theme.background.r, Theme.background.g, Theme.background.b, 0.95) }
@@ -795,7 +570,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: enableRow.implicitWidth + 24; height: 34; radius: 17
                 Accessible.name: "Turn Bluetooth on"
-                onActivated: root._setPower(true)
+                onActivated: logic.setPower(true)
                 Rectangle {
                     anchors.fill: parent; radius: parent.radius
                     color: onBtn.hovered ? Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.22) : Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.12)

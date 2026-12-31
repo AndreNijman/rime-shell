@@ -38,6 +38,7 @@ QtObject {
         windowFocus:          false,
         windowMove:           false,
         windowClose:          false,
+        windowPlaces:         false,
         windowPreview:        false,
         overview:             false,
         accentBorder:         false,
@@ -77,6 +78,7 @@ QtObject {
     readonly property int    layoutWindowCount: 0
     readonly property var    layouts:           []
     readonly property var    previewSources:    ({})
+    readonly property var    windowLayouts:     ({})
 
     readonly property string windowBoxScript: ""
     readonly property string outputBoxScript: ""

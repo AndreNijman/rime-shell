@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.UPower
 import "../../../"
 import "../../"
 import "../../system"
@@ -29,6 +30,31 @@ CfgScroll {
     readonly property ThemeSet theme: ThemeSet { scale: Theme.factorForHeight(Screen.height) }   // P1-040: this output's sizes
 
     lifecycle: "live"
+    lifecycleError: SettingsLook.on && root.writeError !== "" ? "The power service refused the change: " + root.writeError : ""
+
+    // The new look also shows the battery itself. A desktop has none.
+    readonly property var  _battery: UPower.displayDevice
+    readonly property bool _hasBattery: SettingsLook.on && !!root._battery && root._battery.ready && root._battery.isLaptopBattery
+    readonly property string _batterySays: {
+        if (!root._hasBattery) return ""
+        const b = root._battery
+        const span = function (s) {
+            const h = Math.floor(s / 3600), m = Math.round(s % 3600 / 60)
+            return h > 0 ? h + " h " + m + " min" : m + " min"
+        }
+        const watts = Math.abs(b.changeRate) >= 0.5 ? Math.round(Math.abs(b.changeRate)) + " W" : ""
+        if (b.state === UPowerDeviceState.FullyCharged) return "Full"
+        if (b.state === UPowerDeviceState.Charging)
+            return "Charging" + (b.timeToFull > 0 ? ", full in " + span(b.timeToFull) : "") + (watts ? ", at " + watts : "")
+        if (b.state === UPowerDeviceState.PendingCharge) return "Plugged in, not charging"
+        if (b.timeToEmpty > 0) return span(b.timeToEmpty) + " left" + (watts ? ", using " + watts : "")
+        return watts ? "Using " + watts : ""
+    }
+    function _said(tier) {
+        return tier === "performance" ? "Full speed. Warmer, louder, and harder on the battery."
+             : tier === "balanced" ? "Fast when you need it, quiet when you do not."
+             : tier !== "" ? "Slower and quieter, for the longest battery life." : ""
+    }
 
     // Set by SettingsHost: the page is on screen. The auto-switch and battery
     // reads run when it arrives and after each write, never on a timer.
@@ -135,17 +161,20 @@ CfgScroll {
 
     // ── Tier ─────────────────────────────────────────────────────────────────
     CfgSection {
-        title: "Power profile"
+        title: SettingsLook.pick("Power mode", "Power profile")
         first: true
 
         CfgRow {
-            label: "Tier"
-            description: PowerProfileService.usesPowerProfiles
+            label: SettingsLook.pick("Mode", "Tier")
+            wide: true
+            description: SettingsLook.on ? root._said(PowerProfileService.current) : PowerProfileService.usesPowerProfiles
                 ? "The same setting as your desktop's own power menu: both talk to rimed."
                 : "Applied by rimed: CPU policy, energy preference and the firmware profile."
             CfgSegmented {
                 id: tierControl
-                options: PowerProfileService.profiles.map(p => ({ value: p.id, label: p.label }))
+                options: SettingsLook.on
+                    ? PowerProfileService.profiles.map(p => ({ value: p.id, label: p.label === "Power Saver" ? "Power saver" : p.label })).reverse()
+                    : PowerProfileService.profiles.map(p => ({ value: p.id, label: p.label }))
                 value: PowerProfileService.current
                 onSelected: function (v) { root.chooseTier(v) }
             }
@@ -155,32 +184,39 @@ CfgScroll {
         // running). Without it the tier snapped back and said nothing.
         CfgRow {
             id: tierReason
-            visible: PowerProfileService.error !== ""
+            shown: PowerProfileService.error !== ""
             label: "Not changed"
             hoverable: false
             statusWarns: true
-            status: PowerProfileService.error
+            art: "warn"; tone: "bad"
+            // The new look says it as a sentence under the label.
+            description: SettingsLook.on ? PowerProfileService.error : ""
+            status: SettingsLook.on ? "" : PowerProfileService.error
         }
 
         CfgRow {
-            visible: PowerProfileService.holds.length > 0
-            label: "Held"
+            shown: PowerProfileService.holds.length > 0
+            art: "lock"
+            label: SettingsLook.pick("Held for now", "Held")
             hoverable: false
             description: PowerProfileService.holds.map(h => (h.reason || h.applicationId) + " holds " + h.profile).join("; ")
                 + ". Your choice applies again when the hold ends."
         }
 
         CfgRow {
-            visible: PowerProfileService.degradation !== ""
+            shown: PowerProfileService.degradation !== ""
+            art: "warn"; tone: "warn"
             label: "Performance is limited"
             hoverable: false
             statusWarns: true
-            status: PowerProfileService.degradation
+            description: SettingsLook.on ? PowerProfileService.degradation : ""
+            status: SettingsLook.on ? "" : PowerProfileService.degradation
         }
 
         CfgRow {
             label: "Switch with the charger"
-            description: "rimed picks Balanced on battery and your tier again on AC."
+            description: SettingsLook.pick("Balanced on battery, and your own choice again when it charges.",
+                                         "rimed picks Balanced on battery and your tier again on AC.")
             CfgSwitch {
                 checked: root.autoSwitch
                 onToggled: function (v) { root.setAutoSwitch(v) }
@@ -191,17 +227,29 @@ CfgScroll {
     // ── Battery ──────────────────────────────────────────────────────────────
     CfgSection {
         title: "Battery"
-        visible: root.batterySupported
+        shown: root.batterySupported || root._hasBattery
+
+        LookMeter {
+            visible: SettingsLook.on && root._hasBattery
+            label: Math.round(root._battery.percentage * 100) + "%"
+            status: root._batterySays
+            value: root._battery ? root._battery.percentage : 0
+            tone: value <= 0.1 ? "bad" : value <= 0.2 ? "warn" : ""
+        }
 
         CfgRow {
             label: "Stop charging at"
-            description: "A battery kept below full lasts more years. Charging resumes below " + root.chargeStart + " %."
+            shown: root.batterySupported
+            description: SettingsLook.on
+                ? (root.chargeEnd < 100 ? "A battery kept below full lasts more years. Charging starts again below " + root.chargeStart + "%."
+                                        : "The battery charges until it is full.")
+                : "A battery kept below full lasts more years. Charging resumes below " + root.chargeStart + " %."
             CfgSlider {
                 value: root.chargeEnd
                 from: 50
                 to: 100
                 step: 5
-                suffix: " %"
+                suffix: SettingsLook.pick("%", " %")
                 // One write when the slider settles, not one per step dragged.
                 onMoved: function (v) { root._pendingEnd = Math.round(v); chargeDebounce.restart() }
             }
@@ -210,7 +258,7 @@ CfgScroll {
 
     CfgSection {
         title: ""
-        visible: root.writeError !== ""
+        visible: root.writeError !== "" && !SettingsLook.on
         Text {
             width: parent.width
             text: "rimed refused the change: " + root.writeError

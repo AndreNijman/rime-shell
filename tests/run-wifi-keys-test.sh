@@ -12,10 +12,10 @@
 #
 #    Tab ×4 reaches the list (power, settings, rescan, list — the tab bar at
 #      the bottom comes after the content), and it highlights the connected one;
-#    Down, Return connects to the next one    → con up id Cafe Corner
+#    Down, Return connects to the next one    → dev wifi connect Cafe Corner
 #    Up, Tab, Return: the row's Disconnect    → con down HomeNet
 #    Tab, Tab, Return, Tab, Tab, Return: Forget, then the question's Forget
-#                                             → connection delete HomeNet
+#                                             → con delete uuid HomeNet
 #    and nothing else was asked of NetworkManager (a stray key turning the
 #    radio off would show here). Escape closes the pane.
 #
@@ -66,7 +66,7 @@ grim -l 0 "$HEADLESS_W/rest.png"
 ipc wifi-toggle toggle; sleep 1.5
 
 keys Tab Tab Tab Tab Down Return
-logged "con up id Cafe Corner" 5 \
+logged "dev wifi connect Cafe Corner" 5 \
     && ok "Tab ×4 reaches the list; Down, Return connects to the next network" \
     || bad "Down, Return on the list — NetworkManager was asked: $(tr '\n' '|' < "$FAKE_NMCLI_LOG")"
 sleep 1
@@ -78,12 +78,12 @@ logged "con down HomeNet" 5 \
 sleep 1
 
 keys Tab Tab Return Tab Tab Return
-logged "connection delete HomeNet" 5 \
+logged "con delete uuid HomeNet" 5 \
     && ok "Tab to Forget, Return; Tab past Cancel to the question's Forget, Return" \
     || bad "the Forget question — NetworkManager was asked: $(tr '\n' '|' < "$FAKE_NMCLI_LOG")"
 sleep 1
 
-extra="$(grep -v -e 'con up id Cafe Corner' -e 'con down HomeNet' -e 'connection delete HomeNet' "$FAKE_NMCLI_LOG")"
+extra="$(grep -v -e 'dev wifi connect Cafe Corner' -e 'con down HomeNet' -e 'con delete uuid HomeNet' "$FAKE_NMCLI_LOG")"
 [ -z "$extra" ] && ok "and NetworkManager was asked for nothing else" \
     || bad "NetworkManager was also asked: $(printf '%s' "$extra" | tr '\n' '|')"
 
