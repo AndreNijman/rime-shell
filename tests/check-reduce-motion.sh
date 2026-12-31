@@ -117,7 +117,9 @@ def strip(src):
 # `MotionTable.` is theme/motion.js imported directly — the one way a file
 # that runs before any session (the login screen's password shapes) can reach
 # the table. It applies the same policy through spatial()/effect().
-TOKEN  = re.compile(r'\bMotion(?:Table)?\s*[\.\[]')
+# SettingsLook names the times of the Settings window; section LOOK below holds
+# them to Motion as well.
+TOKEN  = re.compile(r'\b(?:Motion(?:Table)?\s*[\.\[]|SettingsLook\.\w)')
 LEGACY = re.compile(r'(Theme\.animDuration|Metrics\.animDuration'
                     r'|SettingsService\.effectiveAnim|SettingsService\.reduceMotion'
                     r'|Popups\.slideDuration'
@@ -250,6 +252,11 @@ section "the rest of the old vocabulary"
          || bad "$LEG legacy durations, was $EXPECT_LEGACY — lower EXPECT_LEGACY to $LEG"; }
 [ "$UNRES" -eq "$EXPECT_UNRESOLVED" ] && ok "exactly $EXPECT_UNRESOLVED durations resolve to neither (staggers, timeouts, a marquee)" \
     || { bad "expected $EXPECT_UNRESOLVED unresolved durations, found $UNRES"; printf '%s\n' "$FIND" | awk -F'\t' '$1=="unresolved"{print "        "$2":"$4"  "$3}' | head; }
+# LOOK: every time the Settings window has goes through Motion, so speed and
+# Reduce Motion reach it, except the two that are a wait and a clock tick.
+LOOK_LOOSE="$(grep -nE 'readonly property int +[a-zA-Z]+: ' src/components/config/SettingsLook.qml | grep -vE 'Motion\.(spatial|effect)\([0-9]+\)|glowHold|second' || true)"
+[ -z "$LOOK_LOOSE" ] && ok "every duration in SettingsLook follows Motion" \
+    || bad "a duration in SettingsLook does not follow Motion: $LOOK_LOOSE"
 [ "$EAS" -eq "$EXPECT_EASING" ] && ok "exactly $EXPECT_EASING named Qt easings remain to replace with Motion curves" \
     || { [ "$EAS" -gt "$EXPECT_EASING" ] && bad "$EAS named easings, was $EXPECT_EASING — use easing.type: Easing.BezierSpline with a Motion curve" \
          || bad "$EAS named easings, was $EXPECT_EASING — lower EXPECT_EASING to $EAS"; }

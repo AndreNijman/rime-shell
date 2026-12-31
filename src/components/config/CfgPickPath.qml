@@ -22,7 +22,9 @@ CfgButton {
     property string start:     ""
     signal picked(string path)
 
-    label: "Choose…"
+    label: SettingsLook.on ? "" : "Choose…"
+    hint:  root.title
+    art:   "folder"
     icon:  "󰉋"
     visible: root._tool !== ""
 

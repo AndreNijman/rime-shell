@@ -421,6 +421,7 @@ Item {
         }
         if (entry.kind === "setting") {
             NexusState.openAt(entry.payload, Popups.dashboardScreen)
+            if (entry.arg) NexusState.jumpTo(entry.payload, entry.arg)   // the row itself
             Popups.dashboardOpen = false
             return
         }

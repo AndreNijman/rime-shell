@@ -81,9 +81,10 @@ CfgScroll {
         canApply:  false
         canSave:   true
         busy:      BlueprintService.saving
-        error:     BlueprintService.saveError
+        error:     SettingsLook.on && !BlueprintService.available ? "" : BlueprintService.saveError
         dangerous: BlueprintService.eraseWarning
-        note:      "Writes the file and changes the machine not at all."
+        note:      SettingsLook.on ? "Saving writes the file. The computer itself does not change."
+                                   : "Writes the file and changes the machine not at all."
 
         onSaveRequested: BlueprintService.eraseWarning
             ? BlueprintService.confirmErase()
@@ -103,616 +104,634 @@ CfgScroll {
     readonly property bool editable: BlueprintService.available
                                      && BlueprintService.draft !== null
 
-    // ── The CLI is not on this image ──────────────────────────────────────────
-    // First and alone: with no `rime blueprint`, every other section would be an
-    // empty editor for a file nobody can read. An explanation beats a blank page.
-    CfgSection {
-        title: "Blueprint"
-        first: true
-        visible: BlueprintService.loaded && !BlueprintService.available
-
-        CfgRow {
-            label: "Not available on this image"
-            description: BlueprintService.unavailableReason
-            hoverable: false
-        }
-        // The one control that must exist in this state. Everything else on the
-        // page is hidden while `available` is false, so without a Try again
-        // here the page is a dead end — and the state is reachable from a
-        // freshly installed CLI that simply was not on PATH when the shell
-        // started.
-        CfgRow {
-            label: "Try again"
-            description: "Re-runs `rime blueprint show`"
-            CfgButton {
-                label: "Retry"
-                onClicked: BlueprintService.refresh()
-            }
-        }
+    Loader {
+        width: parent.width
+        visible: active
+        active: SettingsLook.on
+        source: active ? "BlueprintLook.qml" : ""
     }
+    Loader {
+        width: parent.width
+        visible: active
+        active: !SettingsLook.on
+        sourceComponent: Component {
+            Column {
+                width: parent ? parent.width : 0
+                spacing: root.contentSpacing
 
-    // ── What a blueprint is ───────────────────────────────────────────────────
-    // P1-048's first criterion, and the thing the page never said. Three
-    // sentences, no jargon, and the one promise that matters most is last:
-    // reading this page cannot change anything.
-    CfgSection {
-        title: "What this is"
-        first: !(BlueprintService.loaded && !BlueprintService.available)
-        visible: BlueprintService.available
+                // ── The CLI is not on this image ──────────────────────────────────────────
+                // First and alone: with no `rime blueprint`, every other section would be an
+                // empty editor for a file nobody can read. An explanation beats a blank page.
+                CfgSection {
+                    title: "Blueprint"
+                    first: true
+                    visible: BlueprintService.loaded && !BlueprintService.available
 
-        CfgRow {
-            label: "A description of how you want this computer set up"
-            description: "Which desktop it uses, which apps it should have, " +
-                         "which coding assistant answers when you ask for one. " +
-                         "It is a file, so you can copy it to another machine " +
-                         "and set that one up the same way."
-            hoverable: false
-        }
-        CfgRow {
-            label: "Editing here changes nothing on its own"
-            description: "Your edits are held on this page until you Save them " +
-                         "to the file. Changing the machine to match the file " +
-                         "is a second, separate step — the Apply button near " +
-                         "the bottom, which you press yourself."
-            hoverable: false
-        }
-    }
-
-    // ── Nothing here yet ──────────────────────────────────────────────────────
-    // The empty state P1-048 asks to be useful. It replaces nothing: on a fresh
-    // machine the old page went straight from a file path into the editor, so
-    // the first thing anyone saw was a Compositor dropdown with no reason to
-    // touch it.
-    CfgSection {
-        title: "Nothing here yet"
-        visible: root.fresh
-
-        CfgRow {
-            label: "This machine has no blueprint"
-            description: "Rime is not looking after anything here, and nothing " +
-                         "below is set. Choose only what you want it to keep " +
-                         "— whatever you leave alone stays out of the file, " +
-                         "and Rime will not touch it."
-            hoverable: false
-        }
-        CfgRow {
-            label: "When you are ready"
-            description: "Save writes the file. Nothing on this computer " +
-                         "changes until you Apply after that."
-            hoverable: false
-        }
-    }
-
-    // ── What this machine should be ───────────────────────────────────────────
-    // "Not managed" is a real, distinct choice everywhere below: an absent
-    // section means Rime does not manage that thing, NOT that it should be set
-    // to a default. A blueprint that asserted defaults for everything it did not
-    // mention would reformat a machine the first time it ran.
-    //
-    // That used to be a comment here and nowhere else, so the difference between
-    // "Not managed" and "no" — which is the difference between leaving something
-    // alone and asserting it — was invisible on every control that offered both.
-    // It is said once, in the open, above the controls it applies to.
-    CfgSection {
-        title: "Desktop"
-        visible: root.editable
-
-        CfgRow {
-            label: "\"Not managed\" means leave it alone"
-            description: "It is not the same as picking a value. A managed " +
-                         "setting is one Rime will put back if it drifts; an " +
-                         "unmanaged one is yours to change however you like."
-            hoverable: false
-        }
-        CfgRow {
-            label: "Desktop"
-            description: "Which desktop you get when you log in."
-            effect: "relogin"
-            CfgSegmented {
-                options: [{ value: "", label: "Not managed" }]
-                    .concat(BlueprintService.compositors.map(c => ({ value: c, label: c })))
-                value: BlueprintService.fieldOf("desktop", "compositor")
-                onSelected: function(v) { BlueprintService.stage("desktop", "compositor", v) }
-            }
-        }
-        CfgRow {
-            label: "Colours"
-            description: "How the shell picks its palette out of your wallpaper."
-            CfgSegmented {
-                options: [{ value: "", label: "Not managed" }]
-                    .concat(BlueprintService.themes.map(t => ({ value: t, label: t })))
-                value: BlueprintService.fieldOf("desktop", "theme")
-                onSelected: function(v) { BlueprintService.stage("desktop", "theme", v) }
-            }
-        }
-    }
-
-    // ── [agent] ───────────────────────────────────────────────────────────────
-    // Both rows had a label and no description. The vocabulary comes from the
-    // CLI, so a reader who did not already know what "strict" meant had nowhere
-    // to find out without leaving the page.
-    CfgSection {
-        title: "Coding assistant"
-        visible: root.editable && SettingsService.agentsEnabled
-
-        CfgRow {
-            label: "Which one to use"
-            description: "The assistant that answers when you ask for one " +
-                         "without naming it."
-            CfgSegmented {
-                options: [{ value: "", label: "Not managed" }]
-                    .concat(BlueprintService.agents.map(a => ({ value: a, label: a })))
-                value: BlueprintService.fieldOf("agent", "default")
-                onSelected: function(v) { BlueprintService.stage("agent", "default", v) }
-            }
-        }
-        CfgRow {
-            label: "How much it can reach"
-            description: "unrestricted: your whole account. project: only the " +
-                         "folder you started it in. strict: that folder, and " +
-                         "no network."
-            CfgSegmented {
-                options: [{ value: "", label: "Not managed" }]
-                    .concat(BlueprintService.sandboxes.map(s => ({ value: s, label: s })))
-                value: BlueprintService.fieldOf("agent", "sandbox")
-                onSelected: function(v) { BlueprintService.stage("agent", "sandbox", v) }
-            }
-        }
-    }
-
-    // ── [apps] ────────────────────────────────────────────────────────────────
-    // Free text, because the vocabulary is every package name and Flatpak id in
-    // existence. The CLI validates it; this page does not try to, and shows the
-    // CLI's refusal verbatim if it comes.
-    CfgSection {
-        title: "Apps"
-        visible: root.editable
-
-        CfgRow {
-            label: "Add an app"
-            description: "A package name like firefox, or a Flatpak id like " +
-                         "md.obsidian.Obsidian. Rime turns down a downloaded " +
-                         ".rpm: a blueprint has to work on another machine too."
-            CfgTextField {
-                id: appField
-                placeholder: "firefox or md.obsidian.Obsidian"
-                onAccepted: function(t) {
-                    BlueprintService.addItem("apps", "install", t)
-                    appField.text = ""
+                    CfgRow {
+                        label: "Not available on this image"
+                        description: BlueprintService.unavailableReason
+                        hoverable: false
+                    }
+                    // The one control that must exist in this state. Everything else on the
+                    // page is hidden while `available` is false, so without a Try again
+                    // here the page is a dead end — and the state is reachable from a
+                    // freshly installed CLI that simply was not on PATH when the shell
+                    // started.
+                    CfgRow {
+                        label: "Try again"
+                        description: "Re-runs `rime blueprint show`"
+                        CfgButton {
+                            label: "Retry"
+                            onClicked: BlueprintService.refresh()
+                        }
+                    }
                 }
-            }
-        }
 
-        Repeater {
-            model: BlueprintService.listOf("apps", "install")
+                // ── What a blueprint is ───────────────────────────────────────────────────
+                // P1-048's first criterion, and the thing the page never said. Three
+                // sentences, no jargon, and the one promise that matters most is last:
+                // reading this page cannot change anything.
+                CfgSection {
+                    title: "What this is"
+                    first: !(BlueprintService.loaded && !BlueprintService.available)
+                    visible: BlueprintService.available
 
-            delegate: CfgRow {
-                required property var modelData
-                label: String(modelData)
-                CfgButton {
-                    label: "Remove"
-                    variant: "danger"
-                    onClicked: BlueprintService.removeItem("apps", "install", modelData)
+                    CfgRow {
+                        label: "A description of how you want this computer set up"
+                        description: "Which desktop it uses, which apps it should have, " +
+                                     "which coding assistant answers when you ask for one. " +
+                                     "It is a file, so you can copy it to another machine " +
+                                     "and set that one up the same way."
+                        hoverable: false
+                    }
+                    CfgRow {
+                        label: "Editing here changes nothing on its own"
+                        description: "Your edits are held on this page until you Save them " +
+                                     "to the file. Changing the machine to match the file " +
+                                     "is a second, separate step — the Apply button near " +
+                                     "the bottom, which you press yourself."
+                        hoverable: false
+                    }
                 }
-            }
-        }
 
-        CfgRow {
-            label: "No apps listed"
-            description: "Rime is not managing which apps this machine has"
-            hoverable: false
-            visible: BlueprintService.listOf("apps", "install").length === 0
-        }
-    }
+                // ── Nothing here yet ──────────────────────────────────────────────────────
+                // The empty state P1-048 asks to be useful. It replaces nothing: on a fresh
+                // machine the old page went straight from a file path into the editor, so
+                // the first thing anyone saw was a Compositor dropdown with no reason to
+                // touch it.
+                CfgSection {
+                    title: "Nothing here yet"
+                    visible: root.fresh
 
-    // ── [development] ─────────────────────────────────────────────────────────
-    CfgSection {
-        title: "Programming languages"
-        visible: root.editable
+                    CfgRow {
+                        label: "This machine has no blueprint"
+                        description: "Rime is not looking after anything here, and nothing " +
+                                     "below is set. Choose only what you want it to keep " +
+                                     "— whatever you leave alone stays out of the file, " +
+                                     "and Rime will not touch it."
+                        hoverable: false
+                    }
+                    CfgRow {
+                        label: "When you are ready"
+                        description: "Save writes the file. Nothing on this computer " +
+                                     "changes until you Apply after that."
+                        hoverable: false
+                    }
+                }
 
-        CfgRow {
-            label: "Written down, not installed"
-            description: "Ticking a language records that this machine is meant " +
-                         "to have it, and Apply will tell you when it does not. " +
-                         "Installing the toolchain is a separate job Rime does " +
-                         "not do yet, so it says so rather than guessing."
-            hoverable: false
-        }
+                // ── What this machine should be ───────────────────────────────────────────
+                // "Not managed" is a real, distinct choice everywhere below: an absent
+                // section means Rime does not manage that thing, NOT that it should be set
+                // to a default. A blueprint that asserted defaults for everything it did not
+                // mention would reformat a machine the first time it ran.
+                //
+                // That used to be a comment here and nowhere else, so the difference between
+                // "Not managed" and "no" — which is the difference between leaving something
+                // alone and asserting it — was invisible on every control that offered both.
+                // It is said once, in the open, above the controls it applies to.
+                CfgSection {
+                    title: "Desktop"
+                    visible: root.editable
 
-        Repeater {
-            model: BlueprintService.languages
+                    CfgRow {
+                        label: "\"Not managed\" means leave it alone"
+                        description: "It is not the same as picking a value. A managed " +
+                                     "setting is one Rime will put back if it drifts; an " +
+                                     "unmanaged one is yours to change however you like."
+                        hoverable: false
+                    }
+                    CfgRow {
+                        label: "Desktop"
+                        description: "Which desktop you get when you log in."
+                        effect: "relogin"
+                        CfgSegmented {
+                            options: [{ value: "", label: "Not managed" }]
+                                .concat(BlueprintService.compositors.map(c => ({ value: c, label: c })))
+                            value: BlueprintService.fieldOf("desktop", "compositor")
+                            onSelected: function(v) { BlueprintService.stage("desktop", "compositor", v) }
+                        }
+                    }
+                    CfgRow {
+                        label: "Colours"
+                        description: "How the shell picks its palette out of your wallpaper."
+                        CfgSegmented {
+                            options: [{ value: "", label: "Not managed" }]
+                                .concat(BlueprintService.themes.map(t => ({ value: t, label: t })))
+                            value: BlueprintService.fieldOf("desktop", "theme")
+                            onSelected: function(v) { BlueprintService.stage("desktop", "theme", v) }
+                        }
+                    }
+                }
 
-            delegate: CfgRow {
-                required property var modelData
-                readonly property bool on:
-                    BlueprintService.listOf("development", "languages").indexOf(modelData) >= 0
-                label: String(modelData)
-                CfgSwitch {
-                    checked: on
-                    onToggled: function(v) {
-                        if (v) BlueprintService.addItem("development", "languages", modelData)
-                        else   BlueprintService.removeItem("development", "languages", modelData)
+                // ── [agent] ───────────────────────────────────────────────────────────────
+                // Both rows had a label and no description. The vocabulary comes from the
+                // CLI, so a reader who did not already know what "strict" meant had nowhere
+                // to find out without leaving the page.
+                CfgSection {
+                    title: "Coding assistant"
+                    visible: root.editable && SettingsService.agentsEnabled
+
+                    CfgRow {
+                        label: "Which one to use"
+                        description: "The assistant that answers when you ask for one " +
+                                     "without naming it."
+                        CfgSegmented {
+                            options: [{ value: "", label: "Not managed" }]
+                                .concat(BlueprintService.agents.map(a => ({ value: a, label: a })))
+                            value: BlueprintService.fieldOf("agent", "default")
+                            onSelected: function(v) { BlueprintService.stage("agent", "default", v) }
+                        }
+                    }
+                    CfgRow {
+                        label: "How much it can reach"
+                        description: "unrestricted: your whole account. project: only the " +
+                                     "folder you started it in. strict: that folder, and " +
+                                     "no network."
+                        CfgSegmented {
+                            options: [{ value: "", label: "Not managed" }]
+                                .concat(BlueprintService.sandboxes.map(s => ({ value: s, label: s })))
+                            value: BlueprintService.fieldOf("agent", "sandbox")
+                            onSelected: function(v) { BlueprintService.stage("agent", "sandbox", v) }
+                        }
+                    }
+                }
+
+                // ── [apps] ────────────────────────────────────────────────────────────────
+                // Free text, because the vocabulary is every package name and Flatpak id in
+                // existence. The CLI validates it; this page does not try to, and shows the
+                // CLI's refusal verbatim if it comes.
+                CfgSection {
+                    title: "Apps"
+                    visible: root.editable
+
+                    CfgRow {
+                        label: "Add an app"
+                        description: "A package name like firefox, or a Flatpak id like " +
+                                     "md.obsidian.Obsidian. Rime turns down a downloaded " +
+                                     ".rpm: a blueprint has to work on another machine too."
+                        CfgTextField {
+                            id: appField
+                            placeholder: "firefox or md.obsidian.Obsidian"
+                            onAccepted: function(t) {
+                                BlueprintService.addItem("apps", "install", t)
+                                appField.text = ""
+                            }
+                        }
+                    }
+
+                    Repeater {
+                        model: BlueprintService.listOf("apps", "install")
+
+                        delegate: CfgRow {
+                            required property var modelData
+                            label: String(modelData)
+                            CfgButton {
+                                label: "Remove"
+                                variant: "danger"
+                                onClicked: BlueprintService.removeItem("apps", "install", modelData)
+                            }
+                        }
+                    }
+
+                    CfgRow {
+                        label: "No apps listed"
+                        description: "Rime is not managing which apps this machine has"
+                        hoverable: false
+                        visible: BlueprintService.listOf("apps", "install").length === 0
+                    }
+                }
+
+                // ── [development] ─────────────────────────────────────────────────────────
+                CfgSection {
+                    title: "Programming languages"
+                    visible: root.editable
+
+                    CfgRow {
+                        label: "Written down, not installed"
+                        description: "Ticking a language records that this machine is meant " +
+                                     "to have it, and Apply will tell you when it does not. " +
+                                     "Installing the toolchain is a separate job Rime does " +
+                                     "not do yet, so it says so rather than guessing."
+                        hoverable: false
+                    }
+
+                    Repeater {
+                        model: BlueprintService.languages
+
+                        delegate: CfgRow {
+                            required property var modelData
+                            readonly property bool on:
+                                BlueprintService.listOf("development", "languages").indexOf(modelData) >= 0
+                            label: String(modelData)
+                            CfgSwitch {
+                                checked: on
+                                onToggled: function(v) {
+                                    if (v) BlueprintService.addItem("development", "languages", modelData)
+                                    else   BlueprintService.removeItem("development", "languages", modelData)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // ── [gaming] ──────────────────────────────────────────────────────────────
+                CfgSection {
+                    title: "Gaming"
+                    visible: root.editable
+
+                    CfgRow {
+                        label: "Checked, but never changed for you"
+                        description: "The Rime edition you installed decides whether this " +
+                                     "is a gaming machine, and no command turns one into " +
+                                     "the other. Apply reports a mismatch here instead of " +
+                                     "trying to fix it."
+                        hoverable: false
+                    }
+                    CfgRow {
+                        label: "This should be a gaming machine"
+                        CfgSegmented {
+                            options: [{ value: "", label: "Not managed" },
+                                      { value: "yes", label: "yes" },
+                                      { value: "no",  label: "no" }]
+                            value: {
+                                const v = BlueprintService.fieldOf("gaming", "enabled")
+                                if (v === "") return ""
+                                return v ? "yes" : "no"
+                            }
+                            onSelected: function(v) {
+                                // "" clears the key entirely; false is a value, not a clear,
+                                // so it cannot go through the same path as "".
+                                if (v === "") BlueprintService.stage("gaming", "enabled", null)
+                                else          BlueprintService.stage("gaming", "enabled", v === "yes")
+                            }
+                        }
+                    }
+                }
+
+                // ── Pending edits ─────────────────────────────────────────────────────────
+                // A field-level list, deliberately, and not a rendered TOML preview: there
+                // is no verb that renders an unsaved draft, and writing one here is the one
+                // thing this page must not do.
+                CfgSection {
+                    title: "Not saved yet"
+                    visible: BlueprintService.available && BlueprintService.dirty
+
+                    Repeater {
+                        model: BlueprintService.pending
+
+                        delegate: CfgRow {
+                            required property var modelData
+                            label: modelData.what
+                            description: modelData.before + "  →  " + modelData.after
+                            hoverable: false
+                        }
+                    }
+
+                    CfgRow {
+                        label: "This would stop Rime managing anything"
+                        description: "You have cleared every setting. Saving now writes an " +
+                                     "empty file, and Rime will stop looking after all the " +
+                                     "things it was looking after before."
+                        hoverable: false
+                        visible: BlueprintService.eraseWarning
+                    }
+
+                }
+
+                // ── Save result ───────────────────────────────────────────────────────────
+                // The CLI's stdout, verbatim. An editor's rejection has to be identical to a
+                // hand-edit's rejection; paraphrasing it here would make this page a second,
+                // worse validator that drifts from the real one.
+                CfgSection {
+                    title: "Saved"
+                    visible: BlueprintService.available
+                             && BlueprintService.saveError === ""
+                             && BlueprintService.saveMessage !== ""
+
+                    // The refusal is on the commit bar, beside the edits it did not
+                    // destroy. This section is what is left: the CLI's own account of a
+                    // write that WORKED.
+                    CfgRow {
+                        label: "Written"
+                        description: BlueprintService.saveMessage
+                        hoverable: false
+                        visible: BlueprintService.saveError === "" && BlueprintService.saveMessage !== ""
+                    }
+                }
+
+                // ── What Apply would do ───────────────────────────────────────────────────
+                // Was one heading, "This machine vs the blueprint", over one undifferentiated
+                // list. The three groups below are the same rows sorted by what they do to
+                // the machine, which is the question somebody about to press Apply is
+                // actually asking.
+                CfgSection {
+                    title: "What Apply would do"
+                    visible: root.editable
+
+                    CfgRow {
+                        label: BlueprintService.planning ? "Checking…" : BlueprintService.planSummary
+                        description: BlueprintService.dirty
+                            ? "Measured against the file as it is SAVED, so your unsaved " +
+                              "edits above are not included."
+                            : "The machine is checked afresh every time; nothing here is " +
+                              "remembered from last time."
+                        hoverable: false
+                    }
+                    // Led with, not buried in the list, because it is the one number on the
+                    // page that describes something you cannot get back by running Apply
+                    // again.
+                    CfgRow {
+                        label: BlueprintService.removalCount === 1
+                            ? "1 thing would be removed"
+                            : BlueprintService.removalCount + " things would be removed"
+                        // The count spans both privilege domains and the section below it
+                        // holds only the ones Apply can perform, so a plan whose removals
+                        // all need root would otherwise point at a section that is not
+                        // there. Those rows exist — marked — inside "Needs root", because
+                        // they are grouped by who has to run them.
+                        description: BlueprintService.planRemovals.length > 0
+                            ? "Listed under \"Would be removed\" below."
+                            : "All of them need an administrator, so they are marked in " +
+                              "the \"Needs root\" list instead."
+                        status: "check this"
+                        statusWarns: true
+                        hoverable: false
+                        visible: BlueprintService.removalCount > 0
+                    }
+                    CfgRow {
+                        label: "Check again"
+                        CfgButton {
+                            label: "Compare"
+                            enabled: !BlueprintService.planning
+                            onClicked: BlueprintService.compare()
+                        }
+                        CfgButton {
+                            label: "Dry run"
+                            enabled: !BlueprintService.planning
+                            onClicked: BlueprintService.preview()
+                        }
+                    }
+                }
+
+                CfgSection {
+                    title: "Would be added"
+                    visible: root.editable && BlueprintService.planAdds.length > 0
+
+                    Repeater {
+                        model: BlueprintService.planAdds
+
+                        delegate: CfgRow {
+                            required property var modelData
+                            label: modelData.desired
+                            description: modelData.what + "   ·   " + modelData.step
+                            hoverable: false
+                        }
+                    }
+                }
+
+                CfgSection {
+                    title: "Would be changed"
+                    visible: root.editable && BlueprintService.planEdits.length > 0
+
+                    Repeater {
+                        model: BlueprintService.planEdits
+
+                        delegate: CfgRow {
+                            required property var modelData
+                            label: modelData.what
+                            description: modelData.current + "  →  " + modelData.desired +
+                                         "   ·   " + modelData.step
+                            hoverable: false
+                        }
+                    }
+                }
+
+                // ── Would be removed ──────────────────────────────────────────────────────
+                // Its own section, and the only one on the page whose rows are marked. P1-048
+                // asks for destructive removals to be separated from additions and changes;
+                // before this they were the same row layout in the same list, distinguishable
+                // only by reading which side of the arrow was empty.
+                CfgSection {
+                    title: "Would be removed"
+                    visible: root.editable && BlueprintService.planRemovals.length > 0
+
+                    CfgRow {
+                        label: "Apply takes these away"
+                        description: "The blueprint does not list them, so Apply removes " +
+                                     "them from this machine. Running Apply again will not " +
+                                     "bring them back — add them above first if you want " +
+                                     "to keep them."
+                        hoverable: false
+                    }
+
+                    Repeater {
+                        model: BlueprintService.planRemovals
+
+                        delegate: CfgRow {
+                            required property var modelData
+                            label: modelData.current
+                            description: modelData.what + "   ·   " + modelData.step
+                            status: "removed"
+                            statusWarns: true
+                            hoverable: false
+                        }
+                    }
+                }
+
+                CfgSection {
+                    title: "Rime does not recognise these"
+                    visible: root.editable && BlueprintService.plan !== null &&
+                             BlueprintService.plan.unknown.length > 0
+
+                    Repeater {
+                        model: BlueprintService.plan ? BlueprintService.plan.unknown : []
+
+                        delegate: CfgRow {
+                            required property var modelData
+                            label: modelData.what
+                            description: "This version of Rime cannot tell whether this " +
+                                         "needs an administrator, so it will not attempt " +
+                                         "it: " + modelData.step
+                            hoverable: false
+                        }
+                    }
+                }
+
+                // ── Changes that need root ────────────────────────────────────────────────
+                // Information. There is no button in this section, and that is the point.
+                CfgSection {
+                    title: "Needs root"
+                    visible: BlueprintService.available && BlueprintService.rootNotice !== ""
+
+                    CfgRow {
+                        label: BlueprintService.rootNotice
+                        description: "Run it yourself in a terminal. `rime apply` only " +
+                                     "changes the things it already has permission for and " +
+                                     "reports the rest, which is why it never pops up a " +
+                                     "password box. This page does not escalate."
+                        hoverable: false
+                    }
+
+                    Repeater {
+                        model: BlueprintService.plan ? BlueprintService.plan.root : []
+
+                        delegate: CfgRow {
+                            required property var modelData
+                            readonly property bool takesAway:
+                                BlueprintService.kindOf(modelData) === "remove"
+                            label: modelData.what
+                            description: modelData.current + "  →  " + modelData.desired +
+                                         "   ·   " + modelData.step
+                            // Marked in place rather than split out: these rows are grouped
+                            // by who has to run them, and a removal moved into the section
+                            // above would be listed twice or lose the fact that Apply here
+                            // will not perform it.
+                            status: takesAway ? "removed" : ""
+                            statusWarns: takesAway
+                            hoverable: false
+                        }
+                    }
+                }
+
+                // ── Changes nobody can converge ───────────────────────────────────────────
+                // Shown separately from convergence on purpose: a plan whose only changes
+                // are blocked reports converged, so folding these into the summary would
+                // hide exactly the rows that need explaining.
+                CfgSection {
+                    title: "Rime cannot do these at all"
+                    visible: BlueprintService.available && BlueprintService.plan !== null &&
+                             BlueprintService.plan.blocked.length > 0
+
+                    Repeater {
+                        model: BlueprintService.plan ? BlueprintService.plan.blocked : []
+
+                        delegate: CfgRow {
+                            required property var modelData
+                            label: modelData.what
+                            description: modelData.current + "  →  " + modelData.desired +
+                                         "   ·   " + modelData.blocked
+                            hoverable: false
+                        }
+                    }
+                }
+
+                // ── Apply ─────────────────────────────────────────────────────────────────
+                // The only section that changes the machine, behind the only button that
+                // can, and reachable no other way. Nothing on this page calls apply() from a
+                // timer, a binding or a save.
+                CfgSection {
+                    title: "Apply"
+                    visible: root.editable
+
+                    CfgRow {
+                        label: BlueprintService.applying
+                            ? "Applying…"
+                            : "Make this machine match the blueprint"
+                        description: "Runs the changes listed above that do not need an " +
+                                     "administrator, then checks the machine again rather " +
+                                     "than assuming it worked."
+                        CfgButton {
+                            label: "Apply"
+                            enabled: !BlueprintService.applying && !BlueprintService.dirty
+                            onClicked: BlueprintService.apply()
+                        }
+                    }
+                    CfgRow {
+                        label: "Save first"
+                        description: "Apply reads the file, not this page. Your unsaved " +
+                                     "edits would not be part of it."
+                        hoverable: false
+                        visible: BlueprintService.dirty
+                    }
+                    CfgRow {
+                        label: "It did not work"
+                        description: BlueprintService.applyError
+                        hoverable: false
+                        visible: BlueprintService.applyError !== ""
+                    }
+                    CfgRow {
+                        label: "What happened"
+                        description: BlueprintService.applyOutput
+                        hoverable: false
+                        visible: BlueprintService.applyOutput !== ""
+                    }
+                }
+
+                // ── Advanced ──────────────────────────────────────────────────────────────
+                // Everything below here is true, needed by somebody, and was previously at
+                // the top of the page. The file's location, the record apply writes, and the
+                // saved TOML are all things a maintainer wants and a first-time reader does
+                // not need in order to set up a machine.
+                CfgSection {
+                    title: "Advanced"
+                    visible: BlueprintService.available
+
+                    CfgRow {
+                        label: BlueprintService.source === ""
+                            ? "No blueprint file yet"
+                            : BlueprintService.source
+                        description: BlueprintService.saveNotice
+                        hoverable: false
+                    }
+                    CfgRow {
+                        label: "Edit it by hand if you prefer"
+                        description: "It is an ordinary text file. Change it in any editor " +
+                                     "and press Reload to pick that up. There is no raw " +
+                                     "editor on this page on purpose: the only safe way in " +
+                                     "is the same one a hand edit takes."
+                        CfgButton {
+                            label: "Reload"
+                            onClicked: BlueprintService.refresh()
+                        }
+                    }
+                    CfgRow {
+                        label: "Where Rime records what it applied"
+                        description: (BlueprintService.paths.applied_state || "~/.local/state/rime/blueprint-state.toml") +
+                                     ". Written by rime apply, never by this page. They are " +
+                                     "kept apart on purpose — if this editor could write " +
+                                     "that file, the comparison above would agree with " +
+                                     "Apply because both came from here, rather than " +
+                                     "because the machine was measured."
+                        hoverable: false
+                    }
+                }
+
+                // ── The saved file ────────────────────────────────────────────────────────
+                // Rendered by the CLI, shown as text, never parsed and never edited here.
+                CfgSection {
+                    title: "The file as saved"
+                    visible: BlueprintService.available && BlueprintService.toml !== ""
+
+                    Text {
+                        width: parent ? parent.width : 0
+                        text: BlueprintService.toml
+                        color: Theme.subtext
+                        font.family: "monospace"
+                        font.pixelSize: theme.typeCaption
+                        wrapMode: Text.NoWrap
                     }
                 }
             }
-        }
-    }
-
-    // ── [gaming] ──────────────────────────────────────────────────────────────
-    CfgSection {
-        title: "Gaming"
-        visible: root.editable
-
-        CfgRow {
-            label: "Checked, but never changed for you"
-            description: "The Rime edition you installed decides whether this " +
-                         "is a gaming machine, and no command turns one into " +
-                         "the other. Apply reports a mismatch here instead of " +
-                         "trying to fix it."
-            hoverable: false
-        }
-        CfgRow {
-            label: "This should be a gaming machine"
-            CfgSegmented {
-                options: [{ value: "", label: "Not managed" },
-                          { value: "yes", label: "yes" },
-                          { value: "no",  label: "no" }]
-                value: {
-                    const v = BlueprintService.fieldOf("gaming", "enabled")
-                    if (v === "") return ""
-                    return v ? "yes" : "no"
-                }
-                onSelected: function(v) {
-                    // "" clears the key entirely; false is a value, not a clear,
-                    // so it cannot go through the same path as "".
-                    if (v === "") BlueprintService.stage("gaming", "enabled", null)
-                    else          BlueprintService.stage("gaming", "enabled", v === "yes")
-                }
-            }
-        }
-    }
-
-    // ── Pending edits ─────────────────────────────────────────────────────────
-    // A field-level list, deliberately, and not a rendered TOML preview: there
-    // is no verb that renders an unsaved draft, and writing one here is the one
-    // thing this page must not do.
-    CfgSection {
-        title: "Not saved yet"
-        visible: BlueprintService.available && BlueprintService.dirty
-
-        Repeater {
-            model: BlueprintService.pending
-
-            delegate: CfgRow {
-                required property var modelData
-                label: modelData.what
-                description: modelData.before + "  →  " + modelData.after
-                hoverable: false
-            }
-        }
-
-        CfgRow {
-            label: "This would stop Rime managing anything"
-            description: "You have cleared every setting. Saving now writes an " +
-                         "empty file, and Rime will stop looking after all the " +
-                         "things it was looking after before."
-            hoverable: false
-            visible: BlueprintService.eraseWarning
-        }
-
-    }
-
-    // ── Save result ───────────────────────────────────────────────────────────
-    // The CLI's stdout, verbatim. An editor's rejection has to be identical to a
-    // hand-edit's rejection; paraphrasing it here would make this page a second,
-    // worse validator that drifts from the real one.
-    CfgSection {
-        title: "Saved"
-        visible: BlueprintService.available
-                 && BlueprintService.saveError === ""
-                 && BlueprintService.saveMessage !== ""
-
-        // The refusal is on the commit bar, beside the edits it did not
-        // destroy. This section is what is left: the CLI's own account of a
-        // write that WORKED.
-        CfgRow {
-            label: "Written"
-            description: BlueprintService.saveMessage
-            hoverable: false
-            visible: BlueprintService.saveError === "" && BlueprintService.saveMessage !== ""
-        }
-    }
-
-    // ── What Apply would do ───────────────────────────────────────────────────
-    // Was one heading, "This machine vs the blueprint", over one undifferentiated
-    // list. The three groups below are the same rows sorted by what they do to
-    // the machine, which is the question somebody about to press Apply is
-    // actually asking.
-    CfgSection {
-        title: "What Apply would do"
-        visible: root.editable
-
-        CfgRow {
-            label: BlueprintService.planning ? "Checking…" : BlueprintService.planSummary
-            description: BlueprintService.dirty
-                ? "Measured against the file as it is SAVED, so your unsaved " +
-                  "edits above are not included."
-                : "The machine is checked afresh every time; nothing here is " +
-                  "remembered from last time."
-            hoverable: false
-        }
-        // Led with, not buried in the list, because it is the one number on the
-        // page that describes something you cannot get back by running Apply
-        // again.
-        CfgRow {
-            label: BlueprintService.removalCount === 1
-                ? "1 thing would be removed"
-                : BlueprintService.removalCount + " things would be removed"
-            // The count spans both privilege domains and the section below it
-            // holds only the ones Apply can perform, so a plan whose removals
-            // all need root would otherwise point at a section that is not
-            // there. Those rows exist — marked — inside "Needs root", because
-            // they are grouped by who has to run them.
-            description: BlueprintService.planRemovals.length > 0
-                ? "Listed under \"Would be removed\" below."
-                : "All of them need an administrator, so they are marked in " +
-                  "the \"Needs root\" list instead."
-            status: "check this"
-            statusWarns: true
-            hoverable: false
-            visible: BlueprintService.removalCount > 0
-        }
-        CfgRow {
-            label: "Check again"
-            CfgButton {
-                label: "Compare"
-                enabled: !BlueprintService.planning
-                onClicked: BlueprintService.compare()
-            }
-            CfgButton {
-                label: "Dry run"
-                enabled: !BlueprintService.planning
-                onClicked: BlueprintService.preview()
-            }
-        }
-    }
-
-    CfgSection {
-        title: "Would be added"
-        visible: root.editable && BlueprintService.planAdds.length > 0
-
-        Repeater {
-            model: BlueprintService.planAdds
-
-            delegate: CfgRow {
-                required property var modelData
-                label: modelData.desired
-                description: modelData.what + "   ·   " + modelData.step
-                hoverable: false
-            }
-        }
-    }
-
-    CfgSection {
-        title: "Would be changed"
-        visible: root.editable && BlueprintService.planEdits.length > 0
-
-        Repeater {
-            model: BlueprintService.planEdits
-
-            delegate: CfgRow {
-                required property var modelData
-                label: modelData.what
-                description: modelData.current + "  →  " + modelData.desired +
-                             "   ·   " + modelData.step
-                hoverable: false
-            }
-        }
-    }
-
-    // ── Would be removed ──────────────────────────────────────────────────────
-    // Its own section, and the only one on the page whose rows are marked. P1-048
-    // asks for destructive removals to be separated from additions and changes;
-    // before this they were the same row layout in the same list, distinguishable
-    // only by reading which side of the arrow was empty.
-    CfgSection {
-        title: "Would be removed"
-        visible: root.editable && BlueprintService.planRemovals.length > 0
-
-        CfgRow {
-            label: "Apply takes these away"
-            description: "The blueprint does not list them, so Apply removes " +
-                         "them from this machine. Running Apply again will not " +
-                         "bring them back — add them above first if you want " +
-                         "to keep them."
-            hoverable: false
-        }
-
-        Repeater {
-            model: BlueprintService.planRemovals
-
-            delegate: CfgRow {
-                required property var modelData
-                label: modelData.current
-                description: modelData.what + "   ·   " + modelData.step
-                status: "removed"
-                statusWarns: true
-                hoverable: false
-            }
-        }
-    }
-
-    CfgSection {
-        title: "Rime does not recognise these"
-        visible: root.editable && BlueprintService.plan !== null &&
-                 BlueprintService.plan.unknown.length > 0
-
-        Repeater {
-            model: BlueprintService.plan ? BlueprintService.plan.unknown : []
-
-            delegate: CfgRow {
-                required property var modelData
-                label: modelData.what
-                description: "This version of Rime cannot tell whether this " +
-                             "needs an administrator, so it will not attempt " +
-                             "it: " + modelData.step
-                hoverable: false
-            }
-        }
-    }
-
-    // ── Changes that need root ────────────────────────────────────────────────
-    // Information. There is no button in this section, and that is the point.
-    CfgSection {
-        title: "Needs root"
-        visible: BlueprintService.available && BlueprintService.rootNotice !== ""
-
-        CfgRow {
-            label: BlueprintService.rootNotice
-            description: "Run it yourself in a terminal. `rime apply` only " +
-                         "changes the things it already has permission for and " +
-                         "reports the rest, which is why it never pops up a " +
-                         "password box. This page does not escalate."
-            hoverable: false
-        }
-
-        Repeater {
-            model: BlueprintService.plan ? BlueprintService.plan.root : []
-
-            delegate: CfgRow {
-                required property var modelData
-                readonly property bool takesAway:
-                    BlueprintService.kindOf(modelData) === "remove"
-                label: modelData.what
-                description: modelData.current + "  →  " + modelData.desired +
-                             "   ·   " + modelData.step
-                // Marked in place rather than split out: these rows are grouped
-                // by who has to run them, and a removal moved into the section
-                // above would be listed twice or lose the fact that Apply here
-                // will not perform it.
-                status: takesAway ? "removed" : ""
-                statusWarns: takesAway
-                hoverable: false
-            }
-        }
-    }
-
-    // ── Changes nobody can converge ───────────────────────────────────────────
-    // Shown separately from convergence on purpose: a plan whose only changes
-    // are blocked reports converged, so folding these into the summary would
-    // hide exactly the rows that need explaining.
-    CfgSection {
-        title: "Rime cannot do these at all"
-        visible: BlueprintService.available && BlueprintService.plan !== null &&
-                 BlueprintService.plan.blocked.length > 0
-
-        Repeater {
-            model: BlueprintService.plan ? BlueprintService.plan.blocked : []
-
-            delegate: CfgRow {
-                required property var modelData
-                label: modelData.what
-                description: modelData.current + "  →  " + modelData.desired +
-                             "   ·   " + modelData.blocked
-                hoverable: false
-            }
-        }
-    }
-
-    // ── Apply ─────────────────────────────────────────────────────────────────
-    // The only section that changes the machine, behind the only button that
-    // can, and reachable no other way. Nothing on this page calls apply() from a
-    // timer, a binding or a save.
-    CfgSection {
-        title: "Apply"
-        visible: root.editable
-
-        CfgRow {
-            label: BlueprintService.applying
-                ? "Applying…"
-                : "Make this machine match the blueprint"
-            description: "Runs the changes listed above that do not need an " +
-                         "administrator, then checks the machine again rather " +
-                         "than assuming it worked."
-            CfgButton {
-                label: "Apply"
-                enabled: !BlueprintService.applying && !BlueprintService.dirty
-                onClicked: BlueprintService.apply()
-            }
-        }
-        CfgRow {
-            label: "Save first"
-            description: "Apply reads the file, not this page. Your unsaved " +
-                         "edits would not be part of it."
-            hoverable: false
-            visible: BlueprintService.dirty
-        }
-        CfgRow {
-            label: "It did not work"
-            description: BlueprintService.applyError
-            hoverable: false
-            visible: BlueprintService.applyError !== ""
-        }
-        CfgRow {
-            label: "What happened"
-            description: BlueprintService.applyOutput
-            hoverable: false
-            visible: BlueprintService.applyOutput !== ""
-        }
-    }
-
-    // ── Advanced ──────────────────────────────────────────────────────────────
-    // Everything below here is true, needed by somebody, and was previously at
-    // the top of the page. The file's location, the record apply writes, and the
-    // saved TOML are all things a maintainer wants and a first-time reader does
-    // not need in order to set up a machine.
-    CfgSection {
-        title: "Advanced"
-        visible: BlueprintService.available
-
-        CfgRow {
-            label: BlueprintService.source === ""
-                ? "No blueprint file yet"
-                : BlueprintService.source
-            description: BlueprintService.saveNotice
-            hoverable: false
-        }
-        CfgRow {
-            label: "Edit it by hand if you prefer"
-            description: "It is an ordinary text file. Change it in any editor " +
-                         "and press Reload to pick that up. There is no raw " +
-                         "editor on this page on purpose: the only safe way in " +
-                         "is the same one a hand edit takes."
-            CfgButton {
-                label: "Reload"
-                onClicked: BlueprintService.refresh()
-            }
-        }
-        CfgRow {
-            label: "Where Rime records what it applied"
-            description: (BlueprintService.paths.applied_state || "~/.local/state/rime/blueprint-state.toml") +
-                         ". Written by rime apply, never by this page. They are " +
-                         "kept apart on purpose — if this editor could write " +
-                         "that file, the comparison above would agree with " +
-                         "Apply because both came from here, rather than " +
-                         "because the machine was measured."
-            hoverable: false
-        }
-    }
-
-    // ── The saved file ────────────────────────────────────────────────────────
-    // Rendered by the CLI, shown as text, never parsed and never edited here.
-    CfgSection {
-        title: "The file as saved"
-        visible: BlueprintService.available && BlueprintService.toml !== ""
-
-        Text {
-            width: parent ? parent.width : 0
-            text: BlueprintService.toml
-            color: Theme.subtext
-            font.family: "monospace"
-            font.pixelSize: theme.typeCaption
-            wrapMode: Text.NoWrap
         }
     }
 }

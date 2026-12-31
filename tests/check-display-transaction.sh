@@ -67,8 +67,10 @@ want "the DisplayConfirm is inside the per-screen Variants delegate" delegate_ha
 
 # The page may still MENTION the countdown — it is useful to see there — but it
 # must not be the only place it can be answered.
-want "the Display page no longer owns the only Revert button" \
-    test "$(code "$page" | grep -c 'DisplayService.revertApplied()')" -eq 0
+# In the new look it can also be answered from the bar at the bottom of the page,
+# by the one handler below; the window is what the rest of this section is about.
+want "the Display page reverts only through its commit bar" \
+    test "$(code "$page" | grep 'DisplayService.revertApplied()' | grep -vc 'onPutBackRequested:')" -eq 0
 want "the confirmation window answers with the service's own verbs" \
     bash -c 'grep -q "DisplayService.confirm()" "$1" && grep -q "DisplayService.revertApplied()" "$1"' _ "$win"
 

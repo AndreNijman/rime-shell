@@ -3,6 +3,7 @@ import "../../../"
 import "../../"
 import "../../../components"
 import "../../../components/config"
+import "../../../nexus"
 
 // Config → Pair a device  (roadmap P1-051, criterion 1)
 //
@@ -53,6 +54,11 @@ CfgScroll {
     // opened it.
     property bool onScreen: false
 
+    // Beside the page's title in the new look.
+    readonly property Component headerAction: Component {
+        CfgButton { label: "Paired devices"; art: "phone"; onClicked: NexusState.page = "remote-devices" }
+    }
+
     ServiceRef {
         service: RemotePairingService
         active: root.onScreen
@@ -81,98 +87,116 @@ CfgScroll {
         }
     }
 
-    // ── The code ─────────────────────────────────────────────────────────────
-    CfgSection {
-        title: "Scan this with Rime Remote"
-        first: true
-
-        // The symbol itself, on its own fixed-contrast ground. The quiet zone
-        // is QrCode's, not this container's — see that file on why four
-        // modules of light are part of the symbol rather than padding.
-        Rectangle {
-            width: parent.width
-            height: theme.px(260)
-            radius: theme.px(10)
-            color: Theme.fixedLight
-            visible: RemotePairingService.offerLive
-
-            QrCode {
-                id: code
-                anchors.centerIn: parent
-                width: Math.min(parent.width - theme.px(24), theme.px(236))
-                height: width
-                payload: RemotePairingService.offerLive ? RemotePairingService.payload : ""
-            }
-        }
-
-        // What the person is looking at, and how long it lasts.
-        CfgRow {
-            label: "Good for"
-            description: "The code pairs exactly one device and then stops working. It carries this machine's public key, so the phone that scans it cannot be talked into trusting a different machine."
-            visible: RemotePairingService.offerLive
-
-            Text {
-                text: RemotePairingService.countdown
-                font.pixelSize: theme.typeMono
-                font.family: Theme.fontMono
-                // The countdown is a fact, not a warning. It does not turn red
-                // near zero: an expiring code is replaced by asking for a new
-                // one, which is a button, not an emergency.
-                color: Theme.text
-            }
-        }
-
-        // ── No code, and why ─────────────────────────────────────────────────
-        CfgRow {
-            id: noCode
-            label: "No pairing code"
-            // The command's own words rather than a paraphrase. "rime remote
-            // pair exited 1" is something a person can search for and a
-            // developer can act on; "Something went wrong" is neither.
-            description: RemotePairingService.pairError !== ""
-                ? RemotePairingService.pairError
-                : RemotePairingService.pairing
-                    ? "Asking the service for one…"
-                    : "The last code expired. Ask for a new one."
-            visible: !RemotePairingService.offerLive
-        }
-
-        CfgRow {
-            label: "New code"
-            description: "Invalidates the one above, if there is one, and mints a fresh three-minute code."
-
-            CfgButton {
-                label: RemotePairingService.pairing ? "Asking…" : "New code"
-                icon: "󰑐"
-                enabled: !RemotePairingService.pairing
-                onClicked: RemotePairingService.requestCode()
-            }
-        }
+    Loader {
+        width: parent.width
+        visible: active
+        active: SettingsLook.on
+        source: active ? "RemotePairLook.qml" : ""
     }
+    Loader {
+        width: parent.width
+        visible: active
+        active: !SettingsLook.on
+        sourceComponent: Component {
+            Column {
+                width: parent ? parent.width : 0
+                spacing: root.contentSpacing
 
-    // ── What the code actually carries ───────────────────────────────────────
-    // Said on the page rather than left to documentation, because a person is
-    // about to point a camera at a key exchange and is entitled to know what
-    // is in it.
-    CfgSection {
-        title: "What is in the code"
+                // ── The code ─────────────────────────────────────────────────────────────
+                CfgSection {
+                    title: "Scan this with Rime Remote"
+                    first: true
 
-        CfgRow {
-            label: "This machine's public key"
-            descriptionLines: 0
-            description: "The phone pins it at pairing. Every later connection proves possession of the matching secret, so a machine that is not this one cannot answer for it — including the relay, which carries bytes it cannot read."
-        }
+                    // The symbol itself, on its own fixed-contrast ground. The quiet zone
+                    // is QrCode's, not this container's — see that file on why four
+                    // modules of light are part of the symbol rather than padding.
+                    Rectangle {
+                        width: parent.width
+                        height: theme.px(260)
+                        radius: theme.px(10)
+                        color: Theme.fixedLight
+                        visible: RemotePairingService.offerLive
 
-        CfgRow {
-            label: "Where to reach this machine"
-            descriptionLines: 0
-            description: "The addresses this machine has on the local network, and the relay to meet at if none of them works. None of them is authenticated and none needs to be: reaching the wrong address produces a handshake that does not complete, not a connection to the wrong machine."
-        }
+                        QrCode {
+                            id: code
+                            anchors.centerIn: parent
+                            width: Math.min(parent.width - theme.px(24), theme.px(236))
+                            height: width
+                            payload: RemotePairingService.offerLive ? RemotePairingService.payload : ""
+                        }
+                    }
 
-        CfgRow {
-            label: "Not your files, and not a password"
-            descriptionLines: 0
-            description: "The code is a public key, a one-time token and a list of addresses. It is useless to anyone who scans it after the three minutes are up, or after one device has used it."
+                    // What the person is looking at, and how long it lasts.
+                    CfgRow {
+                        label: "Good for"
+                        description: "The code pairs exactly one device and then stops working. It carries this machine's public key, so the phone that scans it cannot be talked into trusting a different machine."
+                        visible: RemotePairingService.offerLive
+
+                        Text {
+                            text: RemotePairingService.countdown
+                            font.pixelSize: theme.typeMono
+                            font.family: Theme.fontMono
+                            // The countdown is a fact, not a warning. It does not turn red
+                            // near zero: an expiring code is replaced by asking for a new
+                            // one, which is a button, not an emergency.
+                            color: Theme.text
+                        }
+                    }
+
+                    // ── No code, and why ─────────────────────────────────────────────────
+                    CfgRow {
+                        id: noCode
+                        label: "No pairing code"
+                        // The command's own words rather than a paraphrase. "rime remote
+                        // pair exited 1" is something a person can search for and a
+                        // developer can act on; "Something went wrong" is neither.
+                        description: RemotePairingService.pairError !== ""
+                            ? RemotePairingService.pairError
+                            : RemotePairingService.pairing
+                                ? "Asking the service for one…"
+                                : "The last code expired. Ask for a new one."
+                        visible: !RemotePairingService.offerLive
+                    }
+
+                    CfgRow {
+                        label: "New code"
+                        description: "Invalidates the one above, if there is one, and mints a fresh three-minute code."
+
+                        CfgButton {
+                            label: RemotePairingService.pairing ? "Asking…" : "New code"
+                            icon: "󰑐"
+                            enabled: !RemotePairingService.pairing
+                            onClicked: RemotePairingService.requestCode()
+                        }
+                    }
+                }
+
+                // ── What the code actually carries ───────────────────────────────────────
+                // Said on the page rather than left to documentation, because a person is
+                // about to point a camera at a key exchange and is entitled to know what
+                // is in it.
+                CfgSection {
+                    title: "What is in the code"
+
+                    CfgRow {
+                        label: "This machine's public key"
+                        descriptionLines: 0
+                        description: "The phone pins it at pairing. Every later connection proves possession of the matching secret, so a machine that is not this one cannot answer for it — including the relay, which carries bytes it cannot read."
+                    }
+
+                    CfgRow {
+                        label: "Where to reach this machine"
+                        descriptionLines: 0
+                        description: "The addresses this machine has on the local network, and the relay to meet at if none of them works. None of them is authenticated and none needs to be: reaching the wrong address produces a handshake that does not complete, not a connection to the wrong machine."
+                    }
+
+                    CfgRow {
+                        label: "Not your files, and not a password"
+                        descriptionLines: 0
+                        description: "The code is a public key, a one-time token and a list of addresses. It is useless to anyone who scans it after the three minutes are up, or after one device has used it."
+                    }
+                }
+            }
         }
     }
 }

@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Shapes
+import Quickshell.Widgets
 import "../../"
+import "../../services"
 import "../controls"
 import "../../bar/plates.js" as Plates
 
@@ -16,7 +18,10 @@ Row {
 
     property string value: "classic"
     signal selected(string value)
-    spacing: theme.px(10)
+    spacing: theme.px(SettingsLook.on ? 12 : 10)
+    topPadding: SettingsLook.on ? theme.px(16) : 0
+    // For CfgRow: it takes the whole row.
+    readonly property int naturalWidth: theme.px(780)
 
     readonly property var options: [
         { value: "classic", label: "Classic" },
@@ -48,7 +53,7 @@ Row {
 
             objectName: "barStyleCard"
             width: Math.floor((root.width - root.spacing * (root.options.length - 1)) / root.options.length)
-            height: screenArea.height + words.implicitHeight + root.theme.px(24)
+            height: screenArea.height + words.implicitHeight + root.theme.px(SettingsLook.on ? 10 : 24)
             radius: root.theme.radiusM
 
             activeFocusOnTab: card.index === (root._focusIdx >= 0 ? root._focusIdx : root._active)
@@ -64,7 +69,35 @@ Row {
             Accessible.name:      card.modelData.label + (card.fresh ? ", experimental" : "")
             onActivated: root.selected(card.modelData.value)
 
+            // The new look: the desktop as it is, with the bar on it, and the
+            // ring round the one in use.
+            ClippingRectangle {
+                id: frame
+                visible: SettingsLook.on
+                width: card.width
+                height: root.theme.px(108)
+                radius: root.theme.px(11)
+                color: SettingsLook.chip
+                Image {
+                    anchors.fill: parent
+                    source: SettingsLook.on && WallpaperService.currentWall !== "" ? "file://" + WallpaperService.currentWall : ""
+                    sourceSize.width: 400
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                }
+                Rectangle {
+                    visible: card.fresh
+                    width: parent.width; height: root.theme.px(26)
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: Qt.alpha(Theme.fixedDark, 0.55) }
+                        GradientStop { position: 1; color: "transparent" }
+                    }
+                }
+            }
+            LookRing { target: frame; on: card.chosen }
+
             Rectangle {
+                visible: !SettingsLook.on
                 anchors.fill: parent
                 radius: card.radius
                 color: card.tint(card.chosen ? Theme.surfaceSelected : Theme.surfaceRaised)
@@ -76,12 +109,16 @@ Row {
             // A corner of a desktop: the bar at 40 % over a quiet picture.
             Rectangle {
                 id: screenArea
-                x: root.theme.px(8); y: root.theme.px(8)
+                parent: SettingsLook.on ? frame.contentItem : card
+                x: SettingsLook.on ? 0 : root.theme.px(8); y: x
                 width: card.width - 2 * x
-                height: root.theme.px(54)
-                radius: root.theme.px(6)
+                height: SettingsLook.on ? frame.height : root.theme.px(54)
+                radius: SettingsLook.on ? 0 : root.theme.px(6)
                 clip: true
-                gradient: Gradient {
+                color: "transparent"
+                gradient: SettingsLook.on ? null : quiet
+                Gradient {
+                    id: quiet
                     GradientStop { position: 0; color: Qt.darker(Theme.active, 1.5) }
                     GradientStop { position: 1; color: Qt.darker(Theme.active, 2.4) }
                 }
@@ -143,9 +180,8 @@ Row {
 
             Column {
                 id: words
-                x: root.theme.px(10)
-                anchors.top: screenArea.bottom
-                anchors.topMargin: root.theme.px(7)
+                x: SettingsLook.on ? 0 : root.theme.px(10)
+                y: (SettingsLook.on ? frame.height : root.theme.px(62)) + root.theme.px(SettingsLook.on ? 10 : 7)
                 Text {
                     text: card.modelData.label
                     font.family: Theme.fontUi
@@ -154,9 +190,9 @@ Row {
                     color: Theme.textPrimary
                 }
                 Text {
-                    text: card.fresh ? "Experimental" : "The bar you know"
+                    text: card.fresh ? "Experimental" : SettingsLook.on ? "The bar you have today" : "The bar you know"
                     font.family: Theme.fontUi
-                    font.pixelSize: root.theme.typeCaption
+                    font.pixelSize: SettingsLook.on ? root.theme.fs(12.5) : root.theme.typeCaption
                     color: Theme.textSecondary
                 }
             }

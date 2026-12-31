@@ -56,6 +56,14 @@ Loader {
     // at once, as it always was.
     property bool prewarm: false
 
+    // The Settings window's own page change (SettingsLook): up or down with the
+    // order of the list, the new page a moment after the old one, and also the
+    // first time a page is seen. `still` shows it at once: the window is only
+    // now opening on it.
+    property bool glides: false
+    property bool still:  false
+    property real _drop:  0
+
     property bool _everShown: false
     property bool _leaving: false
     property real _offset: 0
@@ -63,14 +71,27 @@ Loader {
     active: root._everShown || root.prewarm
     asynchronous: root.prewarm && !root._everShown
     visible: root.shown || root._leaving
-    transform: Translate { x: root._offset }
+    transform: Translate { x: root._offset; y: root._drop }
 
     onShownChanged: {
         if (root.shown) {
             var fresh = !root._everShown
+            var gone = !root._leaving
             root._everShown = true
             exitAnim.stop()
+            glideOut.stop()
             root._leaving = false
+            if (root.glides) {
+                root._offset = 0
+                if (root.still) { glideIn.stop(); root._drop = 0; root.opacity = 1; return }
+                if (gone) {
+                    root._drop = root.direction * SettingsLook.travelPage
+                    root.opacity = 0
+                }
+                glideIn.restart()
+                return
+            }
+            root._drop = 0
             if (fresh || root.anchored) { root._offset = 0; root.opacity = 1; return }
             // From wherever an interrupted exit left it, or from the side.
             enterMove.from = enterAnim.running || root.opacity < 1
@@ -79,7 +100,13 @@ Loader {
             enterAnim.restart()
         } else if (root._everShown) {
             enterAnim.stop()
+            glideIn.stop()
             root._leaving = true
+            if (root.glides) {
+                if (root.still) { root._leaving = false; return }
+                glideOut.restart()
+                return
+            }
             exitMove.to = root.anchored ? root._offset : -root.direction * Motion.pageTravel
             exitAnim.restart()
         }
@@ -88,6 +115,28 @@ Loader {
     Component.onCompleted: if (root.shown)
         root._everShown = true
 
+    ParallelAnimation {
+        id: glideIn
+        SequentialAnimation {
+            PauseAnimation { duration: SettingsLook.pageWait }
+            NumberAnimation { target: root; property: "opacity"; to: 1; duration: SettingsLook.pageFade; easing.type: Easing.BezierSpline; easing.bezierCurve: SettingsLook.arrive }
+        }
+        NumberAnimation {
+            target: root; property: "_drop"; to: 0
+            duration: SettingsLook.pageMove
+            easing.type: Easing.BezierSpline; easing.bezierCurve: SettingsLook.glide
+        }
+    }
+    ParallelAnimation {
+        id: glideOut
+        NumberAnimation { target: root; property: "opacity"; to: 0; duration: SettingsLook.pageFadeOut }
+        NumberAnimation {
+            target: root; property: "_drop"; to: -0.6 * root.direction * SettingsLook.travelPage
+            duration: SettingsLook.pageOut
+            easing.type: Easing.BezierSpline; easing.bezierCurve: SettingsLook.leave
+        }
+        onFinished: root._leaving = false
+    }
     ParallelAnimation {
         id: enterAnim
         NumberAnimation {

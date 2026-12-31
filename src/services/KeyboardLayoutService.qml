@@ -25,4 +25,6 @@ QtObject {
     function next() { CompositorService.switchKeyboardLayout("next") }
     function choose(i) { CompositorService.switchKeyboardLayout(i) }
     function prev() { CompositorService.switchKeyboardLayout("prev") }
+    // One by its place in `names`.
+    function choose(i) { CompositorService.switchKeyboardLayout(i) }
 }
