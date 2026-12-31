@@ -27,15 +27,17 @@ jobs:
           built() { nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" "nixpkgs#$1" | head -n 1; }
           mesa=$(built mesa); dbus=$(built dbus.out)
           pil=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#python3Packages.pillow)
+          mkdir -p ~/.local/share/fonts
+          for f in nerd-fonts.jetbrains-mono jetbrains-mono; do cp -rL "$(built $f)"/share/fonts/. ~/.local/share/fonts/; done; chmod -R u+w ~/.local/share/fonts; fc-cache -f || true
           for want in false true; do
             sed "s/\"agentsEnabled\":[a-z]*/\"agentsEnabled\":$want/" tests/visual/capture-pages.sh > tests/visual/capture-$want.sh; chmod +x tests/visual/capture-$want.sh
             nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
               QML_IMPORT_PATH="$out/lib/qt-6/qml" \
               __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
               LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
-              RIME_CAPTURE_BUS=private \
+              RIME_CAPTURE_BUS=private PYTHONPATH="$(echo "$pil"/lib/python3*/site-packages)" \
               dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
-              env CAPTURE_PAGES="home nexus-misc nexus-privacy nexus-agents nexus-remote-devices" tests/visual/capture-$want.sh "$RUNNER_TEMP/pics/$want" dark
+              env CAPTURE_PAGES="home nexus-misc nexus-agents" tests/visual/capture-$want.sh "$RUNNER_TEMP/pics/$want" dark
           done
           ls -R "$RUNNER_TEMP/pics"
       - uses: actions/upload-artifact@v4
