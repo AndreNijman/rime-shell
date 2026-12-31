@@ -344,8 +344,6 @@ PanelWindow {
                 opacity: SettingsLook.on ? root.inside : life.alpha
                 transform: Translate { y: SettingsLook.on ? pane.lift : (1 - life.content) * Motion.travel(theme.px(8)) }
 
-                PointHandler { acceptedButtons: Qt.AllButtons; onActiveChanged: if (active) root.away = false }
-
                 // Swallow clicks so they do not reach the backdrop.
                 // In the new look a press on the header or the sidebar moves
                 // the window; the controls over this take their own.
@@ -374,6 +372,12 @@ PanelWindow {
                     live: root.windowVisible && root.live
                     onPageSelected: function (id) { NexusState.page = id }
                     onCloseRequested: NexusState.close()
+                }
+                // Over everything, and only watching: whatever is pressed takes
+                // the press as always.
+                Item {
+                    anchors.fill: parent
+                    PointHandler { acceptedButtons: Qt.AllButtons; onActiveChanged: if (active) root.away = false }
                 }
             }
         }

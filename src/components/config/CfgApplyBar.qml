@@ -246,7 +246,8 @@ Item {
             }
             Text {
                 width: parent.width
-                visible: text !== ""
+                // One line is enough beside the count: the page's own, if it has one.
+                visible: text !== "" && !(SettingsLook.on && root._s.error === "" && root._s.note !== "")
                 text: root._s.error !== "" ? root._s.error : root._s.hint
                 font.pixelSize: SettingsLook.on ? theme.fs(12.5) : theme.fs(10)
                 color: root._s.error !== "" ? Theme.danger : Theme.textSecondary

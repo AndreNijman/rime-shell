@@ -59,7 +59,7 @@ Column {
         shown: InputService.applying || InputService.lastNotes !== ""
         CfgRow {
             art: "info"
-            label: InputService.applying ? "Applying…" : "Something was adjusted"
+            label: InputService.applying ? "Applying…" : "About the last change"
             plainText: true
             description: InputService.applying ? "Writing the settings for every session." : InputService.lastNotes
         }

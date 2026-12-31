@@ -84,7 +84,7 @@ Column {
                             readonly property var verbs: PermissionsService.controlsFor(perm.it)
                             label: perm.it.label || ""
                             plainText: true
-                            status: perm.it.headline || ""
+                            status: SettingsLook.says(perm.it.headline || "")
                             statusTone: "dim"
                             description: root.said([perm.it.enforcerLabel, perm.it.originLabel, perm.it.caveat,
                                                     perm.verbs.length > 0 ? perm.it.timingLabel : perm.it.enforcerWhy])

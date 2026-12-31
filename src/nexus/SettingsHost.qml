@@ -377,6 +377,20 @@ Item {
             return lp && lp.item ? lp.item : null
         }
 
+        // What lies under the bar fades out instead of showing around it.
+        Rectangle {
+            visible: SettingsLook.on && opacity > 0
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            height: theme.px(120)
+            bottomRightRadius: PageRegistry.appMode ? 0 : theme.px(20)
+            opacity: applyBar.shown ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: SettingsLook.openInside } }
+            gradient: Gradient {
+                GradientStop { position: 0; color: Qt.alpha(Theme.background, 0) }
+                GradientStop { position: 0.62; color: Theme.background }
+            }
+        }
+
         Item {
             readonly property real side: theme.px(SettingsLook.on ? 24 : 8)
             anchors {

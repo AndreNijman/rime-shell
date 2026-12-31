@@ -152,7 +152,7 @@ Item {
         canSave:  false
         busy:     KeybindService.applying
         error:    KeybindService.lastError
-        note:     KeybindService.lastError === "" ? Semantics.APPLY_IS_ALSO_SAVE : ""
+        note:     KeybindService.lastError === "" ? (SettingsLook.on ? "Apply also saves it." : Semantics.APPLY_IS_ALSO_SAVE) : ""
 
         // While a row is capturing, every key belongs to the capture: Ctrl+S
         // may be the very combination being bound.

@@ -93,6 +93,7 @@ Item {
     property string tone:       ""
     property string statusTone: root.statusWarns ? "warn" : ""
     property Component lead:    null
+    property real   glowPast:   0      // how much further right the search's light reaches
 
     property bool _ready: false
     property real _amount: root.shown ? 1 : 0
@@ -267,7 +268,7 @@ Item {
         anchors.fill: parent
         anchors.margins: theme.px(3)
         anchors.leftMargin:  -theme.px(13)
-        anchors.rightMargin: -theme.px(13)
+        anchors.rightMargin: -theme.px(13) - root.glowPast
         radius: theme.px(11)
         color: SettingsLook.accent
         SequentialAnimation {

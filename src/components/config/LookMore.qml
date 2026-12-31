@@ -37,6 +37,7 @@ Column {
         CfgRow {
             id: row
             width: parent.width - theme.px(34)
+            glowPast: theme.px(34)
             label: root.label
             description: root.description
             plainText: true
