@@ -51,7 +51,7 @@ Column {
     Component.onCompleted: root._ready = true
     property real _amount: root.shown ? 1 : 0
     Behavior on _amount {
-        enabled: root._ready && SettingsLook.on && Motion.spatial(1000) > 0
+        enabled: root._ready && SettingsLook.on && SettingsLook.settled && Motion.spatial(1000) > 0
         NumberAnimation {
             duration: root.shown ? SettingsLook.foldOpen : SettingsLook.foldClose
             easing.type: Easing.BezierSpline

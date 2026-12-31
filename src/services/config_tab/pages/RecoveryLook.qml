@@ -13,7 +13,7 @@ Column {
     readonly property bool there: RecoveryService.available
     readonly property int  bad: RecoveryService.needsAttention
     function _plain(s) { return String(s || "").replace(/`/g, "") }
-    function _cap(s)   { const t = root._plain(s); return t.charAt(0).toUpperCase() + t.slice(1) }
+    function _cap(s)   { return SettingsLook.says(s) }
 
     CfgSection {
         title: ""
@@ -45,9 +45,9 @@ Column {
                 required property int index
                 readonly property var it: RecoveryService.status.rows[index] || null
                 readonly property string state_: it ? it.state : ""
-                label: it ? it.label : ""
+                label: !it ? "" : ({ "current-deployment": "The version in use", "previous-deployment": "The previous version" })[it.id] || it.label
                 plainText: true
-                description: it ? root._cap(it.detail) + (it.action !== "" ? " In a terminal: " + it.action : "") : ""
+                description: it ? root._cap(it.detail) + (it.action !== "" ? (/[.!?]$/.test(it.detail) ? "" : ".") + " In a terminal: " + it.action : "") : ""
                 status: state_ === "verified" ? "Healthy" : state_ === "available" ? "Not checked" : RecoveryService.stateLabel(state_)
                 statusTone: RecoveryService.stateTone(state_) === "neutral" ? "dim" : RecoveryService.stateTone(state_)
             }

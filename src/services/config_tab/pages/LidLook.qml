@@ -16,13 +16,22 @@ Column {
     readonly property bool docked: LidService.logind.actsKnown && !LidService.logind.actsOnLid
 
     function said(t) {
-        const s = String(t || "").trim()
-        return s === "" ? "" : s.charAt(0).toUpperCase() + s.slice(1) + (/[.!?…]$/.test(s) ? "" : ".")
+        const s = SettingsLook.says(t)
+        return s === "" ? "" : s + (/[.!?…]$/.test(s) ? "" : ".")
     }
     function degrees(c) { return Math.round(c) + " °C" }
 
     // Work, temperature, charge and VPN: a name, and what was measured.
-    component Fact: CfgRow { statusTone: "dim"; plainText: true }
+    component Fact: CfgRow { plainText: true }
+    component Measured: Fact {
+        property var    from
+        property bool   known: true
+        property string is: ""
+        property string about: ""
+        description: known ? about : root.said(from ? from.text : "")
+        status: known ? is : "Not known"
+        statusTone: !known ? "dim" : from && from.tone === "danger" ? "bad" : ""
+    }
 
     CfgSection {
         title: ""
@@ -33,12 +42,12 @@ Column {
                  : root.failed ? "The lid setting could not be read"
                  : root.now.id === "guard-suspend" ? "The computer is about to sleep"
                  : root.docked ? "Closing the lid does nothing now"
-                 : !LidService.logind.actsKnown ? "What the lid does could not be read"
                  : root.now.id === "keep-working" ? "Closing the lid keeps the computer awake now"
                  : root.now.id === "release" ? "Closing the lid puts the computer to sleep now" : LidService.headline
             detail: !LidService.checked ? "Looking at what is running."
                   : root.failed ? root.said(LidService.unavailableReason)
                   : root.now.id === "guard-suspend" ? root.said(root.now.guardLabel)
+                  : !LidService.logind.actsKnown && !root.docked ? "The system itself did not say what it does with the lid."
                   : root.docked ? (LidService.logind.externalDisplays > 0
                         ? "Another screen is connected, so the computer stays awake with the lid closed."
                         : "The system counts this computer as docked, so it stays awake with the lid closed.")
@@ -86,38 +95,42 @@ Column {
             label: "Lid"
             status: LidService.status.lid === "open" ? "Open" : LidService.status.lid === "closed" ? "Closed" : "Not known"
         }
-        Fact {
+        Measured {
             readonly property var it: LidService.work
+            from: it
             label: "Work running"
-            description: "Agent sessions, counted again every time. A download or a copy does not count."
-            status: it.kind === "sessions" ? (it.live === 0 ? "None" : it.live + (it.live === 1 ? " agent session" : " agent sessions")) : root.said(it.text)
-            statusTone: it.tone === "danger" ? "bad" : "dim"
+            about: "Agent sessions, counted again every time. A download or a copy does not count."
+            known: it.kind === "sessions"
+            is: (it.live === 0 ? "None" : it.live + (it.live === 1 ? " agent session" : " agent sessions"))
         }
-        Fact {
+        Measured {
             readonly property var it: LidService.thermal
+            from: it
             label: "Temperature"
-            description: "The hottest part." + (it.criticalC !== null && it.criticalC !== undefined
+            about: "The hottest part." + (it.criticalC !== null && it.criticalC !== undefined
                 ? " The computer sleeps before it reaches " + root.degrees(it.criticalC) + ", the limit its maker set." : "")
-            status: it.kind === "celsius" && it.celsius !== null ? root.degrees(it.celsius) : root.said(it.text)
-            statusTone: it.tone === "danger" ? "bad" : "dim"
+            known: it.kind === "celsius" && it.celsius !== null
+            is: known ? root.degrees(it.celsius) : ""
         }
-        Fact {
+        Measured {
             readonly property var it: LidService.charge
+            from: it
             readonly property int floor: LidService.status.batteryFloorPct
             visible: it.kind !== "no-battery"
             label: "Battery"
-            description: floor > 0 ? "It sleeps at " + floor + "%, after saving what is running." : ""
-            status: it.kind === "battery" && it.percent !== null ? it.percent + "%" : it.kind === "ac" ? "On mains power" : root.said(it.text)
-            statusTone: it.tone === "danger" ? "bad" : "dim"
+            about: floor > 0 ? "It sleeps at " + floor + "%, after saving what is running." : ""
+            known: it.kind === "ac" || it.kind === "battery" && it.percent !== null
+            is: it.kind === "ac" ? "On mains power" : it.percent + "%"
         }
-        Fact {
+        Measured {
             readonly property var it: LidService.vpn
+            from: it
             label: "VPN"
-            description: "A connected VPN stays connected while the computer stays awake."
-            status: it.state === "up" ? (it.name !== "" ? it.name + " is connected" : "Connected")
+            about: "A connected VPN stays connected while the computer stays awake."
+            known: ["up", "down", "none"].indexOf(it.state) >= 0
+            is: it.state === "up" ? (it.name !== "" ? it.name + " is connected" : "Connected")
                   : it.state === "down" ? (it.name !== "" ? it.name + " lost its connection" : "Lost its connection")
-                  : it.state === "none" ? "Not connected" : root.said(it.text)
-            statusTone: it.tone === "danger" ? "bad" : "dim"
+                  : "Not connected"
         }
         Fact {
             label: "Other screens"
@@ -159,7 +172,7 @@ Column {
             visible: LidService.report.has
             label: "VPN"
             status: root.last.vpnHeld === true ? "Stayed connected" : root.last.vpnHeld === false ? "Lost its connection" : "Not in use"
-            statusTone: root.last.vpnHeld === false ? "bad" : "dim"
+            statusTone: root.last.vpnHeld === false ? "bad" : ""
         }
         Fact {
             visible: LidService.report.has

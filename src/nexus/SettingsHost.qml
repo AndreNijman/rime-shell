@@ -87,11 +87,20 @@ Item {
     }
     onPageChanged: {
         const i = host._orderOf(host.page)
+        arrival.restart()
         host.pageDir = i >= host._pageIdx ? 1 : -1
         host._pageIdx = i
         host.shownPage = host.page
     }
-    Component.onCompleted: host._pageIdx = host._orderOf(host.page)
+    Component.onCompleted: { host._pageIdx = host._orderOf(host.page); arrival.restart() }
+
+    // A page and the window take this long to come in; see SettingsLook.settled.
+    onLiveChanged: if (host.live) arrival.restart()
+    Timer {
+        id: arrival
+        interval: Math.max(1, SettingsLook.openMove)
+        onRunningChanged: SettingsLook.settled = !running
+    }
 
     // The page item built for `id`, or null when it has not been visited yet
     // (pages are built on first visit). Rime Settings' IPC test hook calls a

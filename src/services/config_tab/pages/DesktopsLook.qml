@@ -43,7 +43,7 @@ Column {
                     label: row.busy ? (root.page.busyVerb === "install" ? "Installing…" : "Removing…") : row.here ? "Remove" : "Install"
                     art: row.busy ? "up" : ""
                     turning: row.busy
-                    variant: row.here ? "danger" : "default"
+                    variant: "default"
                     enabled: root.busyId === ""
                     onClicked: root.page.run(row.here ? "remove" : "install", row.modelData.id)
                 }

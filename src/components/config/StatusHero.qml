@@ -94,7 +94,7 @@ Item {
         anchors.right: actionRow.left
         anchors.rightMargin: actionRow.width > 0 ? theme.spaceL : 0
         anchors.verticalCenter: parent.verticalCenter
-        spacing: theme.px(3)
+        spacing: SettingsLook.on ? 0 : theme.px(3)
 
         Text {
             id: titleText
@@ -102,7 +102,7 @@ Item {
             text: root.title
             font.family: Theme.fontUi
             font.pixelSize: SettingsLook.on ? theme.fs(16) : theme.typeHeading
-            font.weight: Font.DemiBold
+            font.weight: SettingsLook.on ? 650 : Font.DemiBold
             color: Theme.textPrimary
             wrapMode: Text.WordWrap
             Accessible.role: Accessible.StaticText

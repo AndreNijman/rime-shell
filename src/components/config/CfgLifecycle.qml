@@ -96,12 +96,19 @@ Item {
         color: Qt.rgba(Theme.danger.r, Theme.danger.g, Theme.danger.b, SettingsLook.on ? 0.13 : 0.06)
         border.color: Qt.rgba(Theme.danger.r, Theme.danger.g, Theme.danger.b, 0.18)
         border.width: SettingsLook.on ? 0 : 1
+        LookIcon {
+            visible: SettingsLook.on
+            name: "warn"
+            size: theme.px(16)
+            color: Theme.danger
+            anchors { left: parent.left; leftMargin: theme.px(16); verticalCenter: parent.verticalCenter }
+        }
         Text {
             id: errText
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: theme.px(SettingsLook.on ? 16 : 10)
+            anchors.leftMargin: theme.px(SettingsLook.on ? 45 : 10)
             anchors.rightMargin: theme.px(SettingsLook.on ? 16 : 10)
             text: SettingsLook.on ? SettingsLook.says(root.error) : root.error
             font.pixelSize: SettingsLook.on ? theme.fs(13) : theme.typeCaption

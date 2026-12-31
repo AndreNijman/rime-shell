@@ -48,7 +48,7 @@ Column {
         CfgRow {
             shown: root.advice !== "" && root.advice !== root.hero.detail
             label: "What to do"
-            description: root.advice
+            description: SettingsLook.says(root.advice)
             plainText: true
         }
         CfgRow {
@@ -93,7 +93,7 @@ Column {
                 plainText:   true
                 label:       part.it ? part.it.label : ""
                 description: L.componentLine(part.it)
-                status:      part.chip.text
+                status:      part.it && part.it.state === "active" ? "In use now" : part.chip.text
                 statusTone:  part.chip.tone === "neutral" ? "dim" : part.chip.tone
             }
         }

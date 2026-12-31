@@ -161,6 +161,7 @@ Rectangle {
             }
             // Keeps the chosen page in view, whoever chose it.
             function reveal() {
+                if (!root || typeof root._row !== "function") return   // asked for later, and the look was switched since
                 const row = root._row(root.currentPage)
                 if (!row || list.height <= 0) return
                 const top = row.y

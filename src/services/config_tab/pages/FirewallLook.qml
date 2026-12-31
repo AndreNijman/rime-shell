@@ -52,7 +52,7 @@ Column {
         title: "Always open"
         shown: FirewallService.alwaysAllowed !== ""
         CfgRow {
-            label: FirewallService.alwaysAllowed
+            label: SettingsLook.says(FirewallService.alwaysAllowed)
             plainText: true
             description: "Part of the firewall itself. Closing ssh could lock you out of a computer you are working on from afar."
         }

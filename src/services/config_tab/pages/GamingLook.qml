@@ -43,15 +43,14 @@ Column {
             shown: root.usable && GamingService.preselected !== ""
             label: "Selected on the login screen"
             plainText: true
-            status: GamingService.preselected
-            statusTone: "dim"
+            status: ({ hyprland: "Hyprland", "rime-gaming": "Gaming Mode", gnome: "GNOME", plasma: "KDE Plasma", cosmic: "COSMIC" })[GamingService.preselected] || GamingService.preselected
         }
         CfgRow {
             shown: root.usable
             label: "Controllers"
             description: "Gaming Mode also works with a keyboard."
             status: GamingService.gamepads.length === 0 ? "None connected" : GamingService.gamepads.length + " connected"
-            statusTone: "dim"
+            statusTone: GamingService.gamepads.length === 0 ? "dim" : ""
         }
     }
 
@@ -92,7 +91,7 @@ Column {
             plainText: true
             description: GamingService.mode === "gaming" ? "Full power, with processor cores and graphics speed kept for the game."
                 : GamingService.mode === "daily" ? "The computer decides for itself. Best when you are not playing."
-                : GamingService.policyLine === "" ? "Reading the current mode…" : GamingService.policyLine
+                : GamingService.policyLine === "" ? "Reading the current mode…" : SettingsLook.says(GamingService.policyLine)
             CfgSegmented {
                 options: [{ value: "daily", label: "Everyday" }, { value: "gaming", label: "Gaming" }]
                 value: GamingService.mode

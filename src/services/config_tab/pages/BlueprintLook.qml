@@ -25,7 +25,7 @@ Column {
         return t.charAt(0).toUpperCase() + t.slice(1)
     }
     function _choices(list) { return [""].concat(list).map(v => ({ value: v, label: root._name(v) })) }
-    function _cap(s) { const t = String(s || "").replace(/`/g, ""); return t.charAt(0).toUpperCase() + t.slice(1) }
+    function _cap(s) { return SettingsLook.says(s) }
     function _home(p) { return String(p).replace(/^\/(var\/)?home\/[^\/]+\//, "~/") }
 
     // Every difference as one row: what it is, and what Apply would do about it.
@@ -317,7 +317,7 @@ Column {
         title: "The file"
         shown: root.svc.available && root.svc.loaded
         CfgRow {
-            label: root.empty ? "No file yet" : root._home(root.svc.source)
+            label: root.svc.draft === null ? "The file could not be read" : root.empty ? "No file yet" : root._home(root.svc.source)
             description: root._cap(root.svc.saveMessage !== "" && root.svc.saveError === "" ? root.svc.saveMessage
                        : root.empty ? root.svc.saveNotice : "A normal text file. Change it in any editor, then reload it here.")
             plainText: true

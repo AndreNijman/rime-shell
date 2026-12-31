@@ -161,8 +161,29 @@ for line in ("singleton Motion theme/Motion.qml",
 open(qmldir, "a").write(add)
 print("stage_motion: Motion staged at the shipped defaults")
 PY
+    stage_look "$stage" "$root" || return 1
     [ -f "$stage/Theme.qml" ] && { stage_roles "$stage" "$root" || return 1; }
     return 0
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  stage_look — SettingsLook, which the shared settings controls ask which look
+#  to draw. The real file; only the setting it follows is replaced, because
+#  SettingsService cannot be loaded here. Classic, as shipped, unless
+#  STAGE_LOOK=new. Called by stage_motion.
+#
+#  Usage:  stage_look <stage_dir> <repo_root>
+# ─────────────────────────────────────────────────────────────────────────────
+stage_look() {
+    local stage="$1" root="$2" on=false
+    [ "${STAGE_LOOK:-classic}" = new ] && on=true
+    grep -q "SettingsService\.newBar" "$root/src/components/config/SettingsLook.qml" || {
+        echo "stage_look: SettingsLook.qml no longer reads SettingsService.newBar" >&2; return 1; }
+    mkdir -p "$stage/components/config"
+    sed "s/SettingsService\.newBar/$on/" "$root/src/components/config/SettingsLook.qml" \
+        > "$stage/components/config/SettingsLook.qml"
+    grep -q "singleton SettingsLook" "$stage/qmldir" 2>/dev/null \
+        || echo "singleton SettingsLook components/config/SettingsLook.qml" >> "$stage/qmldir"
 }
 
 # ─────────────────────────────────────────────────────────────────────────────

@@ -81,7 +81,7 @@ CfgScroll {
         canApply:  false
         canSave:   true
         busy:      BlueprintService.saving
-        error:     BlueprintService.saveError
+        error:     SettingsLook.on && !BlueprintService.available ? "" : BlueprintService.saveError
         dangerous: BlueprintService.eraseWarning
         note:      SettingsLook.on ? "Saving writes the file. The computer itself does not change."
                                    : "Writes the file and changes the machine not at all."

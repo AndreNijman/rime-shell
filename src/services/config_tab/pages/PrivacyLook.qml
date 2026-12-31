@@ -30,6 +30,7 @@ Column {
             tint: failed ? "warn" : "blue"
             title: !PermissionsService.checked ? "Checking what each app can use…"
                  : failed ? "Permissions could not be read"
+                 : PermissionsService.apps.length === 0 ? "No app has asked for anything yet"
                  : root.many(PermissionsService.apps.length, "app") + ", " + root.many(root.changeable, "permission") + " you can change"
             detail: !PermissionsService.checked ? "This takes a moment."
                   : failed ? root.said([PermissionsService.unavailableReason]) + " This does not mean that apps have no permissions."
@@ -47,11 +48,7 @@ Column {
     CfgSection {
         title: "Apps"
         bare: true
-        shown: root.ok
-        CfgRow {
-            visible: PermissionsService.apps.length === 0
-            label: "No app has asked for anything yet"
-        }
+        shown: root.ok && PermissionsService.apps.length > 0
         Repeater {
             model: root.ok ? PermissionsService.apps.length : 0
             delegate: LookCard {

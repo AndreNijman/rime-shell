@@ -26,14 +26,14 @@ var PAGES = {
         ["Defaults", "Reset this page|defaults motion spacing"]
     ],
     display: [
-        ["Arrangement", "Arrangement|monitor position order drag screen second", "@Recommended scales|mixed density size"],
+        ["Arrangement", "@Arrangement|monitor position order drag screen second", "@Recommended scales|mixed density size"],
         ["", "@Use this screen|enabled monitor output turn off", "@Resolution|mode pixels 1080p 1440p 4k", "@Refresh rate|hz hertz 60 120 144 165 240", "@Scale|zoom bigger hidpi fractional", "@Rotation|rotate portrait landscape", "@Variable refresh rate|vrr freesync adaptive sync", "@Position|arrangement x y"],
         ["Brightness and night light", "@Brightness|dim light backlight", "Night light|blue light warm", "Warmth|temperature kelvin night light"],
-        ["Colour profiles", "Colour service|icc profile colord", "@Calibration curve|icc vcgt gamma"]
+        ["Colour profiles", "@Colour service|icc profile colord", "@Calibration curve|icc vcgt gamma"]
     ],
     sound: [
-        ["Output", "Volume|audio louder quieter", "Mute|silence audio", "@Play through|output device speakers headphones hdmi"],
-        ["Microphone", "Level|input mic volume", "Mute the microphone|mic input", "@Listen with|input device microphone"],
+        ["Output", "@Volume|audio louder quieter", "@Mute|silence audio", "@Play through|output device speakers headphones hdmi"],
+        ["Microphone", "@Level|input mic volume", "@Mute the microphone|mic input", "@Listen with|input device microphone"],
         ["Apps", "Apps|volume mixer each app"]
     ],
     input: [
@@ -44,7 +44,7 @@ var PAGES = {
         ["In this session", "Settings in effect|compositor reported values", "Reset this page|defaults"]
     ],
     keybinds: [["", "Shortcuts|keybind keybinds hotkey binding keyboard keys"]],
-    privacy: [["", "What apps can use|camera microphone location files permission screen background"]],
+    privacy: [["", "@What apps can use|camera microphone location files permission screen background"]],
     firewall: [["", "Firewall|ports blocked open incoming"]],
     agents: [["What a new session can reach", "Always unrestricted agents|sandbox permission"], ["Running now", "Running now|agent sessions"]],
     "remote-devices": [["", "Paired devices|phone revoke remove"]],
@@ -60,8 +60,8 @@ var PAGES = {
         ["Screen recordings", "Record the microphone|audio screen recording", "Record what the computer plays|system audio screen recording", "Save recordings in|folder path"],
         ["Folders", "Folders|config cache wallpapers path"]
     ],
-    gaming: [["", "Gaming Mode|steam session controller performance speed"]],
-    desktops: [["", "Other desktops|gnome kde plasma cosmic install"]],
+    gaming: [["", "@Gaming Mode|steam session controller performance speed"]],
+    desktops: [["", "@Other desktops|gnome kde plasma cosmic install"]],
     updates: [["", "Update now|upgrade version new", "Read the notes after each update|open what's new release notes changelog"], ["In a terminal", "See the plan first|show the plan dry run", "Explain the last update|why restart"]],
     about: [["", "About Rime|version release"], ["This computer", "This computer|system info kernel distro uptime packages hostname"], ["Links", "Website|rimeos.com", "Source code|github repository", "Thanks to Brain_Shell|credits"]],
     recovery: [["Health", "@Health|doctor check"], ["Repair", "@Repair automatically|fix"], ["Go back to the previous version", "@Start the previous version again|rollback deployment", "@Keep the current version|pin"],

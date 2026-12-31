@@ -11,13 +11,18 @@ QtObject {
 
     readonly property bool on: SettingsService.newBar
 
-    // The new look's words or value, else today's.
+    // False while a page or the window comes in (SettingsHost): what the page
+    // learns in that time is simply there, two movements at once read as a jump.
+    property bool settled: true
+
     readonly property var whenItCounts: ({ relogin: "Counts from the next login.", reboot: "Counts from the next restart." })
     // What a program said, as a sentence: no code marks, a capital first.
     function says(text) {
-        const t = String(text === undefined || text === null ? "" : text).replace(/`/g, "").trim()
-        return t.charAt(0).toUpperCase() + t.slice(1)
+        const s = String(text === undefined || text === null ? "" : text).trim()
+        const t = s.replace(/`/g, "").replace(/\s+\u2014\s+/g, ", ")
+        return s.charAt(0) === "`" ? t : t.charAt(0).toUpperCase() + t.slice(1)
     }
+    // The new look's words or value, else today's.
     function pick(fresh, classic) { return look.on ? fresh : classic }
 
     // A grey between the surface and the text on it: 0 is the surface.

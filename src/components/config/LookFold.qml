@@ -15,7 +15,7 @@ Item {
     // How far open it is. A distance, so Reduce motion makes it a step.
     property real amount: root.open ? 1 : 0
     Behavior on amount {
-        enabled: root._ready && SettingsLook.on && root.Window.window !== null && Motion.spatial(1000) > 0
+        enabled: root._ready && SettingsLook.on && SettingsLook.settled && root.Window.window !== null && Motion.spatial(1000) > 0
         NumberAnimation {
             duration: root.open ? SettingsLook.foldOpen : SettingsLook.foldClose
             easing.type: Easing.BezierSpline

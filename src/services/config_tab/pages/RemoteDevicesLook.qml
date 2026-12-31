@@ -34,7 +34,7 @@ Column {
             tone: root.failed ? "warn" : ""
             label: root.failed ? "The list could not be read" : "Nothing paired yet"
             plainText: true
-            description: root.failed ? RemotePairingService.devicesError : "Show a code here and scan it with Rime Remote on your phone."
+            description: root.failed ? "The remote service did not answer. Paired devices still work." : "Show a code here and scan it with Rime Remote on your phone."
             CfgButton {
                 label: root.failed ? "Try again" : "Pair a device"
                 art: root.failed ? "up" : ""
@@ -67,7 +67,7 @@ Column {
                     : dev.now === "revoked" ? "Removed. It has to scan a new code to come back."
                     : dev.now === "never" ? "Paired, but it has never connected."
                     : root.said([(dev.now === "connected" ? "Connected" : "Last seen " + RemotePairingService.lastSeen(dev.it))
-                                 + (dev.it.lastPath ? " over " + dev.it.lastPath : ""), RemotePairingService.phoneLine(dev.it)])
+                                 + (({ lan: dev.now === "connected" ? " over the local network" : " on the local network", relay: " through the relay" })[dev.it.lastPath] || ""), RemotePairingService.phoneLine(dev.it)])
                 Row {
                     spacing: root.theme.px(8)
                     CfgButton {

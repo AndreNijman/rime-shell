@@ -433,7 +433,7 @@ Column {
             shown: DisplayService.curveReason !== ""
             label: "Calibration curve"
             plainText: true
-            description: DisplayService.curveReason
+            description: SettingsLook.says(DisplayService.curveReason)
         }
     }
 }
