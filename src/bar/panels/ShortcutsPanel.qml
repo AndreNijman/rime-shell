@@ -60,15 +60,18 @@ BarPanel {
             contentHeight: groups.height; clip: true; boundsBehavior: Flickable.StopAtBounds
             Row {
                 id: groups
-                width: list.width; spacing: root.theme.px(34)
+                x: root.theme.px(4); width: list.width - 2 * x; spacing: root.theme.px(34)   // in line with the heading
                 onHeightChanged: list.measure()
                 Component.onCompleted: list.measure()
-                // Two columns filled evenly, in the groups' order.
+                // Two columns, in the groups' order, split where the taller one is shortest.
                 readonly property var halves: {
-                    const all = sheet.sections, out = [[], []]
-                    let rows = 0, half = all.reduce((n, g) => n + g.rows.length + 2, 0) / 2
-                    for (const g of all) { out[rows < half ? 0 : 1].push(g); rows += g.rows.length + 2 }
-                    return out
+                    const all = sheet.sections, tall = gs => gs.reduce((n, g) => n + g.rows.length + 2, 0)
+                    let at = all.length, best = tall(all)
+                    for (let i = 1; i < all.length; i++) {
+                        const t = Math.max(tall(all.slice(0, i)), tall(all.slice(i)))
+                        if (t < best) { best = t; at = i }
+                    }
+                    return [all.slice(0, at), all.slice(at)]
                 }
                 Repeater {
                     model: groups.halves
