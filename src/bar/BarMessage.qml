@@ -140,8 +140,9 @@ PanelWindow {
                 width: body.w
                 height: Math.max(70 * root.k, row.height + 32 * root.k)
                 readonly property var n: toast.current
-                opacity: !body.open ? 0 : Math.max(0, Math.min(1, (body.frame.h / Math.max(1, body.rest.h) - 0.45) / 0.4))
-                Behavior on opacity { enabled: !body.open; MotionFade { role: "fadeOut" } }
+                property real there: body.open ? 1 : 0
+                Behavior on there { MotionFade { role: "fadeOut" } }
+                opacity: card.there * Math.max(0, Math.min(1, (body.frame.h / Math.max(1, body.rest.h) - 0.45) / 0.4))
                 Accessible.role: Accessible.AlertMessage
                 Accessible.name: card.n ? [card.n.appName, card.n.summary, card.n.body].filter(t => t).join(". ") : ""
 
