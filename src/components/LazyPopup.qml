@@ -37,11 +37,13 @@ LazyLoader {
     // (This is deliberately not `Component.onCompleted` — LazyLoader's own
     // default property is called `component`, which shadows the attached
     // Component type and makes `Component.onCompleted` unresolvable here.)
-    property bool _everWanted: root.wanted
+    property bool _everWanted: root.wanted && !root.elsewhere
 
-    active: root._everWanted
+    // Shown by the new top bar instead (Popups.barPanels): not here as well.
+    property bool elsewhere: false
+    active: root._everWanted && !root.elsewhere
 
-    onWantedChanged: if (root.wanted)
+    onWantedChanged: if (root.wanted && !root.elsewhere)
         root._everWanted = true
 
     // Deliver the open state the popup could not observe.

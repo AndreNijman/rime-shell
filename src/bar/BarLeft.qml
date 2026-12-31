@@ -6,6 +6,7 @@ import "../modules/Left"
 import "../modules/Left/layouts.js" as Layouts
 import "../services/terminals.js" as Terms
 import "../services/compositor/title.js" as Title
+import "state"
 import "icons.js" as Icons
 
 // The left side: the Rime mark, the workspaces, the window layout, and the
@@ -28,7 +29,7 @@ Row {
         label: "Power menu"
         tip: KeybindService.hint("Power menu", "PowerMenu-toggle")
         open: Popups.archMenuOpen
-        onActivated: { const next = !Popups.archMenuOpen; Popups.closeAll(); Popups.archMenuOpen = next }
+        onActivated: { const next = !Popups.archMenuOpen; Popups.closeAll(); BarState.asked = root.screenName; Popups.archMenuOpen = next }
         RimeMark {
             width: root.theme.px(20); height: Math.round(width * 36.194 / 44)
             small: true

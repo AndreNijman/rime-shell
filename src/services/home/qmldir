@@ -8,3 +8,4 @@ QuickSettings  QuickSettings.qml
 # THROUGH this qmldir, so this directory is not on the import path and
 # `PluginTiles is not a type` is what you get instead.
 PluginTiles    PluginTiles.qml
+QuickToggles   QuickToggles.qml

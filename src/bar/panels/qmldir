@@ -1,0 +1,2 @@
+# As in ../qmldir: every file here, so that one can use another.
+QuickPanel 1.0 QuickPanel.qml

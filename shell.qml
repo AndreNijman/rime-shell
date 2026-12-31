@@ -2,7 +2,6 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import "./src/windows"
-import "./src/bar"
 import "./src/popups"
 import "./src/nexus"
 import "./src/services"

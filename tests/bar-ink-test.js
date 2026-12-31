@@ -40,15 +40,30 @@ for (const [file, b64] of Object.entries(FIX.strips)) {
     Object.entries(PARTS).forEach(([part, [a, b]]) => {
         const j = I.judge(rgba(b64), w, h, a, b), s = I.shade(j);
         got.push((j.dark ? "D" : "L") + (j.busy ? "!" : ""));
-        // The shade runs 56 px down; the text's middle is 18 px down.
-        const alpha = s[0] + (s[1] - s[0]) * 18 / 28;
-        const after = I.judge(rgba(b64, { v: j.dark ? 255 : 0, a: alpha }), w, h, a, b);
-        if (after.dark === j.dark && after.worst < low[0]) low = [after.worst, file + " " + part];
-        if (after.dark !== j.dark) low = [0, file + " " + part + " flipped"];
+        // What an icon reads at, wherever it stands on that side: 18 px square, in
+        // the bar's middle, on the picture with the shade as BarShade paints it
+        // (56 px down, fading out sideways). Its worst tenth, not its mean.
+        const S = Buffer.from(b64, "base64"), px4 = 1920 / w, v = j.dark ? 255 : 0;
+        const [from, to, wide] = part === "middle" ? [840, 1080, 500] : [part === "left" ? 0 : 1590, part === "left" ? 330 : 1920, 806];
+        const across = x => {
+            if (part === "middle") { const t = (x - 960) / wide + 0.5; return Math.min(1, t / 0.2, (1 - t) / 0.2); }
+            const t = (part === "left" ? x : 1920 - x) / wide; return t < 0.4 ? 1 : 1 - (t - 0.4) / 0.6;
+        };
+        for (let x0 = from / px4; x0 + 18 / px4 <= to / px4; x0++) {
+            const reads = [];
+            for (let y = 2; y < 7; y++) for (let x = x0; x < x0 + 18 / px4; x++) {
+                const at = (y + 0.5) * px4, al = (s[0] + (s[1] - s[0]) * at / 28) * across((x + 0.5) * px4), o = (y * w + x) * 3;
+                const l = 0.05 + [0.2126, 0.7152, 0.0722].reduce((sum, f, c) => sum + f * I.channel((S[o + c] * (1 - al) + v * al) / 255), 0);
+                reads.push(j.dark ? l / 0.0524 : 1.05 / l);
+            }
+            reads.sort((p, q) => p - q);
+            const c = reads[Math.floor(reads.length / 10)];
+            if (c < low[0]) low = [c, `${file} ${part}, ${Math.round(x0 * px4)} px`];
+        }
     });
     check(file + ": " + got.join(" "), JSON.stringify(got) === JSON.stringify(WANT[file]), "want " + WANT[file].join(" "));
 }
-check(`the worst tenth of every side reads at 4.5 : 1 or better (lowest ${low[0].toFixed(1)}, ${low[1]})`, low[0] >= 4.5);
+check(`every icon and every letter, on every side of the seven, reads at 4.5 : 1 or better (lowest ${low[0].toFixed(1)}, ${low[1]})`, low[0] >= 4.5);
 
 // Not the mean: half black, half white has a grey mean and no good ink; it must say busy.
 const checker = new Uint8Array(w * h * 4).map((_, i) => (Math.floor(i / 4) % 2 ? 255 : 0));

@@ -38,7 +38,7 @@ var UNKNOWN = { dark: false, busy: true, worst: 1 };
 function shade(j) {
     if (!j.busy && j.worst >= 7) return [0.08, 0.04, 0];    // it reads as it is: more would show as a patch
     if (j.dark) return j.busy ? [0.65, 0.45, 0] : [0.24, 0.12, 0];
-    return j.busy ? [0.62, 0.42, 0] : [0.30, 0.14, 0];
+    return j.busy ? [0.74, 0.54, 0] : [0.30, 0.14, 0];
 }
 
 // The part of a picture `iw` × `ih` that ends up behind a strip `sh` tall at

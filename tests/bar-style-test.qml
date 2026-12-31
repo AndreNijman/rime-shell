@@ -3,7 +3,6 @@ import QtQuick
 import "./src"
 import "./src/services"
 import "./src/nexus"
-import "./src/bar"
 import "./src/windows"
 import "./src/popups"
 
@@ -73,6 +72,11 @@ ShellRoot {
                 "moved " + go(z, front) + ", led " + led + ", longest " + long + ", at rest " + (z[1] - z[0]))
     }
 
+    function shades(it, out) {
+        for (const c of it.children) { if (c.judgement !== undefined && c.painted !== undefined && c.visible) out.push(c); t.shades(c, out) }
+        return out
+    }
+
     property var steps: []
     property int at: 0
     Timer { id: pause; onTriggered: {
@@ -101,6 +105,8 @@ ShellRoot {
         const bs = t.buttons(), min = host.bar.theme.px(32), tall = host.bar.theme.px(36)
         const small = bs.filter(b => b.width < min || b.height < tall)
         t.check(name + ": all " + bs.length + " targets are at least 32 wide and the bar tall", bs.length >= 6 && small.length === 0, small.map(b => b.label + " " + b.width + "x" + b.height).join())
+        const shades = t.shades(host.bar.contentItem, [])
+        t.check(name + ": each shade on screen is the one its picture asks for (" + shades.length + ")", shades.length === (name === "thaw" ? 3 : 2) && shades.every(c => c.painted === c.judgement), shades.map(c => c.side + JSON.stringify(c.painted)).join())
         const dumb = bs.filter(b => !b.Accessible.name)
         t.check(name + ": every one says what it is", dumb.length === 0, dumb.length)
         // What is painted and clickable is inside the output, and the sides
