@@ -23,7 +23,7 @@ case "$args" in
             *) echo enabled ;;
         esac
         ;;
-    *"802-11-wireless.ssid connection show"*)
+    *"802-11-wireless.ssid connection show"*|*"802-11-wireless.ssid con show"*)
         echo "${@: -1}"          # a profile's SSID is its name, here
         ;;
     *"NAME,TYPE,ACTIVE"*)
