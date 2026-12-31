@@ -29,7 +29,7 @@ for f, names in (("bar/state/BarActivity.qml", {"player": "null", "updating": "f
 PY
 }
 bar_begin bar-activity
-bar_shipped 95
+bar_shipped 150
 mutant "the level runs out over its neighbours" src/bar/BarPlates.qml "        clip: true
         visible: level.opacity > 0" "        visible: level.opacity > 0"
 mutant "the time stays under the level" src/bar/BarPlates.qml "Math.max(0, 1 - root._swap / 0.35)" "1 - root._swap * 0.5"
@@ -42,4 +42,6 @@ mutant "the next message does not wait" src/popups/ToastQueue.qml "root.queue = 
 mutant "a message leaves its window behind" src/bar/BarMessage.qml "open: toast.showing || body.alive" "open: root.bar !== null"
 mutant "the date stands out of the plate" src/bar/BarPlates.qml "Math.min(clock._more, face.room)" "clock._more"
 mutant "a plate that leaves changes what it says" src/bar/BarDoing.qml "if (BarActivity.doing.includes(root.what)) root.text" "root.text"
+mutant "a new one starts with the last one's time" src/bar/BarDoing.qml "function onDoingChanged() { Qt.callLater(root._say) }" "function onDoingChanged() { }"
+BAR_QUICK=thaw mutant "what still moves is left on the bare wallpaper" src/bar/BarWindow.qml "Ink.middle(plates.group.x3 - plates.group.x0," "Ink.middle(plates.groupWidth,"
 bar_end

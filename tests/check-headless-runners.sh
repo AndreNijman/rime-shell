@@ -664,11 +664,13 @@ bus_orphans() {   # bus_orphans <file>... — prints each runner on neither bus
         # the writer takes SIGPIPE and the pipeline reads 141 — a runner that
         # sources the library near the top of a long file read as an orphan.
         [ "$(grep -vE '^[[:space:]]*#' "$f" \
-             | grep -cE '^[[:space:]]*(\.|source)[[:space:]].*lib/(headless|private-bus)\.sh')" -gt 0 ] \
+             | grep -cE '^[[:space:]]*(\.|source)[[:space:]].*lib/(headless|private-bus|bar-suite)\.sh')" -gt 0 ] \
             || echo "$f"
     done
 }
-orphans="$(cd "$root" && bus_orphans tests/run-*.sh)"
+# lib/bar-suite.sh counts because it sources lib/headless.sh itself, which is
+# why it is in the list (sourcing itself would not count: it does not).
+orphans="$(cd "$root" && bus_orphans tests/run-*.sh tests/lib/bar-suite.sh)"
 want "every tests/run-*.sh is on a private session bus (lib/headless.sh or lib/private-bus.sh)${orphans:+ — not: $(echo $orphans)}" \
     test -z "$orphans"
 # Self-test, both ways: a runner with the source line removed is caught, and
@@ -678,6 +680,8 @@ grep -v 'lib/private-bus.sh' "$root/tests/run-rtl-test.sh" > "$busfix/removed.sh
 { echo '# . lib/private-bus.sh'; cat "$busfix/removed.sh"; } > "$busfix/commented.sh"
 want "self-test: a runner without the source line is caught" test -n "$(bus_orphans "$busfix/removed.sh")"
 want "self-test: a runner that only names it in a comment is caught" test -n "$(bus_orphans "$busfix/commented.sh")"
+grep -v 'bar_here/lib/headless.sh' "$root/tests/lib/bar-suite.sh" > "$busfix/bar-suite.sh"
+want "self-test: lib/bar-suite.sh without its own private bus is caught" test -n "$(bus_orphans "$busfix/bar-suite.sh")"
 want "self-test: the unmutated runner passes" test -z "$(bus_orphans "$root/tests/run-rtl-test.sh")"
 rm -rf "$busfix"
 

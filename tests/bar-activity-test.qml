@@ -73,6 +73,7 @@ ShellRoot {
                 off: Math.abs((g.x0 + g.x3) / 2 - host.bar.width / 2), wide: g.x3 - g.x0,
                 over: !c.visible ? 0 : c.clip ? Math.max(g.x1 - c.x, c.x + c.width - g.x2) : 999,
                 out: Math.max(g.x1 - clock.parent.mapToItem(null, 0, 0).x, clock.parent.mapToItem(null, clock.parent.width, 0).x - g.x2),
+                bare: t.named("barMiddleShade").visible ? (g.x3 - g.x0) - 0.6 * t.named("barMiddleShade").width : 0,
                 both: Math.min(l.opacity, clock.opacity)
             })
         }
@@ -84,6 +85,7 @@ ShellRoot {
         const widths = new Set(t.seen.map(f => Math.round(f.wide))).size
         t.check(name + ": centred on every frame", t.seen.length > 5 && top("off") <= 1, t.seen.length + " frames, " + top("off"))
         t.check(name + ": the level stays inside its plate", top("over") <= 1, top("over"))
+        t.check(name + ": on the wallpaper, all of it stays on the shade", top("bare") <= 1, top("bare"))
         t.check(name + ": the time and the date stay inside theirs", top("out") <= 1, top("out"))
         t.check(name + ": the time and the level are never up together", top("both") < 0.02, top("both"))
         t.check(name + (moves ? ": the plates move there" : ": no movement"), moves ? widths > 5 : widths <= 2, widths + " widths")
@@ -126,6 +128,13 @@ ShellRoot {
             () => {
                 t.looked(name + ", stopwatch", true)
                 t.check(name + ": the stopwatch is on the right", t.named("barDoing").what === "stopwatch" && t.named("barDoing").text === "00:07" && BarActivity.others === 0, t.named("barDoing").what)
+                ClockState.swStarted = false; ClockState.swDisplay = "00:00"; t.then(1000)
+            },
+            () => {
+                ClockState.swStarted = true; t.then(200)
+            },
+            () => {
+                t.check(name + ": started again, it does not show the last one's time", t.named("barDoing").text === "00:00", t.named("barDoing").text)
                 ClockState.timerLeft = 300; ClockState.timerDisplay = "05:00"; ClockState.timerStarted = ClockState.timerRunning = true
                 BarActivity.updating = true; ScreenRecService.recording = true
                 PushToTalkService.indicatorLabel = "Typing"; TouchpadService.live = true
@@ -197,7 +206,8 @@ ShellRoot {
         ]
     }
     Component.onCompleted: {
-        t.steps = [...t.style("drift"), ...(Quickshell.env("BAR_QUICK") ? [] : [...t.style("floe"), ...t.style("thaw")]),
+        const quick = Quickshell.env("BAR_QUICK")
+        t.steps = [...(quick ? t.style(quick) : [...t.style("drift"), ...t.style("floe"), ...t.style("thaw")]),
             () => { SettingsService.set("reduceMotion", true); t.then(500) },
             () => { t.look(); BarActivity.player = tune; t.then(600) },
             () => {

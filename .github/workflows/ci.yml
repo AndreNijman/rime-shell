@@ -4251,9 +4251,9 @@ jobs:
             LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
             bash -c './tests/run-bar-panel-test.sh && ./tests/run-bar-workspaces-test.sh && ./tests/run-bar-activity-test.sh' 2>&1 | tee bar-panel.log
-          grep -Eq '^RESULT: bar-panel: passed=[0-9]+ failed=0, 9 mutants caught$' bar-panel.log
+          grep -Eq '^RESULT: bar-panel: passed=[0-9]+ failed=0, 10 mutants caught$' bar-panel.log
           grep -Eq '^RESULT: bar-workspaces: passed=[0-9]+ failed=0, 2 mutants caught$' bar-panel.log
-          grep -Eq '^RESULT: bar-activity: passed=[0-9]+ failed=0, 11 mutants caught$' bar-panel.log
+          grep -Eq '^RESULT: bar-activity: passed=[0-9]+ failed=0, 13 mutants caught$' bar-panel.log
 
       - name: The phone's Camera app, driven by touch
         timeout-minutes: 25
