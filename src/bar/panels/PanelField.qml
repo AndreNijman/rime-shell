@@ -60,7 +60,7 @@ Item {
         inputMethodHints: root.secret ? Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase : Qt.ImhNone
         Accessible.role: Accessible.EditableText
         Accessible.name: root.label
-        Accessible.passwordEdit: root.secret && !root._plain
+        Accessible.description: root.label      // Qt gives a password field no name
         onTextEdited: root.edited(input.text)
         onAccepted: root.accepted()
     }

@@ -13,6 +13,7 @@ Item {
 
     // Set by PanelPages.
     property var  panel: null            // the BarPanel
+    property string key: ""             // which page it is, where two share a file
     property bool current: false
     property int  side: 1                // its tab is right (1) or left (-1) of the last one
     property real room: 10000            // how tall it may be

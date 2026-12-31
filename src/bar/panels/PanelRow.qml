@@ -12,7 +12,7 @@ BarPart {
     property string icon: ""
     property var    art: null
     property string picture: ""          // an image in place of the icon (an app's); the icon shows if it fails
-    property bool   bare: false          // the picture fills the chip, without the tile behind it
+    property bool   bare: false          // no tile behind it; a picture fills its place
     property string label: ""
     property string sub: ""
     property bool   warns: false         // `sub` says something went wrong
@@ -68,7 +68,7 @@ BarPart {
                 x: root.theme.px(9); anchors.verticalCenter: parent.verticalCenter
                 width: root.theme.px(32); height: width; radius: root.theme.px(10)
                 readonly property bool pictured: image.status === Image.Ready
-                color: root.bare && chip.pictured && !root.busy ? "transparent" : root.on ? Theme.active : Theme.surfaceHigh
+                color: root.bare && (chip.pictured || !root.on) ? "transparent" : root.on ? Theme.active : Theme.surfaceHigh
                 Behavior on color { MotionColor { role: "state" } }
                 BarIcon {
                     anchors.centerIn: parent
