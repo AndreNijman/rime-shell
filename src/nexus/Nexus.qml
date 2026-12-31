@@ -186,27 +186,24 @@ PanelWindow {
     // The whole window takes input while it is live (the backdrop swallows
     // clicks rather than dismissing), and none while it closes: a fullscreen
     // Overlay surface fading out used to eat the clicks that followed it.
-    // The new look is a window beside others: only the window itself does.
-    mask: Region { item: !root.live ? null : SettingsLook.on ? pane : content }
+    // In the new look the first press beside the window lets go of the keys
+    // (`away`), and from then on only the window itself takes the pointer.
+    mask: Region { item: !root.live ? null : root.away ? pane : content }
 
     // Exclusive focus, unlike the popups: there are text fields in here (the
     // lock-background path, the keybind capture) and they must receive keys.
-    // The new look takes them as it opens and then lets another window have
-    // them back when it is clicked.
-    property bool _settled: false
-    Timer {
-        interval: 400
-        running: root.live && root.windowVisible && SettingsLook.on
-        onTriggered: root._settled = true
-    }
+    // OnDemand from the start would be granted on a click, if at all, so the
+    // new look, a window beside others, asks for less only once somebody has
+    // pressed beside it, and for the keys again on a press inside.
+    property bool away: false
     onLiveChanged: {
-        root._settled = false
+        root.away = false
         if (!root.live) return
         root.dragX = 0; root.dragY = 0
         if (SettingsLook.on) Qt.callLater(host.focusNav)
     }
     WlrLayershell.keyboardFocus: root.windowVisible && root.live
-                                     ? (root._settled && SettingsLook.on ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive)
+                                     ? (root.away ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive)
                                      : WlrKeyboardFocus.None
 
     // Dim the desktop behind. Deliberately NOT a click-to-dismiss surface:
@@ -260,6 +257,13 @@ PanelWindow {
 
         Keys.onEscapePressed: if (!host.goBack()) NexusState.close()
         Keys.onPressed: function (event) { InputModality.key(event); event.accepted = false }
+
+        MouseArea {
+            anchors.fill: parent
+            enabled: SettingsLook.on && !root.away
+            acceptedButtons: Qt.AllButtons
+            onPressed: root.away = true
+        }
 
         // Depth (UI/UX Phase 18b): the modal level. The scrim says the sheet is
         // modal; nothing said it was in front — on the light scheme the sheet sat
@@ -339,6 +343,8 @@ PanelWindow {
                 width: root.cardW; height: root.cardH
                 opacity: SettingsLook.on ? root.inside : life.alpha
                 transform: Translate { y: SettingsLook.on ? pane.lift : (1 - life.content) * Motion.travel(theme.px(8)) }
+
+                PointHandler { acceptedButtons: Qt.AllButtons; onActiveChanged: if (active) root.away = false }
 
                 // Swallow clicks so they do not reach the backdrop.
                 // In the new look a press on the header or the sidebar moves

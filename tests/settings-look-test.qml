@@ -28,7 +28,7 @@ ShellRoot {
             const p = h ? h.pageItem(NexusState.page) : null
             const row = f => { for (let i = f; i; i = i.parent) if (i.flash && i.label !== undefined) return i.label; return "" }
             return JSON.stringify({
-                look: SettingsLook.on, open: NexusState.open, visible: win.visible, page: NexusState.page, built: root.built(),
+                look: SettingsLook.on, away: win.away, open: NexusState.open, visible: win.visible, page: NexusState.page, built: root.built(),
                 focus: f ? String(f.objectName || f.Accessible.name || "") : "", row: f ? row(f) : "",
                 where: !f ? "" : n && root.inside(f, n) ? "sidebar" : p && root.inside(f, p) ? "page" : "window",
                 ring: InputModality.keyboard, query: n ? n.query : "", found: n ? n.found.length : 0,
