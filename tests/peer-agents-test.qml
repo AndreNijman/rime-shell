@@ -246,11 +246,12 @@ ShellRoot {
     readonly property var page: root.settingsScene ? settingsLoader.item : centreLoader.item
 
     Component.onCompleted: {
-        // Off by default: every scene needs them on.
+        // Agent features are off by default, and every scene needs them on.
         root.sleep(700, root.offFirst)
     }
     function offFirst() {
-        root.check("agent features are off by default, and nothing asks the computers",
+        // The scenes share one home, so only the first starts without the setting.
+        if (root.scene === "centre") root.check("agent features are off by default, and nothing asks the computers",
                    !SettingsService.agentsEnabled && !PeerAgentService.active && !AgentService._timer.running)
         root.begin()
     }
