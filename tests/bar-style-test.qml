@@ -168,8 +168,10 @@ ShellRoot {
                 Popups.networkOpen = true; t.then(1200)
             },
             () => {
-                t.check("a panel really comes up under the new bar", host.bar.rightLife.progress > 0.99 && panel.visible && panel.pane === "network", host.bar.rightLife.progress)
-                t.check("the icons over its black are white", t.hex(t.named("barRight").ink) === t.hex(Theme.textPrimary))
+                const s = host.bar.panels ? host.bar.panels.slots.find(x => x.kind === "right") : null
+                const copy = host.bar.panels ? t.all(host.bar.panels.contentItem, o => o.objectName === "barRight" && o.visible, [])[0] : null
+                t.check("a panel really comes up under the new bar", s && s.panel !== null && s.panel.key === "wifi" && s.body.frame.h > 100 && !s.body.moving, s ? s.body.frame.h : "no slot")
+                t.check("the icons over its black are white", copy !== null && t.hex(copy.ink) === t.hex(Theme.textPrimary), copy ? copy.ink : "no copy")
                 Popups.closeAll()
                 ShellState.focusMode = true; t.then(900)
             },
@@ -180,6 +182,11 @@ ShellRoot {
             },
             () => {
                 t.check("back to classic: its bar, its palette and the frame", t.classicUp && t.hex(Theme.background) === t.wasBg && frame.visible, Theme.background)
+                Popups.networkOpen = true; t.then(1000)
+            },
+            () => {
+                t.check("classic's right panel follows the bar back", host.bar.rightLife.progress > 0.99 && panel.visible && panel.pane === "network", host.bar.rightLife.progress)
+                Popups.closeAll()
                 t.finish()
             }
         ]

@@ -4247,7 +4247,7 @@ jobs:
           mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
           dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
           nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
-            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" RIME_CAPTURE_BUS=private \
             __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
             LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
@@ -4270,7 +4270,7 @@ jobs:
           py=""; for p in pygobject3 dbus-python; do py="$py:$(echo "$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" "nixpkgs#python3Packages.$p" | head -n 1)"/lib/python3*/site-packages)"; done
           gi=""; for p in glib.out gobject-introspection; do gi="$gi:$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" "nixpkgs#$p" | head -n 1)/lib/girepository-1.0"; done
           nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
-            QML_IMPORT_PATH="$out/lib/qt-6/qml" RP_NEED_SOUND=1 PYTHONPATH="${py#:}" GI_TYPELIB_PATH="${gi#:}" \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" RP_NEED_SOUND=1 RIME_CAPTURE_BUS=private PYTHONPATH="${py#:}" GI_TYPELIB_PATH="${gi#:}" \
             __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
             LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \

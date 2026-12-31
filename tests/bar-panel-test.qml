@@ -110,7 +110,7 @@ ShellRoot {
                         t.check(who + "the white icons stand on the pixels of the ones they copy", p2 !== null && p1.x === p2.x && p1.y === p2.y && a.width === c.width, p1 + " " + p2)
                     } else t.check(who + "floating, it leaves the bar alone", c === undefined && f.y > host.bar.barHeight)
                 }
-                Popups.closeAll(); t.then(900)
+                Popups.closeAll(); t.then(1600)
             },
             () => {
                 const s = t.slot(def.kind)
