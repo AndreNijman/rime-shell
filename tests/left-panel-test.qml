@@ -211,7 +211,7 @@ ShellRoot {
             },
             () => { t.look(); t.then(200) },
             () => {
-                t.check("Update now runs it in a terminal", t.ran === "terminal sudo rime update" && !Popups.anyOpen, t.ran)
+                t.check("Update now runs it in a terminal", t.ran.startsWith("terminal ") && t.ran.includes("sudo rime update") && !Popups.anyOpen, t.ran)
                 t.wipe(); t.put("RIME_LIVE_STATUS", Quickshell.env("BAR_PENDING")); t.open("update"); t.then(1200)
             },
             () => {

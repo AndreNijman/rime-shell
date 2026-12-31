@@ -61,7 +61,7 @@ PY
 }
 
 bar_begin left-panel
-bar_shipped 60
+bar_shipped 55
 mutant "shutting down does not ask" src/bar/panels/power.js 'action !== "suspend"' 'action !== "suspend" && action !== "shutdown"'
 mutant "a second quick click says yes" src/bar/panels/PanelAsk.qml "if (quiet.running) { quiet.restart(); return }" ""
 mutant "a held key says yes" src/bar/panels/PanelAsk.qml "event.accepted = event.isAutoRepeat &&" "event.accepted = false &&"

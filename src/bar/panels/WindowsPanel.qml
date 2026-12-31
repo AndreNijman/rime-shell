@@ -36,31 +36,35 @@ BarPanel {
         visible: kept.ids.length > 0
         spacing: 0
         most: root.maxHeight - root.pad.top - root.pad.bottom - root.theme.px(90)
-        Repeater {
-            model: ScriptModel { values: kept.ids }
-            PanelFold {
-                id: fold
-                required property var modelData
-                readonly property var kin: kept.row(modelData)
-                readonly property var w: fold.kin.thing || ({ title: "", appId: "", workspaceId: -1, focused: false, handle: null })
-                width: root.contentWidth; gap: root.theme.px(4)
-                gone: fold.kin.gone
-                onFolded: kept.drop(modelData)
-                PanelRow {
-                    id: row
-                    readonly property string at: root.place(fold.w)
-                    width: fold.width
-                    icon: "one"; bare: true
-                    picture: { DesktopEntries.applications.values; return IconService.forEntry(fold.w.appId ? DesktopEntries.heuristicLookup(fold.w.appId) : null) }
-                    label: root.appName(fold.w)
-                    sub: [row.at, fold.w.title !== row.label ? fold.w.title : ""].filter(s => s !== "").join(", ")
-                    on: fold.w.focused === true
-                    onActivated: { const h = fold.w.handle; Popups.closeAll(); CompositorService.focusWindow(h) }
-                    tail: BarGlyphButton {
-                        visible: CompositorService.can.windowClose
-                        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-                        icon: "close"; label: "Close " + row.label
-                        onActivated: CompositorService.closeWindow(fold.w.handle)
+        // A column of its own: the rows fold by themselves, the list need not slide them.
+        Column {
+            width: parent.width
+            Repeater {
+                model: ScriptModel { values: kept.ids }
+                PanelFold {
+                    id: fold
+                    required property var modelData
+                    readonly property var kin: kept.row(modelData)
+                    readonly property var w: fold.kin.thing || ({ title: "", appId: "", workspaceId: -1, focused: false, handle: null })
+                    width: root.contentWidth; gap: root.theme.px(4)
+                    gone: fold.kin.gone
+                    onFolded: kept.drop(modelData)
+                    PanelRow {
+                        id: row
+                        readonly property string at: root.place(fold.w)
+                        width: fold.width
+                        icon: "one"; bare: true
+                        picture: { DesktopEntries.applications.values; return IconService.forEntry(fold.w.appId ? DesktopEntries.heuristicLookup(fold.w.appId) : null) }
+                        label: root.appName(fold.w)
+                        sub: [row.at, fold.w.title !== row.label ? fold.w.title : ""].filter(s => s !== "").join(", ")
+                        on: fold.w.focused === true
+                        onActivated: { const h = fold.w.handle; Popups.closeAll(); CompositorService.focusWindow(h) }
+                        tail: BarGlyphButton {
+                            visible: CompositorService.can.windowClose
+                            anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                            icon: "close"; label: "Close " + row.label
+                            onActivated: CompositorService.closeWindow(fold.w.handle)
+                        }
                     }
                 }
             }

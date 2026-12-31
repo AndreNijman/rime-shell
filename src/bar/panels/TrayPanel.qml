@@ -67,19 +67,23 @@ BarPanel {
     // menu is thrown away once nobody has it open. It also tells when a level
     // has gone from the one above.
     Instantiator {
+        id: levels
         model: root.way.length
         delegate: QtObject {
             id: level
             required property int index
             readonly property QsMenuOpener opener: QsMenuOpener { menu: root.way[level.index] ? root.way[level.index].menu : null }
             readonly property var entries: level.opener.children ? level.opener.children.values : []
-            onEntriesChanged: Qt.callLater(root.check, level.index, level.entries)
+            onEntriesChanged: Qt.callLater(root.check)
         }
     }
-    function check(index, entries) {
-        const below = root.way[index + 1]
-        if (!below || entries.includes(below.menu) && below.menu.hasChildren) return
-        root.show(root.way.slice(0, index + 1), -1)
+    function check() {
+        for (let i = 0; i + 1 < root.way.length; i++) {
+            const above = levels.objectAt(i), below = root.way[i + 1].menu
+            if (!above || below && above.entries.includes(below) && below.hasChildren) continue
+            root.show(root.way.slice(0, i + 1), -1)
+            return
+        }
     }
 
     Keys.onPressed: function (event) {
@@ -184,66 +188,70 @@ BarPanel {
                 width: list.width; spacing: 0
                 visible: kept.ids.length > 0
                 most: root.maxHeight - root.pad.top - root.pad.bottom - root.theme.px(42)
-                Repeater {
-                    id: rows
-                    model: ScriptModel { values: kept.ids }
-                    PanelFold {
-                        id: fold
-                        required property var modelData
-                        readonly property var kin: kept.row(modelData)
-                        readonly property var it: fold.kin.gone ? null : fold.kin.thing
-                        property string name: ""
-                        property string face: ""
-                        readonly property bool holds: row.holds
-                        function focusIt() { row.focusIt() }
-                        function second() { if (fold.it) fold.it.secondaryActivate() }
-                        function roll(x, y) {
-                            const sideways = Math.abs(x) > Math.abs(y)
-                            if (fold.it) fold.it.scroll(sideways ? x : y, sideways)
-                        }
-                        // What it was called, while it folds away.
-                        readonly property string _name: root.nameOf(fold.it)
-                        readonly property string _face: fold.it ? root.pictureOf(fold.it.icon) : ""
-                        on_NameChanged: if (fold.it) fold.name = fold._name
-                        on_FaceChanged: if (fold.it) fold.face = fold._face
-                        Component.onCompleted: { fold.name = fold._name; fold.face = fold._face }
-                        width: list.width; gap: root.theme.px(4)
-                        gone: fold.kin.gone
-                        onFolded: kept.drop(modelData)
+                // A column of its own: the rows fold by themselves, the list need not slide them.
+                Column {
+                    width: parent.width
+                    Repeater {
+                        id: rows
+                        model: ScriptModel { values: kept.ids }
+                        PanelFold {
+                            id: fold
+                            required property var modelData
+                            readonly property var kin: kept.row(modelData)
+                            readonly property var it: fold.kin.gone ? null : fold.kin.thing
+                            property string name: ""
+                            property string face: ""
+                            readonly property bool holds: row.holds
+                            function focusIt() { row.focusIt() }
+                            function second() { if (fold.it) fold.it.secondaryActivate() }
+                            function roll(x, y) {
+                                const sideways = Math.abs(x) > Math.abs(y)
+                                if (fold.it) fold.it.scroll(sideways ? x : y, sideways)
+                            }
+                            // What it was called, while it folds away.
+                            readonly property string _name: root.nameOf(fold.it)
+                            readonly property string _face: fold.it ? root.pictureOf(fold.it.icon) : ""
+                            on_NameChanged: if (fold.it) fold.name = fold._name
+                            on_FaceChanged: if (fold.it) fold.face = fold._face
+                            Component.onCompleted: { fold.name = fold._name; fold.face = fold._face }
+                            width: list.width; gap: root.theme.px(4)
+                            gone: fold.kin.gone
+                            onFolded: kept.drop(modelData)
 
-                        PanelRow {
-                            id: row
-                            readonly property bool holds: { let p = Window.activeFocusItem; while (p && p !== row) p = p.parent; return p === row }
-                            width: fold.width
-                            icon: "one"; picture: fold.face
-                            label: fold.name
-                            onActivated: {
-                                const it = fold.it
-                                if (!it) return
-                                if (it.onlyMenu) { root.openMenu(it); return }
-                                Popups.closeAll()
-                                it.activate()
+                            PanelRow {
+                                id: row
+                                readonly property bool holds: { let p = Window.activeFocusItem; while (p && p !== row) p = p.parent; return p === row }
+                                width: fold.width
+                                icon: "one"; picture: fold.face
+                                label: fold.name
+                                onActivated: {
+                                    const it = fold.it
+                                    if (!it) return
+                                    if (it.onlyMenu) { root.openMenu(it); return }
+                                    Popups.closeAll()
+                                    it.activate()
+                                }
+                                tail: BarGlyphButton {
+                                    objectName: "trayMenu"
+                                    visible: fold.it !== null && fold.it.hasMenu
+                                    anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                                    icon: "forward"; iconSize: root.theme.px(15); label: "Menu of " + fold.name
+                                    onActivated: root.openMenu(fold.it)
+                                }
                             }
-                            tail: BarGlyphButton {
-                                objectName: "trayMenu"
-                                visible: fold.it !== null && fold.it.hasMenu
-                                anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-                                icon: "forward"; iconSize: root.theme.px(15); label: "Menu of " + fold.name
-                                onActivated: root.openMenu(fold.it)
+                            // The app's own wheel, on its icon; beside it the list scrolls.
+                            Item {
+                                x: root.theme.px(9); y: root.theme.px(8)
+                                width: root.theme.px(32); height: width
+                                WheelHandler {
+                                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                                    orientation: Qt.Vertical | Qt.Horizontal
+                                    onWheel: e => fold.roll(e.angleDelta.x, e.angleDelta.y)
+                                }
                             }
+                            TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.openMenu(fold.it) }
+                            TapHandler { acceptedButtons: Qt.MiddleButton; onTapped: fold.second() }
                         }
-                        // The app's own wheel, on its icon; beside it the list scrolls.
-                        Item {
-                            x: root.theme.px(9); y: root.theme.px(8)
-                            width: root.theme.px(32); height: width
-                            WheelHandler {
-                                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                                orientation: Qt.Vertical | Qt.Horizontal
-                                onWheel: e => fold.roll(e.angleDelta.x, e.angleDelta.y)
-                            }
-                        }
-                        TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.openMenu(fold.it) }
-                        TapHandler { acceptedButtons: Qt.MiddleButton; onTapped: fold.second() }
                     }
                 }
             }

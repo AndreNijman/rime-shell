@@ -34,8 +34,10 @@ bar_stage() {    # fresh apps for every run
 
 bar_begin tray-panel
 trap '[ ${#trays[@]} -eq 0 ] || kill "${trays[@]}" 2>/dev/null; bar_cleanup' EXIT INT TERM
-bar_shipped 18
-mutant "a level forgets the one above it" src/bar/panels/TrayPanel.qml "model: root.way.length" "model: 0"
+bar_shipped 20
+mutant "a level forgets the one above it" src/bar/panels/TrayPanel.qml "id: levels
+        model: root.way.length" "id: levels
+        model: 0"
 mutant "a choice does not reach the app" src/bar/panels/TrayPanel.qml "slot.modelData.triggered()" ""
 mutant "the menu of an app that ended stays" src/bar/panels/TrayPanel.qml "onItemsChanged: if (root.item && !root.items.includes(root.item)) root.reset()" ""
 bar_end
