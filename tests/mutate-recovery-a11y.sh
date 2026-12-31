@@ -353,7 +353,7 @@ mutate R5 "$PAGE" '                            Accessible.role: Accessible.ListI
                   '                            Accessible.name: (routeRow.route ? routeRow.route.id : "")' \
     'the 6 recovery routes are named on the bus (routeRow)'
 
-mutate R6 "$PAGE" '                            Accessible.onPressAction: commitBtn.press()' \
+mutate R6 "$PAGE" '                            Accessible.onPressAction: if (!LockState.sealed) commitBtn.press()' \
                   '                            Accessible.onPressAction: RecoveryService.commitReset()' \
     'a reader presses it through the SAME press() a pointer does'
 
