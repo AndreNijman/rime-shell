@@ -185,10 +185,11 @@ ShellRoot {
             },
             () => {
                 t.check("a window is gone to, and the panel closes", t.be.said.join() === "focus b" && !Popups.anyOpen, t.be.said.join())
-                t.be.windows = []; t.open("windows"); t.then(900)
+                t.open("windows"); t.then(900)
             },
+            () => { t.be.windows = []; t.then(1100) },
             () => {
-                t.check("without windows it says so", t.shows("No windows open"))
+                t.check("when the last one closes it says so", t.shows("No windows open"))
                 const many = []; for (let i = 0; i < 40; i++) many.push({ handle: "w" + i, title: "A document with a very long name, number " + i, appId: "org.example.Editor", workspaceId: -1, output: "", focused: i === 0 })
                 t.be.windows = many; t.then(900)
             },
