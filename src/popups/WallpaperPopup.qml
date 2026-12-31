@@ -10,6 +10,7 @@ import "../shapes/fluid"
 import "../components"
 import "../shapes/fluid/geometry.js" as Geo
 import "../services"
+import "../services/wallpapers.js" as Wallpapers
 import "../"
 
 PanelWindow {
@@ -200,13 +201,7 @@ PanelWindow {
                 property bool   folderMode:      false
                 property string appliedScheme:   WallpaperService.scheme
 
-                readonly property var filteredWallpapers: {
-                    var q = searchQuery.toLowerCase()
-                    if (q === "") return WallpaperService.wallpapers
-                    return WallpaperService.wallpapers.filter(function(p) {
-                        return p.split("/").pop().toLowerCase().indexOf(q) !== -1
-                    })
-                }
+                readonly property var filteredWallpapers: Wallpapers.matching(WallpaperService.wallpapers, searchQuery)
 
                 readonly property bool applyActive:
                     WallpaperService.previewWall !== "" ||
@@ -464,35 +459,20 @@ PanelWindow {
                                     onTextChanged:     content.searchQuery = text
 
                                     Keys.onReturnPressed: {
-                                        var walls = content.filteredWallpapers
-                                        if (!walls || walls.length === 0) return
-                                        var previewInSearch = false
-                                        for (var i = 0; i < walls.length; i++) {
-                                            if (walls[i] === WallpaperService.previewWall) { previewInSearch = true; break }
-                                        }
-                                        var target = previewInSearch ? WallpaperService.previewWall : walls[0]
+                                        var target = Wallpapers.chosen(content.filteredWallpapers, WallpaperService.previewWall)
+                                        if (target === "") return
                                         content.appliedScheme = WallpaperService.scheme
                                         WallpaperService.apply(target)
                                         Popups.wallpaperOpen = false
                                     }
-                                    Keys.onLeftPressed: {
-                                        var walls = content.filteredWallpapers
-                                        if (!walls || walls.length === 0) return
-                                        var cur = WallpaperService.previewWall; var idx = -1
-                                        for (var i = 0; i < walls.length; i++) { if (walls[i] === cur) { idx = i; break } }
-                                        idx = (idx <= 0) ? walls.length - 1 : idx - 1
-                                        WallpaperService.previewWall = walls[idx]
+                                    function step(d) {
+                                        var idx = Wallpapers.step(content.filteredWallpapers, WallpaperService.previewWall, d)
+                                        if (idx < 0) return
+                                        WallpaperService.previewWall = content.filteredWallpapers[idx]
                                         wallGrid.positionViewAtIndex(idx, ListView.Center)
                                     }
-                                    Keys.onRightPressed: {
-                                        var walls = content.filteredWallpapers
-                                        if (!walls || walls.length === 0) return
-                                        var cur = WallpaperService.previewWall; var idx = -1
-                                        for (var i = 0; i < walls.length; i++) { if (walls[i] === cur) { idx = i; break } }
-                                        idx = (idx < 0 || idx >= walls.length - 1) ? 0 : idx + 1
-                                        WallpaperService.previewWall = walls[idx]
-                                        wallGrid.positionViewAtIndex(idx, ListView.Center)
-                                    }
+                                    Keys.onLeftPressed: step(-1)
+                                    Keys.onRightPressed: step(1)
                                     Keys.onEscapePressed: {
                                         if (searchInput.text !== "") {
                                             var target = WallpaperService.previewWall !== ""

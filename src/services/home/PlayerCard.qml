@@ -5,75 +5,15 @@ import Quickshell.Services.Mpris
 import "../../"
 import "../../components"
 import "../../components/controls"
-import "../players.js" as Players
 
-Item {
+PlayerSource {
     id: root
     readonly property ThemeSet theme: ThemeSet { scale: Theme.factorForSize(Screen.width, Screen.height) }   // P1-040: this output's sizes
 
 
-    // ── Source blocklist ──────────────────────────────────────────────────────
-    readonly property var _blocked: [
-        "kdeconnect", 
-        "gsconnect", 
-        "playerctld",
-        "plasma-browser-integration"
-    ]
-
-    // Explicit count tracker — forces filteredPlayers to re-evaluate whenever
-    // a player joins or leaves the MPRIS list.
-    property int _mprisCount: Mpris.players.values.length
-
-    readonly property var filteredPlayers: {
-        var _dep = root._mprisCount  // explicit dependency on list size changes
-        var result = []
-        var vals = Mpris.players.values
-        for (var i = 0; i < vals.length; i++) {
-            var id = (vals[i].identity || "").toLowerCase()
-            var isBlocked = false
-            
-            for (var j = 0; j < root._blocked.length; j++) {
-                if (id.indexOf(root._blocked[j]) !== -1) {
-                    isBlocked = true
-                    break
-                }
-            }
-            
-            // A video is not this card's (players.js, isMusic).
-            if (!isBlocked && Players.isMusic(vals[i])) {
-                result.push(vals[i])
-            }
-        }
-        return result
-    }
-
-    property int selectedPlayerIndex: 0
     property bool _dropdownOpen: false
 
     onVisibleChanged: if (!visible) root._dropdownOpen = false
-
-    onFilteredPlayersChanged: {
-        // Prefer keeping the same player object selected after list change.
-        var oldPlayer = root.player
-        if (oldPlayer) {
-            for (var i = 0; i < root.filteredPlayers.length; i++) {
-                if (root.filteredPlayers[i] === oldPlayer) {
-                    root.selectedPlayerIndex = i
-                    return
-                }
-            }
-        }
-        // Fallback: clamp to valid range
-        if (root.selectedPlayerIndex >= root.filteredPlayers.length)
-            root.selectedPlayerIndex = Math.max(0, root.filteredPlayers.length - 1)
-    }
-
-    // ── MPRIS ─────────────────────────────────────────────────────────────────
-    readonly property var player: root.filteredPlayers.length > 0
-                                  ? root.filteredPlayers[root.selectedPlayerIndex] : null
-
-    readonly property bool   isPlaying: root.player?.playbackState === MprisPlaybackState.Playing ?? false
-    readonly property string artUrl:    root.player?.trackArtUrl ?? ""
 
     // The card's ink. Over album art it sits on a fixed dark scrim, so it is
     // white; with no art there is no scrim and the card is an ordinary palette
@@ -82,39 +22,6 @@ Item {
     readonly property bool  onArt: root.artUrl !== ""
     readonly property color ink:   root.onArt ? Theme.fixedLight : Theme.textPrimary
     function inkA(a) { return Qt.rgba(root.ink.r, root.ink.g, root.ink.b, a) }
-
-    readonly property string title: {
-        var t = root.player?.trackTitle
-        return (t && t !== "") ? t : "Nothing Playing"
-    }
-    readonly property string artist: {
-        var a = root.player?.trackArtists
-        if (!a) return ""
-        if (typeof a === "string") return a
-        if (typeof a.join === "function") return a.join(", ")
-        return a.toString()
-    }
-
-    readonly property real length:   root.player?.length   ?? 0
-    readonly property real position: root.player?.position ?? 0
-
-    property real _pos: 0
-    onPositionChanged: root._pos = position
-
-    Timer {
-        interval: 1000; running: root.isPlaying; repeat: true
-        onTriggered: {
-            if (root.length > 0)
-                root._pos = Math.min(root._pos + 1, root.length)
-        }
-    }
-
-    function _fmt(sec) {
-        var s = Math.floor(sec)
-        return Math.floor(s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60)
-    }
-
-    readonly property real _progress: root.length > 0 ? root._pos / root.length : 0
 
     // Tell CavaService the dash visualiser is on screen. The dash is a popup, so
     // this is false whenever it is closed — which is nearly always. Declarative
@@ -128,35 +35,6 @@ Item {
     // ── Shared cava bars (32 bars from CavaService) ───────────────────────────
     readonly property int _cavaBars: 32
     readonly property var _bars: CavaService.bars
-
-    // ── Player icon helper ────────────────────────────────────────────────────
-    function _playerIcon(player) {
-        if (!player) return "♪"
-        var id = (player.identity || "").toLowerCase()
-        if (id.indexOf("spotify")  !== -1) return ""
-        if (id.indexOf("firefox")  !== -1) return ""
-        if (id.indexOf("chromium") !== -1) return ""
-        if (id.indexOf("chrome")   !== -1) return ""
-        if (id.indexOf("brave")    !== -1) return ""
-        if (id.indexOf("youtube")  !== -1) return ""
-        return "♪"
-    }
-
-    // ── Player label helper ───────────────────────────────────────────────────
-    function _playerLabel(player) {
-        if (!player) return "—"
-        var id = (player.identity || "").toLowerCase()
-        if (id.indexOf("spotify")  !== -1) return "Spotify"
-        if (id.indexOf("firefox")  !== -1) return "Firefox"
-        if (id.indexOf("chromium") !== -1) return "Chromium"
-        if (id.indexOf("chrome")   !== -1) return "Chrome"
-        if (id.indexOf("brave")    !== -1) return "Brave"
-        if (id.indexOf("youtube")  !== -1) return "YouTube"
-        if (id.indexOf("edge")     !== -1) return "Edge"
-        if (id.indexOf("opera")    !== -1) return "Opera"
-        if (id.indexOf("vivaldi")  !== -1) return "Vivaldi"
-        return player.identity || "Player"
-    }
 
     // ── Background visuals ────────────────────────────────────────────────────
     // With no art, the card is filled like every other Home card (StatCard).

@@ -135,11 +135,16 @@ before() {
     [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]
 }
 
+BOTH="$(mktemp -d)"
+trap 'rm -rf "$BOTH"' EXIT INT TERM
 check_tree() {
     local r="$1"
     local js="$r/src/services/search.js"
     local svc="$r/src/services/SearchService.qml"
-    local al="$r/src/services/AppLauncher.qml"
+    # The launcher is two files: what it does (LauncherSearch) and the classic
+    # view of it (AppLauncher). They are read as one.
+    local al="$BOTH/launcher.qml"
+    cat "$r/src/services/LauncherSearch.qml" "$r/src/services/AppLauncher.qml" > "$al" || rm -f "$al"
     local run="$r/src/scripts/SearchRun.sh"
     local dash="$r/src/popups/Dashboard.qml"
     local qmldir="$r/src/qmldir"
@@ -465,12 +470,13 @@ echo
 echo "── self-test: mutants ──"
 
 MUT="$(mktemp -d)"
-trap 'rm -rf "$MUT"' EXIT INT TERM
+trap 'rm -rf "$MUT" "$BOTH"' EXIT INT TERM
 
 FILES=(
     src/services/search.js
     src/services/SearchService.qml
     src/services/AppLauncher.qml
+    src/services/LauncherSearch.qml
     src/scripts/SearchRun.sh
     src/popups/Dashboard.qml
     src/qmldir
@@ -570,8 +576,8 @@ assert_changed "$MUT/m1" src/services/AppLauncher.qml \
 # then commits whatever is selected, with no preview ever shown.
 fresh_copy "$MUT/m2"
 sed -i 's|"previewedId": root.previewId|"previewedId": root.selectedId|' \
-    "$MUT/m2/src/services/AppLauncher.qml"
-assert_changed "$MUT/m2" src/services/AppLauncher.qml \
+    "$MUT/m2/src/services/LauncherSearch.qml"
+assert_changed "$MUT/m2" src/services/LauncherSearch.qml \
     && expect "feeding the rule the selection as its own preview is caught" "$MUT/m2" red
 
 # A second process start, in a function the reducer never reaches.
@@ -656,8 +662,8 @@ assert_changed "$MUT/m8" src/services/AppLauncher.qml \
 # The Wolfram gate is dropped, so a plain app search instantiates the singleton
 # and reads its credential file.
 fresh_copy "$MUT/m9"
-sed -i 's|        if (!_usedWolfram) return$||' "$MUT/m9/src/services/AppLauncher.qml"
-assert_changed "$MUT/m9" src/services/AppLauncher.qml \
+sed -i 's|        if (!_usedWolfram) return$||' "$MUT/m9/src/services/LauncherSearch.qml"
+assert_changed "$MUT/m9" src/services/LauncherSearch.qml \
     && expect "losing the Wolfram gate is caught" "$MUT/m9" red
 
 # The unit allowlist becomes a charset — "any unit whose name looks sensible".
@@ -695,8 +701,8 @@ assert_changed "$MUT/m12" src/services/AppLauncher.qml \
 # 160 ms after the user stopped typing moves what Enter acts on.
 fresh_copy "$MUT/m13"
 sed -i 's|^    onFilteredChanged: root._reanchor()$||' \
-    "$MUT/m13/src/services/AppLauncher.qml"
-assert_changed "$MUT/m13" src/services/AppLauncher.qml \
+    "$MUT/m13/src/services/LauncherSearch.qml"
+assert_changed "$MUT/m13" src/services/LauncherSearch.qml \
     && expect "a selection that does not survive an arriving answer is caught" "$MUT/m13" red
 
 # ── the inverse mutant ───────────────────────────────────────────────────────

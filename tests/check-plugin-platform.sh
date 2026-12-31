@@ -123,9 +123,9 @@ want "PluginTiles is declared in src/services/home/qmldir" \
     grep -qE "^PluginTiles +PluginTiles.qml$" "$root/src/services/home/qmldir"
 
 want "the launcher host is instantiated by AppLauncher" \
-    code_has "$root/src/services/AppLauncher.qml" "PluginLauncher {"
+    code_has "$root/src/services/LauncherSearch.qml" "PluginLauncher {"
 want "provider rows reach the launcher's result list" \
-    code_has "$root/src/services/AppLauncher.qml" "concat(providers.rows)"
+    code_has "$root/src/services/LauncherSearch.qml" "concat(providers.rows)"
 want "the tile host is instantiated by QuickToggles" \
     code_has "$root/src/services/home/QuickToggles.qml" "PluginTiles { id: tiles }"
 want "plugin tiles reach the quick-settings grid" \
@@ -198,7 +198,7 @@ done
 # launcherResults() cannot emit a row carrying `entry` or `exec` (asserted in
 # the node suite, which builds a row out of an allowlist). This is the second
 # lock on the same door: the plugin branch has to come FIRST.
-al="$root/src/services/AppLauncher.qml"
+al="$root/src/services/LauncherSearch.qml"
 want "the launcher has a branch for plugin rows" \
     code_has "$al" 'entry.kind === "plugin"'
 
