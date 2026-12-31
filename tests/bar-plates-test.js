@@ -8,6 +8,7 @@
 //  rates and at the output sizes and factors the bar has to work at.
 // ─────────────────────────────────────────────────────────────────────────────
 "use strict";
+const fs = require("fs");
 const path = require("path");
 const src = p => require(path.join(__dirname, "..", "src", p));
 const P = src("bar/plates.js"), S = src("theme/spring.js"), M = src("theme/motion.js");
@@ -124,6 +125,13 @@ for (const name of ["drift", "floe", "thaw"]) {
     check(`the outline has no kink at any speed (sharpest ${worst.toFixed(2)} degrees)`, worst < 3 && bad === 0, where);
     check("a side is straight at rest", still < 0.01);
     check("swelling has a limit both ways", P.bulge(1e9, 0.024, -7, 34) <= 34 && P.bulge(-1e9, 0.024, -7, 34) >= -7 && P.bulge(0, 0.024, -7, 34) === 0);
+}
+// A second shape in one icon starts where it says, not where the first ended:
+// after Z a small m counts from there (three icons were drawn outside their frame).
+{
+    const src = fs.readFileSync(path.join(__dirname, "..", "src", "bar", "icons.js"), "utf8");
+    const bad = src.split("\n").filter(l => /[Zz]\s*m/.test(l)).map(l => l.trim().split(":")[0]);
+    check("no icon starts a second shape with a relative move", src.length > 1000 && bad.length === 0, bad.join());
 }
 console.log("\nbar-plates: passed=" + passed + " failed=" + failed);
 process.exit(failed ? 1 : 0);

@@ -45,9 +45,15 @@ ShellRoot {
     property var frames: []
     property bool looking: false
     property var seen: null
+    property var sizes: []
     FrameAnimation {
         running: t.looking && t.seen !== null
-        onTriggered: { const f = t.seen.body.frame; t.frames.push({ l: f.l, r: f.r, y: f.y, h: f.h, dh: f.dh, dt: frameTime }) }
+        onTriggered: {
+            const f = t.seen.body.frame, v = t.all(t.seen, o => o.objectName === "barReveal", [])[0], p = t.seen.panel
+            // The parts are cut by the outline, and by nothing inside it.
+            const whole = !p || v.x <= p.x && v.y <= p.y && v.x + v.width >= p.x + p.width && v.y + v.height >= p.y + p.fullHeight
+            t.frames.push({ l: f.l, r: f.r, y: f.y, h: f.h, dh: f.dh, dt: frameTime, moving: t.seen.body.moving, cut: v.layer.enabled, whole: whole })
+        }
     }
 
     property var steps: []
@@ -81,6 +87,9 @@ ShellRoot {
                     const moved = p.step(0, 1) || p.step(1, 0), next = p.targets().findIndex(c => c.activeFocus)
                     t.check(who + "the arrows go in and move on (" + n + " things to press)", first >= 0 && moved && next >= 0 && next !== first, first + " " + next)
                 }
+                const cuts = t.frames.filter(c => c.moving)
+                t.check(who + "moving, its parts are cut by the outline alone; at rest there is no layer", cuts.length > 3 && cuts.every(c => c.cut && c.whole)
+                        && !t.all(s, o => o.objectName === "barReveal", [])[0].layer.enabled, cuts.filter(c => !c.cut).length + " uncut, " + cuts.filter(c => !c.whole).length + " short, of " + cuts.length)
                 const dumb = p.targets().filter(c => !c.Accessible.name)
                 t.check(who + "everything to press says what it is", dumb.length === 0, dumb.join())
                 if (t.frames.length > 3) {
@@ -115,8 +124,9 @@ ShellRoot {
             t.check("with Classic there are no panels of the new bar", Object.keys(Popups.barPanels).length === 0)
             SettingsService.set("barStyle", "drift"); t.then(1200)
         }]
-        const keys = Object.keys(BarState.panels)
-        for (const style of ["drift", "floe", "thaw"]) {
+        // One that takes no keyboard (the window switcher) has a suite of its own.
+        const keys = Object.keys(BarState.panels).filter(k => BarState.panels[k].keys !== false)
+        for (const style of Quickshell.env("BAR_QUICK") ? ["drift"] : ["drift", "floe", "thaw"]) {
             list.push(() => { SettingsService.set("barStyle", style); t.then(500) })
             // The first open builds the window; what it looks like comes after.
             list.push(() => { t.open(keys[0]); t.then(900) }, () => { Popups.closeAll(); t.then(900) })
@@ -134,7 +144,17 @@ ShellRoot {
                 for (let i = 1; i < t.frames.length; i++) jump = Math.max(jump, Math.abs(t.frames[i].h - t.frames[i - 1].h) - fast * Math.min(0.05, Math.max(t.frames[i].dt, t.frames[i - 1].dt)) * 1.2)
                 t.check("closed and opened again half way, it turns round without a jump", jump < 12 && t.slot("right").body.frame.h > 300, jump.toFixed(1) + ": " + t.frames.slice(0, 60).map(c => Math.round(c.h) + "/" + Math.round(c.dh) + "/" + Math.round(c.dt * 1000)).join(" "))
                                 t.check("today's own popup does not come up as well", old.quickControl === null)
-                // Real keys, through the compositor.
+                t.then(50)      // then real keys, through the compositor
+            },
+            () => {
+                // Shorter while open: what is below stays until the body has passed it.
+                const p = t.slot("right").panel, tall = p.fullHeight
+                p.maxHeight = tall - 150
+                t.sizes = [tall, t.all(t.slot("right"), o => o.objectName === "barReveal", [])[0].height, p.fullHeight]; t.then(900)
+            },
+            () => {
+                const p = t.slot("right").panel, v = t.all(t.slot("right"), o => o.objectName === "barReveal", [])[0]
+                t.check("a panel that gets shorter is covered by the body, not cut off", Math.abs(t.sizes[1] - t.sizes[0]) <= 1 && t.sizes[2] < t.sizes[0] - 100 && Math.abs(v.height - p.fullHeight) <= 1, t.sizes.join() + " " + v.height)
                 Quickshell.execDetached([Quickshell.env("BAR_WTYPE"), "-s", "300", "-k", "Down"]); t.then(900)
             },
             () => {

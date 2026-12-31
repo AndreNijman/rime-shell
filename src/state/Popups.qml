@@ -20,6 +20,11 @@ QtObject {
     // The panels the new top bar shows itself, by key; empty with the classic
     // bar. PopupLayer leaves those out.
     property var barPanels: ({})
+    // How far down what hangs from the new bar's middle reaches: a message, a
+    // sheet. The level's capsule goes below it (Osd.qml).
+    property real barMessage: 0
+    property real barSheet:   0
+    readonly property real barReach: Math.max(barMessage, barSheet)
     property bool clipboardOpen:     false
     // Desktop right-click menu. Replaces the compositor's own root menu; see
     // popups/ContextMenu.qml.

@@ -10,6 +10,7 @@ BarButton {
     id: root
     objectName: "barMusic"
     property bool seen: true
+    property bool copy: false            // drawn a second time, on a message's black
     // What it last played stays while its plate slides away.
     property string title: ""
     property string art: ""
@@ -37,6 +38,7 @@ BarButton {
     tip: root.title + (root.by !== "" ? ", " + root.by : "")
 
     ClippingRectangle {
+        objectName: "barCover"
         anchors.verticalCenter: parent.verticalCenter
         width: root.theme.px(20); height: width; radius: root.theme.px(5)
         color: Theme.surfaceHigh
@@ -51,6 +53,7 @@ BarButton {
         }
     }
     BarText {
+        objectName: "barTitle"
         k: root.theme.scale
         anchors.verticalCenter: parent.verticalCenter
         width: Math.min(implicitWidth, root.theme.px(150))
@@ -62,7 +65,7 @@ BarButton {
         id: bars
         anchors.verticalCenter: parent.verticalCenter
         spacing: root.theme.px(2)
-        Binding { target: CavaService; property: "centerWants"; value: root.seen && root.visible && BarActivity.playing }
+        Binding { when: !root.copy; target: CavaService; property: "centerWants"; value: root.seen && root.visible && BarActivity.playing }
         Repeater {
             model: 4
             Item {

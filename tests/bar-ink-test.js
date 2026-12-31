@@ -44,7 +44,8 @@ for (const [file, b64] of Object.entries(FIX.strips)) {
         // the bar's middle, on the picture with the shade as BarShade paints it
         // (56 px down, fading out sideways). Its worst tenth, not its mean.
         const S = Buffer.from(b64, "base64"), px4 = 1920 / w, v = j.dark ? 255 : 0;
-        const [from, to, wide] = part === "middle" ? [840, 1080, 500] : [part === "left" ? 0 : 1590, part === "left" ? 330 : 1920, 806];
+        // Thaw's group: the clock alone, with music, and with all it can hold.
+        for (const [from, to, wide] of part === "middle" ? [110, 300, 600].map(g => [960 - g / 2, 960 + g / 2, I.middle(g, 1)]) : [[part === "left" ? 0 : 1590, part === "left" ? 330 : 1920, 806]]) {
         const across = x => {
             if (part === "middle") { const t = (x - 960) / wide + 0.5; return Math.min(1, t / 0.2, (1 - t) / 0.2); }
             const t = (part === "left" ? x : 1920 - x) / wide; return t < 0.4 ? 1 : 1 - (t - 0.4) / 0.6;
@@ -59,11 +60,15 @@ for (const [file, b64] of Object.entries(FIX.strips)) {
             reads.sort((p, q) => p - q);
             const c = reads[Math.floor(reads.length / 10)];
             if (c < low[0]) low = [c, `${file} ${part}, ${Math.round(x0 * px4)} px`];
-        }
+        } }
     });
     check(file + ": " + got.join(" "), JSON.stringify(got) === JSON.stringify(WANT[file]), "want " + WANT[file].join(" "));
 }
 check(`every icon and every letter, on every side of the seven, reads at 4.5 : 1 or better (lowest ${low[0].toFixed(1)}, ${low[1]})`, low[0] >= 4.5);
+
+// The bar looks at the same pieces as this test does.
+const win = fs.readFileSync(path.join(__dirname, "..", "src", "bar", "BarWindow.qml"), "utf8");
+check("the bar judges the same 330 px at each side and 460 px in the middle", /sideW: root\.theme\.px\(330\); midW: root\.theme\.px\(460\)/.test(win));
 
 // Not the mean: half black, half white has a grey mean and no good ink; it must say busy.
 const checker = new Uint8Array(w * h * 4).map((_, i) => (Math.floor(i / 4) % 2 ? 255 : 0));
