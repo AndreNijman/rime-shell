@@ -4301,7 +4301,7 @@ jobs:
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
             bash -c 'export PATH="$LEFT_PY:$PATH"; ./tests/run-left-panel-test.sh && ./tests/run-tray-panel-test.sh' 2>&1 | tee left-panel.log
           grep -Eq '^RESULT: left-panel: passed=[0-9]+ failed=0, 5 mutants caught$' left-panel.log
-          grep -Eq '^RESULT: tray-panel: passed=[0-9]+ failed=0, 3 mutants caught$' left-panel.log
+          grep -Eq '^RESULT: tray-panel: passed=[0-9]+ failed=0, 4 mutants caught$' left-panel.log
 
       - name: The new top bar's dashboard, clipboard, wallpapers and recording
         background: true
