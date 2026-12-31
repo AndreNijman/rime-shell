@@ -1,2 +1,15 @@
 # As in ../qmldir: every file here, so that one can use another.
 QuickPanel 1.0 QuickPanel.qml
+# What panels are made of.
+PanelBusy 1.0 PanelBusy.qml
+PanelButton 1.0 PanelButton.qml
+PanelField 1.0 PanelField.qml
+PanelHead 1.0 PanelHead.qml
+PanelList 1.0 PanelList.qml
+PanelNote 1.0 PanelNote.qml
+PanelOption 1.0 PanelOption.qml
+PanelPage 1.0 PanelPage.qml
+PanelPages 1.0 PanelPages.qml
+PanelRow 1.0 PanelRow.qml
+PanelSwitch 1.0 PanelSwitch.qml
+PanelTabs 1.0 PanelTabs.qml
