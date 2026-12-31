@@ -29,6 +29,15 @@ Row {
         Popups.networkPage = page
         Popups.networkOpen = true
     }
+    // A panel without an open flag of its own (panels/README.md). False while
+    // there is no such panel: the icon then does what it did before.
+    function _panel(key) {
+        if (!BarState.panels[key]) return false
+        const up = Popups.barPanel === key
+        Popups.closeAll()
+        if (!up) { BarState.asked = root.screenName; Popups.barPanel = key }
+        return true
+    }
     function _on(page) { return Popups.networkOpen && (Popups.networkPage || "wifi") === page }
 
     component Glyph: BarIcon { color: root.ink; size: root.theme.px(18) }
@@ -54,9 +63,10 @@ Row {
         onVisibleChanged: if (!visible) menu.active = false
         ink: root.ink
         label: update.view.tooltip
-        open: menu.item !== null && menu.item.visible
+        open: Popups.barPanel === "update" || menu.item !== null && menu.item.visible
         function settings() { Popups.closeAll(); NexusState.openAt("updates", root.screenName) }
         onActivated: {
+            if (root._panel("update")) return
             if (update.notes === null) { update.settings(); return }
             const up = menu.active
             Popups.closeAll()
@@ -84,10 +94,10 @@ Row {
     BarButton {
         objectName: "barKeyboard"
         visible: KeyboardLayoutService.available
-        ink: root.ink
-        label: "Keyboard layout: " + KeyboardLayoutService.currentName + ". Click to switch"
+        ink: root.ink; open: Popups.barPanel === "keyboard"
+        label: "Keyboard layout: " + KeyboardLayoutService.currentName + (BarState.panels.keyboard ? "" : ". Click to switch")
         tip: "Keyboard layout: " + KeyboardLayoutService.currentName
-        onActivated: KeyboardLayoutService.next()
+        onActivated: if (!root._panel("keyboard")) KeyboardLayoutService.next()
         BarText { k: root.theme.scale; text: KeyboardLayoutService.current; color: root.ink; font.pixelSize: root.theme.fs(12); font.weight: Font.DemiBold }
     }
 

@@ -87,6 +87,8 @@ BarPanel {
         }
         Tile {
             icon: "record"; label: "Record"; on: ShellState.screenRecord || ScreenRecService.recording
+            more: BarState.panels.record !== undefined
+            onOpened: { Popups.closeAll(); BarState.asked = root.screenName; if (ScreenRecService.recording) Popups.barPanel = "record"; else ShellState.screenRecord = true }
             sub: ScreenRecService.recording ? "Recording" : "Screen"
             onToggled: {
                 if (ScreenRecService.recording) ScreenRecService.stopRecording()
