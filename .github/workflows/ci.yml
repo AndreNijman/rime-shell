@@ -670,6 +670,15 @@ jobs:
           # and starts again. Needs a compositor and skips cleanly without one.
           ./tests/run-agent-service-idle-test.sh
 
+      - name: Agent features are off until they are turned on
+        background: true
+        run: |
+          # One setting, off by default: no Agents tab, page, search result or
+          # shortcut row, IPC targets that answer that it is off, and no timer
+          # or rime command; then on and off again in the same shell, and read
+          # back at a start. Needs a compositor and skips cleanly without one.
+          ./tests/run-agents-off-test.sh
+
       - name: Assert telemetry services stay lazy and refcounted
         background: true
         run: |
@@ -3968,6 +3977,8 @@ jobs:
             "tests/peer-agents-test.js"
             "tests/peer-agents-test.qml"
             "tests/run-peer-agents-test.sh"
+            "tests/agents-off-test.qml"
+            "tests/run-agents-off-test.sh"
             "tests/fixtures/qr-vectors.json"
             "tests/fixtures/gen-qr-vectors.py"
             "src/services/notifybus.js"
@@ -4084,6 +4095,35 @@ jobs:
           # was pinned. Raise it with the suite; never lower it to go green.
           passed=$(sed -n 's/^run-notepad-test: passed=\([0-9]*\) failed=0$/\1/p' notepad.log)
           [ "${passed:-0}" -ge 93 ] || { echo "only ${passed:-0} headless checks passed; at least 93 must"; exit 1; }
+
+      # The agent features' switch on the real shell: off by default, on, and
+      # off again, and the services behind it. The Arch job has no quickshell
+      # and SKIPs these; here a SKIP or a failure fails. layout-test.sh is not
+      # among them: the Display page has no rows without a real output backend.
+      - name: Agent features off, on and off again (labwc, nixpkgs quickshell)
+        background: true
+        shell: bash tests/ci-step.sh bash -e {0}
+        timeout-minutes: 25
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          pkgs="quickshell labwc wlr-randr wtype wl-clipboard grim dbus gawk coreutils findutils python3 mesa"
+          args=(); for p in $pkgs; do args+=("nixpkgs#$p"); done
+          built() { nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" "nixpkgs#$1" | head -n 1; }
+          mesa=$(built mesa); dbus=$(built dbus.out)
+          for suite in agents-off agent-service-idle peer-agents; do
+            nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+              QML_IMPORT_PATH="$out/lib/qt-6/qml" \
+              __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+              LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+              RIME_CAPTURE_BUS=private \
+              dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
+              "./tests/run-$suite-test.sh" 2>&1 | tee "$suite.log"
+            # agent-service-idle's second pass needs user namespaces, which this
+            # runner refuses; it says so and is the one skip allowed.
+            if grep -E '^ *SKIP' "$suite.log" | grep -v 'no user and mount namespace'; then exit 1; fi
+          done
+          grep -Eq '^RESULT: passed=47 failed=0$' agents-off.log
 
       - name: The touchscreen, built for the suite
         run: |

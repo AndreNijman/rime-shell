@@ -65,7 +65,7 @@ Item {
     property int    _pageIdx: 0
     property string shownPage: host.page
     function _indexOf(id) {
-        const list = PageRegistry.pages
+        const list = PageRegistry.hostPages
         for (let i = 0; i < list.length; i++) if (list[i].id === id) return i
         return 0
     }
@@ -242,7 +242,7 @@ Item {
 
             Repeater {
                 id: pagesRep
-                model: PageRegistry.pages
+                model: PageRegistry.hostPages
 
                 delegate: LazyPage {
                     required property var modelData

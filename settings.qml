@@ -43,6 +43,19 @@ ShellRoot {
         PageRegistry.appMode = true
         const want = Quickshell.env("RIME_SETTINGS_PAGE") || ""
         app.page = PageRegistry.has(want) ? want : PageRegistry.firstId
+        if (app.page !== want) app._want = want
+    }
+
+    // The page asked for at start, when it is not listed yet: Agents is only
+    // once the settings file has been read and says agent features are on.
+    // Going to any page forgets it.
+    property string _want: ""
+    Connections {
+        target: PageRegistry
+        function onPagesChanged() {
+            if (app._want !== "" && PageRegistry.has(app._want)) { app.page = app._want; app._want = "" }
+            else if (!PageRegistry.has(app.page)) app.page = PageRegistry.firstId
+        }
     }
 
     LazyLoader {
@@ -62,7 +75,7 @@ ShellRoot {
                 anchors.fill: parent
                 page: app.page
                 live: win.visible
-                onPageSelected: id => app.page = id
+                onPageSelected: id => { app._want = ""; app.page = id }
                 onCloseRequested: Qt.quit()
             }
 
@@ -84,8 +97,10 @@ ShellRoot {
         function open(page: string): string {
             if (page !== "" && !PageRegistry.has(page))
                 return "unknown page: " + page + " (try: " + PageRegistry.pages.map(p => p.id).join(", ") + ")"
-            if (page !== "")
+            if (page !== "") {
+                app._want = ""
                 app.page = page
+            }
             return "settings open at " + app.page
         }
 

@@ -16,6 +16,7 @@ import "../../../nexus"
 //   • Default terminal — Ghostty or Alacritty (TerminalService, xdg-terminals.list)
 //   • System — distro, kernel, WM, uptime, packages, hostname (SystemStats)
 //   • Updates — release notes after an update; the rest is Config → Updates
+//   • Agents — the one switch for everything about coding agents
 //   • Shell — reload the Quickshell config
 //   • Keybinds — reset every shortcut to default (two-click confirm)
 //   • Reset — restore all appearance/layout settings (two-click confirm)
@@ -379,6 +380,21 @@ CfgScroll {
                 label: "Open Updates"
                 icon:  "󰚰"
                 onClicked: NexusState.page = "updates"
+            }
+        }
+    }
+
+    // ── Agents ────────────────────────────────────────────────────────────────
+    CfgSection {
+        title: "Agents"
+
+        CfgRow {
+            label:       "Agent features"
+            description: "Show coding agents in the Dashboard, Settings, search and notifications"
+            CfgSwitch {
+                objectName: "agentFeaturesSwitch"
+                checked: SettingsService.agentsEnabled
+                onToggled: function(v) { SettingsService.set("agentsEnabled", v) }
             }
         }
     }

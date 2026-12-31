@@ -388,6 +388,7 @@ var SETTINGS = [
     { page: "keybinds",   name: "Keybinds",             keywords: "keybind shortcut hotkey binding keyboard", jump: "" },
     { page: "misc",       name: "Default terminal",     keywords: "terminal ghostty alacritty default emulator console" },
     { page: "misc",       name: "Compositor",           keywords: "compositor hyprland niri labwc session" },
+    { page: "misc",       name: "Agent features",       keywords: "agent agents ai coding assistant claude codex sessions push to talk" },
     { page: "misc",       name: "Updates",              keywords: "update upgrade version changelog" },
     { page: "misc",       name: "About this machine",   keywords: "about system info kernel distro uptime", jump: "About" }
 ];

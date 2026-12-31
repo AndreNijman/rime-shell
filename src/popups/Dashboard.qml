@@ -47,7 +47,7 @@ PanelWindow {
     readonly property bool open: Popups.dashboardOpen && Popups.dashboardScreen === screenName
     screen: anchorWindow.screen
 
-    property string page: Popups.dashboardPage
+    property string page: DashboardLayout.pageOr(Popups.dashboardPage)
 
     // ── Page direction ──────────────────────────────────────────────────────
     // Pages travel in the direction of the tab order. The pages bind to

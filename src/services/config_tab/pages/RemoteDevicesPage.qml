@@ -521,7 +521,7 @@ CfgScroll {
                 // asked about at a terminal, so the command is shown to copy.
                 CfgRow {
                     objectName: "computerAgents"
-                    visible: comp.live && comp.c.agents !== null
+                    visible: SettingsService.agentsEnabled && comp.live && comp.c.agents !== null
                     plainText: true
                     label: "Its agents on this computer"
                     status: ComputersService.agentWord(comp.c.agents)
@@ -544,7 +544,7 @@ CfgScroll {
                     id: raise
                     objectName: "computerAgentsRaise"
                     readonly property var lines: ComputersService.agentsLines(comp.c)
-                    visible: comp.live && comp.c.agents !== null
+                    visible: SettingsService.agentsEnabled && comp.live && comp.c.agents !== null
                     width: parent.width
                     leftPadding: theme.px(12)
                     rightPadding: theme.px(12)
@@ -612,7 +612,7 @@ CfgScroll {
                 }
                 CfgRow {
                     objectName: "computerCanAgents"
-                    visible: comp.live && comp.c.canAgents !== null
+                    visible: SettingsService.agentsEnabled && comp.live && comp.c.canAgents !== null
                     plainText: true
                     label: "Your agents on it"
                     status: ComputersService.agentWord(comp.c.canAgents)

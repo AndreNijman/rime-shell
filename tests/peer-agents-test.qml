@@ -246,6 +246,17 @@ ShellRoot {
     readonly property var page: root.settingsScene ? settingsLoader.item : centreLoader.item
 
     Component.onCompleted: {
+        // Agent features are off by default, and every scene needs them on.
+        root.sleep(700, root.offFirst)
+    }
+    function offFirst() {
+        // The scenes share one home, so only the first starts without the setting.
+        if (root.scene === "centre") root.check("agent features are off by default, and nothing asks the computers",
+                   !SettingsService.agentsEnabled && !PeerAgentService.active && !AgentService._timer.running)
+        root.begin()
+    }
+    function begin() {
+        SettingsService.set("agentsEnabled", true)
         root.steps = root.settingsScene ? root.settingsSteps()
                    : root.scene === "empty" || root.scene === "down" ? root.aloneSteps()
                    : root.centreSteps()
@@ -579,6 +590,20 @@ ShellRoot {
                 const grants = root.lines.filter(function (l) { return l.indexOf("[grant]") >= 0 })
                 root.check("no grant but off was ever run, and never --yes (" + grants.length + ")",
                            grants.length === 1 && grants.every(function (l) { return /\[agents\]\[off\]$/.test(l) && l.indexOf("--yes") < 0 }))
+                root.next()
+            })
+        },
+        // Agent features turned off with the page up: the computer stays, its
+        // agent rows go, and they are back with the switch.
+        function () { SettingsService.set("agentsEnabled", false); root.sleep(300, root.next) },
+        function () {
+            const rows = ["computerAgents", "computerAgentsRaise", "computerCanAgents"]
+            root.check("agent features off: the computer is listed without its agent rows",
+                       root.block(root.desk) !== null && root.block(root.desk).visible
+                       && rows.every(function (n) { return !root.inBlock(root.desk, n).visible }))
+            SettingsService.set("agentsEnabled", true)
+            root.sleep(300, function () {
+                root.check("and on again: they are back", root.inBlock(root.desk, "computerAgents").visible)
                 root.next()
             })
         }

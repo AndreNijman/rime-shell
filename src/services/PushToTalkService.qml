@@ -56,7 +56,18 @@ QtObject {
     // so that "the recorder died" and "the key was pressed" cannot take
     // different paths into the same state object.
     function _dispatch(event) {
+        if (!root.enabled) return
         root.state = Ptt.reduce(root.state, event, root._env())
+    }
+
+    // It only ever routes to an agent session, so it goes with the agent
+    // features (Settings → Misc). Turned off mid-sentence, the microphone
+    // closes and the words are dropped.
+    readonly property bool enabled: SettingsService.agentsEnabled
+    onEnabledChanged: if (!root.enabled) {
+        root.state = Ptt.initial()
+        root._stt.running = false
+        root._delivery.running = false
     }
 
     readonly property string phase: root.state ? root.state.phase : "idle"
