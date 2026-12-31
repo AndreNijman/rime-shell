@@ -1,8 +1,14 @@
 # As in ../qmldir: every file here, so that one can use another.
+AppsPage 1.0 AppsPage.qml
+BatteryPanel 1.0 BatteryPanel.qml
 BluetoothPage 1.0 BluetoothPage.qml
 HotspotPage 1.0 HotspotPage.qml
 NetworkPanel 1.0 NetworkPanel.qml
+NotificationCard 1.0 NotificationCard.qml
+NotificationsPanel 1.0 NotificationsPanel.qml
 QuickPanel 1.0 QuickPanel.qml
+SoundPage 1.0 SoundPage.qml
+SoundPanel 1.0 SoundPanel.qml
 VpnPage 1.0 VpnPage.qml
 WifiPage 1.0 WifiPage.qml
 # What panels are made of.
