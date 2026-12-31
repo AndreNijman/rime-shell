@@ -37,6 +37,8 @@ trap cleanup EXIT INT TERM
 
 headless_begin
 headless_start || exit 0
+# Agent features are off by default; their pages are opened too.
+printf '{"agentsEnabled":true}' > "$HOME/.config/rime-shell/src/user_data/settings.json"
 
 log="$HEADLESS_W/shell.log"
 quickshell -p "$root/shell.qml" >"$log" 2>&1 &

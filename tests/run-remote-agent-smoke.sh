@@ -113,6 +113,8 @@ headless_begin
 # branch it was started on.
 headless_unstub git
 headless_start || exit 0
+# Agent features are off by default; this is about them.
+printf '{"agentsEnabled":true}' > "$HOME/.config/rime-shell/src/user_data/settings.json"
 
 "$BIN/rime-agentd" > "$W/agentd.log" 2>&1 &
 daemon_pid=$!

@@ -670,6 +670,15 @@ jobs:
           # and starts again. Needs a compositor and skips cleanly without one.
           ./tests/run-agent-service-idle-test.sh
 
+      - name: Agent features are off until they are turned on
+        background: true
+        run: |
+          # One setting, off by default: no Agents tab, page, search result or
+          # shortcut row, IPC targets that answer that it is off, and no timer
+          # or rime command; then on and off again in the same shell, and read
+          # back at a start. Needs a compositor and skips cleanly without one.
+          ./tests/run-agents-off-test.sh
+
       - name: Assert telemetry services stay lazy and refcounted
         background: true
         run: |
@@ -3957,6 +3966,8 @@ jobs:
             "tests/peer-agents-test.js"
             "tests/peer-agents-test.qml"
             "tests/run-peer-agents-test.sh"
+            "tests/agents-off-test.qml"
+            "tests/run-agents-off-test.sh"
             "tests/fixtures/qr-vectors.json"
             "tests/fixtures/gen-qr-vectors.py"
             "src/services/notifybus.js"

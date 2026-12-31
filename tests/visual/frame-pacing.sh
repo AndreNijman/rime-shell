@@ -56,7 +56,7 @@ trap 'kill $player $qs $watcher 2>/dev/null; headless_cleanup' EXIT
 ud="$HOME/.config/rime-shell/src/user_data"; mkdir -p "$ud"
 # PACING_SETTINGS='{...}' replaces the settings (an experiment: a surface off, a
 # border width, a motion speed); the default is the shipped look.
-printf '%s' "${PACING_SETTINGS:-{\"barEnabled\":true,\"animDuration\":320,\"motionScale\":1,\"dashboardWidth\":900,\"dashboardHeight\":520}}" > "$ud/settings.json"
+printf '%s' "${PACING_SETTINGS:-{\"agentsEnabled\":true,\"barEnabled\":true,\"animDuration\":320,\"motionScale\":1,\"dashboardWidth\":900,\"dashboardHeight\":520}}" > "$ud/settings.json"
 
 env RIME_PACING_LOG=1 ${PACING_ENV:-} quickshell -p "$root/shell.qml" > "$HEADLESS_W/shell.log" 2>&1 & qs=$!
 for _ in $(seq 1 120); do grep -q "Configuration Loaded" "$HEADLESS_W/shell.log" && break; sleep 0.25; done
