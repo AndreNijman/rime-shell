@@ -27,7 +27,7 @@ if command -v pipewire wireplumber pw-cli pw-play >/dev/null; then
     pipewire > "$HEADLESS_W/pw.log" 2>&1 & pids+=($!); sleep 1
     wireplumber > "$HEADLESS_W/wp.log" 2>&1 & pids+=($!); sleep 2
     dev() { pw-cli create-node adapter "{ factory.name=support.null-audio-sink node.name=$1 node.description=\"$2\" media.class=$3 object.linger=true audio.position=[FL FR] monitor.channel-volumes=true }" >> "$HEADLESS_W/pw.log" 2>&1; }
-    dev phones Headphones Audio/Sink; dev speakers Speakers Audio/Sink; dev hdmi "HDMI monitor" Audio/Sink; dev mic Microphone Audio/Source/Virtual
+    dev phones Headphones Audio/Sink; dev speakers Speakers Audio/Sink; dev hdmi "HDMI monitor" Audio/Sink; dev mic Microphone Audio/Source
     python3 - "$HEADLESS_W/silence.wav" <<'PY'
 import sys, wave
 w = wave.open(sys.argv[1], "wb"); w.setnchannels(2); w.setsampwidth(2); w.setframerate(8000); w.writeframes(bytes(4 * 8000 * 900)); w.close()

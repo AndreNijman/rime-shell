@@ -49,11 +49,12 @@ PanelPage {
                 id: row
                 required property var modelData
                 readonly property bool phones: /head|buds|ear|airpod|wf-|wh-/i.test(row.label)
+                readonly property bool monitor: /hdmi|displayport|monitor/i.test(row.label)
                 width: list.width
                 label: row.modelData ? root.nameOf(row.modelData) : ""
                 on: root.node !== null && row.modelData === root.node
                 icon: root.mic ? "mic" : "headphones"
-                art: root.mic || row.phones ? null : Art.ART.speaker
+                art: root.mic || row.phones ? null : row.monitor ? Icons.icon("screen") : Art.ART.speaker
                 spoken: row.label + (row.on ? ", in use" : "")
                 onActivated: if (root.mic) Pipewire.preferredDefaultAudioSource = row.modelData; else Pipewire.preferredDefaultAudioSink = row.modelData
                 tail: BarIcon { visible: row.on; anchors.verticalCenter: parent.verticalCenter; name: "check"; size: root.theme.px(18); color: Theme.accentText }

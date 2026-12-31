@@ -71,7 +71,9 @@ Item {
     // Added up from the texts themselves: a column knows its height one step
     // after the list has laid the card out.
     readonly property real _top: Math.max(root.theme.px(18), title.implicitHeight) + (body.text !== "" ? body.implicitHeight + root.theme.px(2) : 0)
-    readonly property bool _buttons: root.said.reply || root.said.actions.length > 0
+    // What a press on the card does needs no button when the app gave it no word.
+    readonly property var  _offered: root.said.actions.filter(a => a && (a.identifier !== "default" || a.text))
+    readonly property bool _buttons: root.said.reply || root._offered.length > 0
     height: 2 * root._pad + root._top + (root._buttons ? buttons.implicitHeight + root.theme.px(9) : 0) + (root.replying ? field.height + root.theme.px(8) : 0)
 
     // ── Pushed to the side ───────────────────────────────────────────────────
@@ -174,24 +176,41 @@ Item {
                 wrapMode: Text.Wrap; maximumLineCount: 3; elide: Text.ElideRight
                 visible: text !== ""
             }
-            Flow {
+            // Placed by hand: a Flow wraps one step late, and the list would
+            // already have made room for the row too many.
+            Item {
                 id: buttons
                 visible: root._buttons
                 x: root._left; y: root._pad + root._top + root.theme.px(9)
                 width: parent.width - x - root._pad
-                spacing: root.theme.px(6)
-                PanelButton {
-                    visible: root.said.reply
-                    text: root.said.replyLabel; label: root.said.replyLabel + ": " + root.said.title
-                    onActivated: root.owner.openReply(root.id_)
+                readonly property real between: root.theme.px(6)
+                readonly property var spots: {
+                    const out = []
+                    let x = 0, y = 0
+                    for (let i = 0; i < each.count; i++) {
+                        const it = each.itemAt(i)
+                        if (!it) continue
+                        if (x > 0 && x + it.implicitWidth > buttons.width) { x = 0; y += it.implicitHeight + buttons.between }
+                        out.push({ x: x, y: y, end: y + it.implicitHeight })
+                        x += it.implicitWidth + buttons.between
+                    }
+                    return out
                 }
+                implicitHeight: buttons.spots.length > 0 ? buttons.spots[buttons.spots.length - 1].end : 0
+                height: implicitHeight
                 Repeater {
-                    model: root.said.actions
+                    id: each
+                    // null is the answer, the rest are the app's own.
+                    model: (root.said.reply ? [null] : []).concat(root._offered)
                     PanelButton {
                         required property var modelData
-                        text: modelData ? modelData.text || "Open" : ""
+                        required property int index
+                        readonly property var spot: buttons.spots[index] || ({ x: 0, y: 0 })
+                        readonly property bool answers: root.said.reply && index === 0
+                        x: spot.x; y: spot.y
+                        text: answers ? root.said.replyLabel : modelData ? modelData.text || "Open" : ""
                         label: text + ": " + root.said.title
-                        onActivated: if (modelData) modelData.invoke()
+                        onActivated: if (answers) root.owner.openReply(root.id_); else if (modelData) modelData.invoke()
                     }
                 }
             }

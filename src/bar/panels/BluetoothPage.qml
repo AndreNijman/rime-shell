@@ -47,7 +47,7 @@ PanelPage {
     PanelNote {
         width: root.contentWidth; big: true
         visible: text !== ""
-        text: !bt.present ? "No Bluetooth adapter found" : !bt.btPowered ? "Bluetooth is off" : bt.allDevices.length === 0 && !bt.scanning ? "No devices yet" : ""
+        text: !bt.present ? "No Bluetooth adapter found" : !bt.btPowered ? "Bluetooth is off" : bt.allDevices.length === 0 && !bt.scanning ? (bt.asked ? "No devices yet" : "Looking for devices") : ""
     }
 
     PanelList {

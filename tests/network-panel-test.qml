@@ -35,6 +35,7 @@ ShellRoot {
     }
     function named(name) { return t.all(t.panel, o => o.objectName === name && o.enabled, [])[0] || null }
     function button(name) { return t.all(t.panel, o => o.activated !== undefined && o.enabled && o.Accessible.name === name, [])[0] || null }
+    function sw(name) { return t.all(t.panel, o => o.toggled !== undefined && o.activated !== undefined && o.enabled && o.Accessible.name === name, [])[0] || null }
     function rows() { return t.all(t.panel, o => o.focusIt !== undefined && o.sub !== undefined && o.enabled, []) }
     function row(name) { return t.rows().find(r => r.label === name) || null }
     function press(o, what) { if (!o) { t.check("there is something to press: " + what, false); return } o.activated() }
@@ -146,11 +147,11 @@ ShellRoot {
             },
             () => {
                 t.check("none: it says so", t.text().includes("No networks found"), t.text())
-                t.press(t.button("Wi-Fi"), "switch"); t.then(1200)
+                t.press(t.sw("Wi-Fi"), "switch"); t.then(1200)
             },
             () => {
                 t.check("off: it says so, and offers nothing else", !t.now().radio && t.text().includes("Wi-Fi is off") && t.rows().length === 0, t.text())
-                t.press(t.button("Wi-Fi"), "switch"); t.then(1200)
+                t.press(t.sw("Wi-Fi"), "switch"); t.then(1200)
             },
             // ── the tabs ─────────────────────────────────────────────────────
             () => {
@@ -173,7 +174,7 @@ ShellRoot {
             },
             () => {
                 t.check("hotspot: saved, and not through a command line", conf.text().includes("hot-secret-88") && conf.text().includes("Barn") && !t.said().includes("hot-secret-88") && t.button("Save hotspot settings") === null, conf.text())
-                t.press(t.button("Hotspot"), "switch"); t.then(1500)
+                t.press(t.sw("Hotspot"), "switch"); t.then(1500)
             },
             () => {
                 t.check("hotspot: without a cable it says why not", t.text().includes("Connect a network cable first"), t.text())
@@ -204,7 +205,7 @@ ShellRoot {
             () => { t.press(t.all(t.panel, o => o.tone === "bad" && o.enabled, [])[0], "Remove"); t.then(1500) },
             () => {
                 t.check("Remove asks, then removes", !t.now().bt[3].paired)
-                t.press(t.button("Bluetooth"), "switch"); t.then(1200)
+                t.press(t.sw("Bluetooth"), "switch"); t.then(1200)
             },
             () => {
                 t.check("Bluetooth off: it says so", !t.now().power && t.text().includes("Bluetooth is off") && t.rows().length === 0, t.text())

@@ -15,7 +15,7 @@ BarPanel {
 
     property real now: Date.now()
     Timer { interval: 30000; repeat: true; triggeredOnStart: true; running: root.shown && root.count > 0; onTriggered: root.now = Date.now() }
-    onCountChanged: root.now = Date.now()
+    onCountChanged: { root.now = Date.now(); if (root.count > 0 && !gone.running) root.held = -1 }
 
     // One wrapper per notification: closing one destroys it, and a list whose
     // value is a destroyed object drops the card on the spot instead of letting
@@ -34,9 +34,21 @@ BarPanel {
     signal clearing(var order)
     function clearAll() {
         root.clearing(root.entries.map(w => w.id))
+        root._linger(root.count)
         root.forceActiveFocus()
         NotificationService.dismissAll()
     }
+
+    // The last ones are gone from the list at once, and leave the screen after
+    // it: the view stays, as tall as it was, until they have.
+    property real held: -1
+    function _linger(n) {
+        if (Motion.reduced) return
+        root.held = view.height
+        gone.interval = Math.min(210, 35 * (n - 1)) + Motion.fadeOut
+        gone.restart()
+    }
+    Timer { id: gone; onTriggered: root.held = -1 }
 
     // ── Answering ────────────────────────────────────────────────────────────
     property var replyId: null           // whose field is open
@@ -49,7 +61,7 @@ BarPanel {
     function _asked() { if (Popups.notificationReplyId !== null) root.openReply(Popups.notificationReplyId) }
     Connections { target: Popups; function onNotificationReplyIdChanged() { root._asked() } }
     onOpened: root._asked()
-    onShownChanged: if (!root.shown) root.replyId = null
+    onShownChanged: if (!root.shown) { root.replyId = null; gone.stop(); root.held = -1 }
 
     // The card that follows one that goes, for the keyboard.
     function _after(id) {
@@ -65,6 +77,7 @@ BarPanel {
         const w = root.entries.find(e => e.id === id)
         if (!w || !w.note) return
         root._after(id)
+        if (root.count === 1) root._linger(1)
         w.note.dismiss()
     }
 
@@ -90,16 +103,16 @@ BarPanel {
     }
     PanelNote {
         width: root.contentWidth; big: true
-        visible: root.count === 0
+        visible: root.count === 0 && root.held < 0
         text: ShellState.dnd ? "Do not disturb is on" : "Nothing new"
     }
 
     Item {
         id: view
-        visible: root.count > 0
+        visible: root.count > 0 || root.held >= 0
         width: root.contentWidth
         readonly property real most: root.maxHeight - root.pad.top - root.pad.bottom - head.height - root.gap
-        height: Math.min(list.contentHeight, view.most)
+        height: root.count === 0 && root.held >= 0 ? root.held : Math.min(list.contentHeight, view.most)
         clip: list.scrolls
 
         ListView {
@@ -114,6 +127,7 @@ BarPanel {
             boundsBehavior: Flickable.StopAtBounds
             interactive: list.scrolls
             keyNavigationEnabled: false
+            currentIndex: -1     // or the view hands the focus to a card itself, past its ring
             cacheBuffer: 1200
             Accessible.role: Accessible.List
             Accessible.name: "Notifications"

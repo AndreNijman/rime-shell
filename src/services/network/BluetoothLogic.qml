@@ -16,6 +16,7 @@ Item {
     property bool present: true          // there is an adapter
 
     property var    allDevices:  []
+    property bool   asked:       false   // the list has been read once
     property bool   scanning:    false
     property bool   btPowered:   true
     property string actionMac:   ""
@@ -185,6 +186,7 @@ Item {
         }
         root.allDevices = devs
         root.present = adapter
+        root.asked = true
     }
 
     function openSettings() { bluemanProc.running = false; bluemanProc.running = true }

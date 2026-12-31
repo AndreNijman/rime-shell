@@ -73,7 +73,7 @@ BarPanel {
 
     PanelTabs {
         width: root.contentWidth
-        options: PowerProfileService.profiles.filter(p => p.id !== "performance" || PowerProfileService.hasPerformance)
+        options: PowerProfileService.profiles.filter(p => p.id !== "performance" || PowerProfileService.hasPerformance).reverse()
                     .map(p => ({ key: p.id, label: p.id === "power-saver" ? "Saver" : p.label }))
         current: PowerProfileService.current
         onPicked: id => PowerProfileService.setProfile(id)

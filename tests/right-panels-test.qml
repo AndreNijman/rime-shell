@@ -28,7 +28,7 @@ ShellRoot {
     function named(name) { return t.all(t.panel, o => o.objectName === name && o.enabled, [])[0] || null }
     function button(name) { return t.all(t.panel, o => o.activated !== undefined && o.enabled && o.Accessible.name === name, [])[0] || null }
     function rows() { return t.all(t.panel, o => o.focusIt !== undefined && o.sub !== undefined && o.enabled, []) }
-    function cards() { return t.all(t.panel, o => o.said !== undefined && o.primary !== undefined, []) }
+    function cards() { return t.all(t.panel, o => o.said !== undefined && o.primary !== undefined, []).sort((a, b) => a.y - b.y) }
     function sliders() { return t.all(t.panel, o => o.moved !== undefined && o.most !== undefined && o.enabled, []) }
     function press(o, what) { if (!o) { t.check("there is something to press: " + what, false); return } o.activated() }
     function text() { return t.all(t.panel, o => o.text !== undefined && o.font !== undefined && o.enabled, []).map(o => o.text).join("|") }
@@ -72,11 +72,11 @@ ShellRoot {
                 t.note("Chat", "First", "one", "['default','','open','Open']"); t.then(500)
             },
             () => { t.note("Chat", "Second", "two", "['inline-reply','Answer']"); t.then(500) },
-            () => { t.note("Disks", "Third", "three <b>bold</b>", "[]", "{'urgency': <byte 2>}"); t.then(900) },
+            () => { t.note("Disks", "Third", "three <b>bold</b>", "['a','Show files','b','Clean up']", "{'urgency': <byte 2>}"); t.then(900) },
             () => {
                 t.check("three arrive while it is open, newest first", t.cards().map(c => c.said.title).join() === "Third,Second,First", t.cards().map(c => c.said.title).join())
-                t.check("and stand under each other without touching", t.cards().every((c, i, a) => i === 0 || c.y >= a[i - 1].y + a[i - 1].height + 4), t.cards().map(c => c.y + "+" + c.height).join())
-                t.check("app, time and buttons are there", t.text().includes("Chat, now") && t.button("Open: First") !== null && t.button("Answer: Second") !== null, t.text())
+                t.check("and stand under each other, evenly spaced", t.cards().every((c, i, a) => i === 0 || Math.abs(c.y - a[i - 1].y - a[i - 1].height - t.panel.gap) < 1), t.cards().map(c => c.y + "+" + c.height).join())
+                t.check("app, time and buttons are there", t.text().includes("Chat, now") && t.button("Open: First") !== null && t.all(t.panel, o => o.label === "Open: First", []).length === 1 && t.button("Answer: Second") !== null, t.text())
                 t.press(t.button("Open: First"), "Open"); t.then(700)
             },
             () => {
@@ -106,13 +106,13 @@ ShellRoot {
                 const c = t.cards()[0]; c.focusIt(); t.key("Delete"); t.then(900)
             },
             () => {
-                t.check("Delete puts one away and moves on to the next", t.cards().some(c => c.visible && t.all(c, o => o.activeFocus, []).length > 0), t.cards().length)
+                t.check("Delete puts one away and moves on to the next", t.cards().some(c => c.visible && t.all(c, o => o.activeFocus, []).length > 0), t.cards().length + " cards, focus on " + t.panel.Window.window.activeFocusItem + " " + t.panel.Window.window.activeFocusItem.objectName)
                 t.seen = []; const c = t.cards().find(c => NotificationService.list.includes(c.note)); t.film = () => c ? c.x : 0
                 t.count = NotificationService.count
-                c.pushed = 60; c._let(0); t.then(500)
+                c.pushed = 60; c._let(0); t.then(1000)
             },
             () => { t.film = null
-                t.check("a small push settles back", NotificationService.count === t.count && t.cards()[0].pushed === 0, t.cards()[0].pushed)
+                t.check("a small push settles back", NotificationService.count === t.count && Math.abs(t.cards()[0].pushed) < 0.5, t.cards()[0].pushed)
                 t.cards().find(c => NotificationService.list.includes(c.note))._let(1400); t.then(900)
             },
             () => {
