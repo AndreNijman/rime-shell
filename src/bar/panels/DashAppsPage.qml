@@ -34,7 +34,12 @@ PanelPage {
     // One letter changes the results in several steps, some of them without a
     // single app: only the last one is shown, or every tile would be a new one.
     property var rows: []
-    function _take() { root.rows = launcher.filtered }
+    function _take() {
+        const high = () => Math.ceil(root.apps / view.columns), was = root.appsFirst ? high() : -1
+        root.rows = launcher.filtered
+        if (root.typed && root.rest > 0 && was !== (root.appsFirst ? high() : -1)) root.linesMoved()
+    }
+    signal linesMoved()                  // the tiles have to slide past where the lines are now
     Connections { target: launcher; function onFilteredChanged() { Qt.callLater(root._take) } }
     Component.onCompleted: root._take()
     readonly property int  apps: root.rows.filter(r => r.kind === "app").length
@@ -250,6 +255,8 @@ PanelPage {
             id: lines
             property bool here: false
             function line(i) { return all.itemAt(i) }
+            NumberAnimation { id: late; target: lines; property: "opacity"; from: 0; to: 1; duration: Motion.page; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.standardAccel }
+            Connections { target: root; function onLinesMoved() { if (lines.here && !Motion.reduced) late.restart() } }
             width: view.width
             topPadding: here && root.appsFirst && root.apps > 0 ? root.theme.px(6) : 0
             bottomPadding: here && !root.appsFirst && root.apps > 0 ? root.theme.px(6) : 0
