@@ -1,5 +1,6 @@
 import QtQuick
 import "../search.js" as Search
+import "../"
 
 // CommandsProvider — the rows that DO something to the machine.
 //
@@ -72,7 +73,7 @@ QtObject {
         // sessions actually live, and the gap is documented rather than papered
         // over. See AI_HANDOFF in search.js.
         const ai = Search.AI_HANDOFF
-        const aiScore = Search.scoreFields(ai.name, ai.keywords, term)
+        const aiScore = SettingsService.agentsEnabled ? Search.scoreFields(ai.name, ai.keywords, term) : 0
         if (aiScore > 0)
             out.push({ "name": ai.name, "detail": ai.detail, "glyph": "󰚩",
                        "payload": "agents", "score": aiScore })

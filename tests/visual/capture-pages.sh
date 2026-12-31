@@ -52,7 +52,7 @@ capture_scheme() {   # capture_scheme <dark|light> — one shell, every page
 
     local ud="$HOME/.config/rime-shell/src/user_data"
     mkdir -p "$ud" "$HOME/.cache/rime-shell"
-    printf '{"barEnabled":true,"animDuration":320,"motionScale":1,"dashboardWidth":900,"dashboardHeight":520}' > "$ud/settings.json"
+    printf '{"agentsEnabled":true,"barEnabled":true,"animDuration":320,"motionScale":1,"dashboardWidth":900,"dashboardHeight":520}' > "$ud/settings.json"
     headless_rime_palette "$scheme"
     # ...and that wallpaper is the current one, as the first run makes it, so the
     # Appearance page and the lock screen show it too.

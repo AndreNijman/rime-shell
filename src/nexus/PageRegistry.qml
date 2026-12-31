@@ -1,5 +1,6 @@
 pragma Singleton
 import QtQuick
+import "../"
 import "../services/config_tab"
 import "../services/config_tab/pages"
 
@@ -42,7 +43,15 @@ QtObject {
 
     // `appOnly` is the other direction: About, which the Shell keeps inside
     // Misc (with the compositor and Shell rows), is a page of its own in the app.
-    readonly property var pages: root.allPages.filter(p => root.appMode ? !p.shellOnly : !p.appOnly)
+    readonly property var hostPages: root.allPages.filter(p => root.appMode ? !p.shellOnly : !p.appOnly)
+
+    // `agentsOnly` pages are listed only while agent features are on, and the
+    // group they share with Privacy is named for what is in it. SettingsHost
+    // builds from `hostPages`, which does not change with the switch: a new
+    // model would rebuild every page, the one holding the switch included.
+    readonly property var pages: SettingsService.agentsEnabled ? root.hostPages
+        : root.hostPages.filter(p => !p.agentsOnly)
+              .map(p => p.group === "Privacy & agents" ? Object.assign({}, p, { group: "Privacy" }) : p)
 
     readonly property var allPages: [
         {
@@ -124,6 +133,7 @@ QtObject {
         {
             "id": "agents",
             "shellOnly": false,
+            "agentsOnly": true,
             "group": "Privacy & agents",
             "title": "Agents",
             "subtitle": "The sandbox new agent sessions start in",

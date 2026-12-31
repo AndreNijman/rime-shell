@@ -46,7 +46,7 @@ QtObject {
             Popups.dashboardScreen = focusedScreenName()
             Popups.dashboardPage = page
             Popups.dashboardOpen = true
-        } else if (Popups.dashboardOpen && Popups.dashboardPage !== page) {
+        } else if (Popups.dashboardOpen && DashboardLayout.pageOr(Popups.dashboardPage) !== page) {
             Popups.dashboardPage = page
         } else {
             var next = !Popups.dashboardOpen
@@ -105,9 +105,18 @@ QtObject {
         function toggle() { root.toggleDashboard("stats") }
     }
 
+    // The agent targets keep their names while agent features are off, so a
+    // keybind or script that calls one still finds it: it does nothing and
+    // answers with this.
+    readonly property string agentsOff: "agent features are off (Settings → Misc → Agent features)"
+
     property var dashboardAgents: IpcHandler {
         target: "dashboard-agents"
-        function toggle() { root.toggleDashboard("agents") }
+        function toggle(): string {
+            if (!SettingsService.agentsEnabled) return root.agentsOff
+            root.toggleDashboard("agents")
+            return ""
+        }
     }
 
     property var dashboardKanban: IpcHandler {
@@ -270,6 +279,7 @@ QtObject {
         target: "agent-help"
 
         function toggle(): string {
+            if (!SettingsService.agentsEnabled) return root.agentsOff
             if (AgentHelp.panelOpen) {
                 AgentHelp.close()
                 return "agent help closed"
@@ -282,33 +292,39 @@ QtObject {
         }
 
         function close(): string {
+            if (!SettingsService.agentsEnabled) return root.agentsOff
             AgentHelp.close()
             return "agent help closed"
         }
 
         // Permanent, and the one call the first-run card's button makes.
         function dismiss(): string {
+            if (!SettingsService.agentsEnabled) return root.agentsOff
             AgentHelp.dismissOnboarding()
             return "first-run card dismissed"
         }
 
         function reset(): string {
+            if (!SettingsService.agentsEnabled) return root.agentsOff
             AgentHelp.resetOnboarding()
             return "first-run card restored"
         }
 
         function state(): string {
+            if (!SettingsService.agentsEnabled) return root.agentsOff
             return (AgentHelp.panelOpen ? "guide open at " + AgentHelp.section : "guide closed")
                  + ", first-run card "
                  + (AgentHelp.showOnboarding ? "shown" : "dismissed")
         }
 
         function sections(): string {
+            if (!SettingsService.agentsEnabled) return root.agentsOff
             return root.agentHelpSections()
         }
     }
 
     function openAgentHelp(section) {
+        if (!SettingsService.agentsEnabled) return root.agentsOff
         const id = (section === undefined || section === null) ? "" : String(section)
         if (id !== "" && !agentHelpHas(id))
             return "unknown section: " + id + " (try: " + agentHelpSections() + ")"
@@ -729,11 +745,12 @@ QtObject {
     property var voicePtt: IpcHandler {
         target: "voice-ptt"
         function toggle(): string {
+            if (!SettingsService.agentsEnabled) return root.agentsOff
             PushToTalkService.toggle()
             return PushToTalkService.indicatorLabel
         }
         function state(): string {
-            return PushToTalkService.phase
+            return SettingsService.agentsEnabled ? PushToTalkService.phase : root.agentsOff
         }
     }
 

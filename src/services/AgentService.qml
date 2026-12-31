@@ -62,8 +62,25 @@ QtObject {
     property int refCount: 0
     onRefCountChanged: if (refCount > 0) root._tick()
 
-    // Unlike most services this one never stops entirely. Notifications have to
-    // arrive whether or not anything is on screen — "an agent finished while I
+    // Settings → Misc → Agent features. Off, this service runs nothing at all:
+    // no timer, no process, no notification, and an empty list for its readers.
+    readonly property bool enabled: SettingsService.agentsEnabled
+    onEnabledChanged: if (!enabled) root._standDown()
+    function _standDown() {
+        root._checking = false
+        root._sessionProc.running = false
+        root._requestProc.running = false
+        root.sessions = []
+        root.requests = []
+        root.daemonUp = false
+        root.everChecked = false
+        root._lastState = ({})
+        root._seenRequests = ({})
+        root._retractEnded()     // nothing is true any more: its notifications go
+    }
+
+    // Unlike most services this one never stops while agent features are on.
+    // Notifications have to arrive whether or not anything is on screen — "an agent finished while I
     // was in a browser" is the common case, not the edge one — so zero refs
     // means SLOW, not off. The cost at rest is one `rime agent list` and one
     // `rime request pending` every fifteen seconds once the runtime has
@@ -71,6 +88,7 @@ QtObject {
     readonly property int _interval: refCount > 0 ? 2000 : 15000
 
     function refresh() {
+        if (!root.enabled) return
         if (!_sessionProc.running) { _sessionBuf = ""; _sessionProc.running = true }
         if (!_requestProc.running) { _requestBuf = ""; _requestProc.running = true }
     }
@@ -101,6 +119,7 @@ QtObject {
     property bool _checking: false
 
     function _tick() {
+        if (!root.enabled) return
         // Only if /proc/self/status could not be read: nothing to look for,
         // so it asks, as it always did.
         if (root._runtimeDir === "") { root.refresh(); return }
@@ -136,7 +155,7 @@ QtObject {
     property var _timer: Timer {
         interval: root._interval
         repeat:   true
-        running:  true
+        running:  root.enabled
         triggeredOnStart: true
         onTriggered: root._tick()
     }
@@ -146,6 +165,7 @@ QtObject {
         running: false
         stdout: SplitParser { onRead: function(line) { root._sessionBuf += line } }
         onExited: function(code) {
+            if (!root.enabled) return
             root.everChecked = true
             if (code !== 0) {
                 // A non-zero exit is the daemon being absent, which is a normal
@@ -195,7 +215,7 @@ QtObject {
         running: false
         stdout: SplitParser { onRead: function(line) { root._requestBuf += line } }
         onExited: function(code) {
-            if (code !== 0) return
+            if (code !== 0 || !root.enabled) return
             try {
                 var fresh = JSON.parse(root._requestBuf)
                 if (Array.isArray(fresh)) {

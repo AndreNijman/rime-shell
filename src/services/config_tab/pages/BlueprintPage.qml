@@ -233,7 +233,7 @@ CfgScroll {
     // to find out without leaving the page.
     CfgSection {
         title: "Coding assistant"
-        visible: root.editable
+        visible: root.editable && SettingsService.agentsEnabled
 
         CfgRow {
             label: "Which one to use"

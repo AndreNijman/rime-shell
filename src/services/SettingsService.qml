@@ -119,6 +119,14 @@ QtObject {
     // PhoneClipboardService does not watch the clipboard at all.
     property bool   phoneClipboard:     false
 
+    // ── Agent features ───────────────────────────────────────────────────────
+    // Everything the Shell shows or runs for coding agents: the Dashboard's
+    // Agents page, the Agents settings, their search rows, shortcuts, IPC
+    // answers and notifications, push to talk, and the polling behind them. Off
+    // by default. It is only the Shell's side: `rime agent` works the same
+    // either way, and so does keeping agent work running with the lid closed.
+    property bool   agentsEnabled:      false
+
     // ── Rime on a phone (2026-12-28) ─────────────────────────────────────────
     // Read by the phone shell only (src/mobile/), set in its Settings app.
     // appScale: the compositor's scale on the phone's panel (PhoneScale).
@@ -171,7 +179,7 @@ QtObject {
         "lockBackground", "scaleMode", "scaleManual", "scaleScreen",
         "nightLightTemp",
         "showVolumePercent", "showBatteryPercent", "clockFormat", "recordingDir", "avatarPath",
-        "windowLayout", "openReleaseNotes", "phoneFocus", "phoneClipboard",
+        "windowLayout", "openReleaseNotes", "phoneFocus", "phoneClipboard", "agentsEnabled",
         "clockSeconds", "clockShowDate",
         "appScale", "screenTimeout", "backLeft", "backRight", "backEdge", "pillHoldMs", "navButtons", "suggestWords",
         "haptics", "keyHaptics",
@@ -192,6 +200,7 @@ QtObject {
         openReleaseNotes: true,
         phoneFocus: false,
         phoneClipboard: false,
+        agentsEnabled: false,
         clockSeconds: false, clockShowDate: false,
         appScale: 2.5, screenTimeout: 60,
         backLeft: true, backRight: true, backEdge: 12, pillHoldMs: 350, navButtons: false, suggestWords: true,
@@ -314,6 +323,7 @@ QtObject {
     onOpenReleaseNotesChanged:  _scheduleSave()
     onPhoneFocusChanged:        _scheduleSave()
     onPhoneClipboardChanged:    _scheduleSave()
+    onAgentsEnabledChanged:     _scheduleSave()
     onAppScaleChanged:          _scheduleSave()
     onScreenTimeoutChanged:     _scheduleSave()
     onBackLeftChanged:          _scheduleSave()

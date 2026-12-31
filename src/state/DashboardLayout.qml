@@ -31,7 +31,11 @@ QtObject {
         { key: "kanban",   icon: "󰄬", label: "Tasks"  },
         { key: "phone",    icon: "󰄜", label: "Phone"  },
         { key: "launcher", icon: "󱓞", label: "Apps"   }
-    ]
+    ].filter(t => t.key !== "agents" || SettingsService.agentsEnabled)
+
+    // The page to show for `key`: Home when there is no such page (Agents while
+    // agent features are off), so the Dashboard is never empty.
+    function pageOr(key) { return root.tabs.some(t => t.key === key) ? key : "home" }
 
     // ── The way to Settings ──────────────────────────────────────────────────
     // Settings have one home, the Nexus, a window of its own — and nothing
