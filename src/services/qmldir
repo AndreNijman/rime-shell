@@ -35,6 +35,8 @@ singleton ScreenRecService 1.0 ScreenRecService.qml
 # The ALT+Tab switcher's state. A singleton because the overlay is built per
 # output and all of them show one selection.
 singleton WindowSwitcherService 1.0 WindowSwitcherService.qml
+# What the desktop's right-click menu offers and does.
+singleton DesktopMenuService 1.0 DesktopMenuService.qml
 singleton ReleaseService 1.0 ReleaseService.qml
 # What the top bar's update icon shows, read once for every screen's bar.
 singleton UpdateStateService 1.0 UpdateStateService.qml

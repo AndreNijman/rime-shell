@@ -96,6 +96,7 @@ QtObject {
         // Hyprland has no built-in overview dispatch — hyprexpo is a plugin and
         // Rime does not ship it. Declared false rather than dispatching into a
         // plugin that is probably not loaded.
+        windowPlaces:         true,
         windowPreview:        true,
         overview:             false,
         accentBorder:         true,
@@ -632,6 +633,7 @@ QtObject {
     // hyprctl's addresses are "0x…"; a HyprlandToplevel's `address` is the same
     // hex WITHOUT the prefix (measured), and its `wayland` can arrive after the
     // object does, so a toplevel is listed once it has one. Event-driven: no poll.
+    readonly property var windowLayouts: ({})             // its windows have boxes
     readonly property var previewSources: {
         const out = {}
         const src = Hyprland.toplevels ? Hyprland.toplevels.values : []

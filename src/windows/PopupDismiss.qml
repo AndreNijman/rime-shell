@@ -144,7 +144,11 @@ PanelWindow {
     // behind on a monitor the user has walked away from.
     Connections {
         target: CompositorService
-        function onFocusMoved() { Popups.closeAll(); }
+        function onFocusMoved() {
+            // A window dragged to another workspace took the focus with it.
+            if (Popups.overviewOpen && Popups.barPanels.overview && Date.now() - CompositorService.movedAt < 800) return
+            Popups.closeAll()
+        }
     }
 
 }

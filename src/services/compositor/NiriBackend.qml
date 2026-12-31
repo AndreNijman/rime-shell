@@ -60,6 +60,8 @@ QtObject {
         windowFocus:          true,
         windowMove:           true,
         windowClose:          true,
+        // Columns and sizes, not boxes: windowLayouts, for the workspace view.
+        windowPlaces:         true,
         windowPreview:        false,
         overview:             true,
         // Border colour and gaps are config.kdl, reloaded from disk — there is
@@ -87,6 +89,7 @@ QtObject {
     // Nothing here costs anything — the event stream runs for the workspace
     // strip regardless — so demand is accepted and ignored.
     property bool windowsWanted: false
+    property Binding _layoutsWanted: Binding { target: NiriService; property: "layoutsWanted"; value: root.windowsWanted }
     property bool titleWanted:   false
     property bool layoutWanted:  false
 
@@ -162,6 +165,7 @@ QtObject {
 
     // niri draws its own overview (toggleOverview); no previews for ours.
     readonly property var    previewSources:    ({})
+    readonly property var    windowLayouts:     NiriService.layouts
 
     readonly property string windowBoxScript: ""            // no geometry
     readonly property string outputBoxScript: Boxes.WLR_OUTPUTS
@@ -210,7 +214,8 @@ QtObject {
     }
 
     function moveWindowToWorkspace(handle, ws) {
-        root._action(["move-window-to-workspace", "--window-id", String(handle), String(ws)])
+        // By the workspace's id, as Hyprland's; and without going along.
+        NiriService.action("MoveWindowToWorkspace", { window_id: Number(handle), reference: { Id: Number(ws) }, focus: false })
     }
 
     function toggleOverview() { root._action(["toggle-overview"]) }

@@ -103,7 +103,7 @@ names = {
     "src/modules/Left/ControlPanel.qml":           ['label: "Power menu"'],
     "src/services/PowerMenu.qml":                  ['label:   "Shut Down"'],
     "src/services/search.js":                      ['title: "Shut Down"'],
-    "src/popups/ContextMenu.qml":                  ['label: "Apps"'],
+    "src/services/DesktopMenuService.qml":                  ['label: "Apps"'],
     "src/state/DashboardLayout.qml":               ['label: "Apps"'],
     "src/services/AudioControl.qml":               ['spoken: "Output"', 'spoken: "Input"', 'spoken: "Devices"'],
     "src/services/ScreenRecService.qml":           ['return "None"', "--app-name 'Screen Recording'"],
