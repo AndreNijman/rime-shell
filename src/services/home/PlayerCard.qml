@@ -5,6 +5,7 @@ import Quickshell.Services.Mpris
 import "../../"
 import "../../components"
 import "../../components/controls"
+import "../players.js" as Players
 
 PlayerSource {
     id: root

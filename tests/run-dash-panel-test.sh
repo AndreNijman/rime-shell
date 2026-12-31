@@ -27,7 +27,7 @@ p = sys.argv[1] + "/state/ClockState.qml"; s = open(p, encoding="utf-8").read()
 if "testPlayers" not in s:
     s, k = re.subn(r"(?m)^(\w+) \{\n", lambda m: m[0] + "    property var testPlayers: []\n", s, count=1); assert k == 1
     open(p, "w", encoding="utf-8").write(s)
-    put("bar/state/BarActivity.qml", [(r"Mpris\.players\.values", "ClockState.testPlayers", 1)])
+    put("bar/state/BarActivity.qml", [(r"(?m)^    readonly property var  player:.*$", "    property var player: null", 1)])
     put("services/home/PlayerSource.qml", [(r"Mpris\.players\.values", "ClockState.testPlayers", 2), (r'import "\.\./players\.js"', 'import "../../"\nimport "../players.js"', 1)])
 PY
 }
@@ -41,8 +41,7 @@ bar_shipped 60
 mutant "the clock jumps instead of travelling" src/bar/panels/DashFlyer.qml "readonly property real t: root._there ? root.panel.away : 1" "readonly property real t: 1"
 mutant "the title fades with the rest" src/bar/panels/DashPanel.qml 'opacity: root.page === "home" ? 1 : root.fade' "opacity: root.fade"
 mutant "in Thaw it is there twice" src/bar/panels/DashPanel.qml "Math.min(go.value, root._cover)" "go.value"
-mutant "the plate is empty while it opens" src/bar/BarSlot.qml "        fading.enabled = false
-" ""
+mutant "the plate is empty while it opens" src/bar/BarSlot.qml "body.open || !body.alive || root.panel" "body.open || root.panel"
 mutant "every step of a search is shown" src/bar/panels/DashAppsPage.qml "Qt.callLater(root._take)" "root._take()"
 mutant "the page of the shortcut is not opened" src/bar/panels/DashPanel.qml "? Popups.dashboardPage : \"home\"" "? \"home\" : \"home\""
 mutant "tiles are made anew at every letter" src/bar/panels/DashAppsPage.qml "model: ScriptModel { values: root.rows.filter(r => r.kind === \"app\").map(r => Search.rowId(r)) }" "model: root.rows.filter(r => r.kind === \"app\").map(r => Search.rowId(r))"

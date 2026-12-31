@@ -145,7 +145,7 @@ ShellRoot {
                 t.check("Escape closes it and calls it off", t.panel === null && !ShellState.screenRecord && !ScreenRecService.recording)
                 ShellState.screenRecord = true; t.then(1100)
             },
-            () => { Popups.quickOpen = true; t.then(1100) },
+            () => { Popups.closeAll(); Popups.quickOpen = true; t.then(1100) },
             () => {
                 t.check("another panel calls it off too", !ShellState.screenRecord && BarState.key === "quick", BarState.key)
                 Popups.closeAll(); t.then(900)
