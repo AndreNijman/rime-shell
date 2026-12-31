@@ -319,10 +319,11 @@ Item {
         spacing: SettingsLook.on ? theme.px(1) : 3
 
         // Each text sits in a box of whole lines: what a Text says it needs
-        // for a fixed line height is a pixel or two more than that.
+        // for a fixed line height is a pixel or two more than that. (`height`, not
+        // `implicitHeight`: reading that one lays the text out, and the box again.)
         Item {
             width:  parent.width
-            height: SettingsLook.on ? theme.px(19) : labelText.implicitHeight
+            height: SettingsLook.on ? theme.px(19) : labelText.height
             Text {
                 id: labelText
                 width:          parent.width
@@ -338,7 +339,7 @@ Item {
         }
         Item {
             width:   parent.width
-            height:  SettingsLook.on ? descriptionText.lineCount * theme.px(17) : descriptionText.implicitHeight
+            height:  SettingsLook.on ? descriptionText.lineCount * theme.px(17) : descriptionText.height
             visible: descriptionText.text !== ""
             Text {
                 id: descriptionText
