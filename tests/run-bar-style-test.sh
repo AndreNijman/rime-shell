@@ -45,7 +45,7 @@ done
 bar_shipped 48
 mutant "the palette ignores the setting" src/theme/Colors.qml "SettingsService.newBar ? Roles.BLACK : internalLoader" "internalLoader"
 mutant "the frame stays" src/windows/Border.qml " && !SettingsService.newBar" ""
-mutant "the bar is not swapped" src/windows/BarHost.qml "function onNewBarChanged() { root._pick() }" "function onNewBarChanged() { }"
+mutant "the bar is not swapped" src/windows/BarHost.qml "NotificationService.lastToast = null; root._pick() }" "NotificationService.lastToast = null }"
 mutant "the group hangs from the left" src/bar/BarPlates.qml "root.width / 2, root._clock.value" "300 + root._clock.value / 2, root._clock.value"
 mutant "one ink for both sides" src/bar/BarWindow.qml "root._ink(ink.inkRight)" "root._ink(ink.inkLeft)"
 mutant "the right panel stays with the first bar" src/popups/RightPanel.qml "onAnchorWindowChanged: root._meet()" ""

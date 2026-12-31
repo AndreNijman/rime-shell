@@ -32,7 +32,7 @@ Item {
                                       && (CompositorService.focusedOutput === "" || CompositorService.focusedOutput === root.screenName)
     readonly property bool leftHere:  BarActivity.music
     readonly property bool rightHere: BarActivity.first !== ""
-    readonly property SpringFollower _clock: SpringFollower { role: "plate"; target: root.levelHere ? level.implicitWidth + 2 * root._aside : clock.implicitWidth }
+    readonly property SpringFollower _clock: SpringFollower { role: "plate"; target: root.levelHere ? level.implicitWidth + 2 * root._aside : clock.want }
     // Thaw's level stands clear of what is beside it: its plate has shoulders there.
     readonly property real _aside: root.s.solid ? 0 : 14 * root.k
     readonly property SpringFollower _left:  SpringFollower { role: "plate"; target: root.leftHere ? Plates.room(root.s, music.implicitWidth, root.k) : 0 }
@@ -161,28 +161,50 @@ Item {
         tip: Popups.dashboardOpen ? "" : KeybindService.hint("Calendar", "dashboard-home")
         onActivated: root.openCalendar()
         ServiceRef { service: Time; active: SettingsService.clockSeconds }
-        BarText {
-            k: root.k
-            height: root.theme.px(root.s.h)
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: root._middle
-            objectName: "barTime"
-            opacity: root._time
-            text: Time.clock(SettingsService.clockSeconds)
-            font.pixelSize: root.theme.fs(14)
-            font.weight: 650
-            color: clock.ink
+        // The date is uncovered by the plate as it widens and covered as it
+        // narrows; the time keeps its place beside it.
+        readonly property bool full: clock.alone && (root.s.solid || SettingsService.clockShowDate)
+        readonly property real want: 2 * clock.pad + time.implicitWidth + (clock.full ? clock._more : 0)
+        readonly property real _more: clock.gap + date.implicitWidth
+        property bool _dated: clock.full
+        onFullChanged: if (clock.full) clock._dated = true
+        Connections {
+            target: root._clock
+            function onRunningChanged() { if (!root._clock.running) clock._dated = clock.full }
         }
-        BarText {
-            k: root.k
-            opacity: root._time
-            visible: clock.alone && (root.s.solid || SettingsService.clockShowDate)
+        Component.onCompleted: clock._dated = clock.full
+        minWidth: 0
+        Item {
+            id: face
+            readonly property real room: root.group.x2 - root.group.x1 - 2 * clock.pad - time.implicitWidth
+            readonly property real dateRoom: clock._dated ? Math.max(0, Math.min(clock._more, face.room)) : 0
+            width: time.implicitWidth + face.dateRoom
             height: root.theme.px(root.s.h)
             anchors.verticalCenter: parent.verticalCenter
             anchors.verticalCenterOffset: root._middle
-            text: Time.format(SettingsService.clockShowDate ? "ddd d MMM" : "ddd d")
-            font.weight: Font.Normal
-            color: root.black ? Theme.textSecondary : clock.ink
+            BarText {
+                id: time
+                objectName: "barTime"
+                k: root.k
+                height: parent.height
+                opacity: root._time
+                text: Time.clock(SettingsService.clockSeconds)
+                font.pixelSize: root.theme.fs(14)
+                font.weight: 650
+                color: clock.ink
+            }
+            BarText {
+                id: date
+                objectName: "barDate"
+                k: root.k
+                x: time.implicitWidth + clock.gap
+                height: parent.height
+                opacity: root._time * Math.max(0, face.dateRoom / clock._more * 2 - 1)
+                visible: opacity > 0
+                text: Time.format(SettingsService.clockShowDate ? "ddd d MMM" : "ddd d")
+                font.weight: Font.Normal
+                color: root.black ? Theme.textSecondary : clock.ink
+            }
         }
     }
 }
