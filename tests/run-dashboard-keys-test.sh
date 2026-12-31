@@ -11,8 +11,8 @@
 #  board's own tasks.json, are the observable:
 #
 #    Home   Tab order is reading order — left column, centre, right:
-#             the tab bar, the door to Settings at its end, the calendar's
-#             ‹ ›, the clock's mode tabs, then the
+#             the tab bar, its More and Settings slots, the calendar's
+#             ‹ ›, the clock's "Timer & alarms", then the
 #             player's ⏮ ⏯ ⏭ and seek bar, then brightness and the tiles;
 #           Return on ⏯                       → Play
 #           Tab ×2 to the seek bar, Right      → SetPosition … 65000000 (+5 s)
@@ -24,19 +24,20 @@
 #           first key lost would be "qv" → Qvkeytest)
 #    Escape reopened after a close (focus starts above the page area):
 #           Escape closes the Dashboard
-#    Settings  Tab to the door at the tab bar's end, Return → the Nexus opens
+#    Settings  Tab past More to the door at the tab bar's end, Return → the Nexus opens
 #           and the Dashboard closes
-#    Clock  (reopened: every open starts at the tab bar) Right ×2 on the mode
-#           tabs to Alarm; Tab into the panel, +, Return; the HH:MM spin boxes
+#    Clock  (reopened: every open starts at the tab bar) Return on "Timer &
+#           alarms" puts the keys on the mode tabs, Right to Alarm; Tab into the panel, +, Return; the HH:MM spin boxes
 #           Up; Set → a row in the list; Tab to its switch, Space → its time
 #           dims; Tab to its ✕, Return → the list is empty again (read off
 #           frames — the clock keeps no file) — and no script error
 #    Tasks  three seeded cards; the first has id 0, which the board must not
 #           read as "no card":
-#           Tab ×4 reaches the To Do list (tab bar, Settings, +, list) on card 0;
+#           Tab ×5 reaches the To Do list (tab bar, More, Settings, +, list) on
+#           card 0;
 #           Ctrl+Right, Ctrl+Right             → card 0 in Ongoing, then Done
 #           Delete, Return                     → card 0 gone
-#           reopen; Tab ×4 lands on card 1; Return opens it; Tab ×5 to the
+#           reopen; Tab ×5 lands on card 1; Return opens it; Tab ×5 to the
 #           High chip, Space                   → urgency high
 #           Tab to Due, Return; Home, Right in the day grid; Tab ×4 wraps
 #           to ‹, Return (a month back); Shift+Tab wraps to Done, Return
@@ -87,6 +88,8 @@ headless_start labwc 1920x1080 || exit 0
 
 python3 "$here/lib/fake-mpris.py" "$MPRIS_LOG" &
 player=$!
+sleep 1
+kill -0 "$player" 2>/dev/null || { echo "RESULT: the fake media player did not stay up"; exit 1; }
 
 ud="$HOME/.config/rime-shell/src/user_data"; mkdir -p "$ud" "$HOME/.cache/rime-shell"
 # REDUCE_MOTION=true runs the same keys with Reduce Motion on: panels snap
@@ -155,9 +158,9 @@ if [ "${PROBE:-0}" = 1 ]; then
     echo "PROBE: frames in $out"; exit 0
 fi
 
-keys Tab Tab Tab Tab Tab Tab Tab Return
+keys Tab Tab Tab Tab Tab Tab Tab Tab Return
 logged "$MPRIS_LOG" "Play" 5 \
-    && ok "Tab ×7 reaches ⏯ in reading order (after the Settings door, ‹ › and the clock); Return plays" \
+    && ok "Tab ×8 reaches ⏯ in reading order (after More, Settings, ‹ › and the clock); Return plays" \
     || bad "Return on ⏯ — the player was asked: $(tr '\n' '|' < "$MPRIS_LOG")"
 keys Tab Tab Right
 logged "$MPRIS_LOG" "SetPosition /rime/track/1 65000000" 5 \
@@ -219,14 +222,14 @@ fi
 # Settings live in the Nexus, a window of its own; the Dashboard's tab bar ends
 # with the way in (Andre, 2026-09-27: "people will have no idea how to reach a
 # kind of config/settings"). From the keyboard it is the stop after the tab
-# bar: Tab, Tab, Return opens the Nexus and the Dashboard gets out of its way.
+# bar and its More slot: Tab ×3, Return opens the Nexus and the Dashboard gets out of its way.
 nexus_open() { [ "$(grep -c 'pacing: nexus mapped=true' "$log")" -gt "$(grep -c 'pacing: nexus mapped=false' "$log")" ]; }
 dash_open && { ipc dashboard-home toggle; sleep 1.2; }
 ipc dashboard-home toggle; sleep 1.2
 if ! dash_open; then
     bad "the Settings door — the Dashboard did not open"
 else
-    keys Tab Tab Return; sleep 1.4
+    keys Tab Tab Tab Return; sleep 1.4
     if nexus_open && ! dash_open; then
         ok "Tab to the Settings door, Return: the Nexus opens and the Dashboard closes"
     else
@@ -262,7 +265,7 @@ LABEL_BG="340,122,380,138"   # the row's own surface between the time and its sw
 TIMERBAND="380,170,580,240"   # presets + Start/Reset when shut, HH:MM + Set Timer when open (Δ 11.6)
 errs_before="$(grep -cE 'ReferenceError|TypeError' "$log")"
 ipc dashboard-home toggle; sleep 1.5
-keys Tab Tab Tab Tab Tab Right Right; sleep 0.8; grab clock-1-empty
+keys Tab Tab Tab Tab Tab Tab Return Right; sleep 0.8; grab clock-1-empty
 keys Tab Return; sleep 0.6                       # the mode tabs → + (the panel follows its tabs)
 keys Tab Up Tab Up; grab clock-2-time            # HH, MM
 keys Tab Return; sleep 0.8; grab clock-3-added   # Set Alarm; focus back on +
@@ -305,9 +308,9 @@ ipc dashboard-home toggle; sleep 1.2
 
 # ── Tasks ────────────────────────────────────────────────────────────────────
 ipc dashboard-kanban toggle; sleep 1.5
-keys Tab Tab Tab Tab
+keys Tab Tab Tab Tab Tab
 ctrl Right
-becomes 0 "1 - -" 5 && ok "Tab ×4 reaches the To Do list on card 0; Ctrl+Right moves it to Ongoing" \
+becomes 0 "1 - -" 5 && ok "Tab ×5 reaches the To Do list on card 0; Ctrl+Right moves it to Ongoing" \
     || bad "Ctrl+Right on card 0 — it is: $(task 0)"
 ctrl Right
 becomes 0 "2 - -" 5 && ok "the moved card kept the highlight; Ctrl+Right again moves it to Done" \
@@ -317,10 +320,10 @@ becomes 0 "gone" 5 && ok "Delete asks, Return deletes it" || bad "Delete, Return
 ipc dashboard-kanban toggle; sleep 1.2
 ipc dashboard-kanban toggle; sleep 1.5
 
-keys Tab Tab Tab Tab Return; shot kanban-1-open
+keys Tab Tab Tab Tab Tab Return; shot kanban-1-open
 keys Tab Tab Tab Tab Tab; shot kanban-2-high
 keys space; sleep 0.4; shot kanban-3-urgency
-becomes 1 "0 high -" 5 && ok "reopened: Tab ×4 lands on card 1; Return opens it; Tab ×5 to High, Space" \
+becomes 1 "0 high -" 5 && ok "reopened: Tab ×5 lands on card 1; Return opens it; Tab ×5 to High, Space" \
     || bad "the High chip on card 1 — it is: $(task 1)"
 keys Tab; shot kanban-4-due
 keys Return

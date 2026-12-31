@@ -272,6 +272,13 @@ StatCard {
         }
     }
     
+    // The "Timer & alarms" button gives way to the tabs, so the keyboard that
+    // pressed it goes on from them instead of losing its place.
+    function _showTimers(byKey) {
+        root._mode = "timer"
+        if (byKey) tabs.forceActiveFocus()
+    }
+
     // ── UI ────────────────────────────────────────────────────────────────────
     Item {
         anchors.fill: parent
@@ -309,7 +316,7 @@ StatCard {
                 height: tabs.height - theme.px(8)
                 radius: height / 2
                 Accessible.name: "Timer & alarms"
-                onActivated: root._mode = "timer"
+                onActivated: root._showTimers(timersBtn.focusVisible)
                 Rectangle { anchors.fill: parent; radius: parent.radius; color: timersBtn.tint(Theme.surfaceOverlay) }
                 Text {
                     id: timersText
