@@ -15,6 +15,9 @@ import "../src/services"
 // process this test starts and stops. The service's own poll timer is
 // shortened in place to 200 ms, so a few seconds cover many ticks.
 //
+//   off       agent features are off (the default, SettingsService.agentsEnabled)
+//             and the runtime is up: no timer, no `rime`, though a page holds
+//             the service; then they are turned on
 //   none      no runtime directory, nothing holding the service: the service
 //             reports the runtime down and checked, and runs no `rime` at all
 //   viewed    a page holding it (ServiceRef): still none
@@ -23,6 +26,8 @@ import "../src/services"
 //   down      the daemon stops (the socket goes, its directory stays, as it
 //             does): the runtime reads as down, and the service keeps asking
 //   again     so a daemon started again is seen
+//   off again the features are turned off with it up: the list empties and
+//             `rime` is not run again
 //
 // The runner runs it twice: with the harness's XDG_RUNTIME_DIR, and with it
 // unset, where the service and the CLI both fall back to /run/user/<uid>.
@@ -62,6 +67,7 @@ ShellRoot {
             "time.sleep(60)", root.sock]
     }
     Process { id: mkdir; command: ["mkdir", "-p", root.sock.replace(/\/control\.sock$/, "")] }
+    Process { id: rmdir; command: ["rm", "-rf", root.sock.replace(/\/control\.sock$/, "")] }
     Process { id: rmsock; command: ["rm", "-f", root.sock] }
 
     property bool viewing: false
@@ -82,6 +88,31 @@ ShellRoot {
                 root.check("the service looks for the runtime where the CLI does: " + root.base + "/rime-agentd",
                            AgentService._runtimeDir === root.base + "/rime-agentd", AgentService._runtimeDir)
                 AgentService._timer.interval = 200
+                root.check("agent features are off by default", SettingsService.agentsEnabled === false)
+                root.viewing = true
+                mkdir.running = true
+                root.waited = 0
+                root.step = 10
+                break
+            case 10:    // off: the runtime's directory is there and a page looks
+                if (mkdir.running || ++root.waited < 20) break
+                AgentService.refresh()
+                root.check("off, the poll timer is stopped and no process runs",
+                           AgentService.refCount === 1 && !AgentService._timer.running
+                           && !AgentService._sessionProc.running && !AgentService._requestProc.running)
+                root.waited = 0
+                root.step = 11
+                break
+            case 11:
+                if (++root.waited < 10) break
+                root.check("off, no rime command was run", root.calls() === 0, root.calls() + " calls")
+                root.viewing = false
+                rmdir.running = true
+                root.step = 12
+                break
+            case 12:
+                if (rmdir.running) break
+                SettingsService.set("agentsEnabled", true)
                 root.waited = 0
                 root.step = 1
                 break
@@ -142,6 +173,19 @@ ShellRoot {
                 if (!AgentService.daemonUp && ++root.waited < 40) break
                 root.check("so a daemon started again is seen", AgentService.daemonUp === true,
                            "daemonUp=" + AgentService.daemonUp)
+                SettingsService.set("agentsEnabled", false)
+                root.check("turned off, the runtime and its sessions are no longer reported",
+                           !AgentService.daemonUp && !AgentService.everChecked && AgentService.sessions.length === 0
+                           && AgentService.requests.length === 0 && !AgentService._timer.running)
+                root.waited = 0
+                root.step = 13
+                break
+            case 13:
+                // Half a second for a call already started to be logged.
+                if (++root.waited < 5) break
+                if (root.waited === 5) root.mark = root.calls()
+                if (root.waited < 20) break
+                root.check("and rime is not run again", root.calls() === root.mark, (root.calls() - root.mark) + " more calls")
                 root.finish()
             }
         }

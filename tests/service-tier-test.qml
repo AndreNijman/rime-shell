@@ -304,6 +304,7 @@ ShellRoot {
             case 15:
                 console.log("[8] settings page registry (shared by the dashboard tab and Nexus)");
 
+                SettingsService.set("agentsEnabled", true);   // the Agents page is checked too
                 root.check("the registry is not empty", PageRegistry.pages.length > 0);
                 root.check("firstId names a real page", PageRegistry.has(PageRegistry.firstId));
                 root.check("an unknown id is not claimed", !PageRegistry.has("nope"));

@@ -184,6 +184,8 @@ check_tree() {
     # "AgentsPage is not a type" at load, which takes the whole shell down.
     want "the settings page is registered in PageRegistry" \
         has "$registry" '"id": "agents"'
+    want "and is listed only while agent features are on" \
+        in_fn "$registry" '"id": "agents"' '"agentsOnly": true'
     want "the registry entry points at a component that builds AgentsPage" \
         has "$registry" 'AgentsPage \{\}'
     want "the page declares needsScreen, so its AgentService ref is released" \
