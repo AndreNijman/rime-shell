@@ -28,7 +28,7 @@ QtObject {
     readonly property var _parsed: Search.parseQuery(p.query)
 
     readonly property var results: {
-        if (p.query === "" || p._parsed.term === "")
+        if (!SettingsService.agentsEnabled || p.query === "" || p._parsed.term === "")
             return []
         const term = p._parsed.term
         const out = []

@@ -110,6 +110,21 @@ CfgScroll {
         }
     }
 
+    // The switch Settings → Misc has in the Shell; Misc is not in this app.
+    CfgSection {
+        title: "Agents"
+
+        CfgRow {
+            label:       "Agent features"
+            description: "Show the Agents page and the coding agent settings here"
+            CfgSwitch {
+                objectName: "agentFeaturesSwitch"
+                checked: SettingsService.agentsEnabled
+                onToggled: function(v) { SettingsService.set("agentsEnabled", v) }
+            }
+        }
+    }
+
     CfgSection {
         title: "System"
 

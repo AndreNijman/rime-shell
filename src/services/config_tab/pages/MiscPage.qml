@@ -14,6 +14,7 @@ import "../../../nexus"
 // Config → Misc
 //   • About — name, version, repo, config provider
 //   • Default terminal — Ghostty or Alacritty (TerminalService, xdg-terminals.list)
+//   • Agents — the one switch for everything about coding agents
 //   • System — distro, kernel, WM, uptime, packages, hostname (SystemStats)
 //   • Updates — release notes after an update; the rest is Config → Updates
 //   • Shell — reload the Quickshell config
@@ -205,6 +206,21 @@ CfgScroll {
             text:     TerminalService.error !== "" ? TerminalService.error : TerminalService.shadowed
             color:    Theme.warning
             font.pixelSize: theme.typeCaption
+        }
+    }
+
+    // ── Agents ────────────────────────────────────────────────────────────────
+    CfgSection {
+        title: "Agents"
+
+        CfgRow {
+            label:       "Agent features"
+            description: "Show coding agents in the Dashboard, Settings, search and notifications"
+            CfgSwitch {
+                objectName: "agentFeaturesSwitch"
+                checked: SettingsService.agentsEnabled
+                onToggled: function(v) { SettingsService.set("agentsEnabled", v) }
+            }
         }
     }
 

@@ -157,6 +157,8 @@ PanelWindow {
         for (const g of KeybindService.groupedActions) {
             const rows = []
             for (const a of g.actions) {
+                // A key kept by an agent shortcut does nothing while they are off.
+                if (!SettingsService.agentsEnabled && KeybindService.agentActions.indexOf(a) >= 0) continue
                 const def = KeybindService._defaults[a]
                 const combo = KeybindService.shortcutText(a)
                 if (combo === "" || !def || !root.delivered(combo, a)) continue
