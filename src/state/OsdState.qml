@@ -45,7 +45,6 @@ Singleton {
     // screen whose bar is unmapped (fullscreen) or empty (focus mode) uses the
     // capsule regardless — that part is per screen (popups/Osd.qml, TopBar).
     readonly property bool inNotch: !Popups.dashboardOpen && !NexusState.open
-                                    && !SettingsService.newBar   // its plates do not show levels yet
 
     // ── Startup suppression ───────────────────────────────────
     property bool _booting: true
