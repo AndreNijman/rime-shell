@@ -169,6 +169,11 @@ PanelWindow {
         if (!Popups.confirmRunning) Popups.cancelConfirm()
     }
 
+    // With one of the new top bars it has their panels' look: corners, no rim,
+    // their icons and their buttons' fill. Nothing else about it changes.
+    readonly property bool fresh: SettingsService.newBar
+    readonly property real cardRadius: root.fresh ? theme.px(24) : theme.notchRadius
+
     // ── Dim overlay ───────────────────────────────────────────────────────────
     // KEPT deliberately. A modal scrim has to darken whatever is behind it on
     // every wallpaper, so it must NOT follow the palette — a themed scrim over a
@@ -199,9 +204,9 @@ PanelWindow {
         // size it DOES scale: the radius below and every font size in the card.
         width:  360
         height: col.implicitHeight + 48
-        radius: theme.notchRadius
+        radius: root.cardRadius
         color:  Theme.background
-        border.width: 1
+        border.width: root.fresh ? 0 : 1
         border.color: Theme.outlineSoft   // the surface rim; it had none (UI/UX Phase 18b)
         visible: Popups.confirmOpen && !Popups.confirmRunning
         opacity: life.content * life.alpha
@@ -221,7 +226,19 @@ PanelWindow {
             }
             spacing: 16
 
+            Loader {
+                visible: root.fresh
+                source: root.fresh ? "../bar/BarIcon.qml" : ""
+                anchors.horizontalCenter: parent.horizontalCenter
+                readonly property string art: ({ shutdown: "power", reboot: "reboot", windows: "windows", logout: "logout", gamingmode: "game" })[Popups.confirmAction] || "alert"
+                onLoaded: {
+                    item.name = Qt.binding(() => art)
+                    item.size = Qt.binding(() => theme.px(30))
+                    item.color = Qt.binding(() => Theme.textPrimary)
+                }
+            }
             Text {
+                visible: !root.fresh
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: {
                     switch (Popups.confirmAction) {
@@ -273,7 +290,7 @@ PanelWindow {
                     id: cancelBtn
                     width:  130
                     height: 38
-                    radius: theme.cornerRadius
+                    radius: root.fresh ? theme.px(10) : theme.cornerRadius
                     Accessible.name: "Cancel"
                     KeyNavigation.right: confirmBtn
                     KeyNavigation.tab:   confirmBtn
@@ -282,7 +299,8 @@ PanelWindow {
                     Rectangle {
                         anchors.fill: parent
                         radius: parent.radius
-                        color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b,
+                        color: root.fresh ? cancelBtn.tint(Theme.surfaceHigh)
+                             : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b,
                                        cancelBtn.pressed ? 0.14 : cancelBtn.hovered ? 0.10 : 0.05)
                         Behavior on color { MotionColor {} }
                     }
@@ -299,7 +317,7 @@ PanelWindow {
                     id: confirmBtn
                     width:  130
                     height: 38
-                    radius: theme.cornerRadius
+                    radius: root.fresh ? theme.px(10) : theme.cornerRadius
                     Accessible.name: Popups.confirmLabel
                     KeyNavigation.left:    cancelBtn
                     KeyNavigation.backtab: cancelBtn
@@ -331,9 +349,9 @@ PanelWindow {
         anchors.centerIn: parent
         width:  300
         height: processingCol.implicitHeight + 56
-        radius: theme.notchRadius
+        radius: root.cardRadius
         color:  Theme.background
-        border.width: 1
+        border.width: root.fresh ? 0 : 1
         border.color: Theme.outlineSoft
         visible: Popups.confirmRunning
         opacity: life.content * life.alpha
