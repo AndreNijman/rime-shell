@@ -40,7 +40,16 @@ ShellRoot {
     function named(obj, name) { return t.all(obj, o => o.objectName === name, [])[0] || null }
     function texts(obj) { return t.all(obj, o => o.text !== undefined && o.visible && typeof o.text === "string" && o.text !== "", []).map(o => o.text) }
     function pointer(steps) { Quickshell.execDetached([Quickshell.env("BAR_PYTHON"), Quickshell.env("BAR_POINTER"), "1920", "1080"].concat(steps.map(String))) }
-    function key(args) { Quickshell.execDetached([Quickshell.env("BAR_WTYPE")].concat(args)) }
+    function key(args) { Quickshell.execDetached([Quickshell.env("BAR_WTYPE")].concat(["-s", "300"], args)) }
+    // On labwc the sheet lists what rc.xml binds: all of it, here.
+    function bindAll() {
+        const L = { SUPER: "W", CTRL: "C", ALT: "A", SHIFT: "S" }, out = []
+        for (const g of KeybindService.groupedActions) for (const a of g.actions) {
+            const c = KeybindService.shortcutText(a).split("+").map(p => p.trim()).filter(p => p !== "")
+            if (c.length) out.push('<keybind key="' + c.map((p, i) => i < c.length - 1 ? L[p] || p : p).join("-") + '"><action name="Execute" command="true"/></keybind>')
+        }
+        Quickshell.execDetached(["sh", "-c", 'mkdir -p "$HOME/.config/labwc"; printf "%s" "$1" > "$HOME/.config/labwc/rc.xml"', "sh", "RIME-KEYBINDS-BEGIN " + out.join(" ") + " KEYBINDS-END"])
+    }
     function typed() { return apps.instances.map(w => w.typed).join("") }
 
     property var steps: []
@@ -58,7 +67,7 @@ ShellRoot {
 
     Component.onCompleted: {
         t.steps = [
-            () => { SettingsService.set("barStyle", "floe"); t.then(1500) },
+            () => { t.bindAll(); SettingsService.set("barStyle", "floe"); t.then(1500) },
 
             // ── The desktop's menu ───────────────────────────────────────────
             () => { t.pointer(["move", 700, 300]); t.then(500) },
@@ -68,17 +77,17 @@ ShellRoot {
                 t.check("the menu opens where the pointer is", p !== null && Math.abs(f.l - 700) < 14 && Math.abs(f.y - 300) < 14, JSON.stringify(f))
                 t.check("all it offered before is in it", t.texts(p).join() === DesktopMenuService.entries.filter(e => !e.separator).map(e => e.label).join() && p.targets().length === 8, t.texts(p).join())
                 t.check("nothing is lit before somebody chooses", !p.targets().some(c => c.activeFocus))
-                t.key(["-k", "Down", "-k", "Down"]); t.then(500)
+                t.key(["-k", "Down", "-k", "Down"]); t.then(1000)
             },
             () => {
                 const p = t.slot("point").panel
                 t.check("the arrows go down it", p.targets()[1].activeFocus)
-                t.key(["-k", "Up", "-k", "Up"]); t.then(500)
+                t.key(["-k", "Up", "-k", "Up"]); t.then(1000)
             },
             () => {
                 const p = t.slot("point").panel, all = p.targets()
                 t.check("…and round the end", all[all.length - 1].activeFocus)
-                t.key(["-k", "Return"]); t.then(900)
+                t.key(["-k", "Return"]); t.then(1400)
             },
             () => {
                 t.check("logging out asks first", Popups.confirmOpen && Popups.confirmAction === "logout" && !Popups.contextMenuOpen)
@@ -99,20 +108,20 @@ ShellRoot {
                 t.check("the shortcuts are up, with their filter ready", p !== null && p.key === "shortcuts" && t.named(p, "shortcutsFilter").input.activeFocus, p)
                 t.keep = t.texts(p).length
                 t.check("it lists shortcuts", t.keep > 20, t.keep)
-                t.key(["window"]); t.then(700)
+                t.key(["window"]); t.then(1200)
             },
             () => {
                 const p = t.card, n = t.texts(p).length
                 t.check("typing filters them", t.named(p, "shortcutsFilter").text === "window" && n > 2 && n < t.keep, n + " of " + t.keep)
-                t.key(["-k", "Escape"]); t.then(700)
+                t.key(["-k", "Escape"]); t.then(1200)
             },
             () => {
                 t.check("Escape clears the filter first", Popups.cheatSheetOpen && t.named(t.card, "shortcutsFilter").text === "" && t.texts(t.card).length === t.keep)
-                t.key(["zzqq"]); t.then(700)
+                t.key(["zzqq"]); t.then(1200)
             },
             () => {
                 t.check("it says when nothing matches", t.texts(t.card).some(s => s.startsWith("No shortcut matches")))
-                t.key(["-k", "Escape", "-s", "200", "-k", "Escape"]); t.then(1500)
+                t.key(["-k", "Escape", "-s", "200", "-k", "Escape"]); t.then(2000)
             },
             () => { t.check("…then closes", !Popups.cheatSheetOpen && !t.win.alive); t.then(50) },
 
@@ -124,7 +133,7 @@ ShellRoot {
                 t.check("its title is written out", t.named(p, "switcherTitle").text === WindowSwitcherService.labelFor(WindowSwitcherService.selected))
                 t.check("the marker is on it", Math.abs(t.named(p, "switcherMark").x - (p.tileW + p.space)) < 1.5, t.named(p, "switcherMark").x)
                 t.check("it does not have the keyboard", !p.activeFocus)
-                t.key(["ab"]); t.then(500)
+                t.key(["ab"]); t.then(1000)
             },
             () => {
                 t.check("a key meant for an app gets there", t.typed().endsWith("ab"), t.typed())

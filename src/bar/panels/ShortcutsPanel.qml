@@ -54,11 +54,15 @@ BarPanel {
             id: list
             width: parent.width
             // As tall as the whole list, so filtering does not make the card jump about.
-            height: Math.min(root.theme.px(520), root.maxHeight - root.pad.top - root.pad.bottom - root.theme.px(48))
+            property real whole: 0
+            function measure() { if (sheet.query === "") list.whole = groups.height }
+            height: Math.min(root.theme.px(520), Math.max(root.theme.px(120), list.whole), root.maxHeight - root.pad.top - root.pad.bottom - root.theme.px(48))
             contentHeight: groups.height; clip: true; boundsBehavior: Flickable.StopAtBounds
             Row {
                 id: groups
                 width: list.width; spacing: root.theme.px(34)
+                onHeightChanged: list.measure()
+                Component.onCompleted: list.measure()
                 // Two columns filled evenly, in the groups' order.
                 readonly property var halves: {
                     const all = sheet.sections, out = [[], []]

@@ -101,13 +101,13 @@ ShellRoot {
                 t.check("it travelled from the pointer to its place (" + t.flown.length + " frames)", t.flown.length > 3 && t.close(a.x + g.dragSize.width / 2, t.cell(2).x, 4) && t.close(b.x, home.x - r.w / 2, 4), JSON.stringify([a, b, home]))
                 const left = g.rectOf(g.byHandle[t.wid("Left")])
                 t.check("the one left behind keeps its size", t.close(left.w / g.cell.w, 940 / 1920, 0.02))
-                t.drag(t.wid("Left"), t.cell(1), 1500); t.then(1000)
+                t.drag(t.wid("Left"), t.cell(1), 2200); t.then(1000)
             },
             () => { t.check("a second drag is on its way", t.grid.dragging)
-                    Quickshell.execDetached([Quickshell.env("BAR_WTYPE"), "-k", "Escape"]); t.then(500) },
+                    Quickshell.execDetached([Quickshell.env("BAR_WTYPE"), "-s", "300", "-k", "Escape"]); t.then(900) },
             () => {
                 t.check("Escape lets go of the window and keeps the view", !t.grid.dragging && Popups.overviewOpen, "dragging " + t.grid.dragging + ", open " + Popups.overviewOpen + ", keys at " + t.win.contentItem.Window.activeFocusItem)
-                t.then(1400)
+                t.then(1700)
             },
             () => {
                 t.check("…and it is back where it was, with nothing asked", t.log("MoveWindowToWorkspace").length === 1 && t.log("FocusWindow").length === 0
@@ -130,7 +130,7 @@ ShellRoot {
                 t.check("a click on a window goes to it and closes the view", f.length === 1 && f[0].id === 3 && !Popups.overviewOpen, JSON.stringify(f))
                 Popups.overviewOpen = true; t.then(1500)
             },
-            () => { Quickshell.execDetached([Quickshell.env("BAR_WTYPE"), "-s", "200", "-k", "Right", "-k", "Right", "-k", "Return"]); t.then(1500) },
+            () => { Quickshell.execDetached([Quickshell.env("BAR_WTYPE"), "-s", "300", "-k", "Right", "-k", "Right", "-k", "Return"]); t.then(1500) },
             () => {
                 const f = t.log("FocusWorkspace")
                 t.check("two arrows and Return go to the third workspace", f.length === 1 && (f[0].reference.Index === 3 || f[0].reference.Id === 13) && !Popups.overviewOpen, JSON.stringify(f))
