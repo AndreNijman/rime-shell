@@ -115,12 +115,12 @@ PanelWindow {
         anchors.centerIn: parent
         width:  theme.px(400)
         height: col.implicitHeight + theme.px(48)
-        // The new top bars' panels have rounder corners and no rim.
+        // The new top bars' panels have rounder corners and a fainter rim.
         readonly property bool fresh: SettingsService.newBar
         radius: card.fresh ? theme.px(24) : theme.notchRadius
         color:  Theme.background
-        border.color: Theme.outlineSoft   // the surface rim, as a role (UI/UX Phase 18b)
-        border.width: card.fresh ? 0 : 1
+        border.color: card.fresh ? Theme.surfaceSelected : Theme.outlineSoft   // the surface rim, as a role (UI/UX Phase 18b)
+        border.width: 1
         opacity: life.content * life.alpha
         scale:   life.cardScale()
 

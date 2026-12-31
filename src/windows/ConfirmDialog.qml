@@ -169,7 +169,7 @@ PanelWindow {
         if (!Popups.confirmRunning) Popups.cancelConfirm()
     }
 
-    // With one of the new top bars it has their panels' look: corners, no rim,
+    // With one of the new top bars it has their panels' look: corners, rim,
     // their icons and their buttons' fill. Nothing else about it changes.
     readonly property bool fresh: SettingsService.newBar
     readonly property real cardRadius: root.fresh ? theme.px(24) : theme.notchRadius
@@ -206,8 +206,8 @@ PanelWindow {
         height: col.implicitHeight + 48
         radius: root.cardRadius
         color:  Theme.background
-        border.width: root.fresh ? 0 : 1
-        border.color: Theme.outlineSoft   // the surface rim; it had none (UI/UX Phase 18b)
+        border.width: 1
+        border.color: root.fresh ? Theme.surfaceSelected : Theme.outlineSoft   // the surface rim; it had none (UI/UX Phase 18b)
         visible: Popups.confirmOpen && !Popups.confirmRunning
         opacity: life.content * life.alpha
         scale:   life.cardScale()
@@ -268,6 +268,7 @@ PanelWindow {
             Text {
                 width:          parent.width
                 text:           Popups.confirmMessage
+                horizontalAlignment: root.fresh ? Text.AlignHCenter : Text.AlignLeft
                 color:          Theme.textSecondary
                 font.pixelSize: theme.fs(12)
                 wrapMode:       Text.WordWrap
@@ -351,8 +352,8 @@ PanelWindow {
         height: processingCol.implicitHeight + 56
         radius: root.cardRadius
         color:  Theme.background
-        border.width: root.fresh ? 0 : 1
-        border.color: Theme.outlineSoft
+        border.width: 1
+        border.color: root.fresh ? Theme.surfaceSelected : Theme.outlineSoft
         visible: Popups.confirmRunning
         opacity: life.content * life.alpha
         scale:   life.cardScale()

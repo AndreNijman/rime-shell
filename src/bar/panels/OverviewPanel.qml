@@ -126,7 +126,7 @@ BarPanel {
     PanelList {
         visible: !root.told
         width: root.contentWidth
-        most: root.theme.px(200)
+        most: root.theme.px(230)   // four and the edge of a fifth
         Repeater {
             model: root.told ? [] : CompositorService.windows
             delegate: PanelRow {
