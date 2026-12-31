@@ -341,7 +341,10 @@ Item {
                             property bool _dragged: false
 
                             onEntered: { grid.hoverWin = tile.rec; grid.hoverIndex = cellItem.index }
-                            onExited: if (grid.same(grid.hoverWin, tile.rec)) grid.hoverWin = null
+                            onExited: {
+                                if (grid.same(grid.hoverWin, tile.rec)) grid.hoverWin = null
+                                if (grid.hoverIndex === cellItem.index) grid.hoverIndex = -1
+                            }
                             onPressed: function (mouse) {
                                 if (mouse.button !== Qt.LeftButton) return
                                 _start = mapToItem(grid, mouse.x, mouse.y)

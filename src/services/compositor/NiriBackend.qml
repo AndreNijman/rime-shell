@@ -39,11 +39,20 @@ QtObject {
     signal focusMoved()
 
     // niri says so directly: the event stream reports focus moving between
-    // workspaces and between windows as distinct events.
+    // workspaces and between windows as distinct events. No window at all is
+    // what it reports while a layer surface has the keyboard, and the same
+    // window again once that lets go: nobody has looked elsewhere, and counting
+    // it closed every popup that takes the keyboard as it opened (measured).
+    property int _lastWindow: -1
     property Connections _focus: Connections {
         target: NiriService
         function onFocusedWorkspaceIdChanged() { root.focusMoved() }
-        function onFocusedWindowIdChanged()    { root.focusMoved() }
+        function onFocusedWindowIdChanged() {
+            const id = NiriService.focusedWindowId
+            if (id === -1 || id === root._lastWindow) return
+            root._lastWindow = id
+            root.focusMoved()
+        }
     }
 
     readonly property var capabilities: ({

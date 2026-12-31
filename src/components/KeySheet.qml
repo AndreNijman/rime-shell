@@ -15,10 +15,22 @@ Scope {
     signal overtaken()                   // one of the listed shortcuts was used, or the session locked
 
     // Call when the sheet comes up.
+    property bool _ready: false
+    onOpenChanged: if (!root.open) { root._ready = false; settle.stop() }
     function begin() {
+        root._takeStock()
+        root._ready = true
+        settle.restart()
+        if (root._rcXmlSession) rcXml.reload()
+    }
+
+    // The first to ask for the windows is told of them one by one only after
+    // this, as if they had just opened (on niri nothing else in the shell asks):
+    // for a moment they count as having been there.
+    Timer { id: settle; interval: 300; onTriggered: root._takeStock() }
+    function _takeStock() {
         root._openedOver = ToplevelManager.activeToplevel
         root._windowsAtOpen = root._windows
-        if (root._rcXmlSession) rcXml.reload()
     }
 
     // Something else came up: a shell surface, Settings, the notepad, or the
@@ -42,13 +54,13 @@ Scope {
     property var _openedOver: null
     property int _windowsAtOpen: 0
     readonly property int _windows: ToplevelManager.toplevels.values.length
-    on_WindowsChanged: if (root.open && root._windows > root._windowsAtOpen) root.overtaken()
+    on_WindowsChanged: if (root.open && root._ready && !settle.running && root._windows > root._windowsAtOpen) root.overtaken()
     Connections {
         target: ToplevelManager
         enabled: root.open
         function onActiveToplevelChanged() {
             const t = ToplevelManager.activeToplevel
-            if (t && t !== root._openedOver) root.overtaken()
+            if (t && t !== root._openedOver && root._ready && !settle.running) root.overtaken()
         }
     }
 

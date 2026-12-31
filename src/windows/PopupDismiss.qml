@@ -107,7 +107,8 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Top
     
     // Detech Keyboard events for Escape key to dismiss popups
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+    // (the new bars' panels take the keys themselves: BarPanels.qml).
+    WlrLayershell.keyboardFocus: SettingsService.newBar ? WlrKeyboardFocus.None : WlrKeyboardFocus.OnDemand
 
     // --- Click anywhere to dismiss ---
     MouseArea {
