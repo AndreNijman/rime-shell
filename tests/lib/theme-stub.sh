@@ -179,11 +179,9 @@ stage_look() {
     [ "${STAGE_LOOK:-classic}" = new ] && on=true
     grep -q "SettingsService\.newBar" "$root/src/components/config/SettingsLook.qml" || {
         echo "stage_look: SettingsLook.qml no longer reads SettingsService.newBar" >&2; return 1; }
-    mkdir -p "$stage/components/config" "$stage/bar"
-    # What the controls take from outside their own folder: the line icons and
-    # the shadow under the apply bar.
-    cp "$root/src/bar/BarIcon.qml" "$root/src/bar/icons.js" "$stage/bar/"
-    echo "BarIcon 1.0 BarIcon.qml" > "$stage/bar/qmldir"
+    mkdir -p "$stage/components/config"
+    # What the controls take from outside their own folder: the shadow under
+    # the apply bar.
     cp "$root/src/components/Elevation.qml" "$stage/components/"
     sed "s/SettingsService\.newBar/$on/" "$root/src/components/config/SettingsLook.qml" \
         > "$stage/components/config/SettingsLook.qml"
