@@ -124,8 +124,7 @@ PanelWindow {
 
         MouseArea { anchors.fill: parent }
 
-        // Escape puts it back from a focused button too: keys climb the focused
-        // item's parents, and the catcher below is a sibling of this card.
+        // From either button: keys climb the focused item's parents.
         Keys.onEscapePressed: DisplayService.revertApplied()
 
         Column {
@@ -196,9 +195,9 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: theme.px(10)
 
-                // Real buttons (UI/UX roadmap v3 Phase 21): Tab reaches them and
-                // Return presses the one with focus. With neither focused,
-                // Return still keeps and Escape still puts back (below).
+                // Real buttons (UI/UX roadmap v3 Phase 21): Return presses the
+                // one with focus, and nothing else answers it. "Put it back
+                // now" has it when the question appears (askAgain, below).
                 RimePressable {
                     id: revertBtn
                     width:  theme.px(160)
@@ -218,7 +217,7 @@ PanelWindow {
                         color: Theme.fixedLight
                         font.pixelSize: theme.fs(13)
                     }
-                    RimeFocusRing { target: revertBtn }
+                    RimeFocusRing { target: revertBtn; visible: revertBtn.activeFocus }   // says what Enter does, however the question was reached
                 }
 
                 RimePressable {
@@ -241,13 +240,13 @@ PanelWindow {
                         font.pixelSize: theme.fs(13)
                         font.bold: true
                     }
-                    RimeFocusRing { target: keepBtn }
+                    RimeFocusRing { target: keepBtn; visible: keepBtn.activeFocus }
                 }
             }
 
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: "Enter keeps it. Escape puts it back."
+                text: "Enter presses the outlined button. Escape puts it back."
                 color: Theme.textTertiary
                 font.pixelSize: theme.fs(11)
             }
@@ -257,19 +256,25 @@ PanelWindow {
     // Keys reach the owning copy only. A pointer that ended up on a monitor the
     // user cannot see is exactly the situation this window exists for, so the
     // keyboard has to work without one.
-    Item {
-        anchors.fill: parent
-        focus: root.visible && root.owner
-        Keys.onReturnPressed: DisplayService.confirm()
-        Keys.onEnterPressed:  DisplayService.confirm()
-        Keys.onEscapePressed: DisplayService.revertApplied()
+    //
+    // Every new question starts on "Put it back now". The window has the
+    // keyboard only some time after it shows (0.2 to 1 s measured), and a key
+    // pressed before that is lost: when Return on no button meant Keep, a lost
+    // Tab made it keep the layout the user was putting back. A key too few, or
+    // an Enter meant for something else, now undoes the change.
+    function askAgain() { if (root.visible && DisplayService.pending) revertBtn.forceActiveFocus() }
+    Connections {
+        target: DisplayService
+        function onPendingChanged() { root.askAgain() }
     }
 
     // A line per mapped copy, so the nested suite can assert WHICH outputs the
     // question actually reached. There is no other way to see that from
     // outside the shell, and "the countdown is running" is not the same claim
     // as "the user can answer it".
-    onVisibleChanged: console.log("rime-display-confirm: "
-                                  + (root.visible ? "shown on " : "hidden on ")
-                                  + root.screenName)
+    onVisibleChanged: {
+        root.askAgain()
+        console.log("rime-display-confirm: " + (root.visible ? "shown on " : "hidden on ")
+                    + root.screenName)
+    }
 }

@@ -127,10 +127,10 @@ Film::Film(FilmSettings settings) : s(std::move(settings)), clock(std::max(s.cha
     const auto add = [&](std::initializer_list<std::string> l) { args.insert(args.end(), l); };
     // Counted the other way round.
     if (s.shown) add({ "-display_rotation:v:0", std::to_string(-s.shown) });
-    if (own) add({ "-f", "mpegts", "-fpsprobesize", "0", "-thread_queue_size", "64", "-i", "pipe:0" });
+    if (own) add({ "-f", "mpegts", "-fpsprobesize", "0", "-i", "pipe:0" });
     else add({ "-f", "rawvideo", "-pix_fmt", "nv12", "-s", std::to_string(s.width) + "x" + std::to_string(s.height), "-r", std::to_string(s.fps),
-        "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-thread_queue_size", "8", "-i", "pipe:0" });
-    if (s.channels) add({ "-f", "f32le", "-ar", std::to_string(s.soundRate), "-ac", std::to_string(s.channels), "-thread_queue_size", "64", "-i", "pipe:3", "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", s.channels > 1 ? "256k" : "128k" });
+        "-color_range", "tv", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-i", "pipe:0" });
+    if (s.channels) add({ "-f", "f32le", "-ar", std::to_string(s.soundRate), "-ac", std::to_string(s.channels), "-i", "pipe:3", "-map", "0:v", "-map", "1:a", "-c:a", "aac", "-b:a", s.channels > 1 ? "256k" : "128k" });
     // The encoder doesn't say which colours it was given.
     if (own) add({ "-c:v", "copy", "-tag:v", "hvc1", "-bsf:v", "hevc_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0", "-video_track_timescale", "90000" });
     else if (s.encoder.empty()) add({ "-c:v", "libx264", "-preset", "ultrafast", "-crf", std::to_string(s.quality), "-tune", "zerolatency", "-g", std::to_string(s.fps * 2), "-pix_fmt", "yuv420p", "-bf", "0" });

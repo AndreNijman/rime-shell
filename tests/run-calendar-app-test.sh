@@ -31,10 +31,19 @@ phone_app_begin
 
 headless_rime_palette "${PALETTE:-dark}"
 export LC_ALL=C.UTF-8 RIME_SHELL_DIR="$root"
-# Where it is nine in the morning now, so that the workshop is at ten today.
-off=$((10#$(date -u +%H) - 9)); [ $off -gt 12 ] && off=$((off - 24))
-export TZ="RIME$off"
-day() { date -d "$1" "+%A %-d %B"; }
+# It is always the morning of the last day of 2026 here, whatever day it is, so
+# that the workshop is at ten today and tomorrow is in another year.
+clock="${RIME_CLOCK_SHIM:-}"
+if [ -z "$clock" ]; then
+    clock="$W/clock-shim.so"
+    "${CC:-cc}" -shared -fPIC -O1 -o "$clock" "$here/clock-shim.c" || { echo "FAIL: the clock shim did not compile"; exit 1; }
+fi
+export TZ=UTC0
+echo $(($(date -d '2026-12-31 09:05' +%s) - $(date +%s))) > "$W/shift"
+export LD_PRELOAD="$clock" RIME_CLOCK_SHIFT="$W/shift"
+[ "$(date +%F)" = 2026-12-31 ] || { echo "FAIL: the clock did not move (it is $(date))"; exit 1; }
+# As the app says it: with the year, when that is not this one.
+day() { date -d "$1" "+%A %-d %B$([ "$(date -d "$1" +%Y)" = "$(date +%Y)" ] || date -d "$1" "+ %Y")"; }
 : > "$W/asked"
 python3 "$here/calendar-fake.py" "$XDG_RUNTIME_DIR/rime-calendar.sock" "$W/asked" <> "$W/say" > "$W/fake.log" 2>&1 & fake=$!
 trap 'kill "$fake" 2>/dev/null; cleanup' EXIT INT TERM
