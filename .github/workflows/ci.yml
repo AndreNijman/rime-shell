@@ -4200,6 +4200,28 @@ jobs:
           grep -Eq '^RESULT: bar-panel: passed=[0-9]+ failed=0, 6 mutants caught$' bar-panel.log
           grep -Eq '^RESULT: bar-workspaces: passed=[0-9]+ failed=0, 2 mutants caught$' bar-panel.log
 
+      - name: The new top bar's panels on the right
+        background: true
+        shell: bash tests/ci-step.sh bash -e {0}
+        timeout-minutes: 25
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          args=(); for p in quickshell labwc wlr-randr dbus glib gawk coreutils findutils procps systemd mesa python3 wtype pipewire wireplumber; do args+=("nixpkgs#$p"); done
+          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
+          dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
+          # The pretend UPower and rimed are Python on D-Bus.
+          py=""; for p in pygobject3 dbus-python; do py="$py:$(echo "$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" "nixpkgs#python3Packages.$p" | head -n 1)"/lib/python3*/site-packages)"; done
+          gi=""; for p in glib.out gobject-introspection; do gi="$gi:$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" "nixpkgs#$p" | head -n 1)/lib/girepository-1.0"; done
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" RP_NEED_SOUND=1 PYTHONPATH="${py#:}" GI_TYPELIB_PATH="${gi#:}" \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
+            bash -c './tests/run-network-panel-test.sh && ./tests/run-right-panels-test.sh' 2>&1 | tee right-panels.log
+          grep -Eq '^RESULT: network-panel: passed=[0-9]+ failed=0, 6 mutants caught$' right-panels.log
+          grep -Eq '^RESULT: right-panels: passed=[0-9]+ failed=0, 5 mutants caught$' right-panels.log
+
       - name: The phone's Camera app, driven by touch
         timeout-minutes: 25
         run: |
