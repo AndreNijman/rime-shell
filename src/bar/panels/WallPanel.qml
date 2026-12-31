@@ -3,6 +3,7 @@ import QtQuick.Effects
 import Quickshell.Widgets
 import "../"
 import "../../"
+import "../../components"
 import "../../components/controls"
 import "../../services"
 import "../../services/wallpapers.js" as Wallpapers

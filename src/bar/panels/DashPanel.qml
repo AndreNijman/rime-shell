@@ -2,6 +2,7 @@ import QtQuick
 import "../"
 import "../state"
 import "../../"
+import "../../components"
 import "../../nexus"
 import "../../services"
 
@@ -107,6 +108,7 @@ BarPanel {
         }
         DashFlyer {
             id: clock
+            objectName: "dashClockFlyer"
             panel: root; slot: clockSlot; from: "barTime"
             visible: clockSlot.visible
             readonly property alias words: time
