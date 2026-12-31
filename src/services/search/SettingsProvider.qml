@@ -1,5 +1,7 @@
 import QtQuick
 import "../search.js" as Search
+import "../settings-index.js" as Index
+import "../../"
 import "../../nexus"
 
 // SettingsProvider — "Rime setting: 144 Hz", which is §15's example and is a
@@ -36,7 +38,17 @@ QtObject {
             out.push({ "name": Search.SHELL_SETTINGS.name, "detail": "Rime · Settings",
                        "glyph": "󰓓", "payload": "", "score": own })
 
-        for (const s of Search.SETTINGS) {
+        // The new look's own words and rows; a result opens at its row.
+        if (SettingsLook.on) {
+            for (const r of Index.ROWS) {
+                const page = PageRegistry.pageFor(r.page)
+                if (!page || r.name === page.title) continue
+                const sc = Search.scoreFields(r.name, r.keywords + " " + r.section + " " + page.title, term)
+                if (sc > 0)
+                    out.push({ "name": r.name, "detail": "Settings · " + page.title,
+                               "glyph": page.icon, "payload": r.page, "arg": r.jump, "score": sc })
+            }
+        } else for (const s of Search.SETTINGS) {
             // A table entry naming a page that no longer exists would open
             // nothing. The suite asserts every page id resolves; this is the
             // runtime half of the same rule, so a row is never offered for a

@@ -12,16 +12,67 @@ import "../controls"
 // pressed, hovers as a state layer, rings only for keyboard focus, and draws
 // with the palette's roles. The chosen one is surfaceSelected with its label
 // in the accent at once. Unlike the tabs, the selection does not travel
-// between pills: this is a Flow that wraps, and a pill sliding across rows
+// between pills: this is a group that wraps, and a pill sliding across rows
 // reads worse than a cross-fade on the state beat.
-Flow {
+//
+// In the new look (SettingsLook) it is one track of equal columns with a thumb
+// that travels, also between rows when there are more choices than fit in one.
+Item {
     id: root
     readonly property ThemeSet theme: ThemeSet { scale: Theme.factorForSize(Screen.width, Screen.height) }   // P1-040: this output's sizes
 
     property var options: []
     property var value:   ""
     signal selected(var value)
-    spacing: 6
+    // Laid out by hand, once per change, rather than by bindings: the width a
+    // pill needs, the width the group gets from its row and the number of
+    // columns all hang on each other. The implicit width is always that of one
+    // row, so a narrower group was given its width and wraps in it.
+    property int  _cellMin: 0
+    property int  _cell:    0
+    property int  _cols:    1
+    property var  _places:  []
+    // The width it would like; CfgRow reads it to decide whether to stack.
+    property real naturalWidth: 0
+    readonly property int  padding: SettingsLook.on ? theme.px(3) : 0
+    readonly property real _tick: theme.px(100) + (SettingsLook.on ? 10000 : 0)
+    on_TickChanged: root._lay()
+    onWidthChanged: root._lay()
+    property bool _laying: false
+    function _lay() {
+        if (root._laying) return
+        root._laying = true
+        const n = pills.count, at = []
+        const words = i => { const it = pills.itemAt(i); return it ? it.words : 0 }
+        if (SettingsLook.on) {
+            const pad = theme.px(3), tall = theme.px(32)
+            let least = theme.px(44)
+            for (let i = 0; i < n; i++) least = Math.max(least, Math.ceil(words(i)) + theme.px(30))
+            root._cellMin = least
+            root.naturalWidth = root.implicitWidth = n * least + 2 * pad
+            const room = Math.max(least, Math.floor(root.width - 2 * pad))
+            root._cols = Math.max(1, Math.min(n, Math.floor(room / least)))
+            root._cell = Math.floor(room / root._cols)
+            for (let i = 0; i < n; i++) at.push({ x: pad + root._cell * (i % root._cols), y: pad + tall * Math.floor(i / root._cols) })
+            root._places = at
+            root.implicitHeight = n > 0 ? tall * Math.ceil(n / root._cols) + 2 * pad : 0
+        } else {
+            const gap = 6, tall = 26
+            let all = 0
+            for (let i = 0; i < n; i++) all += words(i) + 20 + (i > 0 ? gap : 0)
+            root.naturalWidth = root.implicitWidth = all
+            let x = 0, y = 0
+            for (let i = 0; i < n; i++) {
+                const w = words(i) + 20
+                if (x > 0 && x + w > root.width + 0.01) { x = 0; y += tall + gap }
+                at.push({ x: x, y: y })
+                x += w + gap
+            }
+            root._places = at
+            root.implicitHeight = n > 0 ? y + tall : 0
+        }
+        root._laying = false
+    }
 
     // ── Keyboard (UI/UX roadmap v3 Phase 21) ─────────────────────────────────
     // A radio group: ONE Tab stop, landing on the chosen pill; the arrows move
@@ -51,9 +102,41 @@ Flow {
         root._focusIdx = -1           // re-entering lands on the chosen pill again
     }
 
+    // Under the pills.
+    Item {
+        Rectangle {
+            visible: SettingsLook.on
+            width:  root.width
+            height: root.height
+            radius: theme.px(10)
+            color:  SettingsLook.field
+        }
+        Rectangle {
+            id: thumb
+            readonly property int at: Math.max(0, root._activeIdx)
+            visible: SettingsLook.on && opacity > 0
+            opacity: root._activeIdx >= 0 ? 1 : 0
+            width:  root._cell
+            height: theme.px(32)
+            // The column and the row travel, not the pixels: a group that is
+            // laid out again keeps its thumb under its label.
+            readonly property int col: thumb.at % root._cols
+            x: root.padding + root._cell * (Qt.application.layoutDirection === Qt.RightToLeft
+                                            ? root._cols - 1 - thumbCol.value : thumbCol.value)
+            y: root.padding + theme.px(32) * thumbRow.value
+            SpringFollower { id: thumbCol; role: "choice"; epsilon: 0.002; live: thumb.placed; target: thumb.col }
+            SpringFollower { id: thumbRow; role: "choice"; epsilon: 0.002; live: thumb.placed; target: Math.floor(thumb.at / root._cols) }
+            property bool placed: false
+            Timer { interval: 60; running: SettingsLook.on && pills.count > 0; onTriggered: thumb.placed = true }
+            radius: theme.px(8)
+            color:  SettingsLook.thumb
+        }
+    }
+
     Repeater {
         id: pills
         model: root.options
+        onCountChanged: root._lay()
         delegate: RimePressable {
             id: pill
             required property var modelData
@@ -95,10 +178,18 @@ Flow {
             function choose() { root.selected(pill._val) }
             onActivated: pill.choose()
 
-            height: 26
-            width:  t.implicitWidth + 20
-            radius: theme.radiusS
+            readonly property real words: t.implicitWidth
+            onWordsChanged: root._lay()
+            Component.onCompleted: root._lay()
+            readonly property var _place: root._places[pill.index] || ({ x: 0, y: 0 })
+            x: pill._ahead > 0 ? pill._place.x : root.width - pill._place.x - pill.width
+            y: pill._place.y
+            height: SettingsLook.on ? theme.px(32) : 26
+            width:  SettingsLook.on ? root._cell : pill.words + 20
+            radius: SettingsLook.on ? theme.px(8) : theme.radiusS
+            pressedScale: SettingsLook.on ? 1 : Motion.pressScale
             Rectangle {
+                visible: !SettingsLook.on
                 anchors.fill: parent
                 radius: pill.radius
                 opacity: pill.dimmed ? (pill.active ? 0.7 : 0.4) : 1.0
@@ -115,13 +206,14 @@ Flow {
                 id: t
                 anchors.centerIn: parent
                 text:           pill._lbl
-                font.pixelSize: theme.fs(11)
-                font.weight:    pill.active ? Font.Medium : Font.Normal
+                font.pixelSize: SettingsLook.on ? theme.fs(13) : theme.fs(11)
+                font.weight:    SettingsLook.on ? Font.DemiBold : pill.active ? Font.Medium : Font.Normal
                 // At once, so the choice reads before anything else moves.
-                color:          pill.active ? Theme.accentText : Theme.textSecondary
+                color:          SettingsLook.on ? (pill.active || pill.hovered ? Theme.textPrimary : Theme.textSecondary)
+                              : pill.active ? Theme.accentText : Theme.textSecondary
                 opacity:        pill.dimmed ? (pill.active ? 0.7 : 0.55) : 1.0
             }
-            RimeFocusRing { target: pill }
+            RimeFocusRing { target: pill; anchors.margins: SettingsLook.on ? -1 : -4 }
         }
     }
 }

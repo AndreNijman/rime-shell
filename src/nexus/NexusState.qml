@@ -40,8 +40,9 @@ QtObject {
     }
 
     property string page: "appearance"
-    // The page shown went away (Agents, when agent features are turned off).
-    readonly property bool _pageGone: root.page === "agents" && !SettingsService.agentsEnabled
+    // The page shown went away (Agents, when agent features are turned off,
+    // or a page only the other look has: Sound, About).
+    readonly property bool _pageGone: PageRegistry.pages.length > 0 && !PageRegistry.has(root.page)
     on_PageGoneChanged: if (root._pageGone) root.page = PageRegistry.firstId
 
     function openAt(pageId, screen) {

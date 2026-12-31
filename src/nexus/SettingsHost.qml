@@ -48,6 +48,7 @@ Item {
     // fade is two thirds done. 1 when nothing drives it.
     property real reveal: 1
     function _part(a, b) {
+        if (SettingsLook.on) return 1   // the window brings everything at once
         const t = Math.max(0, Math.min(1, (host.reveal - a) / (b - a)))
         return t * t * (3 - 2 * t)
     }
@@ -59,6 +60,14 @@ Item {
     signal pageSelected(string id)
     signal closeRequested()
 
+    // For the window around it, in the new look: what a press on the header or
+    // on the empty part of the sidebar may drag, and the search's own Escape.
+    readonly property Item dragHeader: pane
+    readonly property real dragHeaderHeight: header.height
+    function goBack() { return lookNav.item ? lookNav.item.goBack() : false }
+    // Gives the keys to the sidebar, where opening the window puts them.
+    function focusNav() { if (lookNav.item) lookNav.item.takeFocus() }
+
     // Pages move in the direction of the nav order (Phase 7): they bind to
     // `shownPage`, set only after `pageDir` is.
     property int    pageDir: 1
@@ -69,13 +78,20 @@ Item {
         for (let i = 0; i < list.length; i++) if (list[i].id === id) return i
         return 0
     }
+    // The place in the list the person sees; the Repeater's own order is
+    // _indexOf's.
+    function _orderOf(id) {
+        const list = PageRegistry.pages
+        for (let i = 0; i < list.length; i++) if (list[i].id === id) return i
+        return 0
+    }
     onPageChanged: {
-        const i = host._indexOf(host.page)
+        const i = host._orderOf(host.page)
         host.pageDir = i >= host._pageIdx ? 1 : -1
         host._pageIdx = i
         host.shownPage = host.page
     }
-    Component.onCompleted: host._pageIdx = host._indexOf(host.page)
+    Component.onCompleted: host._pageIdx = host._orderOf(host.page)
 
     // The page item built for `id`, or null when it has not been visited yet
     // (pages are built on first visit). Rime Settings' IPC test hook calls a
@@ -108,6 +124,8 @@ Item {
     // ── Left: navigation ────────────────────────────────────────────
     NavPane {
         id: nav
+        visible: !SettingsLook.on
+        enabled: visible
         anchors {
             left: parent.left
             top: parent.top
@@ -118,7 +136,31 @@ Item {
         onPageSelected: function (id) { host.pageSelected(id) }
     }
 
+    Loader {
+        id: lookNav
+        active: SettingsLook.on
+        anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+        width: SettingsLook.on ? Math.min(host.theme.px(246), host.width * 0.34) : 0
+        sourceComponent: LookNav {
+            theme: host.theme
+            currentPage: host.page
+            still: !host.live
+            onPageSelected: function (id) { host.pageSelected(id) }
+            onEnterPage: {
+                const it = pane.currentPage
+                const c = it && typeof it.firstControl === "function" ? it.firstControl(null) : null
+                if (c) c.forceActiveFocus(Qt.TabFocusReason)
+            }
+        }
+    }
+    Shortcut {
+        sequences: [StandardKey.Find]
+        enabled: host.live && SettingsLook.on
+        onActivated: if (lookNav.item) lookNav.item.focusSearch()
+    }
+
     Rectangle {
+        visible: !SettingsLook.on
         anchors {
             left: nav.right
             top: parent.top
@@ -135,12 +177,13 @@ Item {
     Item {
         id: pane
 
+        clip: SettingsLook.on
         anchors {
-            left: nav.right
+            left: SettingsLook.on ? lookNav.right : nav.right
             right: parent.right
             top: parent.top
             bottom: parent.bottom
-            leftMargin: theme.px(1)
+            leftMargin: SettingsLook.on ? 0 : theme.px(1)
         }
 
         readonly property var current: PageRegistry.pageFor(host.page)
@@ -152,7 +195,8 @@ Item {
                 right: parent.right
                 top: parent.top
             }
-            height: theme.px(58)
+            height: theme.px(SettingsLook.on ? 70 : 58)
+            z: SettingsLook.on ? 3 : 0
             opacity: host._part(0.05, 0.65)
 
             Text {
@@ -163,6 +207,7 @@ Item {
                     top: parent.top
                     topMargin: theme.px(12)
                 }
+                visible: !SettingsLook.on   // there each page brings its own
                 text: pane.current ? pane.current.title : ""
                 color: Theme.textPrimary
                 font.pixelSize: theme.typePageTitle
@@ -170,6 +215,7 @@ Item {
             }
 
             Text {
+                visible: !SettingsLook.on
                 anchors {
                     left: parent.left
                     leftMargin: theme.px(18)
@@ -188,7 +234,7 @@ Item {
             // each says where the other is.
             Loader {
                 id: devSwitch
-                active: !PageRegistry.appMode
+                active: !SettingsLook.on && !PageRegistry.appMode
                         && (host.page === "remote-devices" || host.page === "remote-pair")
                 anchors { right: closeBtn.left; rightMargin: theme.px(8); verticalCenter: closeBtn.verticalCenter }
                 sourceComponent: RimePressable {
@@ -212,8 +258,18 @@ Item {
                 }
             }
 
+            CfgButton {
+                visible: SettingsLook.on
+                anchors { right: parent.right; rightMargin: theme.px(18); top: parent.top; topMargin: theme.px(18) }
+                height: theme.px(34); width: height
+                ghost: true
+                art: "x"
+                hint: "Close Settings"
+                onClicked: host.closeRequested()
+            }
             RimeIconButton {
                 id: closeBtn
+                visible: !SettingsLook.on
                 anchors {
                     right: parent.right
                     rightMargin: theme.px(12)
@@ -253,9 +309,27 @@ Item {
                         top: parent.top
                         bottom: parent.bottom
                         topMargin: header.height
-                        leftMargin: theme.px(8)
-                        rightMargin: theme.px(8)
-                        bottomMargin: theme.px(8)
+                        leftMargin: SettingsLook.on ? 0 : theme.px(8)
+                        rightMargin: SettingsLook.on ? 0 : theme.px(8)
+                        bottomMargin: SettingsLook.on ? 0 : theme.px(8)
+                    }
+
+                    glides: SettingsLook.on
+                    still:  !host.live
+                    id: lazy
+                    // The page's title moves with the page (the new look).
+                    Loader {
+                        active: SettingsLook.on && lazy.active
+                        y: -header.height
+                        width: parent.width - theme.px(64)
+                        height: header.height
+                        sourceComponent: LookHeader {
+                            readonly property var said: PageRegistry.pageFor(lazy.modelData.id)
+                            theme: host.theme
+                            title: said ? said.title : ""
+                            subtitle: said ? said.subtitle : ""
+                            action: lazy.item && lazy.item.headerAction ? lazy.item.headerAction : null
+                        }
                     }
 
                     shown: host.shownPage === modelData.id
@@ -278,7 +352,7 @@ Item {
                         // on it.
                         if (p.bottomInset !== undefined)
                             p.bottomInset = Qt.binding(() => p.commit && p.commit.shown
-                                                             ? applyBar.reserve : 0)
+                                                             ? applyBar.reserve + (SettingsLook.on ? theme.px(20) : 0) : 0)
                     }
                 }
             }
@@ -295,14 +369,15 @@ Item {
         }
 
         Item {
+            readonly property real side: theme.px(SettingsLook.on ? 24 : 8)
             anchors {
                 left: parent.left
                 right: parent.right
                 top: parent.top
                 bottom: parent.bottom
                 topMargin: header.height
-                leftMargin: theme.px(8)
-                rightMargin: theme.px(8)
+                leftMargin: side
+                rightMargin: side
                 bottomMargin: theme.px(8)
             }
             clip: true

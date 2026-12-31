@@ -43,15 +43,54 @@ QtObject {
 
     // `appOnly` is the other direction: About, which the Shell keeps inside
     // Misc (with the compositor and Shell rows), is a page of its own in the app.
-    readonly property var hostPages: root.allPages.filter(p => root.appMode ? !p.shellOnly : !p.appOnly)
+    // In the Shell only the new look lists About; the classic one has it in Misc.
+    readonly property var hostPages: root.allPages.filter(p => !root.appMode || !p.shellOnly)
 
     // `agentsOnly` pages are listed only while agent features are on, and the
     // group they share with Privacy is named for what is in it. SettingsHost
     // builds from `hostPages`, which does not change with the switch: a new
     // model would rebuild every page, the one holding the switch included.
-    readonly property var pages: SettingsService.agentsEnabled ? root.hostPages
-        : root.hostPages.filter(p => !p.agentsOnly)
-              .map(p => p.group === "Privacy & agents" ? Object.assign({}, p, { group: "Privacy" }) : p)
+    readonly property var pages: SettingsLook.on ? root._newPages : root._classicPages
+    readonly property var _classicPages: root._classicPagesFrom(root.hostPages
+            .filter(p => !p.newOnly && (root.appMode || !p.appOnly)))
+
+    // The new look's list (SettingsLook): the same pages in its own order and
+    // words. `art` is the line icon (LookIcon); `nav` is the sidebar's word
+    // where the page's own title is longer.
+    readonly property var _newList: [
+        { id: "appearance",     group: "Look and feel", title: "Appearance", art: "palette", subtitle: "Top bar, wallpaper, colours, lock screen and shape" },
+        { id: "layout",         group: "Look and feel", title: "Layout and behaviour", art: "layout", subtitle: "Size, clock, motion, spacing and notifications" },
+        { id: "display",        group: "Look and feel", title: "Displays", art: "screen", subtitle: "Arrangement, resolution, scale, brightness and colour" },
+        { id: "sound",          group: "Look and feel", title: "Sound", art: "vol", subtitle: "Output, microphone and the volume of each app" },
+        { id: "input",          group: "Input", title: "Mouse, touchpad and keyboard", nav: "Mouse and keyboard", art: "mouse", subtitle: "Pointer, gestures, scrolling, key repeat and layout" },
+        { id: "keybinds",       group: "Input", title: "Shortcuts", art: "keyb", subtitle: "Click a shortcut, then press the new keys" },
+        { id: "privacy",        group: "Privacy", title: "Permissions", art: "eye", subtitle: "What each app can use, and what makes sure of it" },
+        { id: "firewall",       group: "Privacy", title: "Firewall", art: "wall", subtitle: "What other devices on the network can reach here" },
+        { id: "agents",         group: "Privacy", title: "Agents", art: "chat", subtitle: "The sandbox new agent sessions start in" },
+        { id: "remote-devices", group: "Devices", title: "Paired devices", art: "phone", subtitle: "Phones and computers that can reach this one" },
+        { id: "remote-pair",    group: "Devices", title: "Pair a device", art: "qr", subtitle: "Show a code and scan it with Rime Remote" },
+        { id: "power",          group: "System", title: "Power", art: "batt", subtitle: "Power mode, charger and battery" },
+        { id: "lid",            group: "System", title: "Closing the lid", art: "lid", subtitle: "What happens when you shut the laptop, and what happened last time" },
+        { id: "data",           group: "System", title: "Storage and recording", art: "disk", subtitle: "Disks, memory, clipboard and screen recordings" },
+        { id: "gaming",         group: "System", title: "Gaming", art: "game", subtitle: "Gaming Mode, controllers and speed while you play" },
+        { id: "desktops",       group: "System", title: "Desktops", art: "desks", subtitle: "Other desktops beside Rime's own" },
+        { id: "updates",        group: "System", title: "Updates", art: "up", subtitle: "Whether a newer Rime is out, and what the last update changed" },
+        { id: "about",          group: "System", title: "About", art: "info", subtitle: "Rime, this computer and where the code lives" },
+        { id: "recovery",       group: "Advanced", title: "Recovery", art: "life", subtitle: "Health, repairs, going back, and ways in when something breaks" },
+        { id: "blueprint",      group: "Advanced", title: "Blueprint", art: "plan", subtitle: "How this computer should be set up, and what differs" },
+        { id: "misc",           group: "Advanced", title: "Other settings", art: "tools", subtitle: "Terminal, session, app search and resets" }
+    ]
+    readonly property var _newPages: {
+        const out = []
+        for (const n of root._newList) {
+            const p = root.hostPages.find(q => q.id === n.id)
+            if (p && (!p.agentsOnly || SettingsService.agentsEnabled)) out.push(Object.assign({}, p, n))
+        }
+        return out
+    }
+    function _classicPagesFrom(list) { return SettingsService.agentsEnabled ? list
+        : list.filter(p => !p.agentsOnly)
+              .map(p => p.group === "Privacy & agents" ? Object.assign({}, p, { group: "Privacy" }) : p) }
 
     readonly property var allPages: [
         {
@@ -83,6 +122,18 @@ QtObject {
             "icon": "󰍹",
             "needsScreen": false,
             "component": displayComp
+        },
+        {
+            "id": "sound",
+            "shellOnly": true,
+            // The new look's: the classic one has its sound in the dashboard.
+            "newOnly": true,
+            "group": "Look & feel",
+            "title": "Sound",
+            "subtitle": "Output, microphone and the volume of each app",
+            "icon": "󰕾",
+            "needsScreen": true,
+            "component": soundComp
         },
         {
             "id": "input",
@@ -365,6 +416,9 @@ QtObject {
     }
     readonly property Component miscComp: Component {
         MiscPage {}
+    }
+    readonly property Component soundComp: Component {
+        SoundPage {}
     }
     readonly property Component aboutComp: Component {
         AboutPage {}

@@ -57,89 +57,107 @@ CfgScroll {
         _openProc.running = true
     }
 
-    CfgSection {
-        title: "About"
-        first: true
-
-        Item {
-            width: parent.width
-            height: 60
-
-            Row {
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 12
-
-                // The Drift mark in the live accent, as in Settings → Misc → About.
-                RimeMark {
-                    width: theme.px(36)
-                    height: Math.round(width * 36.194 / 44)
-                    accent: Theme.active
-                    surface: Theme.background
-                    foreground: Theme.text
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-                Column {
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 2
-
-                    Text {
-                        text: "Rime OS" + (root.release !== "" ? " " + root.release : "")
-                        font.pixelSize: theme.fs(16)
-                        font.weight: Font.Medium
-                        color: Theme.text
-                    }
-                    Text {
-                        text: "Rime Settings" + (root.revision !== "" ? "  ·  " + root.revision : "")
-                        font.pixelSize: theme.typeCaption
-                        color: Theme.textSecondary
-                        font.family: Theme.fontMono
-                    }
-                }
-            }
-        }
-
-        CfgRow {
-            label: "Website"
-            description: "rimeos.com"
-            CfgButton {
-                label: "Open"
-                icon: "󰈺"
-                onClicked: root.openUrl("https://rimeos.com")
-            }
-        }
+    Loader {
+        width: parent.width
+        visible: active
+        active: SettingsLook.on
+        sourceComponent: Component { AboutLook { page: root } }
     }
+    Loader {
+        width: parent.width
+        visible: active
+        active: !SettingsLook.on
+        sourceComponent: Component {
+            Column {
+                width: parent ? parent.width : 0
+                spacing: root.contentSpacing
 
-    // The switch Settings → Misc has in the Shell; Misc is not in this app.
-    CfgSection {
-        title: "Agents"
+                CfgSection {
+                    title: "About"
+                    first: true
 
-        CfgRow {
-            label:       "Agent features"
-            description: "Show the Agents page and the coding agent settings here"
-            CfgSwitch {
-                objectName: "agentFeaturesSwitch"
-                checked: SettingsService.agentsEnabled
-                onToggled: function(v) { SettingsService.set("agentsEnabled", v) }
-            }
-        }
-    }
+                    Item {
+                        width: parent.width
+                        height: 60
 
-    CfgSection {
-        title: "System"
+                        Row {
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 12
 
-        ServiceRef {
-            service: sysStats
-            active: root.onScreen
-        }
+                            // The Drift mark in the live accent, as in Settings → Misc → About.
+                            RimeMark {
+                                width: theme.px(36)
+                                height: Math.round(width * 36.194 / 44)
+                                accent: Theme.active
+                                surface: Theme.background
+                                foreground: Theme.text
+                                anchors.verticalCenter: parent.verticalCenter
+                            }
+                            Column {
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: 2
 
-        Item {
-            width: parent.width
-            height: sysStats.implicitHeight
+                                Text {
+                                    text: "Rime OS" + (root.release !== "" ? " " + root.release : "")
+                                    font.pixelSize: theme.fs(16)
+                                    font.weight: Font.Medium
+                                    color: Theme.text
+                                }
+                                Text {
+                                    text: "Rime Settings" + (root.revision !== "" ? "  ·  " + root.revision : "")
+                                    font.pixelSize: theme.typeCaption
+                                    color: Theme.textSecondary
+                                    font.family: Theme.fontMono
+                                }
+                            }
+                        }
+                    }
 
-            SystemStats {
-                id: sysStats
-                width: parent.width
+                    CfgRow {
+                        label: "Website"
+                        description: "rimeos.com"
+                        CfgButton {
+                            label: "Open"
+                            icon: "󰈺"
+                            onClicked: root.openUrl("https://rimeos.com")
+                        }
+                    }
+                }
+
+                // The switch Settings → Misc has in the Shell; Misc is not in this app.
+                CfgSection {
+                    title: "Agents"
+
+                    CfgRow {
+                        label:       "Agent features"
+                        description: "Show the Agents page and the coding agent settings here"
+                        CfgSwitch {
+                            objectName: "agentFeaturesSwitch"
+                            checked: SettingsService.agentsEnabled
+                            onToggled: function(v) { SettingsService.set("agentsEnabled", v) }
+                        }
+                    }
+                }
+
+                CfgSection {
+                    title: "System"
+
+                    ServiceRef {
+                        service: sysStats
+                        active: root.onScreen
+                    }
+
+                    Item {
+                        width: parent.width
+                        height: sysStats.implicitHeight
+
+                        SystemStats {
+                            id: sysStats
+                            width: parent.width
+                        }
+                    }
+                }
             }
         }
     }

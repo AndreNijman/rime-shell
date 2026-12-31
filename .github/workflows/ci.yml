@@ -239,6 +239,10 @@ jobs:
         background: true
         run: node tests/calendar-app-logic-test.js
 
+      - name: The new look of Settings, its search list and where displays land
+        background: true
+        run: node tests/settings-look-test.js
+
       - name: The phone's Settings, its search and what it reads from tools
         background: true
         run: node tests/mobile-settings-test.js

@@ -1,5 +1,6 @@
 import QtQuick
 import "../../"
+import "../"
 import "settings-semantics.js" as Semantics
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -18,7 +19,8 @@ import "settings-semantics.js" as Semantics
 // (surfaceOpen / surfaceClose) and fades with them; under Reduce Motion the
 // springs' response is 0 and it simply appears and goes. While it leaves it
 // keeps the words it had, so a bar sliding out after a successful Apply does
-// not read "Nothing staged" on its way down.
+// not read "Nothing staged" on its way down. In the new look it is solid from
+// its first frame and only slides: rows are never seen through it.
 //
 // Keys, wherever focus is in the window: Ctrl+Enter does the primary act (Apply,
 // or Save on a page that has no Apply, or Keep during a confirmation), Ctrl+S
@@ -52,8 +54,18 @@ Item {
     readonly property Item surface: card
 
     // 0 = tucked under the page's bottom edge, 1 = at rest.
-    readonly property real progress: slide.value
-    readonly property bool moving: slide.running
+    readonly property real progress: SettingsLook.on ? root._slid : slide.value
+    readonly property bool moving: SettingsLook.on ? glide.running : slide.running
+
+    property real _slid: root.shown ? 1 : 0
+    Behavior on _slid {
+        NumberAnimation {
+            id: glide
+            duration: root.shown ? SettingsLook.barIn : SettingsLook.barOut
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.shown ? SettingsLook.glide : SettingsLook.leave
+        }
+    }
 
     SpringFollower {
         id: slide
@@ -61,13 +73,18 @@ Item {
         target: root.shown ? 1 : 0
     }
 
-    visible: root.shown || slide.value > 0.001
+    visible: root.shown || root.progress > 0.001
     implicitHeight: root.reserve
 
     LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
 
     // ── What the bar says, frozen while it leaves ────────────────────────────
+    function _heldLine(m) {
+        return m.error !== "" ? "That did not work"
+             : m.count + " " + m.noun + (m.count === 1 ? "" : "s")
+               + (m.canApply ? " not applied yet" : " not saved yet")
+    }
     readonly property var _live: {
         const m = root.model
         if (!m) return null
@@ -75,7 +92,7 @@ Item {
         return {
             confirming: confirming,
             line: confirming ? (m.countdownTitle !== "" ? m.countdownTitle : "Waiting for you")
-                             : Semantics.stagedLine(m.count, m.noun),
+                             : SettingsLook.on ? root._heldLine(m) : Semantics.stagedLine(m.count, m.noun),
             error: m.error,
             hint: confirming ? m.countdownNote : Semantics.stagedHint(m.canApply, m.canSave),
             note: confirming ? "" : m.note,
@@ -83,13 +100,15 @@ Item {
             canSave: !confirming && m.canSave,
             canRevert: !confirming && m.canRevert,
             canKeep: confirming && m.canKeep,
+            canPutBack: confirming && m.canPutBack && SettingsLook.on,
+            left: m.countdownTotal > 0 ? Math.max(0, m.countdown - 1) / m.countdownTotal : 0,
             busy: m.busy,
             dangerous: m.dangerous
         }
     }
     property var _s: ({ confirming: false, line: "", error: "", hint: "", note: "",
                         canApply: false, canSave: false, canRevert: false,
-                        canKeep: false, busy: false, dangerous: false })
+                        canKeep: false, canPutBack: false, left: 0, busy: false, dangerous: false })
     Binding {
         target: root
         property: "_s"
@@ -147,20 +166,27 @@ Item {
     // ── The surface ──────────────────────────────────────────────────────────
     readonly property color _tone: root._s.error !== "" ? Theme.danger : Theme.warning
 
+    Elevation {
+        target: card
+        visible: SettingsLook.on
+        transform: Translate { y: (1 - root.progress) * card.away }
+    }
     Rectangle {
         id: card
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.bottomMargin: root.gap
-        height: Math.max(theme.px(52), lines.implicitHeight + theme.px(20),
+        height: Math.max(theme.px(SettingsLook.on ? 62 : 52), lines.implicitHeight + theme.px(20),
                          buttons.implicitHeight + theme.px(20))
-        radius: theme.radiusL
-        color: Theme.surfaceRaised
+        radius: SettingsLook.on ? theme.px(16) : theme.radiusL
+        color: SettingsLook.on ? SettingsLook.field : Theme.surfaceRaised
         border.color: Theme.outlineSoft
         border.width: 1
-        opacity: Math.min(1, root.progress * 1.5)
-        transform: Translate { y: (1 - root.progress) * (card.height + root.gap + theme.px(8)) }
+        opacity: SettingsLook.on ? 1 : Math.min(1, root.progress * 1.5)
+        // How far down it starts: all of it below the window's edge.
+        readonly property real away: Math.max(SettingsLook.on ? theme.px(96) : 0, card.height + root.gap + theme.px(8))
+        transform: Translate { y: (1 - root.progress) * card.away }
 
         Accessible.role: Accessible.ToolBar
         Accessible.name: root._s.line
@@ -172,15 +198,37 @@ Item {
         // as a draft and a refusal as a refusal.
         Rectangle {
             anchors.fill: parent
+            visible: !SettingsLook.on
             radius: parent.radius
             color: Qt.rgba(root._tone.r, root._tone.g, root._tone.b, 0.08)
             Behavior on color { MotionColor { role: "state" } }
         }
 
+        // The time that is left, along the bottom edge.
+        Item {
+            visible: SettingsLook.on && root._s.confirming
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: card.radius; rightMargin: card.radius }
+            height: theme.px(3)
+            Rectangle {
+                width: parent.width * root._s.left
+                height: parent.height
+                radius: height / 2
+                color: SettingsLook.accent
+                Behavior on width { enabled: Motion.ambient; NumberAnimation { duration: SettingsLook.second } }
+            }
+        }
+        Rectangle {
+            id: dot
+            visible: SettingsLook.on
+            anchors { left: parent.left; leftMargin: theme.px(18); verticalCenter: parent.verticalCenter }
+            width: theme.px(8); height: width; radius: width / 2
+            color: root._tone
+        }
+
         Column {
             id: lines
             anchors {
-                left: parent.left
+                left: dot.visible ? dot.right : parent.left
                 right: buttons.left
                 verticalCenter: parent.verticalCenter
                 leftMargin: theme.px(14)
@@ -191,16 +239,16 @@ Item {
             Text {
                 width: parent.width
                 text: root._s.line
-                font.pixelSize: theme.fs(11)
-                font.weight: Font.Medium
-                color: root._tone
+                font.pixelSize: SettingsLook.on ? theme.fs(13.5) : theme.fs(11)
+                font.weight: SettingsLook.on ? Font.DemiBold : Font.Medium
+                color: SettingsLook.on ? Theme.textPrimary : root._tone
                 elide: Text.ElideRight
             }
             Text {
                 width: parent.width
                 visible: text !== ""
                 text: root._s.error !== "" ? root._s.error : root._s.hint
-                font.pixelSize: theme.fs(10)
+                font.pixelSize: SettingsLook.on ? theme.fs(12.5) : theme.fs(10)
                 color: root._s.error !== "" ? Theme.danger : Theme.textSecondary
                 wrapMode: Text.WordWrap
                 maximumLineCount: 2
@@ -210,7 +258,7 @@ Item {
                 width: parent.width
                 visible: root._s.note !== "" && root._s.error === ""
                 text: root._s.note
-                font.pixelSize: theme.fs(10)
+                font.pixelSize: SettingsLook.on ? theme.fs(12.5) : theme.fs(10)
                 color: Theme.textSecondary
                 wrapMode: Text.WordWrap
                 maximumLineCount: 2
@@ -228,8 +276,14 @@ Item {
                 verticalCenter: parent.verticalCenter
                 rightMargin: theme.px(10)
             }
-            spacing: theme.px(6)
+            spacing: theme.px(SettingsLook.on ? 14 : 6)
 
+            CfgButton {
+                visible: root._s.canPutBack
+                label:   Semantics.verbLabel("revert")
+                enabled: !root._s.busy && root.shown
+                onClicked: if (root.model) root.model.putBackRequested()
+            }
             CfgButton {
                 id: revertBtn
                 visible: root._s.canRevert

@@ -80,6 +80,62 @@ Item {
 
     default property alias control: slot.data
 
+    // ── The new look (SettingsLook) ───────────────────────────────────────────
+    // `shown` instead of `visible` for a row that comes and goes: it opens and
+    // closes by height there, and shows and hides at once in the classic look.
+    // `wide` puts the control under the words; a control too wide for its half
+    // of the row goes there by itself. `art` is the icon in the chip in front,
+    // `tone` colours the chip, `statusTone` the readout ("ok", "warn", "bad",
+    // "blue", "dim"). `lead` is anything else drawn in front: a picture.
+    property bool   shown:      true
+    property bool   wide:       false
+    property string art:        ""
+    property string tone:       ""
+    property string statusTone: root.statusWarns ? "warn" : ""
+    property Component lead:    null
+
+    property bool _ready: false
+    property real _amount: root.shown ? 1 : 0
+    Behavior on _amount {
+        enabled: root._ready && SettingsLook.on && Motion.spatial(1000) > 0
+        NumberAnimation {
+            duration: root.shown ? SettingsLook.foldOpen : SettingsLook.foldClose
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.shown ? SettingsLook.glide : Motion.standard
+        }
+    }
+    visible: root._amount > 0
+    clip:    root._amount < 1
+    opacity: SettingsLook.on ? root._amount : 1
+
+    // What the control would like to be, wherever it stands: read from the
+    // control, never from the slot, which is as wide as the row once it is under
+    // the words.
+    readonly property real _controlWidth: {
+        if (!SettingsLook.on) return 0
+        let w = 0
+        for (const c of slot.children)
+            if (c.visible) w += c.naturalWidth !== undefined ? c.naturalWidth : c.implicitWidth
+        return w
+    }
+    readonly property bool _stacked: SettingsLook.on && slot.children.length > 0
+        && root.width > 0 && (root.wide || root._controlWidth > root.width - chip.width - theme.px(230))
+    on_StackedChanged: root._fill()
+    // Placed by y, not by anchors: a row changes between the two arrangements
+    // while it is alive, and an anchor line cannot replace another in one step.
+    function _middle(h) {
+        const half = v => Math.floor(v) % 2 ? (v + 1) / 2 : v / 2
+        return half(root.height) - half(h)
+    }
+    function _fill() {
+        for (const c of slot.children)
+            if (c.naturalWidth !== undefined)
+                c.width = root._stacked ? Qt.binding(() => root.width) : undefined
+    }
+
+    // Shows where a search landed: the row lights up once and settles.
+    function flash() { if (SettingsLook.on) pulse.restart() }
+
     // ── What a screen reader is told about this row ──────────────────────────
     //
     // The problem this solves is structural, not a missing property. A row's
@@ -150,12 +206,12 @@ Item {
         }
     }
 
-    Component.onCompleted:     root._adoptControls()
+    Component.onCompleted:     { root._adoptControls(); root._fill(); root._ready = true }
     onLabelChanged:            root._pushA11y()
     onA11yDescriptionChanged:  root._pushA11y()
     Connections {
         target: slot
-        function onChildrenChanged() { root._adoptControls() }
+        function onChildrenChanged() { root._adoptControls(); root._fill() }
     }
 
     width: parent ? parent.width : 0
@@ -173,8 +229,14 @@ Item {
     //
     // The control and the readout are in the maximum too: either one taller
     // than the text beside it would have hung out of the bottom the same way.
-    implicitHeight: Math.max(44, texts.implicitHeight + 14,
-                             slot.height + 12, readout.height + 12)
+    readonly property real _classicHeight: Math.max(44, texts.implicitHeight + 14,
+                                                    slot.height + 12, readout.height + 12)
+    readonly property bool _bare: slot.children.length === 0 && root.description === "" && root.art === ""
+    readonly property real _newHeight: root._stacked
+        ? theme.px(11) + texts.implicitHeight + theme.px(11) + slot.height + theme.px(15)
+        : Math.max(theme.px(root._bare ? 46 : 56), texts.implicitHeight + theme.px(root._bare ? 12 : 22),
+                   slot.height + theme.px(root._bare ? 12 : 22), chip.height + theme.px(20))
+    implicitHeight: SettingsLook.on ? Math.round(root._newHeight * root._amount) : root._classicHeight
     height:         implicitHeight
 
     // The row's text sits on the page's one left edge — the page title's, the
@@ -182,6 +244,7 @@ Item {
     // control on the right edge; the hover layer bleeds 8 px past both, into
     // the room CfgScroll leaves for it.
     Rectangle {
+        visible: !SettingsLook.on
         anchors.fill:        parent
         anchors.leftMargin:  -8
         anchors.rightMargin: -8
@@ -189,41 +252,113 @@ Item {
         color:        (root.hoverable && hov.hovered) ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.03) : "transparent"
         Behavior on color { MotionColor {} }
     }
-    HoverHandler { id: hov; enabled: root.hoverable }
+    HoverHandler { id: hov; enabled: root.hoverable && !SettingsLook.on }
+
+    // The new look's line between two rows: not above the first of a card.
+    Rectangle {
+        visible: SettingsLook.on && root.y > 1
+        width: parent.width; height: 1
+        color: SettingsLook.line
+    }
+    Rectangle {
+        id: glow
+        visible: opacity > 0
+        opacity: 0
+        anchors.fill: parent
+        anchors.margins: theme.px(3)
+        anchors.leftMargin:  -theme.px(13)
+        anchors.rightMargin: -theme.px(13)
+        radius: theme.px(11)
+        color: SettingsLook.accent
+        SequentialAnimation {
+            id: pulse
+            NumberAnimation { target: glow; property: "opacity"; from: 0; to: 0.2; duration: SettingsLook.glowIn }
+            PauseAnimation  { duration: SettingsLook.glowHold }
+            NumberAnimation { target: glow; property: "opacity"; to: 0; duration: SettingsLook.glowOut }
+        }
+    }
+
+    Item {
+        id: chip
+        readonly property bool used: SettingsLook.on && (root.art !== "" || root.lead !== null)
+        width:  chip.used ? theme.px(36) : 0
+        height: width
+        anchors.left: parent.left
+        y: root._stacked ? theme.px(11) : root._middle(chip.height)
+        Loader {
+            anchors.fill: parent
+            active: chip.used
+            sourceComponent: root.lead !== null ? root.lead : chipArt
+        }
+        Component {
+            id: chipArt
+            Rectangle {
+                radius: theme.px(11)
+                // "on" is the filled chip of something that is here now.
+                color: root.tone === "on" ? SettingsLook.accent : SettingsLook.wash(root.tone)
+                Behavior on color { MotionColor { role: "state" } }
+                LookIcon {
+                    anchors.centerIn: parent
+                    name:  root.art
+                    size:  theme.px(18)
+                    color: root.tone === "on" ? SettingsLook.accentInk
+                         : root.tone === "" ? SettingsLook.dim : SettingsLook.tone(root.tone)
+                }
+            }
+        }
+    }
 
     Column {
         id: texts
-        anchors.left:           parent.left
-        anchors.right:          readout.visible ? readout.left : slot.left
-        anchors.rightMargin:    12
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: 3
+        anchors.left:           chip.right
+        anchors.leftMargin:     chip.used ? theme.px(14) : 0
+        anchors.right:          root._stacked ? parent.right : readout.visible ? readout.left : slot.left
+        anchors.rightMargin:    root._stacked ? 0 : SettingsLook.on ? theme.px(24) : 12
+        y: root._stacked ? theme.px(11) : root._middle(texts.height)
+        spacing: SettingsLook.on ? theme.px(1) : 3
 
-        Text {
-            width:          parent.width
-            text:           root.label
-            textFormat:     root.plainText ? Text.PlainText : Text.AutoText
-            font.pixelSize: theme.typeBody
-            color:          root.unavailable ? Theme.textSecondary : Theme.textPrimary
-            elide:          Text.ElideRight
+        // Each text sits in a box of whole lines: what a Text says it needs
+        // for a fixed line height is a pixel or two more than that.
+        Item {
+            width:  parent.width
+            height: SettingsLook.on ? theme.px(19) : labelText.implicitHeight
+            Text {
+                id: labelText
+                width:          parent.width
+                text:           root.label
+                textFormat:     root.plainText ? Text.PlainText : Text.AutoText
+                font.pixelSize: SettingsLook.on ? theme.fs(13.5) : theme.typeBody
+                font.weight:    SettingsLook.on ? Font.DemiBold : Font.Normal
+                color:          root.unavailable && !SettingsLook.on ? Theme.textSecondary : Theme.textPrimary
+                elide:          Text.ElideRight
+                lineHeightMode: SettingsLook.on ? Text.FixedHeight : Text.ProportionalHeight
+                lineHeight:     SettingsLook.on ? theme.px(19) : 1
+            }
         }
-        Text {
-            width:          parent.width
-            visible:        text !== ""
-            text:           root.unavailable ? root.disabledReason : root.description
-            textFormat:     root.plainText ? Text.PlainText : Text.AutoText
-            font.pixelSize: theme.typeCaption
-            color:          Theme.textSecondary
-            wrapMode:       Text.WordWrap
-            maximumLineCount: root.descriptionLines > 0 ? root.descriptionLines : 1000
-            elide:          Text.ElideRight
+        Item {
+            width:   parent.width
+            height:  SettingsLook.on ? descriptionText.lineCount * theme.px(17) : descriptionText.implicitHeight
+            visible: descriptionText.text !== ""
+            Text {
+                id: descriptionText
+                width:          SettingsLook.on ? Math.min(parent.width, theme.px(540)) : parent.width
+                text:           root.unavailable ? root.disabledReason : root.description
+                textFormat:     root.plainText ? Text.PlainText : Text.AutoText
+                font.pixelSize: SettingsLook.on ? theme.fs(12.5) : theme.typeCaption
+                color:          Theme.textSecondary
+                lineHeightMode: SettingsLook.on ? Text.FixedHeight : Text.ProportionalHeight
+                lineHeight:     SettingsLook.on ? theme.px(17) : 1
+                wrapMode:       Text.WordWrap
+                maximumLineCount: root.descriptionLines > 0 && !SettingsLook.on ? root.descriptionLines : 1000
+                elide:          Text.ElideRight
+            }
         }
         Text {
             width:          parent.width
             visible:        root._effectNote !== ""
-            text:           root._effectNote
-            font.pixelSize: theme.typeCaption
-            color:          Theme.info
+            text:           SettingsLook.on ? (SettingsLook.whenItCounts[root.effect] || root._effectNote) : root._effectNote
+            font.pixelSize: SettingsLook.on ? theme.fs(12.5) : theme.typeCaption
+            color:          SettingsLook.on ? SettingsLook.accent : Theme.info
             wrapMode:       Text.WordWrap
             maximumLineCount: 2
             elide:          Text.ElideRight
@@ -236,10 +371,10 @@ Item {
         // MouseArea and HoverHandler inside whatever control the caller put
         // here. A dimmed control that still responds is worse than none.
         enabled:                !root.unavailable
-        opacity:                root.unavailable ? 0.32 : 1.0
+        opacity:                root.unavailable ? (SettingsLook.on ? 0.4 : 0.32) : 1.0
         anchors.right:          parent.right
-        anchors.verticalCenter: parent.verticalCenter
-        width:  childrenRect.width
+        y: root._stacked ? root.height - slot.height - theme.px(15) : root._middle(slot.height)
+        width:  root._stacked ? root.width : childrenRect.width
         height: childrenRect.height
         Behavior on opacity { MotionFade {} }
     }
@@ -251,14 +386,20 @@ Item {
     // say two different things about the same control.
     Text {
         id: readout
+        readonly property bool beside: slot.children.length > 0 && !root._stacked
         visible:                root.status !== "" && !root.unavailable
         text:                   root.status
         textFormat:             root.plainText ? Text.PlainText : Text.AutoText
-        anchors.right:          slot.children.length > 0 ? slot.left : parent.right
-        anchors.rightMargin:    slot.children.length > 0 ? 10 : 0
-        anchors.verticalCenter: parent.verticalCenter
-        font.pixelSize:         theme.typeMono
-        font.family:            Theme.fontMono
-        color:                  root.statusWarns ? Theme.attention : Theme.textSecondary
+        width:                  SettingsLook.on ? Math.min(implicitWidth, theme.px(360), root.width * 0.55) : implicitWidth
+        horizontalAlignment:    SettingsLook.on ? Text.AlignRight : Text.AlignLeft
+        wrapMode:               SettingsLook.on ? Text.Wrap : Text.NoWrap
+        anchors.right:          readout.beside ? slot.left : parent.right
+        anchors.rightMargin:    readout.beside ? (SettingsLook.on ? theme.px(16) : 10) : 0
+        y: root._stacked ? theme.px(11) : root._middle(readout.height)
+        font.pixelSize:         SettingsLook.on ? theme.fs(13) : theme.typeMono
+        font.family:            SettingsLook.on ? Theme.fontUi : Theme.fontMono
+        font.weight:            SettingsLook.on ? Font.Medium : Font.Normal
+        color:                  SettingsLook.on ? SettingsLook.tone(root.statusTone)
+                              : root.statusWarns ? Theme.attention : Theme.textSecondary
     }
 }

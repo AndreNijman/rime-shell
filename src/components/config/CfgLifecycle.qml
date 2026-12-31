@@ -40,12 +40,12 @@ Item {
     property string error: ""
 
     readonly property string _blurb: Semantics.stateBlurb(root.lifecycle)
-    readonly property bool _shown: root._blurb !== "" || root.error !== ""
+    readonly property bool _shown: (root._blurb !== "" && !SettingsLook.on) || root.error !== ""
 
     width: parent ? parent.width : 0
     visible: root._shown
     implicitHeight: !root._shown ? 0
-                  : root.error !== "" ? errText.implicitHeight + theme.px(14)
+                  : root.error !== "" ? errText.implicitHeight + theme.px(SettingsLook.on ? 26 : 14)
                   : Math.max(chip.height, text.implicitHeight) + theme.px(4)
     height: implicitHeight
 
@@ -92,19 +92,19 @@ Item {
     Rectangle {
         visible: root.error !== ""
         anchors.fill: parent
-        radius: theme.radiusS
-        color: Qt.rgba(Theme.danger.r, Theme.danger.g, Theme.danger.b, 0.06)
+        radius: SettingsLook.on ? theme.px(14) : theme.radiusS
+        color: Qt.rgba(Theme.danger.r, Theme.danger.g, Theme.danger.b, SettingsLook.on ? 0.13 : 0.06)
         border.color: Qt.rgba(Theme.danger.r, Theme.danger.g, Theme.danger.b, 0.18)
-        border.width: 1
+        border.width: SettingsLook.on ? 0 : 1
         Text {
             id: errText
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: theme.px(10)
-            anchors.rightMargin: theme.px(10)
-            text: root.error
-            font.pixelSize: theme.typeCaption
+            anchors.leftMargin: theme.px(SettingsLook.on ? 16 : 10)
+            anchors.rightMargin: theme.px(SettingsLook.on ? 16 : 10)
+            text: SettingsLook.on ? SettingsLook.says(root.error) : root.error
+            font.pixelSize: SettingsLook.on ? theme.fs(13) : theme.typeCaption
             color: Theme.danger
             wrapMode: Text.WordWrap
         }

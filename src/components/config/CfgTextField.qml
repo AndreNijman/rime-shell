@@ -22,12 +22,18 @@ Item {
     // line at lint time and then fails to build the component at runtime with
     // "Cannot assign to non-existent property". tests/run-a11y-controls-test.sh
     // caught exactly that.
-    property int    fieldWidth: 210
+    property int    fieldWidth: SettingsLook.on ? theme.px(220) : 210
+    // The new look: what is typed cannot be used, `art` draws an icon in front
+    // and `plain` drops the monospace, for a search field.
+    property bool   invalid: false
+    property string art:     ""
+    property bool   plain:   false
+    property alias  input:   input
     signal edited(string text)
     signal accepted(string text)
 
     implicitWidth:  fieldWidth
-    implicitHeight: 28
+    implicitHeight: SettingsLook.on ? theme.px(32) : 28
     width:  implicitWidth
     height: implicitHeight
 
@@ -36,23 +42,33 @@ Item {
         // Brief §E "Text field": the high surface with a soft outline, the
         // strong one under the pointer, and the accent while focused — the
         // field IS the focus mark, so no ring.
-        radius: theme.radiusS
-        color:  Theme.surfaceHigh
-        border.width: 1
-        border.color: input.activeFocus ? Theme.accentText
+        radius: SettingsLook.on ? theme.px(root.art !== "" ? 12 : 9) : theme.radiusS
+        color:  !SettingsLook.on ? Theme.surfaceHigh : root.art !== "" ? SettingsLook.card : SettingsLook.field
+        border.width: SettingsLook.on && input.activeFocus ? 2 : 1
+        border.color: SettingsLook.on && root.invalid ? Theme.danger
+                    : SettingsLook.on && root.art !== "" && !input.activeFocus ? "transparent"
+                    : input.activeFocus ? Theme.accentText
                     : fieldHover.hovered ? Theme.outlineStrong : Theme.outlineSoft
         Behavior on border.color { MotionColor { role: "state" } }
     }
     HoverHandler { id: fieldHover; cursorShape: Qt.IBeamCursor }
+    LookIcon {
+        id: glass
+        visible: SettingsLook.on && root.art !== ""
+        name: root.art
+        size: theme.px(16)
+        color: SettingsLook.dim
+        anchors { left: parent.left; leftMargin: theme.px(13); verticalCenter: parent.verticalCenter }
+    }
     TextInput {
         id: input
         objectName:          "cfgTextFieldInput"
         anchors.fill:        parent
-        anchors.leftMargin:  10
+        anchors.leftMargin:  glass.visible ? theme.px(41) : SettingsLook.on ? theme.px(11) : 10
         anchors.rightMargin: 10
         verticalAlignment:   TextInput.AlignVCenter
-        font.pixelSize:      theme.fs(11)
-        font.family:         Theme.fontMono
+        font.pixelSize:      !SettingsLook.on ? theme.fs(11) : root.plain ? theme.fs(13.5) : theme.fs(12)
+        font.family:         root.plain ? Theme.fontUi : Theme.fontMono
         color:               Theme.textPrimary
         clip:                true
         selectByMouse:       true

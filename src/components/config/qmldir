@@ -14,3 +14,11 @@ CfgTile       CfgTile.qml
 StatusHero    StatusHero.qml
 CfgPickPath   CfgPickPath.qml
 CfgBarStyles  CfgBarStyles.qml
+LookIcon      LookIcon.qml
+LookFold      LookFold.qml
+LookMore      LookMore.qml
+LookCard      LookCard.qml
+LookCommand   LookCommand.qml
+LookMeter     LookMeter.qml
+LookRing      LookRing.qml
+LookPicture   LookPicture.qml
