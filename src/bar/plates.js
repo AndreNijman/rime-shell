@@ -195,13 +195,33 @@ function gone(kind, b, plate, k) {
 
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
+// A sheet near the bar's own height is the clock's plates themselves: `g` is
+// their group, stretched to the body, its gaps and cuts closing as it grows. At
+// the plates' height this is exactly what BarPlates draws; 12 px on, one piece.
+var PARTS = 12;
+function parted(b, s, g, plate, k) {
+    var t = clamp(1 - (b.h - plate.h) / (PARTS * k), 0, 1), big = clamp((b.h - plate.h) / (40 * k), 0, 1);
+    var q = (b.r - b.l) / Math.max(1, g.x3 - g.x0), d = "";
+    function x(v) { return b.l + (v - g.x0) * q; }
+    for (var i = 0; i < g.plates.length; i++) {
+        var p = g.plates[i], left = p.id === "left", right = p.id === "right";
+        d += path({ l: right ? x(g.x2) + (p.l - g.x2) * t : x(p.l), r: left ? x(g.x1) - (g.x1 - p.r) * t : x(p.r),
+                    cutL: p.cutL * t, cutR: p.cutR * t,
+                    flareL: p.flareL * (1 + 0.4 * big), flareR: p.flareR * (1 + 0.4 * big) },
+                  b.y, b.h, 36 * k, (s.r + (s.y > 0 ? 9 : 12) * big) * k, b.dh);
+    }
+    return d;
+}
+
 // The body as one SVG path. `b`: {l, r, y, h, dl, dr, dy, dh}, the d's px/s.
-function outline(b, kind, edge, W, plate, k) {
+// `s`, `g`: the style and the plates' group, for a sheet.
+function outline(b, kind, edge, W, plate, k, s, g) {
     var l = b.l, r = b.r, y = b.y, h = b.h, w = r - l;
     if (h < 0.6 * k || w < 3 * k) return ["", ""];
     if (kind === "card" || kind === "point") edge = false;      // never hung from the screen
     var n = function (v) { return v.toFixed(2); };
     if (kind === "sheet") {
+        if (g && s.solid && g.plates.length > 1 && b.h < plate.h + PARTS * k) return [parted(b, s, g, plate, k), ""];
         // The plates' own shape, taller: hung (or floating) as they are.
         var big = clamp((h - plate.h) / (40 * k), 0, 1);
         return [path({ l: l, r: r, cutL: 0, cutR: 0, flareL: edge ? (10 + 4 * big) * k : 0, flareR: edge ? (10 + 4 * big) * k : 0 },

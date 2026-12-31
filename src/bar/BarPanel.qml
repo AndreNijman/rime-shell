@@ -21,10 +21,14 @@ FocusScope {
 
     // Set by the slot (BarSlot.qml).
     property string screenName: ""
+    property var    bar: null            // this output's BarWindow
+    property var    body: null           // the black round it (BarBody)
     property string key: ""
     property bool   shown: false         // in front of a person now: gate polls and scans on it
     property real   maxHeight: 10000     // a longer panel scrolls inside itself
     property var    pad: ({ top: 0, side: 0, bottom: 0 })
+    property bool   ownFade: false       // it fades its own parts on closing; what travels stays
+    property bool   steady: false        // a click beside it does not close it just now
     signal opened()                      // about to be seen; start from the beginning here
     signal closed()                      // gone
 

@@ -25,8 +25,9 @@ PanelWindow {
     readonly property real leftX: left.x
     readonly property real rightX: right.x
     readonly property real leftRoom: left.room
+    readonly property var  group: plates.group
+    readonly property Item middle: plates
     readonly property var  plate: ({ l: plates.group.x0, r: plates.group.x3, y: root.style.y * theme.scale, h: root.style.h * theme.scale })
-    property point pointer: Qt.point(0, 0)     // where a panel of the kind "point" opens
     // The least a panel hung from that side is wide: it covers all its icons.
     function sideWidth(kind) { return (kind === "right" ? right.width + right.anchors.rightMargin : left.width + left.anchors.leftMargin) + theme.px(14) }
     function _button(from, name) {
@@ -37,6 +38,8 @@ PanelWindow {
         }
         return null
     }
+    // One of the plates' own pieces, by its objectName (barTime, barCover, barTitle).
+    function part(name) { return root._button(plates, name) }
     // The middle of an icon, or of the outermost one when it is not there.
     function iconX(name, kind) {
         const b = name ? root._button(kind === "left" ? left : right, name) : null
@@ -65,8 +68,17 @@ PanelWindow {
     property bool _used: false
     readonly property bool _wants: BarState.key !== "" && BarState.screen === root.screenName
     on_WantsChanged: if (root._wants) root._used = true
+    Connections { target: BarState; function onAimingChanged() { if (BarState.aiming) root._used = true } }
     readonly property var panels: panelsLoader.item
     LazyLoader { id: panelsLoader; active: root._used; BarPanels { bar: root } }
+    // A notification grows out of the clock's plate, in a window of its own: it
+    // also shows over a fullscreen window, as today's does.
+    property bool _told: false
+    readonly property var message: messageLoader.item
+    LazyLoader { id: messageLoader; active: root._told; BarMessage { bar: root } }
+    Connections { target: NotificationService; function onLastToastChanged() { root._tell() } }
+    onPlacedChanged: root._tell()
+    function _tell() { if (root.placed && NotificationService.lastToast) root._told = true }
     readonly property bool solid: plates.s.solid
 
     color: "transparent"
@@ -98,7 +110,7 @@ PanelWindow {
         id: ink
         outW: root.width; outH: root.screen ? root.screen.height : 0
         barH: root.barHeight
-        sideW: root.theme.px(330); midW: root.theme.px(620)
+        sideW: root.theme.px(330); midW: root.theme.px(460)
     }
     function _ink(j) { return j.dark ? Ink.DARK : Ink.LIGHT }
 
@@ -121,7 +133,7 @@ PanelWindow {
         BarShade {
             visible: !root.solid
             anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; bottom: parent.bottom }
-            width: Math.round(plates.groupWidth + root.theme.px(220))
+            width: Math.round(Ink.middle(plates.groupWidth, root.theme.scale))
             judgement: ink.inkMiddle; side: "middle"
         }
 

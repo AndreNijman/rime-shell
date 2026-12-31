@@ -89,7 +89,7 @@ Scope {
         wanted: Popups.networkOpen && !Popups.barPanels[Popups.networkPage || "wifi"]
                 || Popups.notificationsOpen && !Popups.barPanels.notifications
                 || Popups.audioOpen && !Popups.barPanels.sound || Popups.batteryOpen && !Popups.barPanels.battery
-                || Popups.notificationToastOpen || NotificationService.lastToast !== null
+                || !SettingsService.newBar && (Popups.notificationToastOpen || NotificationService.lastToast !== null)
         RightPanel {
             anchorWindow: root.topBar
         }

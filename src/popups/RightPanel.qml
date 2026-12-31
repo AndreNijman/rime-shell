@@ -380,6 +380,7 @@ PanelWindow {
 
                 NotificationToast {
                     id: toast
+                    off: SettingsService.newBar
                     theme: root.theme
                     blocked:     Popups.networkOpen || Popups.notificationsOpen
                     surfaceIdle: !root.life.mapped || root.pane !== "toast"

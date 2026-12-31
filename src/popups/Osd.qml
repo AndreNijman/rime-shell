@@ -48,7 +48,7 @@ PanelWindow {
     color: "transparent"
     anchors { top: !root._atBottom; bottom: root._atBottom; left: true; right: true }
     exclusionMode: ExclusionMode.Ignore
-    margins.top:    root._underDashboard ? theme.notchHeight + theme.dashboardHeight + 14
+    margins.top:    Popups.barReach > 0 ? Popups.barReach + 14 : root._underDashboard ? theme.notchHeight + theme.dashboardHeight + 14
                                          : theme.notchHeight + 14
     margins.bottom: theme.borderWidth + 14
 

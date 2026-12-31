@@ -9,6 +9,7 @@
 #
 #  The suite's QML stands in the shell's root while it runs, prints
 #  "  PASS  …" / "  FAIL  …" lines and "NAME: passed=N failed=N" last, and quits.
+#  A mutant is run with BAR_QUICK=1.
 #  A script error from src/bar counts as a failure. BAR_NO_MUTANTS=1 skips the
 #  mutants. Without quickshell or a compositor it skips (status 0).
 # ─────────────────────────────────────────────────────────────────────────────
@@ -70,7 +71,7 @@ s = open(p, encoding="utf-8").read()
 if s.count(old) != 1: sys.exit(3)
 open(p, "w", encoding="utf-8").write(s.replace(old, new))
 PY
-    bar_run "$M"
+    BAR_QUICK=1 bar_run "$M"     # a suite may look at one style only then
     if [ "$BROKE" -eq 0 ] && [ "$FAIL" -gt 0 ]; then
         bar_caught=$((bar_caught + 1))
         echo "  PASS  '$1' is caught ($FAIL): $(grep -m1 -E '^ *FAIL' "$HEADLESS_W/out" | sed 's/^ *FAIL *//')"

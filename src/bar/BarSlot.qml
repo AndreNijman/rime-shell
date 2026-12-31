@@ -20,11 +20,13 @@ Item {
     readonly property real outW: root.bar.width
     readonly property real outH: root.bar.screen ? root.bar.screen.height : 1
     readonly property bool hung: root.bar.style.y === 0          // Drift and Thaw; Floe floats
+    readonly property bool floats: root.kind === "card" || root.kind === "point"
     readonly property bool side: root.kind === "right" || root.kind === "left"
     readonly property var  def: BarState.key !== "" ? BarState.panels[BarState.key] : null
     readonly property string key: root.here && root.def && root.def.kind === root.kind ? BarState.key : ""
     readonly property alias body: body
     readonly property bool  alive: body.alive
+    readonly property alias hold: black
     property BarPanel panel: null         // the one in the body, until it is gone
 
     property var _made: ({})
@@ -35,9 +37,16 @@ Item {
         if (had) { had.key = key; had.title = BarState.panels[key].title; return had }
         const c = Qt.createComponent(Qt.resolvedUrl("panels/" + file))
         if (c.status !== Component.Ready) { console.warn("Rime bar: " + key + ": " + c.errorString()); return null }
-        const p = c.createObject(content, { key: key, screenName: root.bar.screenName, visible: false, title: BarState.panels[key].title })
+        const p = c.createObject(content, { key: key, screenName: root.bar.screenName, visible: false, title: BarState.panels[key].title, bar: root.bar, body: body })
         if (p) root._made[file] = p
         return p
+    }
+
+    Binding {
+        target: Popups; property: "barSheet"
+        when: root.kind === "sheet" && body.open
+        value: body.rest.y + body.rest.h
+        restoreMode: Binding.RestoreValue
     }
 
     onKeyChanged: root._turn()
@@ -51,14 +60,14 @@ Item {
         const next = root._make(root.key), last = root.panel
         if (!next) { Popups.closeAll(); return }
         const live = body.alive, icon = root.bar.iconX(root.def.button, root.kind)
-        body.fromY = root.bar.pointer.y
-        body.from = root.kind === "point" ? root.bar.pointer.x : root.side ? icon : root.outW / 2
-        next.pad = root.kind === "card" ? { top: 18 * root.k, side: 18 * root.k, bottom: 18 * root.k }
+                next.pad = root.kind === "card" ? { top: 18 * root.k, side: 18 * root.k, bottom: 18 * root.k }
                  : root.kind === "point" ? { top: 6 * root.k, side: 6 * root.k, bottom: 6 * root.k }
                  : root.kind === "sheet" ? { top: 14 * root.k, side: 18 * root.k, bottom: 18 * root.k }
                  : { top: (root.hung ? 46 : 16) * root.k, side: 16 * root.k, bottom: 16 * root.k }
         next.maxHeight = Qt.binding(() => root.outH - (root.side && root.hung ? 24 : 68) * root.k)
         next.width = Qt.binding(() => Math.max(next.panelWidth, root.side && root.hung ? root.bar.sideWidth(root.kind) : 0))
+        body.fromY = BarState.centred ? (root.outH - next.fullHeight) / 2 : BarState.pointer.y
+        body.from = root.side ? icon : root.kind !== "point" ? root.outW / 2 : BarState.centred ? (root.outW - next.width) / 2 : BarState.pointer.x
         if (next !== last || !live) {
             if (last && last !== next) root._leave(last, live)
             root.panel = next
@@ -75,7 +84,7 @@ Item {
         }
         next.shown = true
         body.open = true
-        ;(next.focusItem || next).forceActiveFocus()
+        if (root.def.keys !== false) (next.focusItem || next).forceActiveFocus()
     }
     // Which way the parts slide between two panels of one side.
     function _order(last) {
@@ -118,7 +127,10 @@ Item {
         edge: root.hung
         k: root.k
         outW: root.outW; outH: root.outH
-        plate: root.bar.plate
+        // Thaw has no plate at rest: a sheet comes out of the edge itself.
+        plate: root.kind === "sheet" && !root.bar.style.solid ? Object.assign({}, root.bar.plate, { h: 0 }) : root.bar.plate
+        style: root.bar.style
+        group: root.kind === "sheet" ? root.bar.group : null
         w: root.panel ? root.panel.width : 0
         h: root.panel ? root.panel.fullHeight : 0
         ready: root.ready
@@ -130,51 +142,78 @@ Item {
         }
     }
 
-    Shape {
-        id: shape
-        objectName: "barBody"
-        anchors.fill: parent
-        visible: body.path !== ""
-        preferredRendererType: Shape.CurveRenderer
-        ShapePath {
-            fillColor: Theme.background
-            strokeWidth: root.kind === "card" || root.kind === "point" ? 1 : -1
-            strokeColor: Theme.surfaceSelected
-            PathSvg { path: body.path }
-        }
-        // A path of its own: overlapping in one, the two would cancel out.
-        ShapePath {
-            fillColor: Theme.background
-            strokeWidth: -1
-            PathSvg { path: body.more }
-        }
-    }
-
-    // The black keeps its own clicks.
-    MouseArea {
-        x: body.frame.l; y: body.frame.y
-        width: body.frame.r - body.frame.l; height: body.frame.h
-        enabled: body.open
-        acceptedButtons: Qt.AllButtons
-    }
-
-    // The panel, revealed by the body. It stands at its finished place; a card
-    // carries it along.
+    // A card falls from behind the clock's plates: while it does, nothing of it
+    // is drawn above their lower edge. The others start at the edge itself.
     Item {
-        id: reveal
-        // In from the round corners, so a part never stands out past one.
-        readonly property real round: Math.min((24 + 26 * Math.min(1, Math.abs(body.frame.dh) / (2400 * root.k))) * root.k, body.frame.h / 2) * 0.3
-        readonly property bool flushLeft: root.side && root.hung && root.kind === "left"
-        readonly property bool flushRight: root.side && root.hung && root.kind === "right"
-        readonly property real inset: root.kind === "point" ? 0 : Math.min(reveal.round, 14 * root.k)
-        x: Math.max(0, body.frame.l + (reveal.flushLeft ? 0 : reveal.inset)); y: body.frame.y + (root.side && root.hung ? 0 : reveal.inset)
-        width: Math.max(0, Math.min(root.width, body.frame.r - (reveal.flushRight ? 0 : reveal.inset)) - x)
-        height: Math.max(0, body.frame.y + body.frame.h - reveal.inset - y)
-        clip: true
-        visible: body.alive
-        opacity: body.open ? 1 : 0
-        Behavior on opacity { MotionFade { role: "fadeOut" } }
-        Item { id: content; x: -reveal.x; y: -reveal.y; width: root.width; height: root.height }
+        id: front
+        readonly property real from: root.kind === "card" ? root.bar.plate.y + root.bar.plate.h : 0
+        y: front.from
+        width: root.width; height: root.height - front.from
+        clip: root.kind === "card" && body.moving
+        Item {
+            y: -front.from
+            width: root.width; height: root.height
+
+            // What floats stands clear of what is behind it.
+            RectangularShadow {
+                visible: root.floats && body.path !== ""
+                x: body.frame.l; y: body.frame.y
+                width: body.frame.r - body.frame.l; height: body.frame.h
+                offset.y: 18 * root.k
+                blur: 40 * root.k
+                radius: 24 * root.k
+                color: Qt.rgba(0, 0, 0, 0.6 * Math.min(1, body.frame.h / (160 * root.k)))
+            }
+
+            Shape {
+                id: shape
+                objectName: "barBody"
+                anchors.fill: parent
+                visible: body.path !== ""
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    fillColor: Theme.background
+                    strokeWidth: root.floats ? 1 : -1
+                    strokeColor: Theme.surfaceSelected
+                    PathSvg { path: body.path }
+                }
+                // A path of its own: overlapping in one, the two would cancel out.
+                ShapePath {
+                    fillColor: Theme.background
+                    strokeWidth: -1
+                    PathSvg { path: body.more }
+                }
+            }
+
+            // The black keeps its own clicks.
+            MouseArea {
+                id: black
+                x: body.frame.l; y: body.frame.y
+                width: body.frame.r - body.frame.l; height: body.frame.h
+                enabled: body.open
+                acceptedButtons: Qt.AllButtons
+            }
+
+            // The panel, revealed by the body. The box is the finished panel's
+            // (and the one's that makes way), so its texture keeps its size.
+            BarCut {
+                id: reveal
+                objectName: "barReveal"
+                by: shape
+                cut: body.alive && (body.moving || !root.ready)
+                readonly property var goes: leaving.target
+                readonly property real wide: root.panel ? root.panel.width : 0
+                readonly property real tall: root.panel ? root.panel.fullHeight : 0
+                x: Math.floor(reveal.goes ? Math.min(root._x, reveal.goes.x) : root._x)
+                y: Math.floor(reveal.goes ? Math.min(root._y, reveal.goes.y) : root._y)
+                width:  Math.ceil((reveal.goes ? Math.max(root._x + reveal.wide, reveal.goes.x + reveal.goes.width) : root._x + reveal.wide) - reveal.x)
+                height: Math.ceil((reveal.goes ? Math.max(root._y + reveal.tall, reveal.goes.y + reveal.goes.fullHeight) : root._y + reveal.tall) - reveal.y)
+                visible: body.alive
+                opacity: body.open || root.panel !== null && root.panel.ownFade ? 1 : 0
+                Behavior on opacity { MotionFade { role: "fadeOut" } }
+                Item { id: content; x: -reveal.x; y: -reveal.y; width: root.width; height: root.height }
+            }
+        }
     }
 
     // The icons again, white, where the body lies over them.
