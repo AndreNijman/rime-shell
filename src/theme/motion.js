@@ -120,6 +120,8 @@ var SPRINGS = {
     // A selection travelling (a tab pill, a nav highlight), a page retarget.
     selection:    { response: BASE.selection / 1000,  damping: 0.86 },
     page:         { response: BASE.page / 1000,       damping: 1.0 },
+    // The plates of the new top bar (src/bar/) arriving, leaving and opening.
+    plate:        { response: 0.42, damping: 0.86 },
     // An indicator catching up with its value.
     valueFollow:  { response: BASE.valueFollow / 1000, damping: 1.0 },
     // A control's knob or thumb travelling (a switch flipping): quick, with a

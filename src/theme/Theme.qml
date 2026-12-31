@@ -26,6 +26,7 @@ QtObject {
 
     property color fixedLight: Colors.fixedLight
     property color fixedDark:  Colors.fixedDark
+    readonly property color fixedBlack: Colors.fixedBlack
 
     // True while the palette's surface is dark. Read it to choose a treatment,
     // never to choose a colour — a call site that branches on it is writing a

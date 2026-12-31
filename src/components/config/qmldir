@@ -13,3 +13,4 @@ CfgTextField  CfgTextField.qml
 CfgTile       CfgTile.qml
 StatusHero    StatusHero.qml
 CfgPickPath   CfgPickPath.qml
+CfgBarStyles  CfgBarStyles.qml

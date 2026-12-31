@@ -2372,6 +2372,12 @@ jobs:
         background: true
         run: node tests/color-roles-test.js
 
+      # The new top bar's plates: the group stays centred on the output on
+      # every frame, at three refresh rates, for all three shapes.
+      - name: The new bar's plates stay centred
+        background: true
+        run: node tests/bar-plates-test.js
+
       # The compositor on the shell's Motion (UI/UX roadmap v3 Phase 21): the
       # base read back from Hyprland, every declared class scaled by the
       # shell's speed, Reduce Motion's spatial-off / effects-capped split, and
