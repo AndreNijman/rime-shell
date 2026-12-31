@@ -75,7 +75,7 @@ python3 "$here/lib/vpointer.py" 1920 1080 click 60 900
 want "a press beside it lets go of the keys"  "s['away'] and s['visible']"
 python3 "$here/lib/vpointer.py" 1920 1080 click 1500 850
 want "and one inside takes them back"         "not s['away']"
-key Up; want "so Up changes the page again"   "s['page'] == 'remote-pair'"; call nexus open power; sleep 0.5
+key Shift_L Up; want "so Up changes the page again"   "s['page'] == 'remote-pair'"; call nexus open power; sleep 0.5
 want "it opens at the page asked for"         "s['visible'] and s['page'] == 'power'"
 call test set barStyle classic; want "the classic look, same page, still open" "not s['look'] and s['visible'] and s['page'] == 'power'"
 call test set barStyle floe;    want "and back"                                "s['look'] and s['visible'] and s['page'] == 'power'"
