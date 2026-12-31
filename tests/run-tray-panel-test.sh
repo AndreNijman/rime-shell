@@ -26,18 +26,19 @@ bar_stage() {    # fresh apps for every run
     mkdir -p "$icons/16x16/apps"
     printf '[Icon Theme]\nName=Hicolor\nComment=x\nDirectories=16x16/apps\n\n[16x16/apps]\nSize=16\nType=Fixed\n' > "$icons/index.theme"
     printf 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==' | base64 -d > "$icons/16x16/apps/rime-test.png"
-    FAKE_TRAY=full FAKE_TRAY_NAME="Chat, long name" python3 -u "$bar_here/lib/fake-tray-item.py" 2>/dev/null > >(grep --line-buffered -v REGISTERED >> "$BAR_RECORD") & BAR_TRAY_A=$!
+    FAKE_TRAY=full FAKE_TRAY_WAIT=0.2 FAKE_TRAY_NAME="Chat, long name" python3 -u "$bar_here/lib/fake-tray-item.py" 2>/dev/null > >(grep --line-buffered -v REGISTERED >> "$BAR_RECORD") & BAR_TRAY_A=$!
     sleep 0.3
-    FAKE_TRAY=full FAKE_TRAY_NAME="Sync" python3 -u "$bar_here/lib/fake-tray-item.py" 2>/dev/null > >(grep --line-buffered -v REGISTERED >> "$BAR_RECORD") & BAR_TRAY_B=$!
+    FAKE_TRAY=full FAKE_TRAY_WAIT=0.2 FAKE_TRAY_NAME="Sync" python3 -u "$bar_here/lib/fake-tray-item.py" 2>/dev/null > >(grep --line-buffered -v REGISTERED >> "$BAR_RECORD") & BAR_TRAY_B=$!
     trays=("$BAR_TRAY_A" "$BAR_TRAY_B"); export BAR_TRAY_A BAR_TRAY_B
 }
 
 bar_begin tray-panel
 trap '[ ${#trays[@]} -eq 0 ] || kill "${trays[@]}" 2>/dev/null; bar_cleanup' EXIT INT TERM
-bar_shipped 20
+bar_shipped 21
 mutant "a level forgets the one above it" src/bar/panels/TrayPanel.qml "id: levels
         model: root.way.length" "id: levels
         model: 0"
 mutant "a choice does not reach the app" src/bar/panels/TrayPanel.qml "place.modelData.triggered()" ""
 mutant "the menu of an app that ended stays" src/bar/panels/TrayPanel.qml "onItemsChanged: if (root.item && !root.items.includes(root.item)) root.reset()" ""
+mutant "the body shrinks before a menu is there" src/bar/panels/TrayPanel.qml "stage.front.entries.length === 0 && !stage.front.slow ? root._held : " ""
 bar_end

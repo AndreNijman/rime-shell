@@ -17,7 +17,7 @@
 #  takes the inner menu away; ending the program takes the item away.
 #  FAKE_TRAY_NAME is what it is called.
 # ─────────────────────────────────────────────────────────────────────────────
-import os, signal, sys
+import os, signal, sys, time
 import gi
 gi.require_version("Gio", "2.0")
 from gi.repository import Gio, GLib
@@ -137,6 +137,7 @@ def on_item_prop(conn, sender, path, iface, prop):
 def on_menu_call(conn, sender, path, iface, method, params, inv):
     if os.environ.get("FAKE_TRAY_TRACE"): print(f"CALL {method} {params}", flush=True)
     if method == "GetLayout":
+        time.sleep(float(os.environ.get("FAKE_TRAY_WAIT", "0")))   # an app that is slow to answer
         inv.return_value(GLib.Variant("(u(ia{sv}av))", layout(*params.unpack()[:2])))
     elif method == "GetGroupProperties":
         ids = params.unpack()[0]

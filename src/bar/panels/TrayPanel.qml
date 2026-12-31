@@ -21,6 +21,7 @@ BarPanel {
     property var item: null
     property var way: []
     property int _front: 0
+    property real _held: 0               // the height before this page
     readonly property var pages: [first, second]
     readonly property bool inMenu: root.way.length > 0
 
@@ -32,6 +33,8 @@ BarPanel {
     function nameOf(it) { return it ? it.tooltipTitle || it.title || it.id || "Background app" : "" }
     function show(way, side) {
         const next = 1 - root._front
+        root._held = stage.height
+        root.pages[next].slow = false
         root.pages[next].at = way[way.length - 1]
         root.pages[next].side = side
         root._front = next
@@ -101,6 +104,7 @@ BarPanel {
     component MenuPage: PanelPage {
         id: page
         property var at: null
+        property bool slow: false        // the app has had time to answer
         readonly property var entries: opener.children ? opener.children.values : []
         readonly property bool marks: page.entries.some(e => !e.isSeparator && e.buttonType !== QsMenuButtonType.None)
         readonly property bool pictures: page.entries.some(e => !e.isSeparator && e.icon !== "")
@@ -170,14 +174,17 @@ BarPanel {
                 }
             }
         }
-        // Said only when the app has had time to answer.
-        Timer { id: late; property bool up: false; interval: 700; running: page.shown && page.entries.length === 0; onTriggered: up = true; onRunningChanged: if (running) up = false }
-        PanelNote { width: page.width; big: true; visible: late.up && page.entries.length === 0; text: "This menu is empty" }
+        Timer { interval: 700; running: page.shown && page.entries.length === 0 && !page.slow; onTriggered: page.slow = true }
+        PanelNote { width: page.width; big: true; visible: page.slow && page.entries.length === 0; text: "This menu is empty" }
     }
 
+    // The entries come a moment after the page: the body waits for them rather
+    // than shrinking first.
     Item {
+        id: stage
+        readonly property var front: root.inMenu ? root.pages[root._front] : null
         width: root.contentWidth
-        height: root.inMenu ? root.pages[root._front].height : list.height
+        height: !stage.front ? list.height : stage.front.entries.length === 0 && !stage.front.slow ? root._held : stage.front.height
 
         PanelPage {
             id: list

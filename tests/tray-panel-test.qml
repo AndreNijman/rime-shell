@@ -45,6 +45,11 @@ ShellRoot {
     function look() { t.ran = "?"; cat.running = true }
     function wipe() { Quickshell.execDetached(["sh", "-c", ": > \"$1\"", "sh", t.record]) }
 
+    // How short the panel got while its menu came.
+    property real low: -1
+    FrameAnimation { running: t.low >= 0 && t.panel() !== null; onTriggered: t.low = Math.min(t.low, t.panel().height) }
+    property real before: 0
+
     property var steps: []
     property int at: 0
     Timer { id: pause; onTriggered: {
@@ -75,8 +80,9 @@ ShellRoot {
             },
             () => { t.look(); t.then(200) },
             () => { t.check("the middle button and the wheel are the app's, and the panel stays", t.ran === "SECOND\nSCROLLED 120" && t.panel() !== null, t.ran); t.wipe(); t.then(100) },
-            () => { t.press("Menu of Chat, long name"); t.then(900) },
+            () => { t.low = t.before = t.panel().height; t.press("Menu of Chat, long name"); t.then(900) },
             () => {
+                t.check("the body does not shrink while the app is asked for its menu", t.low === t.before && t.panel().height > t.before, t.before + " " + t.low); t.low = -1
                 t.check("its menu comes in the same place", t.panel() !== null && t.panel().inMenu && t.shows("Chat, long name") && t.labels().join("|") === "Back|Open|Notifications|Status|Start with the computer|Quit", t.labels().join("|"))
                 t.check("a disabled entry is shown and cannot be pressed", t.item("Updating") !== undefined && !t.item("Updating").act)
                 t.check("a check mark is a check mark", t.item("Notifications").markable && t.item("Notifications").marked && !t.item("Start with the computer").marked && t.named("Notifications").Accessible.checked)
