@@ -77,7 +77,11 @@ want "the confirmation window answers with the service's own verbs" \
 want "the dialog says what happens if the user does nothing" \
     grep -q "If you do nothing" "$win"
 want "the dialog is answerable from the keyboard" \
-    bash -c 'grep -q "Keys.onReturnPressed" "$1" && grep -q "Keys.onEscapePressed" "$1"' _ "$win"
+    bash -c 'grep -q "revertBtn.forceActiveFocus()" "$1" && grep -q "Keys.onEscapePressed" "$1"' _ "$win"
+# Return with no button focused used to keep the layout, so a lost Tab kept one
+# the user was putting back. Only the Keep button may keep.
+want "nothing but the Keep button keeps the layout" \
+    bash -c '! grep -qE "Keys.on(Return|Enter)Pressed" "$1" && [ "$(grep -c "DisplayService.confirm()" "$1")" -eq 1 ]' _ "$win"
 
 # ── A safe active output ─────────────────────────────────────────────────────
 # The dialog must not be aimed at an output this very apply is turning off.
