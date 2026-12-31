@@ -26,6 +26,11 @@ HomeMonth 1.0 HomeMonth.qml
 HomePlayer 1.0 HomePlayer.qml
 RecordPanel 1.0 RecordPanel.qml
 WallPanel 1.0 WallPanel.qml
+# Cards and desktop menu.
+DesktopPanel 1.0 DesktopPanel.qml
+OverviewPanel 1.0 OverviewPanel.qml
+ShortcutsPanel 1.0 ShortcutsPanel.qml
+SwitcherPanel 1.0 SwitcherPanel.qml
 # What panels are made of.
 PanelAnswer 1.0 PanelAnswer.qml
 PanelBusy 1.0 PanelBusy.qml

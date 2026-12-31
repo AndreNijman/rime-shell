@@ -690,8 +690,11 @@ QtObject {
     readonly property bool overviewSupported:
         CompositorService.can.workspaces && CompositorService.can.windowGeometry
         && CompositorService.can.windowPreview && CompositorService.workspaceSlots > 0
+    // The new top bar's own shows what the compositor can tell, on niri and labwc
+    // too (bar/panels/OverviewPanel.qml).
+    readonly property bool _barOverview: Popups.barPanels.overview !== undefined && CompositorService.can.workspaces
     function toggleOverview() {
-        if (!root.overviewSupported) {
+        if (!root.overviewSupported && !root._barOverview) {
             CompositorService.toggleOverview()
             return
         }

@@ -173,6 +173,7 @@ QtObject {
         windowFocus:          false,
         windowMove:           false,   // can move a window between workspaces
         windowClose:          false,
+        windowPlaces:         false,   // tells where a window lies on its workspace: a box, or a column and a size (windowLayouts)
         windowPreview:        false,   // a window's live picture (previewSources)
         overview:             false,
         accentBorder:         false,   // can retheme the active-window border
@@ -387,7 +388,11 @@ QtObject {
 
     function focusWindow(handle)        { return root._act("windowFocus", "focusWindow", [handle]) }
     function closeWindow(handle)        { return root._act("windowClose", "closeWindow", [handle]) }
+    // When a window was last sent away from here: the focus it leaves behind
+    // moves, and that is not somebody looking elsewhere (PopupDismiss).
+    property double movedAt: 0
     function moveWindowToWorkspace(handle, ws) {
+        root.movedAt = Date.now()
         return root._act("windowMove", "moveWindowToWorkspace", [handle, ws])
     }
 
@@ -397,6 +402,10 @@ QtObject {
     // `rime ui hypr-boost` answers with its bounded UI boost; elsewhere there
     // is no watcher to tell, and this is a capability answer of false.
     function announceLaunch()           { return root._act("launchEvent", "announceLaunch", []) }
+
+    // Where windows lie, by handle, when they have no box (niri): {col, tile, w,
+    // h, x, y, seen}. Filled while windowsRef is held.
+    readonly property var windowLayouts: (root.can.windowPlaces && root.backend && root.backend.windowLayouts) ? root.backend.windowLayouts : ({})
 
     // ── Window previews (the workspace overview) ──────────────────────────────
     // { <window handle>: <what a ScreencopyView captures> } — the handles are

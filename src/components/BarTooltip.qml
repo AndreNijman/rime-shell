@@ -100,9 +100,10 @@ PopupWindow {
 
     Rectangle {
         anchors.fill: parent
-        radius: 6
+        // The new top bars' look: rounder, with their panels' faint rim.
+        radius: SettingsService.newBar ? tip.theme.px(9) : 6
         color: Theme.background
-        border.color: Theme.border
+        border.color: SettingsService.newBar ? Theme.surfaceSelected : Theme.border
         border.width: 1
         transformOrigin: tip.leftOf ? Item.Right : Item.Top
         scale: Motion.reduced ? 1 : 1 - 0.04 * tip._drop
