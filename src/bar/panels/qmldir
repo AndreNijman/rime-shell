@@ -1,2 +1,6 @@
 # As in ../qmldir: every file here, so that one can use another.
 QuickPanel 1.0 QuickPanel.qml
+DesktopPanel 1.0 DesktopPanel.qml
+OverviewPanel 1.0 OverviewPanel.qml
+ShortcutsPanel 1.0 ShortcutsPanel.qml
+SwitcherPanel 1.0 SwitcherPanel.qml
