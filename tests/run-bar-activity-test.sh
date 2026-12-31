@@ -29,10 +29,13 @@ for f, names in (("bar/state/BarActivity.qml", {"player": "null", "updating": "f
 PY
 }
 bar_begin bar-activity
-bar_shipped 150
-mutant "the level runs out over its neighbours" src/bar/BarPlates.qml "        clip: true
-        visible: level.opacity > 0" "        visible: level.opacity > 0"
-mutant "the time stays under the level" src/bar/BarPlates.qml "Math.max(0, 1 - root._swap / 0.35)" "1 - root._swap * 0.5"
+bar_shipped 200
+mutant "the level comes before its plate" src/bar/BarPlates.qml "_plateUp.value === 1) && root._clock.value >= level.implicitWidth + 2 * root._aside - 12 * root.k" "_plateUp.value === 1)"
+mutant "the time stays under the level" src/bar/BarPlates.qml "!root.levelHere && _levelUp.gone && (root.s.solid || !root._plated)" "!root.levelHere"
+mutant "text comes before there is room" src/bar/BarPlates.qml " && root._left.value >= root._leftRoom - root._slack" ""
+mutant "a plate closes on its text" src/bar/BarPlates.qml "root.rightHere || !_rightUp.gone ?" "root.rightHere ?"
+mutant "a plate comes out as a line" src/bar/plates.js "(w - 2 * s.r * k) / (PART * k)" "w / (PART * k)"
+mutant "another activity takes the place at once" src/bar/BarDoing.qml "root.up < 0.02 || ticks" "true"
 mutant "the group is not centred" src/bar/plates.js "var x0 = mid - (L + clock + R) / 2" "var x0 = mid - (L + clock) / 2"
 mutant "the recording is not the most important" src/bar/state/BarActivity.qml 'out.push("update")' 'out.unshift("update")'
 mutant "an open microphone waits behind a dot" src/bar/state/BarActivity.qml 'PushToTalkService.micOpen ? "voice"' 'false ? "voice"'
@@ -40,8 +43,22 @@ mutant "the bars listen while it is paused" src/bar/BarMusic.qml "root.seen && r
 mutant "Reduce Motion is ignored" src/bar/BarPlates.qml 'readonly property SpringFollower _left:  SpringFollower { role: "plate"' 'readonly property SpringFollower _left:  SpringFollower { _p: ({ response: 0.4, damping: 0.9 }); role: "plate"'
 mutant "the next message does not wait" src/popups/ToastQueue.qml "root.queue = [...root.queue, n]" "root.startShow(n)"
 mutant "a message leaves its window behind" src/bar/BarMessage.qml "open: toast.showing || body.alive" "open: root.bar !== null"
-mutant "the date stands out of the plate" src/bar/BarPlates.qml "Math.min(clock._more, face.room)" "clock._more"
-mutant "a plate that leaves changes what it says" src/bar/BarDoing.qml "if (BarActivity.doing.includes(root.what)) root.text" "root.text"
-mutant "a new one starts with the last one's time" src/bar/BarDoing.qml "function onDoingChanged() { Qt.callLater(root._say) }" "function onDoingChanged() { }"
+mutant "the date stands out of the plate" src/bar/BarPlates.qml "clock.full || !_dateUp.gone ?" "clock.full ?"
+mutant "a plate that leaves changes what it says" src/bar/BarDoing.qml '    function _follow() {
+        const id = BarActivity.first
+        if (id === "") return
+        const ticks = id === root.what && root.bold && BarActivity.others === root.dots
+        if (root.up < 0.02 || ticks) root._put()
+        else if (id !== root.what || BarActivity.others !== root.dots || root._text(id) !== root.text) root.changing = true
+    }
+    function _put() {
+        if (BarActivity.first === "") return' '    function _follow() {
+        const id = BarActivity.first
+        const ticks = id === root.what && root.bold && BarActivity.others === root.dots
+        if (root.up < 0.02 || ticks) root._put()
+        else if (id !== root.what || BarActivity.others !== root.dots || root._text(id) !== root.text) root.changing = true
+    }
+    function _put() {'
+mutant "a new one starts with the last one's time" src/bar/BarDoing.qml "root.up < 0.02 || ticks" "ticks"
 BAR_QUICK=thaw mutant "what still moves is left on the bare wallpaper" src/bar/BarWindow.qml "Ink.middle(plates.group.x3 - plates.group.x0," "Ink.middle(plates.groupWidth,"
 bar_end

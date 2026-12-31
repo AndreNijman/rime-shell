@@ -63,7 +63,7 @@ function live(kind, edge, k, o, w, h, openFrames, look) {
         keys.forEach((q, i) => { const p = M.spring(roles[i], 1, false), z = S.step(v[q], s[q], goal[q], p.response, p.damping, 1 / 60); v[q] = z[0]; s[q] = z[1]; });
         const b = { l: v.l, r: v.r, y: v.y, h: v.h, dl: s.l, dr: s.r, dy: s.y, dh: s.h };
         if (!on && P.gone(kind, b, plate, k)) return n;
-        if (look) look({ b, on, n, plate, to, d: whole(P.outline(b, kind, edge, W, plate, k)) });
+        if (look) look({ b, on, n, plate, to, d: whole(P.outline(b, kind, edge, W, plate, k, undefined, undefined, to.y)) });
     }
     return -1;
 }
@@ -114,6 +114,17 @@ for (const k of [1, 1.5]) for (const [kind, edge, o] of kinds) {
         widths.push(n);
     });
     check("a card hangs from the clock by a neck that thins and snaps", widths[0] > 20 && widths.slice(1).every((w, i) => w <= widths[i] + 0.5) && widths[widths.length - 1] === 0, widths.slice(0, 12).join());
+}
+// ...also when the card is so tall that it comes to rest just under the bar.
+for (const h of [700, 792, 960]) {
+    let left = -1, seen = 0;
+    live("card", true, 1, W / 2, 640, h, 150, f => {
+        if (!f.on || f.b.y < f.plate.h + 6) return;
+        const neck = inside(f.d, W / 2, (f.plate.h + f.b.y) / 2);
+        if (neck) seen++;
+        if (f.n === 149) left = neck;
+    });
+    check(`a card ${h} high, ${(H - h) / 2} from the top: the neck is gone when it rests`, seen > 0 && left === false, seen + " " + left);
 }
 // Turned round at any moment, it goes on from where it is, at the speed it has.
 {

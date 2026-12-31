@@ -114,6 +114,7 @@ PanelWindow {
 
         BarCut {
             id: cut
+            readonly property real over: Math.max(1, Math.min(40 * root.k, (body.rest.h - root.bar.style.h * root.k) / 2))
             by: shape
             cut: body.alive && (body.moving || !life._ready)
             visible: body.alive
@@ -129,8 +130,9 @@ PanelWindow {
                 of: root.bar.middle
                 enabled: false
                 ink: Theme.textPrimary
-                // Gone by the time the black is 40 px deeper, and back as it returns.
-                opacity: body.bare ? 0 : Math.max(0, Math.min(1, 1 - (body.frame.h - root.bar.style.h * root.k) / (40 * root.k)))
+                // Gone by the time the black is 40 px deeper, half way for a short
+                // message, and back as it returns.
+                opacity: body.bare ? 0 : Math.max(0, Math.min(1, 1 - (body.frame.h - root.bar.style.h * root.k) / cut.over))
                 visible: opacity > 0
             }
 
@@ -142,7 +144,9 @@ PanelWindow {
                 readonly property var n: toast.current
                 property real there: body.open ? 1 : 0
                 Behavior on there { MotionFade { role: "fadeOut" } }
-                opacity: card.there * Math.max(0, Math.min(1, (body.frame.h / Math.max(1, body.rest.h) - 0.45) / 0.4))
+                // It comes once the plates' contents have gone.
+                readonly property real from: Math.max(0.45 * body.rest.h, root.bar.style.h * root.k + cut.over)
+                opacity: card.there * Math.max(0, Math.min(1, (body.frame.h - card.from) / Math.max(1, 0.92 * body.rest.h - card.from)))
                 Accessible.role: Accessible.AlertMessage
                 Accessible.name: card.n ? [card.n.appName, card.n.summary, card.n.body].filter(t => t).join(". ") : ""
 

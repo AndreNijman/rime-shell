@@ -41,19 +41,23 @@ function room(s, content, k) { return content > 0 ? content + (2 * s.pad + s.gap
 // Where every plate is. `mid` is the output's middle, `clock` the clock plate's
 // width, `left` and `right` the room the side plates take right now (from 0 to
 // room()), `k` the output's scale factor.
-// Returns the plates that are there, in drawing order: {id, l, r, cutL, cutR, flareL, flareR}.
+// Returns the plates that are there, in drawing order: {id, l, r, cutL, cutR,
+// flareL, flareR, joinL, joinR}; join is how round its corners are on that side.
+var PART = 20;
 function layout(s, mid, clock, left, right, k) {
     var L = Math.max(0, left), R = Math.max(0, right);
     var x0 = mid - (L + clock + R) / 2, x1 = x0 + L, x2 = x1 + clock, x3 = x2 + R;
-    // How far a side plate has come out: its gap and its cut open and the
-    // clock's own shoulder folds away with it, so there is one movement and
-    // not three, and no moment when room is taken that nothing is drawn in.
-    function out(w) { return Math.min(1, w / ((2 * s.pad + s.gap) * k)); }
+    // How far a side plate has parted from the clock's. Until it is as wide as
+    // its own round ends it is one piece with it: the black only gets wider,
+    // and no plate is ever a stub or a line. Then the gap, the cut and the two
+    // corners at it open together.
+    function out(w) { return Math.max(0, Math.min(1, (w - 2 * s.r * k) / (PART * k))); }
     var oL = out(L), oR = out(R), f = s.flare * k, plates = [];
-    if (L > 0) plates.push({ id: "left", l: x0, r: x1 - s.gap * k * oL, cutL: 0, cutR: s.cut * oL, flareL: f, flareR: 0 });
-    if (R > 0) plates.push({ id: "right", l: x2 + s.gap * k * oR, r: x3, cutL: s.cut * oR, cutR: 0, flareL: 0, flareR: f });
-    plates.push({ id: "clock", l: x1, r: x2, cutL: s.cut * oL, cutR: s.cut * oR, flareL: f * (1 - oL), flareR: f * (1 - oR) });
-    return { x0: x0, x1: x1, x2: x2, x3: x3, plates: plates };
+    if (oL > 0) plates.push({ id: "left", l: x0, r: x1 - s.gap * k * oL, cutL: 0, cutR: s.cut * oL, flareL: f, flareR: 0, joinL: 1, joinR: oL });
+    if (oR > 0) plates.push({ id: "right", l: x2 + s.gap * k * oR, r: x3, cutL: s.cut * oR, cutR: 0, flareL: 0, flareR: f, joinL: oR, joinR: 1 });
+    plates.push({ id: "clock", l: oL > 0 ? x1 : x0, r: oR > 0 ? x2 : x3, cutL: s.cut * oL, cutR: s.cut * oR,
+                  flareL: oL > 0 ? 0 : f, flareR: oR > 0 ? 0 : f, joinL: oL || 1, joinR: oR || 1 });
+    return { x0: x0, x1: x1, x2: x2, x3: x3, gapL: s.gap * k * oL, gapR: s.gap * k * oR, plates: plates };
 }
 
 // ── The one outline ──────────────────────────────────────────────────────────
@@ -124,9 +128,10 @@ function path(p, y, h, bar, r, vh) {
     var R = Math.min(r + (h > 40 * k ? 20 * k * Math.min(1, speed / (2400 * k)) : 0), h / 2, w / 2);
     // The corner at a cut is tighter: a wide one would leave a notch in the gap.
     function corner(c) { return R + (Math.min(R, 6 * k) - R) * Math.min(1, c / CUT); }
+    var jl = p.joinL === undefined ? 1 : p.joinL, jr = p.joinR === undefined ? 1 : p.joinR;
     var B = bulge(vh || 0, 0.024, -7 * k, Math.min(34 * k, w * 0.1)), hangs = y <= 0;
     return shape([[p.l + m * a, y], [p.r + m * b, y], [p.r - m * b, y + h], [p.l - m * a, y + h]],
-                 [0, 0, B, 0], [R, R, corner(b), corner(a)],
+                 [0, 0, B, 0], [R * jl, R * jr, corner(b) * jr, corner(a) * jl],
                  hangs ? Math.min(p.flareL, h / 2) + 0.01 : null, hangs ? Math.min(p.flareR, h / 2) + 0.01 : null);
 }
 
@@ -207,6 +212,7 @@ function parted(b, s, g, plate, k) {
         var p = g.plates[i], left = p.id === "left", right = p.id === "right";
         d += path({ l: right ? x(g.x2) + (p.l - g.x2) * t : x(p.l), r: left ? x(g.x1) - (g.x1 - p.r) * t : x(p.r),
                     cutL: p.cutL * t, cutR: p.cutR * t,
+                    joinL: p.l > g.x0 ? p.joinL * t : 1, joinR: p.r < g.x3 ? p.joinR * t : 1,
                     flareL: p.flareL * (1 + 0.4 * big), flareR: p.flareR * (1 + 0.4 * big) },
                   b.y, b.h, 36 * k, (s.r + (s.y > 0 ? 9 : 12) * big) * k, b.dh);
     }
@@ -215,7 +221,8 @@ function parted(b, s, g, plate, k) {
 
 // The body as one SVG path. `b`: {l, r, y, h, dl, dr, dy, dh}, the d's px/s.
 // `s`, `g`: the style and the plates' group, for a sheet.
-function outline(b, kind, edge, W, plate, k, s, g) {
+// `far`: the height a card comes to rest at.
+function outline(b, kind, edge, W, plate, k, s, g, far) {
     var l = b.l, r = b.r, y = b.y, h = b.h, w = r - l;
     if (h < 0.6 * k || w < 3 * k) return ["", ""];
     if (kind === "card" || kind === "point") edge = false;      // never hung from the screen
@@ -250,9 +257,10 @@ function outline(b, kind, edge, W, plate, k, s, g) {
                 : "M" + n(f) + " " + n(Y(f) - 3 * k) + "V" + n(Y(f)) + "Q0 " + n(Y(0)) + " 0 " + n(Y(0) + f) + "H-1V" + n(Y(0) - 3 * k) + "Z";
         }
     } else if (kind === "card") {
-        // The neck: it thins as the card falls, and then it is gone.
-        var a = plate.y + plate.h - 4 * k, g = y - a, G = 300 * k;
-        if (g > -6 * k && g < G) {
+        // The neck: it thins as the card falls, and snaps before the card rests,
+        // however short the way is.
+        var a = plate.y + plate.h - 4 * k, g = y - a, G = Math.min(300 * k, (far === undefined ? Infinity : far - a) * 0.85);
+        if (g > -6 * k && G > 0 && g < G) {
             var q = 1 - Math.max(0, g) / G, half = Math.min(w / 2 - R, (plate.r - plate.l) / 2 - 8 * k) * q * q * q * q;
             var c = (l + r) / 2, t = (26 * q + 4) * k, e = y + 6 * k, m = (a + e) / 2, i = (e - a) * 0.3;
             if (half > 1.2 * k && w / 2 > half + t) {

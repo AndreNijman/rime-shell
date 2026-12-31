@@ -70,6 +70,7 @@ PanelWindow {
     on_WantsChanged: if (root._wants) root._used = true
     Connections { target: BarState; function onAimingChanged() { if (BarState.aiming) root._used = true } }
     readonly property var panels: panelsLoader.item
+    LazyLoader { active: BarState.aiming; BarAim { bar: root } }
     LazyLoader { id: panelsLoader; active: root._used; BarPanels { bar: root } }
     // A notification grows out of the clock's plate, in a window of its own: it
     // also shows over a fullscreen window, as today's does.

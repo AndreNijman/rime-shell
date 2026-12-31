@@ -477,6 +477,19 @@ QtObject {
         }
     }
 
+    // Any panel of the new top bar by its name (bar/panels/*.js), for a
+    // shortcut: the way to those that have no call of their own.
+    property var bar: IpcHandler {
+        target: "bar-panel"
+        function toggle(name: string): string {
+            if (!Popups.barPanels[name]) return "no panel " + name + "; there are: " + Object.keys(Popups.barPanels).join(", ")
+            const next = Popups.barPanel === name ? "" : name
+            Popups.closeAll()
+            Popups.barPanel = next
+            return next === "" ? "closed" : "open"
+        }
+    }
+
     property var notification: IpcHandler {
         target: "notification-toggle"
         function toggle() {

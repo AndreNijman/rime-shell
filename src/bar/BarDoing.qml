@@ -4,38 +4,43 @@ import "../services"
 import "../components/controls"
 import "state"
 
-// The most important thing going on, beside the clock (BarActivity). When it
-// changes, the one before fades first: never two at once.
+// The most important thing going on, beside the clock (BarActivity). Anything
+// that changes its width waits until what stands there has faded (BarPlates:
+// `up`, `changing`); a clock that ticks does not. While its plate closes it goes
+// on saying what it said last.
 BarButton {
     id: root
     objectName: "barDoing"
-    readonly property string wanted: BarActivity.first
-    property string what: ""             // the one shown; stays while the plate slides away
-    onWantedChanged: root._next()
-    Component.onCompleted: root._next()
-    function _next() {
-        if (root.wanted === "" || root.wanted === root.what) return
-        if (root.what === "" || !root.visible || Motion.reduced) { root.what = root.wanted; return }
-        swap.restart()
-    }
-    SequentialAnimation {
-        id: swap
-        NumberAnimation { target: root; property: "opacity"; to: 0; duration: Motion.fadeOut }
-        ScriptAction { script: if (root.wanted !== "") root.what = root.wanted }
-        NumberAnimation { target: root; property: "opacity"; to: 1; duration: Motion.fadeIn }
-    }
-
-    // While its plate slides away it goes on saying what it said last.
+    property string what: ""
     property string text: ""
-    on_NowChanged: Qt.callLater(root._say)      // once BarActivity knows it too
-    onWhatChanged: Qt.callLater(root._say)
-    Connections { target: BarActivity; function onDoingChanged() { Qt.callLater(root._say) } }
-    function _say() { if (BarActivity.doing.includes(root.what)) root.text = root._now }
-    readonly property string _now: ({
-        record: ScreenRecService.elapsedDisplay, update: "Updating",
-        timer: ClockState.timerDisplay, stopwatch: ClockState.swDisplay,
-        voice: PushToTalkService.indicatorLabel, touchpad: TouchpadService.name
-    })[root.what] || ""
+    property int    dots: 0
+    property real up: 0
+    property bool changing: false
+    function _text(id) {
+        return ({
+            record: ScreenRecService.elapsedDisplay, update: "Updating",
+            timer: ClockState.timerDisplay, stopwatch: ClockState.swDisplay,
+            voice: PushToTalkService.indicatorLabel, touchpad: TouchpadService.name
+        })[id] || ""
+    }
+    readonly property string _now: BarActivity.first + "|" + BarActivity.others + "|" + root._text(BarActivity.first)
+    on_NowChanged: Qt.callLater(root._follow)      // once all of it is known
+    Component.onCompleted: root._follow()
+    function _follow() {
+        const id = BarActivity.first
+        if (id === "") return
+        const ticks = id === root.what && root.bold && BarActivity.others === root.dots
+        if (root.up < 0.02 || ticks) root._put()
+        else if (id !== root.what || BarActivity.others !== root.dots || root._text(id) !== root.text) root.changing = true
+    }
+    function _put() {
+        if (BarActivity.first === "") return
+        root.what = BarActivity.first
+        root.dots = BarActivity.others
+        root.text = root._text(root.what)
+    }
+    onUpChanged: if (root.changing && root.up < 0.02) { root._put(); settled.restart() }
+    Timer { id: settled; interval: 40; onTriggered: root.changing = false }     // the row has its new width by then
     readonly property bool bold: ["record", "timer", "stopwatch"].includes(root.what)
     readonly property bool hot: root.what === "record" || root.what === "voice" && PushToTalkService.micOpen
                                 || root.what === "timer" && BarActivity.timerUrgent
@@ -51,7 +56,7 @@ BarButton {
         voice: root.text + ". Stop",
         touchpad: "The phone " + root.text + " is this computer's touchpad. Stop"
     })[root.what] || ""
-    tip: root.label + (BarActivity.others > 0 ? ". " + BarActivity.others + " more" : "")
+    tip: root.label + (root.dots > 0 ? ". " + root.dots + " more" : "")
     interactive: root.what !== "update"
     onActivated: {
         if (root.what === "voice") PushToTalkService.toggle()
@@ -86,11 +91,11 @@ BarButton {
         color: root.hot && root.plain && root.what !== "record" ? Theme.danger : root.paused && root.plain ? Theme.textSecondary : root.ink
     }
     Row {
-        visible: BarActivity.others > 0
+        visible: root.dots > 0
         anchors.verticalCenter: parent.verticalCenter
         spacing: root.theme.px(3)
         Repeater {
-            model: BarActivity.others
+            model: root.dots
             Rectangle { width: root.theme.px(4); height: width; radius: width / 2; color: root.plain ? Theme.textSecondary : root.ink }
         }
     }

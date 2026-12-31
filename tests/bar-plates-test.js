@@ -60,6 +60,7 @@ const sp = M.spring("plate", 1, false);
 const STATES = [[70, 0, 0], [36, 118, 0], [36, 118, 88], [36, 0, 88], [70, 0, 0], [36, 118, 60], [330, 118, 60], [440, 0, 0], [70, 0, 0]];
 for (const name of ["drift", "floe", "thaw"]) {
     const s = P.style(name);
+    let thin = "";
     let worst = 0, where = "", still = 0, cuts = true, order = true, frames = 0;
     for (const [w, k] of [[1366, 1], [1920, 1], [1536, 1.25], [2560, 1.3], [3840, 1.8], [1080, 1]])
         for (const hz of [60, 144, 240]) {
@@ -79,6 +80,7 @@ for (const name of ["drift", "floe", "thaw"]) {
                     const o = Math.max(...offs);
                     if (o > worst) { worst = o; where = `${w}x${k} ${hz}Hz ${st}`; }
                     if (g.x1 < g.x0 - 0.01 || g.x2 < g.x1 || g.x3 < g.x2 - 0.01) order = false;
+                    if (s.solid) for (const p of g.plates) if (p.r - p.l < 2 * s.r * k - 0.01) thin = `${p.id} ${(p.r - p.l).toFixed(1)}`;
                     if (/NaN|undefined|Infinity/.test(P.group(s, g, k))) cuts = false;
                 }
             }
@@ -90,6 +92,7 @@ for (const name of ["drift", "floe", "thaw"]) {
         }
     check(`${name}: the group's middle stays on the output's, moving (${frames} frames, worst ${worst.toFixed(3)} px)`, worst <= 1, where);
     check(`${name}: and settled, measured on the painted shape (worst ${still.toFixed(3)} px)`, still <= 1);
+    check(`${name}: no plate is ever narrower than its own round ends`, thin === "", thin);
     check(`${name}: the plates never cross and the path is always a path`, order && cuts);
 }
 
@@ -101,6 +104,13 @@ for (const name of ["drift", "floe", "thaw"]) {
     check("drift: both edges of a cut lean the same 30 degrees", [L.cutR, C.cutL, C.cutR, R.cutL].every(c => Math.abs(Math.atan(c) * 180 / Math.PI - 30) < 1e-9));
     check("drift: the outer ends curve into the screen's edge by 10 px, the cuts do not",
           L.flareL === 10 && R.flareR === 10 && L.flareR + C.flareL + C.flareR + R.flareL === 0);
+    // Coming out: one piece until there is a whole plate, then they part, and
+    // neither the outline nor its ends jump at that moment.
+    const at = w => P.layout(d, 960, 80, w, 0, 1), e = w => extent(P.group(d, at(w), 1));
+    check("drift: a plate that starts to come out is one piece with the clock's", at(23).plates.length === 1 && at(23).plates[0].l === at(23).x0);
+    const [B0, C0] = at(24.01).plates;
+    check("drift: they part from nothing: no gap, no cut and no corners there yet", at(24.01).plates.length === 2 && C0.l - B0.r < 0.01 && B0.cutR < 0.001 && C0.cutL < 0.001 && B0.joinR < 0.001 && C0.joinL < 0.001);
+    check("drift: the ends stay where they are as they part", e(24).every((v, i) => Math.abs(v - e(24.01)[i]) < 0.05), e(24) + " " + e(24.01));
     const one = P.layout(d, 960, 130, 0, 0, 1);
     check("drift: the clock alone curves in on both sides", one.plates.length === 1 && one.plates[0].flareL === 10 && one.plates[0].flareR === 10);
     check("drift: it meets the screen's edge outside its own sides", /^M884\.99 0L1035\.01 0Q/.test(P.group(d, one, 1)), P.group(d, one, 1).slice(0, 40));

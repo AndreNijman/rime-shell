@@ -27,7 +27,7 @@ QtObject {
     readonly property bool alive: root._alive
     readonly property var  frame: root._f        // {l, r, y, h, dl, dr, dy, dh}
     readonly property var  rest: Plates.rest(root.kind, root.edge, root.w, root.h, root.outW, root.outH, root.plate, root.k, root.from, root.fromY)
-    readonly property var _paths: root._alive && root._f.h > 0 ? Plates.outline(root._f, root.kind, root.edge, root.outW, root.plate, root.k, root.style, root.group) : ["", ""]
+    readonly property var _paths: root._alive && root._f.h > 0 ? Plates.outline(root._f, root.kind, root.edge, root.outW, root.plate, root.k, root.style, root.group, root.rest.y) : ["", ""]
     readonly property string path: root._paths[0]
     readonly property string more: root._paths[1]        // the fillet at the screen's side, a card's neck
     readonly property bool moving: root._moving

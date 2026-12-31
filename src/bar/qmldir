@@ -1,10 +1,12 @@
 # Quickshell reads only the folders shell.qml leads to, and with the classic bar
 # that is not this one. This list is how it finds the files here.
 # (tests/run-bar-style-test.sh checks that none is missing.)
+BarAim 1.0 BarAim.qml
 BarBattery 1.0 BarBattery.qml
 BarBody 1.0 BarBody.qml
 BarButton 1.0 BarButton.qml
 BarCard 1.0 BarCard.qml
+BarFade 1.0 BarFade.qml
 BarGlyphButton 1.0 BarGlyphButton.qml
 BarIcon 1.0 BarIcon.qml
 BarInk 1.0 BarInk.qml

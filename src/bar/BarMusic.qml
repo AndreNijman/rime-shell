@@ -11,11 +11,22 @@ BarButton {
     objectName: "barMusic"
     property bool seen: true
     property bool copy: false            // drawn a second time, on a message's black
-    // What it last played stays while its plate slides away.
+    // What it last played stays while its plate closes. Another title waits
+    // until the one before has faded (BarPlates: `up`, `changing`).
+    property real up: 0
+    property bool changing: false
+    onUpChanged: if (root.changing && root.up < 0.02) { root._put(); settled.restart() }
+    Timer { id: settled; interval: 40; onTriggered: root.changing = false }     // the row has its new width by then
     property string title: ""
     property string art: ""
     property string by: ""
     function take() {
+        const p = BarActivity.player
+        if (!p) return
+        if (root.up >= 0.02 && root.title !== (p.trackTitle || p.identity || "Music")) { root.changing = true; return }
+        root._put()
+    }
+    function _put() {
         const p = BarActivity.player
         if (!p) return
         root.title = p.trackTitle || p.identity || "Music"

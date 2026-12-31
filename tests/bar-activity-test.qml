@@ -60,34 +60,53 @@ ShellRoot {
     }
     function named(n) { return t.all(host.bar.contentItem, o => o.objectName === n, [])[0] || null }
     function plates() { return t.named("barPlates").parent }
-    function resting() { const p = t.plates(); return !p._clock.running && !p._left.running && !p._right.running && !p._tall.running }
+    function resting() { return t.plates().still }
+    // How far what stands on a plate reaches out of it, while any of it shows.
+    function sliced(side, what) {
+        if (!side.visible || side.opacity < 0.03) return 0
+        const x = what.x
+        return Math.max(-x, x + what.width - side.width)
+    }
 
     // Every frame of a change.
     property bool looking: false
     property var  seen: []
+    property string _lastDoing: ""
     FrameAnimation {
         running: t.looking
         onTriggered: {
-            const p = t.plates(), g = p.group, c = t.named("barLevelClip"), l = t.named("barLevel"), clock = t.named("barTime")
+            const p = t.plates(), g = p.group, c = t.named("barLevelClip"), l = t.named("barLevel"), clock = t.named("barTime"), date = t.named("barDate")
+            const doing = t.named("barDoing"), thaw = !host.bar.solid, k = host.bar.theme.scale, black = t.named("barLevelPlate")
+            const swapped = t._lastDoing !== "" && doing.what !== t._lastDoing && doing.up > 0.1
+            t._lastDoing = doing.what
             t.seen.push({
+                cut: Math.max(t.sliced(t.named("barLeftPlate"), t.named("barMusic")), t.sliced(t.named("barRightPlate"), doing),
+                              date.visible && date.opacity > 0.03 ? date.mapToItem(null, date.width, 0).x - g.x2 : 0),
+                thin: thaw ? 0 : Math.max(...g.plates.map(p => 2 * host.bar.style.r * k - (p.r - p.l))),
+                early: l.opacity < 0.03 ? 0 : Math.max(300 * k - c.width, thaw ? 99 * (black.opacity < 0.99) : 0),
                 off: Math.abs((g.x0 + g.x3) / 2 - host.bar.width / 2), wide: g.x3 - g.x0,
-                over: !c.visible ? 0 : c.clip ? Math.max(g.x1 - c.x, c.x + c.width - g.x2) : 999,
+                over: !c.visible ? 0 : Math.max(g.x1 - c.x - l.x - 28 * k, c.x + l.x + l.width - 28 * k - g.x2),
                 out: Math.max(g.x1 - clock.parent.mapToItem(null, 0, 0).x, clock.parent.mapToItem(null, clock.parent.width, 0).x - g.x2),
                 bare: t.named("barMiddleShade").visible ? (g.x3 - g.x0) - 0.6 * t.named("barMiddleShade").width : 0,
-                both: Math.min(l.opacity, clock.opacity)
+                both: Math.min(l.opacity, clock.opacity),
+                swapped: swapped ? 1 : 0
             })
         }
     }
-    function look() { t.seen = []; t.looking = true }
+    function look() { t.seen = []; t._lastDoing = t.named("barDoing") ? t.named("barDoing").what : ""; t.looking = true }
     function looked(name, moves) {
         t.looking = false
         const top = k => Math.max(...t.seen.map(f => f[k]))
         const widths = new Set(t.seen.map(f => Math.round(f.wide))).size
         t.check(name + ": centred on every frame", t.seen.length > 5 && top("off") <= 1, t.seen.length + " frames, " + top("off"))
         t.check(name + ": the level stays inside its plate", top("over") <= 1, top("over"))
+        t.check(name + ": no text is cut by its plate", top("cut") <= (host.bar.solid ? 1 : 8), top("cut"))
+        t.check(name + ": no plate is a stub or a line", top("thin") <= 0.1, top("thin"))
+        t.check(name + ": the level comes when its plate is there", top("early") <= 0, top("early"))
         t.check(name + ": on the wallpaper, all of it stays on the shade", top("bare") <= 1, top("bare"))
         t.check(name + ": the time and the date stay inside theirs", top("out") <= 1, top("out"))
         t.check(name + ": the time and the level are never up together", top("both") < 0.02, top("both"))
+        t.check(name + ": an activity fades out before another takes its place", top("swapped") === 0, top("swapped"))
         t.check(name + (moves ? ": the plates move there" : ": no movement"), moves ? widths > 5 : widths <= 2, widths + " widths")
     }
 
@@ -143,15 +162,18 @@ ShellRoot {
             () => {
                 t.check(name + ": of six the recording is shown, five are dots", t.named("barDoing").what === "record" && BarActivity.others === 5, t.named("barDoing").what + " " + BarActivity.others)
                 t.check(name + ": in order of importance", BarActivity.doing.join() === "record,update,timer,stopwatch,voice,touchpad", BarActivity.doing.join())
-                ClockState.timerLeft = 20; t.then(700)
+                t.look(); ClockState.timerLeft = 20; t.then(700)
             },
             () => {
+                t.looking = false
+                t.check(name + ": an activity fades out before another takes its place", Math.max(...t.seen.map(f => f.swapped)) === 0, Math.max(...t.seen.map(f => f.swapped)))
                 t.check(name + ": a timer's last seconds come first", t.named("barDoing").what === "timer", t.named("barDoing").what)
                 PushToTalkService.micOpen = true; t.then(700)
             },
             () => {
-                t.check(name + ": an open microphone before all", t.named("barDoing").what === "voice" && t.named("barDoing").opacity === 1, t.named("barDoing").what)
+                t.check(name + ": an open microphone before all", t.named("barDoing").what === "voice" && t.named("barRightPlate").opacity === 1, t.named("barDoing").what)
                 t.check(name + ": each says what it is", t.named("barDoing").Accessible.name.length > 3 && t.named("barMusic").Accessible.name.indexOf("Somebody") > 0)
+                t.look()
                 PushToTalkService.micOpen = false; PushToTalkService.indicatorLabel = ""; TouchpadService.live = false
                 BarActivity.updating = false; ScreenRecService.recording = false
                 ClockState.swStarted = ClockState.swRunning = false; ClockState.swDisplay = "00:00"
@@ -159,6 +181,7 @@ ShellRoot {
                 t.then(1300)
             },
             () => {
+                t.looked(name + ", activities gone", true)
                 t.check(name + ": what leaves goes on saying what it said", t.named("barDoing").text === "Typing", t.named("barDoing").text)
                 t.check(name + ": all of it at rest", t.resting())
                 t.look(); OsdState._trigger("volume", 0.64, false, "", "64%"); t.then(1000)
@@ -167,9 +190,10 @@ ShellRoot {
                 t.looked(name + ", level", true)
                 const g = t.plates().group
                 t.check(name + ": the level is up, 330 wide", Math.abs(t.named("barLevelClip").width - host.bar.theme.px(330)) < 1 && t.named("barLevel").opacity === 1, g.x2 - g.x1)
-                t.then(1500)
+                t.look(); t.then(1500)
             },
             () => {
+                t.looked(name + ", level gone", true)
                 t.check(name + ": and gone again by itself", !OsdState.showing && t.named("barTime").opacity === 1 && !t.named("barLevelClip").visible)
                 t.drops = []; t.watching = true; t.tell(one); t.then(1500)
             },
@@ -216,6 +240,20 @@ ShellRoot {
                 t.look(); OsdState._trigger("volume", 0.3, false, "", "30%"); t.then(900)
             },
             () => { t.looked("reduced motion, level", false); BarActivity.player = null; t.then(100) },
+            // Two real ones: the second has to wait, but only as a message.
+            () => {
+                for (const s of ["First", "Second"])
+                    Quickshell.execDetached(["gdbus", "call", "--session", "--dest", "org.freedesktop.Notifications", "--object-path", "/org/freedesktop/Notifications",
+                                             "--method", "org.freedesktop.Notifications.Notify", "test", "0", "", s, "", "[]", "{}", "5000"])
+                t.then(1200)
+            },
+            () => {
+                const m = host.bar.message.toast
+                t.check("a message that waits is in the list at once, and marked on the bell", m.showing && m.queue.length === 1 && NotificationService.list.length === 2 && NotificationService.unread === 2,
+                        m.showing + " " + m.queue.length + " " + NotificationService.list.length + " " + NotificationService.unread)
+                t.check("and the bell says so", t.named("barBell").Accessible.name.indexOf("2 unread") > 0, t.named("barBell").Accessible.name)
+                t.then(50)
+            },
             () => { t.finish() }
         ]
         t.then(1500)

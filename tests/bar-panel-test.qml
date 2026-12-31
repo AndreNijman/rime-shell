@@ -132,7 +132,19 @@ ShellRoot {
             // The first open builds the window; what it looks like comes after.
             list.push(() => { t.open(keys[0]); t.then(900) }, () => { Popups.closeAll(); t.then(900) })
             for (const key of keys) list.push(...t.one(style, key))
+            list.push(() => {
+                // For a screen reader: every item of the bar has a name and can be pressed.
+                const items = t.all(host.bar.contentItem, o => o.activated !== undefined && o.visible && o.interactive, [])
+                const dumb = items.filter(o => !o.Accessible.name || o.Accessible.role !== Accessible.Button || o.Accessible.ignored)
+                t.check(style + ": all " + items.length + " items of the bar say what they are and are buttons", items.length >= 6 && dumb.length === 0, dumb.map(o => o.objectName + "=" + o.Accessible.name).join())
+                t.then(50)
+            })
         }
+        // A route from a shortcut to each of them, whatever opens it otherwise.
+        for (const key of keys) list.push(
+            () => { t.check(key + ": a shortcut can open it", IpcManager.bar.toggle(key) === "open"); t.then(500) },
+            () => { t.check(key + ": and close it", BarState.key === key && IpcManager.bar.toggle(key) === "closed" && BarState.key === "", BarState.key); t.then(700) })
+        list.push(() => { t.check("a name that is no panel opens nothing", IpcManager.bar.toggle("nonsense").startsWith("no panel") && !Popups.anyOpen); t.then(50) })
         list.push(
             () => { t.frames = []; t.seen = t.slot("right"); t.looking = true; t.open("quick"); t.then(170) },
             () => { Popups.closeAll(); t.then(90) },
@@ -144,7 +156,7 @@ ShellRoot {
                 const fast = Math.max(...t.frames.map(c => Math.abs(c.dh)))
                 for (let i = 1; i < t.frames.length; i++) jump = Math.max(jump, Math.abs(t.frames[i].h - t.frames[i - 1].h) - fast * Math.min(0.05, Math.max(t.frames[i].dt, t.frames[i - 1].dt)) * 1.2)
                 t.check("closed and opened again half way, it turns round without a jump", jump < 12 && t.slot("right").body.frame.h > 300, jump.toFixed(1) + ": " + t.frames.slice(0, 60).map(c => Math.round(c.h) + "/" + Math.round(c.dh) + "/" + Math.round(c.dt * 1000)).join(" "))
-                                t.check("today's own popup does not come up as well", old.quickControl === null)
+                t.check("today's own popup does not come up as well", old.quickControl === null)
                 t.then(50)      // then real keys, through the compositor
             },
             () => {
