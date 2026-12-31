@@ -35,7 +35,7 @@ Column {
         const put = (list, art, word, tone, line) => { for (const e of list) out.push({ art: art, word: word, tone: tone, line: line(e), label: root._cap(e.desired || e.current || e.what) }) }
         const moved = e => root._cap(e.what) + (e.current && e.desired ? ": " + e.current + " → " + e.desired : "")
         put(root.svc.planAdds, "plus", "Added", "ok", moved)
-        for (const e of root.svc.planEdits) out.push({ art: "undo", word: "Changed", tone: "", label: root._cap(e.what), line: e.current + " → " + e.desired })
+        for (const e of root.svc.planEdits) out.push({ art: "undo", word: "Changed", tone: "", label: root._cap(e.what), line: e.current && e.desired ? e.current + " → " + e.desired : e.desired || e.current || "" })
         put(root.svc.planRemovals, "trash", "Removed", "warn", e => moved(e) + ". Add it above to keep it.")
         put(p.root, "term", "Needs a terminal", "warn", e => moved(e) + (root.svc.kindOf(e) === "remove" ? ". It would be removed for everyone." : ""))
         put(p.blocked, "x", "Not possible", "dim", e => root._cap(e.blocked || e.what))

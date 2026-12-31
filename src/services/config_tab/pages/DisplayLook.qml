@@ -274,7 +274,7 @@ Column {
                             if (all[i].width !== cur.width || all[i].height !== cur.height) continue
                             const hz = Number(all[i].refresh), whole = Math.round(hz)
                             const twin = all.some((m, j) => j !== i && m.width === cur.width && m.height === cur.height && Math.round(Number(m.refresh)) === whole)
-                            out.push({ value: i, label: (twin ? hz.toFixed(2) : whole) + " Hz" })
+                            out.push({ value: i, label: whole <= 0 ? "Automatic" : (twin ? hz.toFixed(2) : whole) + " Hz" })
                         }
                         return out
                     }
@@ -410,6 +410,7 @@ Column {
                         + (s && s.supported === false && s.coverage !== null ? " It shows about " + Math.round(s.coverage * 100) + "% of this profile's colours." : "")
                 }
                 CfgSegmented {
+                    visible: DisplayService.colourProfiles.length > 0
                     options: DisplayService.colourProfiles.map(function (p) {
                         const s = (tint.modelData.support || {})[p.id], bad = !!s && s.supported === false
                         return { value: p.id, label: p.title, dimmed: bad,

@@ -99,7 +99,7 @@ Column {
                 required property var modelData
                 label: modelData.name
                 plainText: true
-                description: modelData.description
+                description: SettingsLook.says(modelData.description)
                 LookCommand { command: FirewallService.allowCommand(modelData.name) }
             }
         }

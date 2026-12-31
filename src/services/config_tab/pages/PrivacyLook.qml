@@ -121,7 +121,7 @@ Column {
             label: "What this session can ask about"
             plainText: true
             description: PermissionsService.session.brokered.length > 0
-                ? PermissionsService.session.brokered.map(n => n.replace(/([a-z])([A-Z])/g, (m, a, b) => a + " " + b.toLowerCase())).join(", ") + "."
+                ? PermissionsService.session.brokered.map(n => n.replace("URI", "Address").replace(/([a-z])([A-Z])/g, (m, a, b) => a + " " + b.toLowerCase())).join(", ") + "."
                 : root.said([PermissionsService.session.summary])
         }
     }

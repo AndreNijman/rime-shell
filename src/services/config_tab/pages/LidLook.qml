@@ -196,7 +196,7 @@ Column {
             visible: LidService.report.has && root.last.skipped.length > 0
             label: "Left on"
             plainText: true
-            description: root.last.skipped.map(s => root.said(s.what + (s.why !== "" ? ": " + s.why : ""))).join(" ")
+            description: root.said(root.last.skipped.map(s => s.what + (s.why !== "" ? " (" + s.why + ")" : "")).join(", "))
         }
     }
 }

@@ -92,7 +92,7 @@ Column {
                 readonly property var chip: L.chip(part.it ? part.it.state : "")
                 plainText:   true
                 label:       part.it ? part.it.label : ""
-                description: L.componentLine(part.it)
+                description: L.componentLine(part.it).replace(" · ", " ")
                 status:      part.it && part.it.state === "active" ? "In use now" : part.chip.text
                 statusTone:  part.chip.tone === "neutral" ? "dim" : part.chip.tone
             }

@@ -93,7 +93,7 @@ Column {
                 required property var modelData
                 label: modelData.k
                 plainText: true
-                status: modelData.v !== "" ? modelData.v : "…"
+                status: modelData.v !== "" ? modelData.v : stats.rows.length > 0 ? "Not known" : "…"
             }
         }
     }
