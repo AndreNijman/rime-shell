@@ -110,7 +110,7 @@ ShellRoot {
                         t.check(who + "the white icons stand on the pixels of the ones they copy", p2 !== null && p1.x === p2.x && p1.y === p2.y && a.width === c.width, p1 + " " + p2)
                     } else t.check(who + "floating, it leaves the bar alone", c === undefined && f.y > host.bar.barHeight)
                 }
-                Popups.closeAll(); t.then(1600)
+                Popups.closeAll(); t.then(def.kind === "card" ? 1500 : 900)
             },
             () => {
                 const s = t.slot(def.kind)
@@ -126,7 +126,10 @@ ShellRoot {
             SettingsService.set("barStyle", "drift"); t.then(1200)
         }]
         // One that takes no keyboard (the window switcher) has a suite of its own.
-        const keys = Object.keys(BarState.panels).filter(k => BarState.panels[k].keys !== false)
+        // Mutants run with BAR_QUICK and only need `quick` to check the shared body/slot/IPC rules;
+        // the shipped tree checks every panel in all three styles.
+        const allKeys = Object.keys(BarState.panels).filter(k => BarState.panels[k].keys !== false)
+        const keys = Quickshell.env("BAR_QUICK") ? ["quick"] : allKeys
         for (const style of Quickshell.env("BAR_QUICK") ? [Quickshell.env("BAR_QUICK")] : ["drift", "floe", "thaw"]) {
             list.push(() => { SettingsService.set("barStyle", style); t.then(500) })
             // The first open builds the window; what it looks like comes after.

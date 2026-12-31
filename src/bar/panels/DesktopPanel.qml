@@ -22,7 +22,9 @@ BarPanel {
     // Nothing is lit when it opens under the pointer. The arrows go round and
     // over the lines; pointer and keyboard move the one highlight.
     function move(d) {
-        const all = root.targets(), at = all.findIndex(r => r.activeFocus)
+        const all = root.targets()
+        if (!all.length) return
+        const at = all.findIndex(r => r.activeFocus)
         all[at < 0 ? (d > 0 ? 0 : all.length - 1) : (at + d + all.length) % all.length].forceActiveFocus(Qt.TabFocusReason)
     }
 

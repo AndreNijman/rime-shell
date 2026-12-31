@@ -169,9 +169,9 @@ ShellRoot {
             },
             () => {
                 const s = host.bar.panels ? host.bar.panels.slots.find(x => x.kind === "right") : null
-                const copy = host.bar.panels ? t.all(host.bar.panels.contentItem, o => o.objectName === "barRight" && o.visible, [])[0] : null
+                const copy = host.bar.panels ? t.all(host.bar.panels.contentItem, o => o.objectName === "barBell" && o.visible, [])[0] : null
                 t.check("a panel really comes up under the new bar", s && s.panel !== null && s.panel.key === "wifi" && s.body.frame.h > 100 && !s.body.moving, s ? s.body.frame.h : "no slot")
-                t.check("the icons over its black are white", copy !== null && t.hex(copy.ink) === t.hex(Theme.textPrimary), copy ? copy.ink : "no copy")
+                t.check("the icons over its black are white", !!copy && t.hex(copy.ink) === t.hex(Theme.textPrimary), copy ? copy.ink : "no copy")
                 Popups.closeAll()
                 ShellState.focusMode = true; t.then(900)
             },

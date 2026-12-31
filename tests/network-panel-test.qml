@@ -226,6 +226,7 @@ ShellRoot {
                 t.check("the kill switch ends them all", t.now().vpn.every(v => !v.on), JSON.stringify(t.now().vpn))
                 t.check("and says it does not block the network", t.text().includes("does not block"))
                 t.put({ present: false, adapter: false })
+                ShellState.vpnRefreshTimer.stop()
                 Popups.closeAll(); t.then(1500)
             },
             () => { t.quiet = t.said().length; t.then(9000) },
