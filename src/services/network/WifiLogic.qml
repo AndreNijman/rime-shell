@@ -228,8 +228,9 @@ Item {
 
     function disconnect() {
         actionProc.command = ["bash", "-c",
-            "nmcli con down \"$(nmcli -t -f NAME,TYPE con show --active" +
-            " | grep ':802-11-wireless' | head -1 | cut -d: -f1)\" 2>/dev/null"]
+            // By its id: a name may have a colon in it.
+            "nmcli con down \"$(nmcli -g UUID,TYPE con show --active" +
+            " | awk -F: '$2==\"802-11-wireless\"{print $1; exit}')\" 2>/dev/null"]
         actionProc.running = false; actionProc.running = true
     }
 

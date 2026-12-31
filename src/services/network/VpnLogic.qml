@@ -277,7 +277,7 @@ Item {
             // 1. Mutual exclusion: down all active WireGuard connections
             "nmcli -g NAME,TYPE connection show --active" +
             " | awk -F: '$2==\"wireguard\"{print $1}'" +
-            " | xargs -r -I {} nmcli connection down \"{}\"; " +
+            " | xargs -r -d '\\n' -I {} nmcli connection down \"{}\"; " +
             // 2. Bring the service up (polkit-authorized, no password)
             "systemctl start sing-box.service || { echo SV_UP_FAIL; exit 1; }; " +
             // 3. Wait for the tun device
@@ -390,7 +390,7 @@ Item {
             "systemctl stop sing-box.service 2>/dev/null; " +
             "nmcli -g NAME,TYPE connection show --active" +
             " | awk -F: '$2==\"wireguard\" {print $1}'" +
-            " | xargs -r -I {} nmcli connection down \"{}\""]
+            " | xargs -r -d '\\n' -I {} nmcli connection down \"{}\""]
         killSwitchProc.running = false
         killSwitchProc.running = true
 
@@ -434,7 +434,7 @@ Item {
         var downCmd = "systemctl stop sing-box.service 2>/dev/null; " +
             "nmcli -g NAME,TYPE connection show --active" +
             " | awk -F: '$2==\"wireguard\" {print $1}'" +
-            " | xargs -r -I {} nmcli connection down \"{}\""
+            " | xargs -r -d '\\n' -I {} nmcli connection down \"{}\""
 
         root.sbActive = false
         root.sbEgress = ""

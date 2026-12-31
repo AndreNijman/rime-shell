@@ -76,7 +76,7 @@ PanelPage {
                 spoken: row.label + ", " + row.sub + ", signal " + row.it.signal + "%"
                 onActivated: {
                     if (row.busy) return
-                    net.forgetSsid = ""
+                    net.forgetSsid = ""; hidden.open = false
                     if (row.asking) net.expandSsid = ""
                     else net.connectFirst(row.modelData)
                 }
@@ -105,7 +105,7 @@ PanelPage {
                         visible: row.it.inUse
                         anchors.verticalCenter: parent.verticalCenter
                         icon: "trash"; label: "Forget " + row.modelData
-                        onActivated: net.forgetSsid = row.forgetting ? "" : row.modelData
+                        onActivated: { const was = row.forgetting; net.expandSsid = ""; hidden.open = false; net.forgetSsid = was ? "" : row.modelData }
                     }
                 ]
 
@@ -136,7 +136,7 @@ PanelPage {
         busy: net.connectingTo !== "" && root._by[net.connectingTo] === undefined
         warns: hidden.bad && !hidden.busy
         sub: hidden.busy ? "Connecting" : hidden.bad ? "Could not connect. Check the name and password" : "One that does not show its name"
-        onActivated: { hidden.open = !hidden.open; if (hidden.open) name.focusIt() }
+        onActivated: { hidden.open = !hidden.open; if (hidden.open) { net.expandSsid = ""; net.forgetSsid = ""; name.focusIt() } }
         onDismissed: hidden.open = false
         onOpenChanged: if (!hidden.open) { name.forget(); key.forget() }
         function join() {

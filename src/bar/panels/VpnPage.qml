@@ -65,8 +65,8 @@ PanelPage {
     }
     PanelNote {
         width: root.contentWidth
-        visible: vpn.connections.length === 0 && !vpn.loading
-        text: "No WireGuard connections are saved in NetworkManager."
+        visible: vpn.connections.length === 0
+        text: vpn.loading ? "Looking for connections" : "No WireGuard connections are saved."
     }
     PanelOption {
         id: kill
