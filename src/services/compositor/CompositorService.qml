@@ -403,6 +403,10 @@ QtObject {
     // is no watcher to tell, and this is a capability answer of false.
     function announceLaunch()           { return root._act("launchEvent", "announceLaunch", []) }
 
+    // Where windows lie, by handle, when they have no box (niri): {col, tile, w,
+    // h, x, y, seen}. Filled while windowsRef is held.
+    readonly property var windowLayouts: (root.can.windowPlaces && root.backend && root.backend.windowLayouts) ? root.backend.windowLayouts : ({})
+
     // ── Window previews (the workspace overview) ──────────────────────────────
     // { <window handle>: <what a ScreencopyView captures> } — the handles are
     // CompositorService.windows' own. Only where can.windowPreview: Hyprland
@@ -410,10 +414,6 @@ QtObject {
     // is what lets a shell outside the compositor draw live thumbnails at all
     // (the window switcher, written for every compositor, draws icons).
     // Pushed by the compositor, not polled, so it holds no ref.
-    // Where windows lie, by handle, when they have no box (niri): {col, tile, w,
-    // h, x, y, seen}. Filled while windowsRef is held.
-    readonly property var windowLayouts: (root.can.windowPlaces && root.backend && root.backend.windowLayouts) ? root.backend.windowLayouts : ({})
-
     readonly property var previewSources:
         (root.can.windowPreview && root.backend && root.backend.previewSources)
             ? root.backend.previewSources : ({})

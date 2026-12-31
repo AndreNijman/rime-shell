@@ -96,10 +96,15 @@ ShellRoot {
             () => { Popups.contextMenuOpen = true; t.then(1300) },
             () => {
                 const f = t.slot("point").body.frame
-                t.check("in the corner it stays inside the screen", f.r <= 1920 - 11 && f.y + f.h <= 1080 - 11, JSON.stringify(f))
+                t.check("in the corner it stays inside the screen", f.r <= 1920 - 11 && f.r > 1880 && f.y + f.h <= 1080 - 11 && f.y + f.h > 1040, JSON.stringify(f))
                 t.pointer(["click", 300, 500]); t.then(1200)
             },
-            () => { t.check("a click beside it closes it", !Popups.contextMenuOpen && !t.win.alive); t.then(50) },
+            () => { t.check("a click beside it closes it", !Popups.contextMenuOpen && !t.win.alive); Popups.contextMenuOpen = true; t.then(1300) },
+            () => {
+                const f = t.slot("point").body.frame
+                t.check("opened again it is where the pointer now rests", Math.abs(f.l - 300) < 14 && Math.abs(f.y - 500) < 14, JSON.stringify(f))
+                Popups.contextMenuOpen = false; t.then(1000)
+            },
 
             // ── The shortcuts ────────────────────────────────────────────────
             () => { Popups.cheatSheetOpen = true; t.then(1500) },
