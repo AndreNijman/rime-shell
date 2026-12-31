@@ -25,55 +25,101 @@ RimePressable {
     property bool   enabled: true
     signal clicked()
 
-    implicitWidth:  rowc.implicitWidth + 24
+    // The new look (SettingsLook). `art` is its icon; a button with an icon and
+    // no label is square and takes its name from `hint`. `ghost` has no ground
+    // until it is pointed at. `confirm` asks for a second press, with that
+    // question on the button, and forgets the first one after a moment.
+    property string art:     ""
+    property string hint:    ""
+    property bool   ghost:   false
+    property bool   turning: false
+    property string confirm: ""
+    readonly property bool armed: SettingsLook.on && root._armed
+    property bool _armed: false
+    readonly property bool _square: SettingsLook.on && root.art !== "" && root.label === ""
+    Timer { id: disarm; interval: 2600; onTriggered: root._armed = false }
+    onVisibleChanged: if (!root.visible) root._armed = false
+
+    implicitWidth:  root._square ? root.implicitHeight : rowc.implicitWidth + (SettingsLook.on ? theme.px(26) : 24)
     implicitHeight: theme.controlStandard
     width:  implicitWidth
     height: implicitHeight
-    radius: theme.radiusS
+    radius: SettingsLook.on ? theme.px(9) : theme.radiusS
     interactive: root.enabled
 
+    readonly property color _ink: root.armed || root.variant === "accent" ? SettingsLook.accentInk
+        : root.variant === "danger" ? Theme.danger
+        : root.ghost && !root.hovered ? SettingsLook.dim : Theme.textPrimary
     readonly property color _accent: variant === "danger" ? Theme.danger : Theme.accentText
 
     // A button that only a mouse can press is not a button for everyone. Tab
     // reaches it, Space and Return press it, and a reader is told it is a
     // button and what it says. CfgButton names ITSELF because its words are its
     // own label — CfgRow only supplies a name to controls that have none.
-    Accessible.name:  root.label
+    Accessible.name:  root.armed ? root.confirm : root.label !== "" ? root.label : root.hint
 
-    function press() { if (root.enabled) root.clicked() }
+    function press() {
+        if (!root.enabled) return
+        if (SettingsLook.on && root.confirm !== "" && !root._armed) {
+            root._armed = true
+            disarm.restart()
+            return
+        }
+        root._armed = false
+        root.clicked()
+    }
     onActivated: root.press()
 
     Rectangle {
         anchors.fill: parent
         radius: root.radius
         color: {
+            if (SettingsLook.on) {
+                if (root.armed) return root.tint(Theme.danger)
+                if (root.variant === "accent") return root.hovered ? SettingsLook.accentHover : SettingsLook.accent
+                if (root.ghost && !root.hovered) return "transparent"
+                return root.hovered ? SettingsLook.buttonHover : SettingsLook.button
+            }
             if (root.variant === "default")
                 return root.tint(Theme.surfaceHigh)
             var a = root._accent
             var k = root.pressed ? 0.34 : root.hovered ? 0.28 : 0.15
             return Qt.rgba(a.r, a.g, a.b, k)
         }
-        border.width: root.variant === "danger" ? 1 : 0
+        border.width: root.variant === "danger" && !SettingsLook.on ? 1 : 0
         border.color: Qt.rgba(root._accent.r, root._accent.g, root._accent.b, 0.42)
         Behavior on color { MotionColor { role: "hover" } }
     }
     Row {
         id: rowc
         anchors.centerIn: parent
-        spacing: 5
+        spacing: SettingsLook.on ? theme.px(7) : 5
+        LookIcon {
+            visible: SettingsLook.on && root.art !== ""
+            name: root.art
+            size: theme.px(16)
+            color: root._ink
+            anchors.verticalCenter: parent.verticalCenter
+            RotationAnimation on rotation {
+                running: root.turning && root.visible && SettingsLook.on && Motion.ambient
+                from: 0; to: 360; duration: Motion.spinPeriod; loops: Animation.Infinite
+                onRunningChanged: if (!running && target) target.rotation = 0
+            }
+        }
         Text {
-            visible: root.icon !== ""
+            visible: root.icon !== "" && !SettingsLook.on
             text:    root.icon
             font.pixelSize: theme.fs(12)
             anchors.verticalCenter: parent.verticalCenter
             color: root.variant === "default" ? Theme.textPrimary : root._accent
         }
         Text {
-            text: root.label
-            font.pixelSize: theme.typeCaption
-            font.weight:    Font.Medium
+            visible: text !== ""
+            text: root.armed ? root.confirm : root.label
+            font.pixelSize: SettingsLook.on ? theme.fs(13) : theme.typeCaption
+            font.weight:    SettingsLook.on ? Font.DemiBold : Font.Medium
             anchors.verticalCenter: parent.verticalCenter
-            color: root.variant === "default" ? Theme.textPrimary : root._accent
+            color: SettingsLook.on ? root._ink : root.variant === "default" ? Theme.textPrimary : root._accent
         }
     }
     RimeFocusRing { target: root }

@@ -158,7 +158,7 @@ mutate_and_expect_fail "radius via fs()" \
     "src/services/agents/SessionRow.qml" "radius: theme.px(" "radius: theme.fs("
 
 mutate_and_expect_fail "radius via a PER-OUTPUT fs()" \
-    "src/windows/DisplayConfirm.qml" "radius: theme.notchRadius" "radius: theme.fs(3)"
+    "src/windows/DisplayConfirm.qml" "radius: card.fresh ? theme.px(24) : theme.notchRadius" "radius: theme.fs(3)"
 
 # And the GLOBAL spelling, which no file in the tree uses any more — the closure
 # rule below is what ended it. Kept alive on a synthetic file so the

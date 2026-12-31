@@ -3,32 +3,10 @@ import Quickshell.Io
 import "../"
 import "../components/controls"
 import "../components"
+import "../services/network"
 
-// VPNTab — WireGuard connections via nmcli + the sing-box VLESS/Reality tunnel.
-//
-// Rules:
-//  • Only one connection active at a time. Requesting a new one disconnects
-//    the current first (in the same bash command so there is no gap).
-//    sing-box and WireGuard are mutually exclusive too.
-//  • No autoconnect: all WireGuard profiles have connection.autoconnect disabled
-//    on first load to prevent boot reconnect.
-//  • Kill switch: adds an nftables rule that drops all non-WireGuard traffic
-//    while a VPN is active. Removed cleanly on disconnect.
-//  • Notifications: notify-send on connect, disconnect, and failure.
-//  • ShellState.vpnActive / vpnConnecting / vpnName reflect current status
-//    so the bar icon can react.
-//
-// sing-box backend (systemd):
-//  • system service sing-box.service — shipped disabled so it never autostarts;
-//    toggled on demand via `systemctl start|stop sing-box.service`.
-//  • Passwordless without sudo: a polkit rule (dots-extra/polkit/
-//    49-rime-shell-singbox.rules) lets an active local session start/stop ONLY
-//    this unit (org.freedesktop.systemd1.manage-units scoped to
-//    sing-box.service). Status is read with `systemctl is-active` (no auth).
-//  • /etc/sing-box/config.json — VLESS/Reality tun (sb-tun, auto/strict route).
-//  • Connect = systemctl start → wait for the sb-tun device → verify egress via
-//    the tunnel (api.ipify.org). If egress fails the service is stopped again
-//    automatically so traffic is never left black-holed.
+// VPNTab — the VPN page of the network pane. What it does, and how, is
+// services/network/VpnLogic.qml.
 
 Item {
     id: root
@@ -42,445 +20,7 @@ Item {
     property bool settled: false
     readonly property ThemeSet theme: ThemeSet { scale: Theme.factorForSize(Screen.width, Screen.height) }   // P1-040: this output's sizes
 
-
-    // ── State ─────────────────────────────────────────────────────────────────
-    property var    _connections:  []     // [{name, active, busy}]
-    property var    _buf:          []
-    property bool   _loading:      false
-    property bool   _killSwitch:   false  // persisted in-memory; toggle in UI
-    property string _pendingName:  ""     // name being connected (for notif)
-    property string _activeName:   ""     // currently active connection name
-
-    // ── sing-box state ────────────────────────────────────────────────────────
-    property bool   _sbActive:  false
-    property bool   _sbBusy:    false
-    property string _sbEgress:  ""       // egress IP through the tunnel
-
-    // ── Disable autoconnect for all WireGuard profiles on first load ──────────
-    // Runs once at startup. Safe to re-run (idempotent nmcli modify).
-    Process {
-        id: disableAutoconnectProc
-        command: ["bash", "-c",
-            "nmcli -t -f NAME,TYPE con show" +
-            " | awk -F: '$2==\"wireguard\"{print $1}'" +
-            " | while IFS= read -r name; do" +
-            "     nmcli con modify \"$name\" connection.autoconnect no 2>/dev/null;" +
-            "   done"]
-        running: false
-    }
-
-    // ── List WireGuard connections ─────────────────────────────────────────────
-    Process {
-        id: wgProc
-        running: false
-        command: ["sh", "-c",
-            "nmcli -t -f NAME,TYPE,ACTIVE con show" +
-            " | awk -F: '$2==\"wireguard\"{print $1 \"|\" ($3==\"yes\" ? \"active\" : \"inactive\")}'"]
-        stdout: SplitParser {
-            onRead: function(data) {
-                var line = data.trim()
-                if (!line) return
-                var sep = line.lastIndexOf("|")
-                if (sep < 0) return
-                root._buf = root._buf.concat([{
-                    name:   line.substring(0, sep),
-                    active: line.substring(sep + 1) === "active",
-                    busy:   false
-                }])
-            }
-        }
-        onExited: function(code, status) {
-            var buf = root._buf.slice()
-
-            // Only mark busy for connections whose proc is STILL running.
-            // Previously we carried busy from _connections which caused the row
-            // to stay "Connecting…" forever after the proc already finished.
-            var connectingName    = connectProc.running    ? connectProc._name    : ""
-            var disconnectingName = disconnectProc.running ? disconnectProc._name : ""
-
-            buf.sort(function(a, b) { return a.name.localeCompare(b.name) })
-            for (var j = 0; j < buf.length; j++) {
-                if (buf[j].name === connectingName || buf[j].name === disconnectingName)
-                    buf[j].busy = true
-            }
-
-            root._buf         = []
-            root._connections = buf
-            root._loading     = false
-
-            // Sync ShellState
-            var active = buf.filter(function(c) { return c.active })
-            if (active.length > 0) {
-                root._activeName = active[0].name
-                ShellState.updateVpnState(true, connectProc.running, active[0].name)
-            } else {
-                root._activeName = ""
-                if (connectProc.running) {
-                    ShellState.updateVpnState(false, true, connectProc._name)
-                } else {
-                    // Do not erase an external NetworkManager VPN that this
-                    // WireGuard-only page does not manage.
-                    var managed = ShellState.vpnName === "sing-box"
-                        || buf.some(function(c) { return c.name === ShellState.vpnName })
-                    if (managed)
-                        ShellState.updateVpnState(false, false, "")
-                }
-            }
-        }
-    }
-
-    // ── Connect process ────────────────────────────────────────────────────────
-    // Disconnects any active WireGuard first, then brings up the requested one.
-    // Kill switch is applied/removed as part of the same flow.
-    Process {
-        id: connectProc
-        running: false
-        command: []
-        property string _name: ""
-
-        stderr: StdioCollector { id: connectStderr }
-
-        onExited: function(code, status) {
-            if (code === 0) {
-                // Immediately reflect connected state without waiting for wgProc
-                var cname = connectProc._name
-                var cons = root._connections.slice()
-                for (var i = 0; i < cons.length; i++) {
-                    var isTarget = cons[i].name === cname
-                    cons[i] = {
-                        name:   cons[i].name,
-                        active: isTarget,
-                        busy:   false
-                    }
-                }
-                root._connections = cons
-                ShellState.updateVpnState(true, false, cname)
-
-                root._notify(
-                    "VPN Connected",
-                    "󰦝  " + cname + " is now active.\nYour traffic is encrypted.",
-                    "normal"
-                )
-            } else {
-                // Failure — clear busy on all, reset ShellState
-                var cons2 = root._connections.slice()
-                for (var j = 0; j < cons2.length; j++)
-                    cons2[j] = { name: cons2[j].name, active: cons2[j].active, busy: false }
-                root._connections = cons2
-
-                ShellState.updateVpnState(false, false, "")
-
-                root._notify(
-                    "VPN Failed",
-                    "Could not connect to " + connectProc._name + ".\n" + connectStderr.text.trim(),
-                    "critical"
-                )
-            }
-            root._refresh()
-        }
-    }
-
-    // ── Disconnect process ─────────────────────────────────────────────────────
-    Process {
-        id: disconnectProc
-        running: false
-        command: []
-        property string _name: ""
-
-        onExited: function(code, status) {
-            // Immediately reflect disconnected state
-            var dname = disconnectProc._name
-            var cons = root._connections.slice()
-            for (var i = 0; i < cons.length; i++)
-                cons[i] = { name: cons[i].name, active: false, busy: false }
-            root._connections = cons
-
-            ShellState.updateVpnState(false, false, "")
-
-            root._notify(
-                "VPN Disconnected",
-                "󰦝  " + dname + " has been disconnected.",
-                "low"
-            )
-            root._refresh()
-        }
-    }
-
-    // ── sing-box: status ──────────────────────────────────────────────────────
-    Process {
-        id: sbStatusProc
-        running: false
-        // is-active is a read-only query — no polkit/sudo needed. Prints
-        // "active" when the unit is up; inactive/failed/activating/unknown
-        // (all treated as down) otherwise.
-        command: ["systemctl", "is-active", "sing-box.service"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var up = text.trim() === "active"
-                if (root._sbActive !== up) root._sbActive = up
-                if (!up) root._sbEgress = ""
-                root._syncShellState()
-            }
-        }
-    }
-
-    // ── sing-box: connect ─────────────────────────────────────────────────────
-    // Downs any WireGuard first, brings the service up, waits for the sb-tun
-    // device, then verifies real egress through the tunnel. Any failure rolls
-    // the service back down so traffic is never left black-holed.
-    Process {
-        id: sbConnectProc
-        running: false
-        command: []
-        stdout: StdioCollector { id: sbConnectOut }
-
-        onExited: function(code, status) {
-            root._sbBusy = false
-            if (code === 0) {
-                var m = sbConnectOut.text.match(/EGRESS:([0-9a-fA-F.:]+)/)
-                root._sbEgress = m ? m[1] : ""
-                root._sbActive = true
-                root._notify(
-                    "VPN Connected",
-                    "󰖂  sing-box tunnel is up.\nEgress: " + (root._sbEgress || "unknown"),
-                    "normal"
-                )
-            } else {
-                root._sbActive = false
-                root._sbEgress = ""
-                var out  = sbConnectOut.text
-                var why  = out.indexOf("SV_UP_FAIL") >= 0 ? "Could not start the sing-box service."
-                         : out.indexOf("TUN_FAIL")   >= 0 ? "Tunnel device never appeared."
-                         : out.indexOf("NO_EGRESS")  >= 0 ? "No traffic through the tunnel — rolled back."
-                         : "Unknown failure."
-                root._notify("VPN Failed", "sing-box: " + why, "critical")
-            }
-            root._syncShellState()
-            root._refresh()
-        }
-    }
-
-    // ── sing-box: disconnect ──────────────────────────────────────────────────
-    Process {
-        id: sbDisconnectProc
-        running: false
-        command: ["systemctl", "stop", "sing-box.service"]
-        onExited: function(code, status) {
-            root._sbBusy   = false
-            root._sbActive = false
-            root._sbEgress = ""
-            root._notify("VPN Disconnected", "󰖂  sing-box tunnel is down.", "low")
-            root._syncShellState()
-            root._refresh()
-        }
-    }
-
-    function _sbConnect() {
-        if (sbConnectProc.running || sbDisconnectProc.running
-            || connectProc.running || disconnectProc.running) return
-        root._sbBusy = true
-        ShellState.updateVpnState(false, true, "sing-box")
-        sbConnectProc.command = ["bash", "-c",
-            // 1. Mutual exclusion: down all active WireGuard connections
-            "nmcli -g NAME,TYPE connection show --active" +
-            " | awk -F: '$2==\"wireguard\"{print $1}'" +
-            " | xargs -r -I {} nmcli connection down \"{}\"; " +
-            // 2. Bring the service up (polkit-authorized, no password)
-            "systemctl start sing-box.service || { echo SV_UP_FAIL; exit 1; }; " +
-            // 3. Wait for the tun device
-            "for i in $(seq 1 14); do sleep 0.5; ip link show sb-tun >/dev/null 2>&1 && break; done; " +
-            "ip link show sb-tun >/dev/null 2>&1 || { systemctl stop sing-box.service; echo TUN_FAIL; exit 1; }; " +
-            // 4. Verify egress through the tunnel (auto_route is live now)
-            "sleep 1; EG=$(curl -s -m 8 https://api.ipify.org || true); " +
-            "if [ -z \"$EG\" ]; then systemctl stop sing-box.service; echo NO_EGRESS; exit 1; fi; " +
-            "echo \"EGRESS:$EG\""]
-        sbConnectProc.running = false
-        sbConnectProc.running = true
-    }
-
-    function _sbDisconnect() {
-        if (sbConnectProc.running || sbDisconnectProc.running) return
-        root._sbBusy = true
-        sbDisconnectProc.running = false
-        sbDisconnectProc.running = true
-    }
-
-    // ShellState from the combined WireGuard + sing-box picture
-    function _syncShellState() {
-        var wgActive = root._connections.some(function(c) { return c.active })
-        if (root._sbActive && !wgActive) {
-            ShellState.updateVpnState(true, false, "sing-box")
-        } else if (!wgActive && !root._sbActive
-                   && !connectProc.running && !sbConnectProc.running) {
-            var managed = ShellState.vpnName === "sing-box"
-                || root._connections.some(function(c) { return c.name === ShellState.vpnName })
-            if (managed)
-                ShellState.updateVpnState(false, false, "")
-        }
-    }
-
-    // ── Kill switch — nmcli only, no pkexec/nftables ──────────────────────────
-    // When enabled: downs all active WireGuard connections via nmcli.
-    // No root required. Toggle reflects immediately in UI.
-    Process {
-        id: killSwitchProc
-        running: false
-        command: []
-        onExited: function(code, status) {
-            // After kill switch fires, refresh to reflect new state
-            root._refresh()
-        }
-    }
-
-    // ── notify-send process ────────────────────────────────────────────────────
-    Process {
-        id: notifyProc
-        running: false
-        command: []
-    }
-
-    // ── nmcli monitor — debounced refresh ─────────────────────────────────────
-    Process {
-        id: monitorProc
-        // Started once the panel has settled, not under its open (UI/UX Phase 22).
-        running: root.settled && Popups.networkOpen
-        command: ["nmcli", "monitor"]
-        stdout: SplitParser {
-            onRead: function(data) { monitorDebounce.restart() }
-        }
-    }
-
-    Timer {
-        id: monitorDebounce
-        interval: 600; repeat: false
-        onTriggered: root._refresh()
-    }
-
-    // Also poll every 8s while popup is open to catch external changes
-    Timer {
-        interval: 8000; repeat: true; running: root.settled && Popups.networkOpen
-        onTriggered: root._refresh()
-    }
-
-    // ── Logic ─────────────────────────────────────────────────────────────────
-
-    function _refresh() {
-        // sing-box status is cheap — poll it on every refresh
-        if (!sbConnectProc.running && !sbDisconnectProc.running) {
-            sbStatusProc.running = false
-            sbStatusProc.running = true
-        }
-        if (wgProc.running) return
-        root._loading  = true
-        root._buf      = []
-        wgProc.running = false
-        wgProc.running = true
-    }
-
-    function _notify(title, body, urgency) {
-        // urgency: "low" | "normal" | "critical"
-        notifyProc.command = [
-            "notify-send",
-            "--app-name=Rime Shell",
-            "--urgency=" + urgency,
-            "--icon=network-vpn",
-            title,
-            body
-        ]
-        notifyProc.running = false
-        notifyProc.running = true
-    }
-
-    function _applyKillSwitch() {
-        // Down the sing-box tunnel + all active WireGuard connections
-        killSwitchProc.command = ["bash", "-c",
-            "systemctl stop sing-box.service 2>/dev/null; " +
-            "nmcli -g NAME,TYPE connection show --active" +
-            " | awk -F: '$2==\"wireguard\" {print $1}'" +
-            " | xargs -r -I {} nmcli connection down \"{}\""]
-        killSwitchProc.running = false
-        killSwitchProc.running = true
-
-        // Update state immediately
-        root._sbActive = false
-        root._sbEgress = ""
-        ShellState.updateVpnState(false, false, "")
-    }
-
-    function _removeKillSwitch() {
-        // Nothing to undo — nmcli disconnect is the action itself.
-        // Just update state; user reconnects manually if desired.
-        root._killSwitch = false
-    }
-
-    function _connect(name) {
-        if (connectProc.running || disconnectProc.running) return
-
-        // Capture currently active names BEFORE marking anything busy
-        var activeNames = root._connections
-            .filter(function(c) { return c.active })
-            .map(function(c) { return c.name })
-
-        // Mark ONLY the selected connection and the currently active one as busy.
-        // All other connections remain untouched.
-        var cons = root._connections.slice()
-        for (var i = 0; i < cons.length; i++) {
-            var isBusy = cons[i].name === name
-                      || activeNames.indexOf(cons[i].name) >= 0
-            if (isBusy)
-                cons[i] = { name: cons[i].name, active: cons[i].active, busy: true }
-        }
-        root._connections = cons
-
-        ShellState.updateVpnState(false, true, name)
-
-        connectProc._name = name
-
-        // Down the sing-box tunnel and any active WireGuard first (mutual
-        // exclusion), then bring up the requested connection
-        var downCmd = "systemctl stop sing-box.service 2>/dev/null; " +
-            "nmcli -g NAME,TYPE connection show --active" +
-            " | awk -F: '$2==\"wireguard\" {print $1}'" +
-            " | xargs -r -I {} nmcli connection down \"{}\""
-
-        root._sbActive = false
-        root._sbEgress = ""
-        connectProc.command = ["bash", "-c",
-            downCmd + "; nmcli con up \"" + name + "\" 2>&1"]
-        connectProc.running = false
-        connectProc.running = true
-    }
-
-    function _disconnect(name) {
-        if (connectProc.running || disconnectProc.running) return
-
-        var cons = root._connections.slice()
-        for (var i = 0; i < cons.length; i++)
-            if (cons[i].name === name)
-                cons[i] = { name: cons[i].name, active: cons[i].active, busy: true }
-        root._connections = cons
-
-        disconnectProc._name   = name
-        disconnectProc.command = ["bash", "-c",
-            "nmcli con down \"" + name + "\" 2>/dev/null"]
-        disconnectProc.running = false
-        disconnectProc.running = true
-    }
-
-    function _toggleKillSwitch() {
-        if (root._killSwitch) {
-            // Turning off — just clear the flag, no action needed
-            root._killSwitch = false
-        } else {
-            // Turning on — immediately down all active WireGuard connections
-            root._killSwitch = true
-            // Only act on connections this tab manages. ShellState also sees
-            // external NetworkManager VPNs for the bar indicator.
-            if (root._sbActive || root._connections.some(function(c) { return c.active })
-                || connectProc.running || sbConnectProc.running)
-                root._applyKillSwitch()
-        }
-    }
+    VpnLogic { id: logic; looking: root.settled && Popups.networkOpen && root.visible }
 
     // ── Keyboard (UI/UX roadmap v3 Phase 21) ────────────────────────────────
     // The connection list is ONE Tab stop: Up and Down move a highlight over
@@ -490,8 +30,8 @@ Item {
     // disconnect, or toggle the tunnel). A list of many connections is not
     // that many stops.
     property string _curKey: ""
-    readonly property var _rowKeys: root._connections.filter(function (c) { return c.active }).map(function (c) { return c.name })
-        .concat(root._connections.filter(function (c) { return !c.active }).map(function (c) { return c.name }))
+    readonly property var _rowKeys: logic.connections.filter(function (c) { return c.active }).map(function (c) { return c.name })
+        .concat(logic.connections.filter(function (c) { return !c.active }).map(function (c) { return c.name }))
         .concat(["__singbox"])
     function _stepRow(d) {
         const list = root._rowKeys
@@ -511,15 +51,6 @@ Item {
             if (r && r.con.name === key) return r
         }
         return null
-    }
-
-    // The refresh once the panel is up, not as it starts to open (UI/UX Phase 22).
-    onSettledChanged: if (root.settled && Popups.networkOpen && root.visible) root._refresh()
-
-    Component.onCompleted: {
-        // Disable autoconnect for all WireGuard profiles silently
-        disableAutoconnectProc.running = true
-        root._refresh()
     }
 
     // ── Layout ────────────────────────────────────────────────────────────────
@@ -547,13 +78,13 @@ Item {
                     height: theme.controlStandard; radius: theme.radiusS
                     width: ksRow.implicitWidth + 18
                     hitMargin: 2
-                    Accessible.name: root._killSwitch ? "Turn off kill switch" : "Turn on kill switch"
+                    Accessible.name: logic.killSwitch ? "Turn off kill switch" : "Turn on kill switch"
                     Accessible.checkable: true
-                    Accessible.checked: root._killSwitch
-                    onActivated: root._toggleKillSwitch()
+                    Accessible.checked: logic.killSwitch
+                    onActivated: logic.toggleKillSwitch()
                     Rectangle {
                         anchors.fill: parent; radius: parent.radius
-                        color: root._killSwitch ? ksBtn.tint(Theme.surfaceSelected) : ksBtn.tint(Theme.surfaceHigh)
+                        color: logic.killSwitch ? ksBtn.tint(Theme.surfaceSelected) : ksBtn.tint(Theme.surfaceHigh)
                         Behavior on color { MotionColor { role: "state" } }
                     }
 
@@ -563,13 +94,13 @@ Item {
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             text: "󰒃"; font.pixelSize: theme.fs(13)
-                            color: root._killSwitch ? Theme.accentText : Theme.textPrimary
+                            color: logic.killSwitch ? Theme.accentText : Theme.textPrimary
                             Behavior on color { MotionColor { role: "state" } }
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             text: "Kill Switch"; font.pixelSize: theme.typeCaption; font.weight: Font.Medium
-                            color: root._killSwitch ? Theme.accentText : Theme.textPrimary
+                            color: logic.killSwitch ? Theme.accentText : Theme.textPrimary
                             Behavior on color { MotionColor { role: "state" } }
                         }
                     }
@@ -581,16 +112,16 @@ Item {
                     id: rfBtn
                     width: 32; height: 32; radius: 8
                     Accessible.name: "Refresh VPN connections"
-                    onActivated: if (!root._loading) root._refresh()
+                    onActivated: if (!logic.loading) logic.refresh()
                     Rectangle { anchors.fill: parent; radius: parent.radius; color: rfBtn.stateLayer() }
                     Text {
                         id: rfIcon; anchors.centerIn: parent; text: "󰑐"; font.pixelSize: theme.fs(15)
                         // Genuine state colour: dimmed accent while the spin runs.
-                        color: root._loading ? Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.4) : (rfBtn.hovered ? Theme.textPrimary : Theme.iconDefault)
+                        color: logic.loading ? Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.4) : (rfBtn.hovered ? Theme.textPrimary : Theme.iconDefault)
                         Behavior on color { MotionColor { role: "state" } }
                         RotationAnimator {
                             target: rfIcon; from: 0; to: 360; duration: Motion.spinPeriod
-                            loops: Animation.Infinite; running: root._loading && Motion.loops
+                            loops: Animation.Infinite; running: logic.loading && Motion.loops
                             easing.type: Easing.Linear
                         }
                     }
@@ -638,13 +169,13 @@ Item {
                 // then TUNNEL — the connection you are on belongs at the top) ──
                 Item {
                     width: parent.width; height: visible ? aLbl.implicitHeight + 4 : 0
-                    visible: root._connections.some(function(c) { return c.active })
+                    visible: logic.connections.some(function(c) { return c.active })
                     SectionLabel { id: aLbl; text: "ACTIVE" }
                 }
 
                 Repeater {
                     id: activeRows
-                    model: root._connections.filter(function(c) { return c.active })
+                    model: logic.connections.filter(function(c) { return c.active })
                     delegate: VPNRow {
                         required property var modelData
                         width: conCol.width - 2; x: 1; con: modelData
@@ -653,20 +184,20 @@ Item {
 
                 Item {
                     width: parent.width; height: 6
-                    visible: root._connections.some(function(c) { return c.active })
-                          && root._connections.some(function(c) { return !c.active })
+                    visible: logic.connections.some(function(c) { return c.active })
+                          && logic.connections.some(function(c) { return !c.active })
                 }
 
                 // Available section
                 Item {
                     width: parent.width; height: visible ? iLbl.implicitHeight + 4 : 0
-                    visible: root._connections.some(function(c) { return !c.active })
+                    visible: logic.connections.some(function(c) { return !c.active })
                     SectionLabel { id: iLbl; text: "AVAILABLE" }
                 }
 
                 Repeater {
                     id: availRows
-                    model: root._connections.filter(function(c) { return !c.active })
+                    model: logic.connections.filter(function(c) { return !c.active })
                     delegate: VPNRow {
                         required property var modelData
                         width: conCol.width - 2; x: 1; con: modelData
@@ -676,7 +207,7 @@ Item {
                 // Empty state
                 Item {
                     width: parent.width; height: 180
-                    visible: !root._loading && root._connections.length === 0
+                    visible: !logic.loading && logic.connections.length === 0
                     // The shared empty state (UI/UX Phase 17).
                     EmptyState {
                         anchors.centerIn: parent; width: parent.width * 0.8
@@ -690,14 +221,14 @@ Item {
                 // Loading state
                 Item {
                     width: parent.width; height: 80
-                    visible: root._loading && root._connections.length === 0
+                    visible: logic.loading && logic.connections.length === 0
                     Column {
                         anchors.centerIn: parent; spacing: 8
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: "○"; font.pixelSize: theme.fs(20); color: Theme.active
                             SequentialAnimation on opacity {
-                                running: (root._loading && root._connections.length === 0) && Motion.ambient
+                                running: (logic.loading && logic.connections.length === 0) && Motion.ambient
                                 // Finish the current beat when gated off, so it rests at its
                                 // end value instead of freezing mid-fade (Reduce Motion mid-pulse).
                                 alwaysRunToEnd: true
@@ -729,19 +260,19 @@ Item {
                     readonly property bool keyed: root._curKey === "__singbox"
                     // The row's own click action, for Return on the list as well.
                     function primary() {
-                        if (root._sbBusy) return
-                        root._sbActive ? root._sbDisconnect() : root._sbConnect()
+                        if (logic.sbBusy) return
+                        logic.sbActive ? logic.sbDisconnect() : logic.sbConnect()
                     }
                     Accessible.role: Accessible.ListItem
-                    Accessible.name: "sing-box" + (root._sbBusy
-                        ? (root._sbActive ? ", disconnecting" : ", connecting")
-                        : (root._sbActive ? ", connected" : ", disconnected"))
+                    Accessible.name: "sing-box" + (logic.sbBusy
+                        ? (logic.sbActive ? ", disconnecting" : ", connecting")
+                        : (logic.sbActive ? ", connected" : ", disconnected"))
 
                     Rectangle {
                         // Borderless at rest; only the active tunnel carries a fill
                         // (UI/UX roadmap v3 Phase 17 — rows read as list items, not cards).
                         id: sbCard; anchors.fill: parent; radius: theme.radiusS
-                        color: root._sbActive
+                        color: logic.sbActive
                             ? Theme.surfaceSelected
                             : sbHov.hovered ? Theme.surfaceHover(Theme.background) : "transparent"
                         Behavior on color { MotionColor { role: "state" } }
@@ -760,9 +291,9 @@ Item {
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             text: "󰖂"; font.pixelSize: theme.fs(20)
-                            color: root._sbActive
+                            color: logic.sbActive
                                 ? Theme.active
-                                : root._sbBusy
+                                : logic.sbBusy
                                     ? Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.5)
                                     : Theme.textTertiary
                             Behavior on color { MotionColor { role: "state" } }
@@ -775,8 +306,8 @@ Item {
                                 spacing: 8
                                 Text {
                                     text: "sing-box"; font.pixelSize: theme.fs(13)
-                                    font.weight: root._sbActive ? Font.Medium : Font.Normal
-                                    color: root._sbActive ? Theme.text : Theme.textSecondary
+                                    font.weight: logic.sbActive ? Font.Medium : Font.Normal
+                                    color: logic.sbActive ? Theme.text : Theme.textSecondary
                                 }
                                 Rectangle {
                                     anchors.verticalCenter: parent.verticalCenter
@@ -794,14 +325,14 @@ Item {
                             }
                             Text {
                                 font.pixelSize: theme.fs(10)
-                                text: root._sbBusy
-                                    ? (root._sbActive ? "Disconnecting…" : "Connecting…")
-                                    : root._sbActive
-                                        ? ("Connected" + (root._sbEgress !== "" ? "  ·  " + root._sbEgress : ""))
+                                text: logic.sbBusy
+                                    ? (logic.sbActive ? "Disconnecting…" : "Connecting…")
+                                    : logic.sbActive
+                                        ? ("Connected" + (logic.sbEgress !== "" ? "  ·  " + logic.sbEgress : ""))
                                         : "Disconnected"
-                                color: root._sbBusy
+                                color: logic.sbBusy
                                     ? Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.60)
-                                    : root._sbActive ? Theme.active : Theme.textTertiary
+                                    : logic.sbActive ? Theme.active : Theme.textTertiary
                                 Behavior on color { MotionColor { role: "state" } }
                             }
                         }
@@ -815,10 +346,10 @@ Item {
                         width: 28; height: 28
 
                         Text {
-                            anchors.centerIn: parent; visible: root._sbBusy
+                            anchors.centerIn: parent; visible: logic.sbBusy
                             text: "○"; font.pixelSize: theme.fs(16); color: Theme.active
                             SequentialAnimation on opacity {
-                                running: root._sbBusy && Motion.ambient; alwaysRunToEnd: true; loops: Animation.Infinite
+                                running: logic.sbBusy && Motion.ambient; alwaysRunToEnd: true; loops: Animation.Infinite
                                 NumberAnimation { to: 0.15; duration: Motion.pulseHalf }
                                 NumberAnimation { to: 1.0;  duration: Motion.pulseHalf }
                             }
@@ -828,12 +359,12 @@ Item {
                     HoverHandler { id: sbHov; cursorShape: Qt.PointingHandCursor }
                     MouseArea {
                         anchors.fill: parent
-                        enabled: !root._sbBusy
+                        enabled: !logic.sbBusy
                         onClicked: sbRow.primary()
                     }
                     RowAction {
-                        visible: !root._sbBusy
-                        connected: root._sbActive; target: "sing-box"; keyed: sbRow.keyed
+                        visible: !logic.sbBusy
+                        connected: logic.sbActive; target: "sing-box"; keyed: sbRow.keyed
                         onGo: sbRow.primary()
                     }
                 }
@@ -860,7 +391,7 @@ Item {
         // The row's own click action, for Return on the list as well.
         function primary() {
             if (vRow.con.busy) return
-            vRow.con.active ? root._disconnect(vRow.con.name) : root._connect(vRow.con.name)
+            vRow.con.active ? logic.disconnect(vRow.con.name) : logic.connect(vRow.con.name)
         }
         Accessible.role: Accessible.ListItem
         Accessible.name: vRow.con.name + (vRow.con.busy

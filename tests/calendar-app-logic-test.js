@@ -14,6 +14,19 @@ assert.equal(C.weekday(today), 0)
 assert.deepEqual([-1, -3, -4].map(C.weekday), [2, 0, 6])        // before 1970
 assert.deepEqual(C.weeks(2026 * 12 + 11).map(n => C.parts(n).d), [30, 7, 14, 21, 28])
 assert.equal(C.weeks(2027 * 12 + 1).length, 4)                  // February 2027 is four weeks to the day
+// Across the end of a year and of February: every day is in its month's weeks, the one after it in the same or the next
+// month's, and its name has the year when that is another one.
+assert.deepEqual([day(2026, 12, 30), day(2026, 12, 31), day(2027, 1, 1)].map(n => C.date(n, day(2026, 12, 31))),
+                 ["Wednesday 30 December", "Thursday 31 December", "Friday 1 January 2027"])
+assert.deepEqual([C.date(day(2026, 12, 31), day(2027, 1, 1)), C.date(day(2027, 1, 1), day(2027, 1, 1))], ["Thursday 31 December 2026", "Friday 1 January"])
+assert.deepEqual([C.near(day(2027, 1, 1), day(2026, 12, 31)), C.near(day(2026, 12, 31), day(2027, 1, 1))], ["Tomorrow", "Yesterday"])
+assert.deepEqual([C.date(day(2028, 2, 28) + 1, day(2028, 2, 28)), C.date(day(2028, 2, 29) + 1, day(2028, 2, 29)), C.date(day(2027, 2, 28) + 1, day(2027, 2, 28))],
+                 ["Tuesday 29 February", "Wednesday 1 March", "Monday 1 March"])
+for (const n of [day(2026, 12, 30), day(2026, 12, 31), day(2027, 1, 1), day(2027, 2, 28), day(2028, 2, 28), day(2028, 2, 29)]) {
+    assert.ok(C.weeks(C.monthOf(n)).includes(C.monday(n)))
+    assert.ok(C.weeks(C.monthOf(n + 1)).includes(C.monday(n + 1)) && C.monthOf(n + 1) - C.monthOf(n) <= 1)
+}
+assert.ok(C.weeks(C.monthOf(day(2026, 12, 31))).includes(C.monday(day(2027, 1, 1))))       // New Year's Day, from December
 // The day the clocks change has 23 hours, and still one date.
 const short = day(2026, 10, 4)
 assert.equal(C.at(short + 1) - C.at(short), 23 * H)

@@ -28,11 +28,15 @@ Scope {
     required property var rightBorder  // right Border PanelWindow
     required property var bottomBorder // bottom Border PanelWindow
 
+    // What has been built, for a test to look at.
+    readonly property var quickControl: quickLoader.item
+
     // ── Border-anchored popups ───────────────────────────────
 
     // Left border → center
     LazyPopup {
         wanted: Popups.archMenuOpen
+        elsewhere: Popups.barPanels.menu !== undefined
         ArchMenu {
             anchorWindow: root.leftBorder
         }
@@ -41,12 +45,14 @@ Scope {
     // Bottom border → slides up
     LazyPopup {
         wanted: Popups.wallpaperOpen
+        elsewhere: Popups.barPanels.wallpaper !== undefined
         WallpaperPopup {}
     }
 
     // Bottom-right corner → clipboard history + emoji
     LazyPopup {
         wanted: Popups.clipboardOpen
+        elsewhere: Popups.barPanels.clipboard !== undefined
         ClipboardPopup {}
     }
 
@@ -54,7 +60,9 @@ Scope {
 
     // Right strip — volume and brightness.
     LazyPopup {
+        id: quickLoader
         wanted: Popups.quickOpen
+        elsewhere: Popups.barPanels.quick !== undefined
         QuickControl {
             anchorWindow: root.topBar
         }
@@ -63,6 +71,7 @@ Scope {
     // Center notch — dashboard (expands below the center notch)
     LazyPopup {
         wanted: Popups.dashboardOpen
+        elsewhere: Popups.barPanels.dashboard !== undefined
         Dashboard {
             anchorWindow: root.topBar
         }
@@ -77,8 +86,10 @@ Scope {
     // toasts never appeared at all. The service's own record of the last
     // announced notification is the real trigger.
     LazyPopup {
-        wanted: Popups.networkOpen || Popups.notificationsOpen || Popups.audioOpen || Popups.batteryOpen
-                || Popups.notificationToastOpen || NotificationService.lastToast !== null
+        wanted: Popups.networkOpen && !Popups.barPanels[Popups.networkPage || "wifi"]
+                || Popups.notificationsOpen && !Popups.barPanels.notifications
+                || Popups.audioOpen && !Popups.barPanels.sound || Popups.batteryOpen && !Popups.barPanels.battery
+                || !SettingsService.newBar && (Popups.notificationToastOpen || NotificationService.lastToast !== null)
         RightPanel {
             anchorWindow: root.topBar
         }
@@ -97,6 +108,7 @@ Scope {
     // Dashboard does, on the output it was asked for (Popups.overviewScreen).
     LazyPopup {
         wanted: Popups.overviewOpen
+        elsewhere: Popups.barPanels.overview !== undefined
         Overview {
             anchorWindow: root.topBar
         }
@@ -106,6 +118,7 @@ Scope {
     // popup: it places itself at the pointer, so it has no anchor window.
     LazyPopup {
         wanted: Popups.contextMenuOpen
+        elsewhere: Popups.barPanels.desktop !== undefined
         ContextMenu {}
     }
 }

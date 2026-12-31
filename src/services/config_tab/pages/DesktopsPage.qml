@@ -110,64 +110,82 @@ CfgScroll {
         return verb + " " + id
     }
 
-    // ── what is on this machine ──────────────────────────────────────────────
-    CfgSection {
-        title: "Other desktops"
-        first: true
+    Loader {
+        width: parent.width
+        visible: active
+        active: SettingsLook.on
+        sourceComponent: Component { DesktopsLook { page: root } }
+    }
+    Loader {
+        width: parent.width
+        visible: active
+        active: !SettingsLook.on
+        sourceComponent: Component {
+            Column {
+                width: parent ? parent.width : 0
+                spacing: root.contentSpacing
 
-        Text {
-            width: parent.width
-            visible: root.catalogueRead && root.desktops.length === 0
-            text: "This system does not offer other desktops."
-            wrapMode: Text.WordWrap
-            font.pixelSize: theme.fs(11)
-            color: Theme.subtext
-        }
+                // ── what is on this machine ──────────────────────────────────────────────
+                CfgSection {
+                    title: "Other desktops"
+                    first: true
 
-        // Why only the first desktop added, or the last removed, goes live: every desktop enables accounts-daemon,
-        // whose unit names the whole system's packages, so between two systems with a desktop it restarts, and a
-        // restart of it waits for the next boot (rime-os docs/nixos/desktops.md §3.5).
-        Text {
-            width: parent.width
-            visible: root.desktops.length > 0
-            text: "Rime's own sessions stay, and you can install any of these beside each other. Adding or removing a desktop usually takes effect at the next restart. Only adding the first one, or removing the last, can reach the login screen as soon as you log out, and while someone is logged in to GNOME, KDE Plasma or COSMIC every change waits for the restart. Each row says what happened."
-            wrapMode: Text.WordWrap
-            font.pixelSize: theme.typeCaption
-            color: Theme.subtext
-        }
+                    Text {
+                        width: parent.width
+                        visible: root.catalogueRead && root.desktops.length === 0
+                        text: "This system does not offer other desktops."
+                        wrapMode: Text.WordWrap
+                        font.pixelSize: theme.fs(11)
+                        color: Theme.subtext
+                    }
 
-        Repeater {
-            model: root.desktops
-            delegate: CfgRow {
-                id: row
-                required property var modelData
-                readonly property bool busy: root.busyId === modelData.id
-                label: modelData.title
-                readonly property var result: root.results[modelData.id] || null
-                status: busy ? (root.busyVerb === "install" ? "Installing…" : "Removing…")
-                        : result && result.status !== "" ? result.status
-                        : modelData.inSystem ? "Installed" : ""
-                description: [modelData.summary, root.sizeText(modelData.id),
-                              modelData.inSystem ? "" : root.floorText(modelData.id)]
-                             .filter(s => s !== "").join(". ")
+                    // Why only the first desktop added, or the last removed, goes live: every desktop enables accounts-daemon,
+                    // whose unit names the whole system's packages, so between two systems with a desktop it restarts, and a
+                    // restart of it waits for the next boot (rime-os docs/nixos/desktops.md §3.5).
+                    Text {
+                        width: parent.width
+                        visible: root.desktops.length > 0
+                        text: "Rime's own sessions stay, and you can install any of these beside each other. Adding or removing a desktop usually takes effect at the next restart. Only adding the first one, or removing the last, can reach the login screen as soon as you log out, and while someone is logged in to GNOME, KDE Plasma or COSMIC every change waits for the restart. Each row says what happened."
+                        wrapMode: Text.WordWrap
+                        font.pixelSize: theme.typeCaption
+                        color: Theme.subtext
+                    }
 
-                CfgButton {
-                    label: row.modelData.inSystem ? "Remove" : "Install"
-                    icon: row.modelData.inSystem ? "󰆴" : "󰇚"
-                    variant: row.modelData.inSystem ? "danger" : "default"
-                    enabled: root.busyId === "" && !row.unavailable
-                    onClicked: root.run(row.modelData.inSystem ? "remove" : "install", row.modelData.id)
+                    Repeater {
+                        model: root.desktops
+                        delegate: CfgRow {
+                            id: row
+                            required property var modelData
+                            readonly property bool busy: root.busyId === modelData.id
+                            label: modelData.title
+                            readonly property var result: root.results[modelData.id] || null
+                            status: busy ? (root.busyVerb === "install" ? "Installing…" : "Removing…")
+                                    : result && result.status !== "" ? result.status
+                                    : modelData.inSystem ? "Installed" : ""
+                            description: [modelData.summary, root.sizeText(modelData.id),
+                                          modelData.inSystem ? "" : root.floorText(modelData.id)]
+                                         .filter(s => s !== "").join(". ")
+
+                            CfgButton {
+                                label: row.modelData.inSystem ? "Remove" : "Install"
+                                icon: row.modelData.inSystem ? "󰆴" : "󰇚"
+                                variant: row.modelData.inSystem ? "danger" : "default"
+                                enabled: root.busyId === "" && !row.unavailable
+                                onClicked: root.run(row.modelData.inSystem ? "remove" : "install", row.modelData.id)
+                            }
+                        }
+                    }
+
+                    Text {
+                        width: parent.width
+                        visible: root.lastResult !== ""
+                        text: root.lastResult
+                        wrapMode: Text.WordWrap
+                        font.pixelSize: theme.typeCaption
+                        color: root.lastFailed ? Theme.danger : Theme.subtext
+                    }
                 }
             }
-        }
-
-        Text {
-            width: parent.width
-            visible: root.lastResult !== ""
-            text: root.lastResult
-            wrapMode: Text.WordWrap
-            font.pixelSize: theme.typeCaption
-            color: root.lastFailed ? Theme.danger : Theme.subtext
         }
     }
 }

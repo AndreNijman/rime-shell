@@ -675,7 +675,7 @@ fi
 # And that this page really is built out of them, so the two rows above are
 # about something. Eight sections: header, components, repair, rollback,
 # routes, diagnostics, factory reset, elsewhere.
-sect_n="$(grep -c '^    CfgSection {' "$PAGE")"
+sect_n="$(grep -c '^ *CfgSection {' "$PAGE")"
 if [ "$sect_n" -ge 8 ]; then
     ok "the page is built from $sect_n CfgSections, so the grouping above applies to it"
 else

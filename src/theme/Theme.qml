@@ -26,6 +26,7 @@ QtObject {
 
     property color fixedLight: Colors.fixedLight
     property color fixedDark:  Colors.fixedDark
+    readonly property color fixedBlack: Colors.fixedBlack
 
     // True while the palette's surface is dark. Read it to choose a treatment,
     // never to choose a colour — a call site that branches on it is writing a
@@ -34,6 +35,8 @@ QtObject {
 
     // The readable foreground for a glyph or label drawn ON a status fill.
     function onStatus(fill) { return Colors.onStatus(fill) }
+    // …and a status colour on a light or dark ground that is not the palette's.
+    function statusOn(kind, light) { return Colors.statusOn(kind, light) }
 
     // Surface and text roles (Colors.qml, roles.js). Prefer these to the raw
     // palette colours and to any Qt.rgba(1, 1, 1, α): they follow the scheme.

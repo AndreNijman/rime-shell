@@ -10,7 +10,7 @@
 # honours it, and Containerfile.rime has a build gate asserting the greeter
 # hides the entry while gamescope is absent.
 #
-# PowerMenu.qml's probe tested the helper and the session FILE and nothing else.
+# PowerActions.qml's probe tested the helper and the session FILE and nothing else.
 # So on any Rime install without gamescope the two surfaces disagreed: the menu
 # offered "Gaming Mode", taking it logged the user out, and the greeter then HID
 # the session they had just chosen — landing them back on the desktop with
@@ -22,7 +22,7 @@
 # this is that assertion.
 #
 # ── Why it extracts and runs rather than greps ───────────────────────────────
-# A grep for "TryExec" in PowerMenu.qml would pass on a probe that read the key
+# A grep for "TryExec" in PowerActions.qml would pass on a probe that read the key
 # and ignored it, and would pass on one whose shell quoting was broken so that
 # every branch exited 0 — which is the failure that matters here, because this
 # gate FAILS CLOSED only if it actually runs. So the probe's own `sh -c` script
@@ -38,7 +38,7 @@ set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/.." && pwd)"
-MENU="$root/src/services/PowerMenu.qml"
+MENU="$root/src/services/PowerActions.qml"
 
 pass=0
 fail=0
@@ -48,7 +48,7 @@ want() { local desc="$1"; shift; if "$@"; then ok "$desc"; else bad "$desc"; fi;
 is()   { local desc="$1" w="$2" g="$3"
          if [ "$g" = "$w" ]; then ok "$desc"; else bad "$desc" "want [$w] got [$g]"; fi; }
 
-want "PowerMenu.qml exists and is non-empty" test -s "$MENU"
+want "PowerActions.qml exists and is non-empty" test -s "$MENU"
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -64,7 +64,7 @@ src = open(sys.argv[1], encoding="utf-8").read()
 # sits a few lines above and has the same shape.
 anchor = src.find("id: gamingProbe")
 if anchor < 0:
-    sys.exit("no gamingProbe Process in PowerMenu.qml")
+    sys.exit("no gamingProbe Process in PowerActions.qml")
 cmd = src.find("command: [", anchor)
 if cmd < 0:
     sys.exit("gamingProbe has no command array")
@@ -96,7 +96,7 @@ if len(parts) < 3 or parts[0] != "sh" or parts[1] != "-c":
     sys.exit("the probe is not an sh -c invocation: %r" % (parts[:2],))
 open(sys.argv[2], "w", encoding="utf-8").write("".join(parts[2:]))
 PY
-is "the gating probe is extractable from the shipped PowerMenu.qml" "0" "$?"
+is "the gating probe is extractable from the shipped PowerActions.qml" "0" "$?"
 
 probe_src="$(cat "$PROBE" 2>/dev/null)"
 # Plausibility. Without these the extraction could yield "" and every assertion

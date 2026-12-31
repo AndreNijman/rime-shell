@@ -109,129 +109,147 @@ CfgScroll {
         onTriggered: { statusFile.reload(); checkerFile.reload() }
     }
 
-    // ── Where this computer is ───────────────────────────────────────────────
-    CfgSection {
-        title: "Rime updates"
-        first: true
-
-        StatusHero {
-            id: hero
-            glyph:  root.heroView.glyph
-            tone:   root.toneColor(root.heroView.tone)
-            title:  root.heroView.title
-            detail: root.heroView.detail
-            detailWraps: true
-            titleItem.textFormat:  Text.PlainText
-            detailItem.textFormat: Text.PlainText
-
-            CfgButton {
-                id: updateButton
-                variant: "accent"
-                label:   "Update now"
-                icon:    "󰚰"
-                onClicked: DesktopExec.runInTerminal(L.UPDATE_ARGV)
-            }
-        }
-
-        CfgRow {
-            id: recommendationRow
-            plainText:        true
-            hoverable:        false
-            visible:          root.status.ok && root.status.recommendation !== ""
-            label:            "Recommendation"
-            description:      root.status.ok ? root.status.recommendation : ""
-            descriptionLines: 0
-        }
-
-        CfgRow {
-            id: bootedRow
-            plainText: true
-            hoverable: false
-            label:     "Running"
-            status:    root.bootedRelease !== "" ? "Rime " + root.bootedRelease : "not known"
-        }
-
-        CfgRow {
-            id: targetRow
-            plainText: true
-            hoverable: false
-            visible:   root.targetRelease !== ""
-            label:     "Updating to"
-            status:    "Rime " + root.targetRelease
-        }
-
-        CfgRow {
-            id: whatsNewRow
-            plainText:        true
-            visible:          root.whatsNew !== null
-            label:            "What's in this update"
-            descriptionLines: 2
-            description: {
-                const w = root.whatsNew
-                if (!w) return ""
-                if (w.release === "") return "Every Rime release and what it changed, on rimeos.com."
-                return "What Rime " + w.release + " changes"
-                       + (w.from !== "" ? ", and every release since " + w.from : "") + ", on rimeos.com."
-            }
-            CfgButton {
-                id: whatsNewButton
-                label: "Open"
-                icon:  "󰖟"
-                onClicked: if (root.whatsNew) ReleaseService.openUrl(root.whatsNew.url)
-            }
-        }
+    Loader {
+        width: parent.width
+        visible: active
+        active: SettingsLook.on
+        sourceComponent: Component { UpdatesLook { page: root } }
     }
+    Loader {
+        width: parent.width
+        visible: active
+        active: !SettingsLook.on
+        sourceComponent: Component {
+            Column {
+                width: parent ? parent.width : 0
+                spacing: root.contentSpacing
 
-    // ── What the last update did to the running system ──────────────────────
-    CfgSection {
-        title: "What changed"
-        // No heading over nothing: an engine that touched nothing writes an
-        // empty list, and most machines have no status at all.
-        visible: root.components.length > 0
+                // ── Where this computer is ───────────────────────────────────────────────
+                CfgSection {
+                    title: "Rime updates"
+                    first: true
 
-        Repeater {
-            model: root.components.length
-            delegate: CfgRow {
-                id: compRow
-                required property int index
-                readonly property var comp: root.components[compRow.index] || null
-                readonly property var compChip: L.chip(compRow.comp ? compRow.comp.state : "")
-                plainText:        true
-                hoverable:        false
-                label:            compRow.comp ? compRow.comp.label : ""
-                description:      L.componentLine(compRow.comp)
-                descriptionLines: 3
-                status:           compRow.compChip.text
-                statusWarns:      compRow.compChip.tone === "warn" || compRow.compChip.tone === "bad"
-            }
-        }
-    }
+                    StatusHero {
+                        id: hero
+                        glyph:  root.heroView.glyph
+                        tone:   root.toneColor(root.heroView.tone)
+                        title:  root.heroView.title
+                        detail: root.heroView.detail
+                        detailWraps: true
+                        titleItem.textFormat:  Text.PlainText
+                        detailItem.textFormat: Text.PlainText
 
-    // ── In a terminal ────────────────────────────────────────────────────────
-    CfgSection {
-        title: "In a terminal"
+                        CfgButton {
+                            id: updateButton
+                            variant: "accent"
+                            label:   "Update now"
+                            icon:    "󰚰"
+                            onClicked: DesktopExec.runInTerminal(L.UPDATE_ARGV)
+                        }
+                    }
 
-        CfgRow {
-            plainText:   true
-            label:       "Show the plan"
-            description: "What an update would change, and what each part would need, without changing anything."
-            CfgButton {
-                id: planButton
-                label: "Show plan"
-                icon:  "󰈈"
-                onClicked: DesktopExec.runInTerminal(L.PLAN_ARGV)
-            }
-        }
+                    CfgRow {
+                        id: recommendationRow
+                        plainText:        true
+                        hoverable:        false
+                        visible:          root.status.ok && root.status.recommendation !== ""
+                        label:            "Recommendation"
+                        description:      root.status.ok ? root.status.recommendation : ""
+                        descriptionLines: 0
+                    }
 
-        CfgRow {
-            plainText:   true
-            label:       "Explain the last update"
-            description: "Why each part was applied live, deferred, or left for a restart."
-            CfgButton {
-                id: explainButton
-                label: "Explain"
-                icon:  "󰋗"
-                onClicked: DesktopExec.runInTerminal(L.EXPLAIN_ARGV)
+                    CfgRow {
+                        id: bootedRow
+                        plainText: true
+                        hoverable: false
+                        label:     "Running"
+                        status:    root.bootedRelease !== "" ? "Rime " + root.bootedRelease : "not known"
+                    }
+
+                    CfgRow {
+                        id: targetRow
+                        plainText: true
+                        hoverable: false
+                        visible:   root.targetRelease !== ""
+                        label:     "Updating to"
+                        status:    "Rime " + root.targetRelease
+                    }
+
+                    CfgRow {
+                        id: whatsNewRow
+                        plainText:        true
+                        visible:          root.whatsNew !== null
+                        label:            "What's in this update"
+                        descriptionLines: 2
+                        description: {
+                            const w = root.whatsNew
+                            if (!w) return ""
+                            if (w.release === "") return "Every Rime release and what it changed, on rimeos.com."
+                            return "What Rime " + w.release + " changes"
+                                   + (w.from !== "" ? ", and every release since " + w.from : "") + ", on rimeos.com."
+                        }
+                        CfgButton {
+                            id: whatsNewButton
+                            label: "Open"
+                            icon:  "󰖟"
+                            onClicked: if (root.whatsNew) ReleaseService.openUrl(root.whatsNew.url)
+                        }
+                    }
+                }
+
+                // ── What the last update did to the running system ──────────────────────
+                CfgSection {
+                    title: "What changed"
+                    // No heading over nothing: an engine that touched nothing writes an
+                    // empty list, and most machines have no status at all.
+                    visible: root.components.length > 0
+
+                    Repeater {
+                        model: root.components.length
+                        delegate: CfgRow {
+                            id: compRow
+                            required property int index
+                            readonly property var comp: root.components[compRow.index] || null
+                            readonly property var compChip: L.chip(compRow.comp ? compRow.comp.state : "")
+                            plainText:        true
+                            hoverable:        false
+                            label:            compRow.comp ? compRow.comp.label : ""
+                            description:      L.componentLine(compRow.comp)
+                            descriptionLines: 3
+                            status:           compRow.compChip.text
+                            statusWarns:      compRow.compChip.tone === "warn" || compRow.compChip.tone === "bad"
+                        }
+                    }
+                }
+
+                // ── In a terminal ────────────────────────────────────────────────────────
+                CfgSection {
+                    title: "In a terminal"
+
+                    CfgRow {
+                        plainText:   true
+                        label:       "Show the plan"
+                        description: "What an update would change, and what each part would need, without changing anything."
+                        CfgButton {
+                            id: planButton
+                            label: "Show plan"
+                            icon:  "󰈈"
+                            onClicked: DesktopExec.runInTerminal(L.PLAN_ARGV)
+                        }
+                    }
+
+                    CfgRow {
+                        plainText:   true
+                        label:       "Explain the last update"
+                        description: "Why each part was applied live, deferred, or left for a restart."
+                        CfgButton {
+                            id: explainButton
+                            label: "Explain"
+                            icon:  "󰋗"
+                            onClicked: DesktopExec.runInTerminal(L.EXPLAIN_ARGV)
+                        }
+                    }
+                }
             }
         }
     }

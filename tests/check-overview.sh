@@ -77,7 +77,7 @@ verdict("NOTCH", notch and "overview" not in dl.lower(),
         "centerBloom from the notch: %s, a Dashboard tab: %s" % (notch, "overview" in dl.lower()))
 
 tile = code("src/modules/Overview/OverviewWindowTile.qml")
-verdict("CAPTURE", re.search(r'captureSource\s*:\s*root\.live\s*\?\s*root\.source\s*:\s*null', tile) is not None
+verdict("CAPTURE", re.search(r'captureSource\s*:\s*root\.live(?:\s*&&\s*!root\._again)?\s*\?\s*root\.source\s*:\s*null', tile) is not None
         and re.search(r'\blive\s*:\s*root\.live\b', tile) is not None and "constraintSize" in tile,
         "ScreencopyView bindings")
 
@@ -152,7 +152,7 @@ mutant "the card hung under the notch instead of centred" src/popups/Overview.qm
 mutant "the overview made a Dashboard tab" src/state/DashboardLayout.qml \
     'readonly property var tabs: [' $'readonly property var tabs: [\n        { key: "overview", label: "Overview" },' NOTCH
 mutant "a capture that runs with the overview closed" src/modules/Overview/OverviewWindowTile.qml \
-    'captureSource: root.live ? root.source : null' 'captureSource: root.source' CAPTURE
+    'captureSource: root.live && !root._again ? root.source : null' 'captureSource: root.source' CAPTURE
 mutant "the window list held for the whole session" src/popups/Overview.qml \
     $'service: CompositorService.windowsRef\n        active:  root.live' $'service: CompositorService.windowsRef\n        active:  true' REF
 mutant "tiles modelled on the records themselves" src/modules/Overview/OverviewGrid.qml \

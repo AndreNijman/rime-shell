@@ -47,11 +47,26 @@ Item {
         color: Theme.surfaceHigh
     }
 
+    // The compositor ends the stream when the window changes size under it, as
+    // it does on its way to another workspace, and the view only goes blank:
+    // ask for a new one, a few times at most.
+    property bool _again: false
+    property int  _tries: 0
+    onLiveChanged: root._tries = 0
+    Timer {
+        running: root.live && root.source !== null && !shot.hasContent && root._tries < 8
+        interval: shot.had ? 80 : 500 + 250 * root._tries
+        repeat: true
+        onTriggered: { root._tries++; root._again = true; root._again = false; shot.had = false }
+    }
+
     ScreencopyView {
         id: shot
         anchors.fill: parent
-        captureSource: root.live ? root.source : null
+        captureSource: root.live && !root._again ? root.source : null
         live: root.live
+        property bool had: false          // had a picture and lost it
+        onHasContentChanged: if (hasContent) { had = true; root._tries = 0 }
         constraintSize: Qt.size(Math.max(1, Math.ceil(root.width)), Math.max(1, Math.ceil(root.height)))
         visible: hasContent
     }

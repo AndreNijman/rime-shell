@@ -67,8 +67,10 @@ want "the DisplayConfirm is inside the per-screen Variants delegate" delegate_ha
 
 # The page may still MENTION the countdown — it is useful to see there — but it
 # must not be the only place it can be answered.
-want "the Display page no longer owns the only Revert button" \
-    test "$(code "$page" | grep -c 'DisplayService.revertApplied()')" -eq 0
+# In the new look it can also be answered from the bar at the bottom of the page,
+# by the one handler below; the window is what the rest of this section is about.
+want "the Display page reverts only through its commit bar" \
+    test "$(code "$page" | grep 'DisplayService.revertApplied()' | grep -vc 'onPutBackRequested:')" -eq 0
 want "the confirmation window answers with the service's own verbs" \
     bash -c 'grep -q "DisplayService.confirm()" "$1" && grep -q "DisplayService.revertApplied()" "$1"' _ "$win"
 
@@ -77,7 +79,11 @@ want "the confirmation window answers with the service's own verbs" \
 want "the dialog says what happens if the user does nothing" \
     grep -q "If you do nothing" "$win"
 want "the dialog is answerable from the keyboard" \
-    bash -c 'grep -q "Keys.onReturnPressed" "$1" && grep -q "Keys.onEscapePressed" "$1"' _ "$win"
+    bash -c 'grep -q "revertBtn.forceActiveFocus()" "$1" && grep -q "Keys.onEscapePressed" "$1"' _ "$win"
+# Return with no button focused used to keep the layout, so a lost Tab kept one
+# the user was putting back. Only the Keep button may keep.
+want "nothing but the Keep button keeps the layout" \
+    bash -c '! grep -qE "Keys.on(Return|Enter)Pressed" "$1" && [ "$(grep -c "DisplayService.confirm()" "$1")" -eq 1 ]' _ "$win"
 
 # ── A safe active output ─────────────────────────────────────────────────────
 # The dialog must not be aimed at an output this very apply is turning off.

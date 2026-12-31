@@ -223,8 +223,13 @@ ShellRoot {
             const ct = root.clockTabs()
             root.check(root.tag("Timer & alarms brings the clock's tabs back"), ct && ct.visible && ct.currentPage === "timer")
             if (ct) ct.pageChanged("clock")
+            // Agent features are off by default: no Agents in the menu, and a
+            // request for it (a saved page, a keybind) shows Home.
             Popups.dashboardPage = "agents"
+            const bar = root.tabBar()
+            if (bar) bar.actionTriggered("more")
         },
+        function () { root.agentsOff("by default") ; SettingsService.set("agentsEnabled", true) },
         function () {
             root.noteHeight()
             const bar = root.tabBar()
@@ -258,6 +263,17 @@ ShellRoot {
         function () {
             root.check(root.tag("the menu opens Tasks"), Popups.dashboardPage === "kanban", Popups.dashboardPage)
             root.noteHeight()
+            Popups.dashboardPage = "agents"
+        },
+        // Turned off while the Agents page is up, and on again.
+        function () {
+            SettingsService.set("agentsEnabled", false)
+            const bar = root.tabBar()
+            if (bar) bar.actionTriggered("more")
+        },
+        function () {
+            root.agentsOff("turned off on the Agents page")
+            SettingsService.set("agentsEnabled", true)
             Popups.dashboardPage = "stats"
         },
         function () {},
@@ -417,7 +433,57 @@ ShellRoot {
             NexusState.open = false
         },
         function () {}
-    ].concat(root.jumpSteps())
+    ].concat(root.jumpSteps(), root.switchSteps())
+
+    // With agent features off and "agents" the requested page: Home is up, and
+    // the More menu, just opened, has no Agents.
+    function agentsOff(when) {
+        const bar = root.tabBar()
+        const home = root.find(dash.contentItem, x => x.objectName === "clockTimersButton")
+        root.check(root.tag("agents off, " + when + ": the Dashboard shows Home"),
+                   !SettingsService.agentsEnabled && bar && bar.currentIndex === 0 && home && root.shown(home),
+                   bar ? "index " + bar.currentIndex : "no bar")
+        const m = root.find(dash.contentItem, x => x.objectName === "dashMoreMenu")
+        const rows = m ? root.all(m, x => x.modelData !== undefined && x.modelData.key !== undefined
+                                          && x.activated !== undefined) : []
+        root.check(root.tag("agents off, " + when + ": More lists Tasks, Phone, and Volume & brightness"),
+                   m && m.visible && JSON.stringify(rows.map(r => r.modelData.label))
+                       === JSON.stringify(["Tasks", "Phone", "Volume & brightness"]),
+                   JSON.stringify(rows.map(r => r.modelData.label)))
+        const esc = root.tabBar()
+        if (esc) esc.actionTriggered("more")   // closes it again
+    }
+
+    // The switch itself, on the settings page that holds it: turning it does
+    // not rebuild that page, and turning it off with Agents up leaves Agents.
+    property var _misc: null
+    function switchSteps() { return [
+        function () { NexusState.page = "misc" },
+        function () {},
+        function () {
+            root._misc = host.pageItem("misc")
+            const sw = root._misc ? root.find(root._misc, x => x.objectName === "agentFeaturesSwitch") : null
+            root.check(root.tag("Misc has the Agent features switch, on"), sw !== null && sw.checked)
+            if (sw) sw.toggle()
+        },
+        function () {
+            const sw = root._misc ? root.find(root._misc, x => x.objectName === "agentFeaturesSwitch") : null
+            root.check(root.tag("the switch turns them off and stays where it is"),
+                       !SettingsService.agentsEnabled && sw && !sw.checked && host.pageItem("misc") === root._misc
+                       && NexusState.page === "misc" && !PageRegistry.has("agents"))
+            if (sw) sw.toggle()
+            NexusState.page = "agents"
+        },
+        function () {},
+        function () {
+            root.check(root.tag("on again, the Agents page is built"), SettingsService.agentsEnabled && host.pageItem("agents") !== null)
+            SettingsService.set("agentsEnabled", false)
+        },
+        function () {
+            root.check(root.tag("off with the Agents page up, Settings goes to its first page"),
+                       NexusState.page === PageRegistry.firstId && host.pageItem(NexusState.page) !== null, NexusState.page)
+        }
+    ] }
 
     // Every settings-search entry lands on something: a section or row its
     // page has (CfgScroll.jumpTo), or, with `jump: ""`, the page itself.

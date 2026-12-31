@@ -40,6 +40,12 @@ QtObject {
     }
 
     property string page: "appearance"
+    // The page shown went away (Agents, when agent features are turned off,
+    // or a page only the other look has: Sound, About).
+    readonly property bool _pageGone: PageRegistry.pages.length > 0 && !PageRegistry.has(root.page)
+    // Later, not here: the page is what this property was worked out from.
+    on_PageGoneChanged: if (root._pageGone) Qt.callLater(root._leaveGonePage)
+    function _leaveGonePage() { if (root._pageGone) root.page = PageRegistry.firstId }
 
     function openAt(pageId, screen) {
         if (pageId && pageId !== "" && PageRegistry.has(pageId))

@@ -47,7 +47,8 @@ Singleton {
 
     //     ServiceRef { service: PeerAgentService; active: root.onScreen }
     property int refCount: 0
-    readonly property bool active: root.refCount > 0
+    // Never while agent features are off (Settings → Misc).
+    readonly property bool active: root.refCount > 0 && SettingsService.agentsEnabled
 
     // Longer than the CLI's own 60 s wait for a computer (remote.rs
     // COMPUTER_WAIT), so the CLI's answer normally wins.

@@ -1074,6 +1074,7 @@ ShellRoot {
                             + " the live-output block is skipped")
             root.origMode   = SettingsService.scaleMode
             root.origManual = SettingsService.scaleManual
+            SettingsService.set("agentsEnabled", true)   // the Agents tab and page are graded too
             root.plan = root.buildPlan()
             console.log("[rig] settings home " + Quickshell.env("HOME"))
             console.log("[rig] output " + root.liveScreen.name.replace(" as-is", "")

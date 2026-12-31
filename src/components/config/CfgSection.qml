@@ -10,6 +10,13 @@ Column {
 
     property string title: ""
     property bool   first: false
+    // Set this rather than `visible` for a section that comes and goes: the
+    // new look closes the gap it leaves.
+    property bool   shown: true
+    // The new look only: a line under the title, and `bare` for a section that
+    // brings its own cards (or none).
+    property string note:  ""
+    property bool   bare:  false
     default property alias content: inner.data
 
     // ── What a screen reader gets from a settings page, and why it is here ───
@@ -38,14 +45,60 @@ Column {
     Accessible.name: root.title
 
     width:   parent ? parent.width : 0
-    spacing: 2
+    spacing: SettingsLook.on ? 0 : 2
+
+    property bool _ready: false
+    Component.onCompleted: root._ready = true
+    property real _amount: root.shown ? 1 : 0
+    Behavior on _amount {
+        enabled: root._ready && SettingsLook.on && SettingsLook.settled && Motion.spatial(1000) > 0
+        NumberAnimation {
+            duration: root.shown ? SettingsLook.foldOpen : SettingsLook.foldClose
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: root.shown ? SettingsLook.glide : Motion.standard
+        }
+    }
+    visible: root._amount > 0
+    opacity: SettingsLook.on ? root._amount : 1
 
     // The shared section label (UI/UX Phase 17): it was 9 px bold accent at
     // .55 in Title case — 2.37:1 on the light sheet.
     Item {
         width:  parent.width
-        height: root.first ? 18 : 30
+        height: SettingsLook.on ? root.title === "" ? 0 : Math.round((head.implicitHeight + theme.px(2)) * root._amount)
+                                : root.first ? 18 : 30
+        clip: SettingsLook.on && root._amount < 1
+        Column {
+            id: head
+            visible: SettingsLook.on && root.title !== ""
+            x: theme.px(2)
+            width: parent.width - 2 * x
+            topPadding: theme.px(6)
+            Text {
+                width: parent.width
+                height: theme.px(24)
+                text: root.title
+                font.family: Theme.fontUi
+                font.pixelSize: theme.fs(13)
+                font.weight: Font.DemiBold
+                color: Theme.textPrimary
+                elide: Text.ElideRight
+                Accessible.role: Accessible.Heading
+                Accessible.name: text
+            }
+            Text {
+                visible: text !== ""
+                width: Math.min(parent.width, theme.px(660))
+                text: root.note
+                bottomPadding: theme.px(8)
+                font.family: Theme.fontUi
+                font.pixelSize: theme.fs(13)
+                color: SettingsLook.dim
+                wrapMode: Text.WordWrap
+            }
+        }
         SectionLabel {
+            visible: !SettingsLook.on
             anchors.bottom:       parent.bottom
             anchors.bottomMargin: 6
             width:                parent.width
@@ -53,9 +106,29 @@ Column {
         }
     }
 
-    Column {
-        id: inner
-        width:   parent.width
-        spacing: 2
+    // In the new look the rows sit in a card and are inset from its edge; the
+    // room under the card is the section's, so a hidden section takes none.
+    Item {
+        width:  parent.width
+        height: SettingsLook.on
+            ? Math.round((inner.implicitHeight + theme.px(root.bare && inner.implicitHeight === 0 ? 0 : 22)) * root._amount)
+            : inner.implicitHeight
+        clip:   SettingsLook.on && root._amount < 1
+
+        Rectangle {
+            visible: SettingsLook.on && !root.bare && inner.implicitHeight > 0
+            width:  parent.width
+            height: inner.implicitHeight
+            radius: theme.px(14)
+            color:  SettingsLook.card
+        }
+        Column {
+            id: inner
+            anchors.left:       parent.left
+            anchors.right:      parent.right
+            anchors.leftMargin:  SettingsLook.on && !root.bare ? theme.px(16) : 0
+            anchors.rightMargin: anchors.leftMargin
+            spacing: SettingsLook.on ? 0 : 2
+        }
     }
 }

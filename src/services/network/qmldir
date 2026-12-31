@@ -1,0 +1,5 @@
+# The network panel's logic, for the classic tabs and the new top bar's panel.
+BluetoothLogic BluetoothLogic.qml
+HotspotLogic   HotspotLogic.qml
+VpnLogic       VpnLogic.qml
+WifiLogic      WifiLogic.qml

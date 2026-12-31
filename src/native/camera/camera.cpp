@@ -370,7 +370,7 @@ void RimeCamera::shoot()
     t->dir = cacheDir() + QStringLiteral("/burst-") + QFileInfo(t->photo).completeBaseName();
     t->args = { QStringLiteral("--photo"), t->photo };
     if (!m_want.raw.isEmpty()) t->args << (m_want.raw == QLatin1String("sensor") ? QStringLiteral("--raw") : QStringLiteral("--dng")) << name + QStringLiteral(".dng");
-    m_jobs.append({ {}, t->photo, {} });      // its name is taken until the photo is there
+    m_jobs.append(Developing{ {}, t->photo, {} });      // its name is taken until the photo is there
     { const std::lock_guard held(m_lock); m_ask.takes.push_back(t); }
     m_wake.notify_all();
     emit developed();
