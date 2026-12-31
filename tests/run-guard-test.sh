@@ -69,6 +69,8 @@ for old, new in (('config: "system-auth"\n', 'config: "system-auth"\n           
 if "import Quickshell.Io" not in s: s = s.replace("import Quickshell\n", "import Quickshell\nimport Quickshell.Io\n", 1)
 open(p, "w").write(s)
 PY
+# A tree from before the guard has no loader (GUARD_TREE, to see the difference).
+[ -f "$T/src/services/system/GuardLoader.qml" ] || sed -i '/GuardLoader {/d; s/guard\.start()/{}/; /surfaceMade/d' "$T/guard-fields.qml"
 timeout "${GUARD_TIMEOUT:-600}" python3 "$here/guard-probe.py" "$T" "$here"
 rc=$?
 [ "$rc" = 124 ] && echo "FAIL the probe did not finish"
