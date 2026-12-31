@@ -89,7 +89,7 @@ ShellRoot {
                 const cuts = t.frames.filter(c => c.moving)
                 t.check(who + "moving, its parts are cut by the outline alone; at rest there is no layer", cuts.length > 3 && cuts.every(c => c.cut && c.whole)
                         && !t.all(s, o => o.objectName === "barReveal", [])[0].layer.enabled, cuts.filter(c => !c.cut).length + " uncut, " + cuts.filter(c => !c.whole).length + " short, of " + cuts.length)
-                const dumb = p.targets().filter(c => !c.Accessible.name && !c.Accessible.description)
+                const dumb = p.targets().filter(c => !c.Accessible.name && !(c.echoMode === TextInput.Password && c.Accessible.description))   // Qt gives a password field no name
                 t.check(who + "everything to press says what it is", dumb.length === 0, dumb.join())
                 if (t.frames.length > 3) {
                     let jump = 0

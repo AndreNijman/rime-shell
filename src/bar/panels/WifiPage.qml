@@ -109,11 +109,11 @@ PanelPage {
                     }
                 ]
 
-                PanelField { id: user; visible: row.asking && row.it.enterprise; width: parent.width; label: "User name"; onAccepted: secret.focusIt() }
+                PanelField { id: user; visible: row.asking && row.it.enterprise; width: parent.width; label: "User name"; spoken: "User name for " + row.modelData; onAccepted: secret.focusIt() }
                 Row {
                     visible: row.asking
                     width: parent.width; spacing: root.theme.px(8)
-                    PanelField { id: secret; width: parent.width - join.width - parent.spacing; label: "Password"; secret: true; onAccepted: row.join() }
+                    PanelField { id: secret; width: parent.width - join.width - parent.spacing; label: "Password"; spoken: "Password for " + row.modelData; secret: true; onAccepted: row.join() }
                     PanelButton { id: join; anchors.verticalCenter: parent.verticalCenter; text: "Connect"; tone: "go"; interactive: secret.text !== "" && (!row.it.enterprise || user.text !== ""); onActivated: row.join() }
                 }
                 PanelAnswer {
@@ -147,7 +147,7 @@ PanelPage {
         PanelField { id: name; width: parent.width; label: "Network name"; maximumLength: 32; onAccepted: key.focusIt() }
         Row {
             width: parent.width; spacing: root.theme.px(8)
-            PanelField { id: key; width: parent.width - joinHidden.width - parent.spacing; label: "Password"; hint: "Password, if it has one"; secret: true; onAccepted: hidden.join() }
+            PanelField { id: key; width: parent.width - joinHidden.width - parent.spacing; label: "Password"; spoken: "Password for the other network"; hint: "Password, if it has one"; secret: true; onAccepted: hidden.join() }
             PanelButton { id: joinHidden; anchors.verticalCenter: parent.verticalCenter; text: "Connect"; tone: "go"; interactive: name.text !== "" && (key.text === "" || key.text.length >= 8); onActivated: hidden.join() }
         }
     }

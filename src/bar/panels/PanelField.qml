@@ -10,6 +10,7 @@ Item {
     readonly property ThemeSet theme: ThemeSet { scale: Theme.factorForSize(Screen.width, Screen.height) }
     property string label: ""            // the words in it while it is empty, and its name
     property string hint: root.label
+    property string spoken: root.label   // what a screen reader says: for a password, which one
     property string icon: ""             // a small one in front ("search")
     property bool   secret: false
     property alias  text: input.text
@@ -59,8 +60,8 @@ Item {
         echoMode: root.secret && !root._plain ? TextInput.Password : TextInput.Normal
         inputMethodHints: root.secret ? Qt.ImhSensitiveData | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase : Qt.ImhNone
         Accessible.role: Accessible.EditableText
-        Accessible.name: root.label
-        Accessible.description: root.label      // Qt gives a password field no name
+        Accessible.name: root.spoken
+        Accessible.description: root.secret ? root.spoken : ""      // Qt gives a password field no name
         onTextEdited: root.edited(input.text)
         onAccepted: root.accepted()
     }
