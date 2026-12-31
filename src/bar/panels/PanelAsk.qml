@@ -20,7 +20,7 @@ Column {
     function begin() {
         root._up = true
         quiet.restart()
-        yesButton.forceActiveFocus(Qt.TabFocusReason)
+        yesButton.itemAt(0).forceActiveFocus(Qt.TabFocusReason)
     }
     function end() { root._up = false; quiet.stop() }
 
@@ -63,18 +63,23 @@ Column {
             id: row
             x: root.theme.px(4); y: root.theme.px(4)
             spacing: root.theme.px(8)
-            PanelButton {
+            // A button for each colour: one that changed would fade from blue to red.
+            Repeater {
                 id: yesButton
-                objectName: "askYes"
-                implicitHeight: root.theme.px(32)
-                text: root.yes; tone: root.bad ? "bad" : "go"
-                Accessible.description: root.title + " " + root.text
-                Keys.forwardTo: [held]
-                onActivated: {
-                    if (!root._up) return
-                    if (quiet.running) { quiet.restart(); return }
-                    root.end()
-                    root.confirmed()
+                model: [root.bad]
+                PanelButton {
+                    required property bool modelData
+                    objectName: "askYes"
+                    implicitHeight: root.theme.px(32)
+                    text: root.yes; tone: modelData ? "bad" : "go"
+                    Accessible.description: root.title + " " + root.text
+                    Keys.forwardTo: [held]
+                    onActivated: {
+                        if (!root._up) return
+                        if (quiet.running) { quiet.restart(); return }
+                        root.end()
+                        root.confirmed()
+                    }
                 }
             }
             PanelButton {
