@@ -2403,6 +2403,12 @@ jobs:
         background: true
         run: ./tests/check-lock-writes.sh
 
+      # Every IPC verb refuses while the session is locked, or is listed there
+      # as one that must work then.
+      - name: What an IPC call may do while the session is locked
+        background: true
+        run: node tests/check-ipc-while-locked.js
+
       # The notification centre's cards arrive and leave (STACK_REFLOW). Four
       # Qt behaviours each turned that into cards that pop in and vanish with
       # nothing logged — a replaced-array model, a destroyed QObject as a model
@@ -3597,7 +3603,8 @@ jobs:
           # Rime.Frames, with the Qt this quickshell is linked to.
           # shellcheck disable=SC2016  # the inner shell's
           nix develop --inputs-from "$RIME_OS_FLAKE" nixpkgs#quickshell -c sh -ec '
-            src/native/build-frames.sh "$RUNNER_TEMP/frames" "$(pkg-config --variable=libexecdir Qt6Core)/moc"'
+            src/native/build-frames.sh "$RUNNER_TEMP/frames" "$(pkg-config --variable=libexecdir Qt6Core)/moc"
+            sh src/native/build-guard.sh "$RUNNER_TEMP/guard" "$(pkg-config --variable=libexecdir Qt6Core)/moc"'
 
       - name: Build rime-shell through rime-os's flake
         shell: bash -e {0}
@@ -3777,6 +3784,30 @@ jobs:
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
             ./tests/run-frames-test.sh 2>&1 | tee frames.log
           grep -qx 'run-frames-test: passed=5 failed=0' frames.log
+
+      # Rime.Guard in the running Shell, read as another program on the
+      # accessibility bus reads it: locked, unlocked, restarted while locked, and
+      # without the module. A throwaway password against a PAM directory of its
+      # own. By hand when the guard changes: tests/mutate-guard.sh.
+      - name: The lock screen and password fields, seen from outside (Rime.Guard)
+        background: true
+        timeout-minutes: 20
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          args=(); for p in quickshell labwc wtype wl-clipboard swayidle nodejs dbus glib gawk coreutils findutils procps util-linux; do args+=("nixpkgs#$p"); done
+          built() { nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" "nixpkgs#$1" | head -n 1; }
+          mesa=$(built mesa); glib=$(built glib.out); gi=$(built gobject-introspection.out); at=$(built at-spi2-core.out)
+          py=$(nix build --impure --no-link --print-out-paths --expr "(builtins.getFlake \"$RIME_OS_FLAKE\").inputs.nixpkgs.legacyPackages.x86_64-linux.python3.withPackages (p: [ p.pygobject3 ])")
+          sudo mkdir -p /usr/libexec; sudo ln -sf "$at"/libexec/* /usr/libexec/
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" "$py" --command env \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" RIME_GUARD_IMPORTS="$RUNNER_TEMP/guard" ATSPI_DBUS_IMPLEMENTATION=dbus-daemon \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+            GI_TYPELIB_PATH="$glib/lib/girepository-1.0:$gi/lib/girepository-1.0:$at/lib/girepository-1.0" \
+            ./tests/run-guard-test.sh 2>&1 | tee guard.log
+          grep -Eq '^run-guard-test: passed=[0-9]+ failed=0$' guard.log
+          if grep -E '^ *SKIP' guard.log; then exit 1; fi
 
       - name: Every step finished
         wait-all:

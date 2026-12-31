@@ -168,7 +168,7 @@ def notify():
 
 def set_flag(p, v):
     return run("gdbus", "call", "--session", "-d", "org.a11y.Bus", "-o", "/org/a11y/bus", "-m",
-               "org.freedesktop.DBus.Properties.Set", "org.a11y.Status", p, "<%s>" % str(v).lower()).returncode == 0
+               "org.freedesktop.DBus.Properties.Set", "org.a11y.Status", p, "<%s>" % str(bool(v)).lower()).returncode == 0
 
 
 def flags():
@@ -188,7 +188,15 @@ def heard():
 
 
 open(W + "/listener.log", "w").close()
-state = lambda sh: json.loads(sh.ipc("shell", "state") or "{}")
+
+
+def state(sh):
+    try:
+        return json.loads(sh.ipc("shell", "state"))
+    except ValueError:      # not up yet
+        return {}
+
+
 locked = lambda sh: state(sh).get("lockSecure") is True
 free = lambda sh: state(sh).get("locked") is False
 field = lambda: next((n for n in nodes() if n["role"] == "text" and "focused" in n["states"]), None)
@@ -235,7 +243,8 @@ if want("flags"):
         n0 = len(nodes())
         f0 = flags()
         open_all(sh)
-        before = [w for w in words(nodes()) if MARK in w]
+        held = nodes()
+        before = [w for w in words(held) if MARK in w]
         sh.ipc("lockscreen", "lock")
         until(lambda: locked(sh))
         time.sleep(1)
@@ -250,6 +259,16 @@ if want("flags"):
             after = [w for w in words(ns) if MARK in w]
             check("switched on while locked: nothing behind the lock is published", not after, after)
             check("switched on while locked: the lock screen is", any("unlock" in n["description"] for n in ns), len(ns))
+        now = flags()
+        clock = [n for n in held if n["name"].startswith("Clock")]
+        took = [press(n) for n in clock[:1]]
+        ear, h = listener(), heard()
+        keys("zq")
+        print("  note flags when locked %s; a press behind the lock: %s; keys heard: %d; flags then %s"
+              % (now, took, heard() - h, flags()))
+        check("and no press is taken, no key heard", not any(took) and heard() == h, (took, heard() - h))
+        ear.terminate()
+        ear.wait()
         check("and it unlocks", unlock(sh), state(sh))
         sh.stop()
         time.sleep(0.5)
@@ -327,6 +346,7 @@ if want("lock"):
     # ── 3. the password ──────────────────────────────────────────────────────────
     print("── the password")
     pw = field() or pw
+    open(RECEIVED, "w").close()
     bus = Bus("password")
     h = heard()
 
