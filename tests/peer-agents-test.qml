@@ -598,9 +598,13 @@ ShellRoot {
         function () { SettingsService.set("agentsEnabled", false); root.sleep(300, root.next) },
         function () {
             const rows = ["computerAgents", "computerAgentsRaise", "computerCanAgents"]
-            root.check("agent features off: the computer is listed without its agent rows",
+            root.check("agent features off: a computer with no active grant hides its agent rows",
                        root.block(root.desk) !== null && root.block(root.desk).visible
                        && rows.every(function (n) { return !root.inBlock(root.desk, n).visible }))
+            root.check("agent features off: an active grant stays visible so it can be turned off",
+                       root.inBlock(root.intro, "computerAgents").visible
+                       && root.inBlock(root.intro, "computerAgentsOff").visible
+                       && !root.inBlock(root.intro, "computerAgentsRaise").visible)
             SettingsService.set("agentsEnabled", true)
             root.sleep(300, function () {
                 root.check("and on again: they are back", root.inBlock(root.desk, "computerAgents").visible)

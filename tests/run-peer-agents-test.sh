@@ -331,7 +331,7 @@ phase() {
 }
 
 phase centre   34
-phase settings 16
+phase settings 17
 phase empty    5
 phase down     5
 

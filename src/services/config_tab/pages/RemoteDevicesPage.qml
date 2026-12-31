@@ -521,7 +521,8 @@ CfgScroll {
                 // asked about at a terminal, so the command is shown to copy.
                 CfgRow {
                     objectName: "computerAgents"
-                    visible: SettingsService.agentsEnabled && comp.live && comp.c.agents !== null
+                    visible: comp.live && comp.c.agents !== null
+                        && (SettingsService.agentsEnabled || comp.c.agents === "view" || comp.c.agents === "control")
                     plainText: true
                     label: "Its agents on this computer"
                     status: ComputersService.agentWord(comp.c.agents)
