@@ -9,8 +9,10 @@ BarPart {
     id: root
     property var    options: []          // [{key, label}]
     property string current: ""
+    property bool   bare: false          // without the plate behind the row
     property bool   pages: false         // they lead to pages, not to a setting
     signal picked(string key)
+    function cell(key) { return cells.itemAt(root.options.findIndex(o => o.key === key)) }
 
     implicitHeight: root.theme.px(36)
     height: implicitHeight
@@ -24,7 +26,7 @@ BarPart {
     on_AtChanged: { root._right = root._at >= root._was; root._was = root._at }
     readonly property bool _live: root._panel !== null && root._panel.shown
 
-    Rectangle { anchors.fill: parent; radius: root.theme.px(11); color: Theme.surfaceRaised }
+    Rectangle { visible: !root.bare; anchors.fill: parent; radius: root.theme.px(11); color: Theme.surfaceRaised }
     SpringFollower { id: left;  live: root._live; role: root._right ? "markerTrail" : "markerLead"; target: root._in + Math.max(0, root._at) * (root._cell + root._gap) }
     SpringFollower { id: right; live: root._live; role: root._right ? "markerLead" : "markerTrail"; target: root._in + Math.max(0, root._at) * (root._cell + root._gap) + root._cell }
     Rectangle {
@@ -36,6 +38,7 @@ BarPart {
         color: Theme.surfaceSelected
     }
     Repeater {
+        id: cells
         model: root.options
         RimePressable {
             id: cell
