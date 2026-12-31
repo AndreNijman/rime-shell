@@ -10,7 +10,7 @@ BarPanel {
     id: root
     panelWidth: root.theme.px(760)
     gap: root.theme.px(14)
-    focusItem: filter
+    focusItem: filter.input
 
     KeySheet { id: sheet; open: root.shown; onOvertaken: if (Popups.cheatSheetOpen) Popups.cheatSheetOpen = false }
     onOpened: { sheet.query = ""; filter.text = ""; list.contentY = 0; sheet.begin() }
@@ -21,42 +21,30 @@ BarPanel {
                     .map(k => k.length > 1 && k === k.toUpperCase() && !/^F\d+$/.test(k) ? k[0] + k.slice(1).toLowerCase() : k)
     }
 
-    BarPart {
-        width: root.contentWidth; height: root.theme.px(34)
-        BarText {
-            id: head
-            anchors.verticalCenter: parent.verticalCenter
-            k: root.k; text: "Shortcuts"; font.pixelSize: root.theme.fs(15); font.weight: Font.DemiBold; color: Theme.textPrimary
+    // The arrows scroll the list from the field; Escape clears it, then closes.
+    Item {
+        id: keysOfField
+        Keys.onPressed: function (event) {
+            InputModality.key(event)
+            const last = Math.max(0, list.contentHeight - list.height), page = list.height * 0.9
+            const to = { [Qt.Key_Down]: list.contentY + root.theme.px(60), [Qt.Key_Up]: list.contentY - root.theme.px(60),
+                         [Qt.Key_PageDown]: list.contentY + page, [Qt.Key_PageUp]: list.contentY - page }[event.key]
+            if (to !== undefined) list.contentY = Math.max(0, Math.min(last, to))
+            else if (event.key === Qt.Key_Escape && filter.text !== "") { filter.forget(); sheet.query = "" }
+            else return
+            event.accepted = true
         }
-        Rectangle {
-            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-            width: root.theme.px(260); height: parent.height; radius: root.theme.px(10)
-            color: Theme.surfaceRaised
-            border.width: filter.activeFocus ? 1 : 0; border.color: Theme.active
-            BarIcon { id: lens; x: root.theme.px(10); anchors.verticalCenter: parent.verticalCenter; name: "search"; size: root.theme.px(15); color: Theme.textSecondary }
-            TextInput {
-                id: filter
-                objectName: "shortcutsFilter"
-                anchors { left: lens.right; leftMargin: root.theme.px(8); right: parent.right; rightMargin: root.theme.px(10); top: parent.top; bottom: parent.bottom }
-                verticalAlignment: TextInput.AlignVCenter
-                font.family: Theme.fontUi; font.pixelSize: root.theme.fs(13)
-                color: Theme.textPrimary; selectionColor: Theme.active; selectedTextColor: Theme.onAccent
-                clip: true; selectByMouse: true; activeFocusOnTab: true
-                Accessible.role: Accessible.EditableText
-                Accessible.name: "Filter shortcuts"
-                onTextEdited: { sheet.query = text; list.contentY = 0 }
-                Keys.onPressed: function (event) {
-                    InputModality.key(event)
-                    const last = Math.max(0, list.contentHeight - list.height), page = list.height * 0.9
-                    const to = { [Qt.Key_Down]: list.contentY + root.theme.px(60), [Qt.Key_Up]: list.contentY - root.theme.px(60),
-                                 [Qt.Key_PageDown]: list.contentY + page, [Qt.Key_PageUp]: list.contentY - page }[event.key]
-                    if (to !== undefined) list.contentY = Math.max(0, Math.min(last, to))
-                    else if (event.key === Qt.Key_Escape && filter.text !== "") { filter.text = ""; sheet.query = "" }
-                    else return
-                    event.accepted = true
-                }
-                BarText { anchors.fill: parent; visible: filter.text === ""; k: root.k; text: "Filter by name or key"; color: Theme.textTertiary; font.weight: Font.Normal }
-            }
+    }
+    PanelHead {
+        width: root.contentWidth
+        text: "Shortcuts"
+        PanelField {
+            id: filter
+            objectName: "shortcutsFilter"
+            width: root.theme.px(260)
+            icon: "search"; label: "Filter shortcuts"; hint: "Filter by name or key"
+            input.Keys.forwardTo: [keysOfField]
+            onEdited: text => { sheet.query = text; list.contentY = 0 }
         }
     }
 

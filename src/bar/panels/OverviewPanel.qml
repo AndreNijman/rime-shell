@@ -115,57 +115,34 @@ BarPanel {
     }
 
     // Where the compositor does not say which workspace a window is on.
-    BarPart {
+    PanelNote {
+        objectName: "overviewUntold"
         visible: !root.told
-        width: root.contentWidth; height: untold.height
-        Column {
-            id: untold
-            width: parent.width; spacing: root.theme.px(10)
-            BarText {
-                objectName: "overviewUntold"
-                width: parent.width; k: root.k; wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter
-                text: "Click a workspace to go there. " + (CompositorService.displayName || "This session")
-                    + " does not tell where a window is, so windows can't be shown on their workspace or moved from here."
-                color: Theme.textSecondary; font.pixelSize: root.theme.fs(12); font.weight: Font.Normal
-            }
-            Flickable {
-                width: parent.width; height: Math.min(contentHeight, root.theme.px(132))
-                contentHeight: open.height; clip: true; boundsBehavior: Flickable.StopAtBounds
-                Flow {
-                    id: open
-                    width: parent.width; spacing: root.theme.px(6)
-                    Repeater {
-                        model: root.told ? [] : CompositorService.windows
-                        delegate: Rectangle {
-                            id: win
-                            required property var modelData
-                            width: (open.width - open.spacing) / 2; height: root.theme.px(40); radius: root.theme.px(11)
-                            color: go.hovered || go.activeFocus ? Theme.surfaceOverlay : Theme.surfaceRaised
-                            RimePressable {
-                                id: go
-                                anchors { fill: parent; rightMargin: root.theme.px(36) }
-                                radius: win.radius; pressedScale: 1
-                                Accessible.name: "Go to " + win.modelData.title
-                                onActivated: { CompositorService.focusWindow(win.modelData.handle); Popups.closeAll() }
-                                Image {
-                                    id: face
-                                    x: root.theme.px(10); anchors.verticalCenter: parent.verticalCenter
-                                    width: root.theme.px(20); height: width; sourceSize: Qt.size(width * 2, height * 2)
-                                    source: IconService.forEntry(DesktopEntries.heuristicLookup(win.modelData.appId))
-                                }
-                                BarText {
-                                    anchors { left: face.right; leftMargin: root.theme.px(10); right: parent.right; verticalCenter: parent.verticalCenter }
-                                    k: root.k; text: win.modelData.title || grid.appName(win.modelData); elide: Text.ElideRight; color: Theme.textPrimary
-                                }
-                                RimeFocusRing { target: go }
-                            }
-                            BarGlyphButton {
-                                anchors { right: parent.right; rightMargin: root.theme.px(4); verticalCenter: parent.verticalCenter }
-                                icon: "close"; label: "Close " + win.modelData.title; iconSize: root.theme.px(14)
-                                onActivated: CompositorService.closeWindow(win.modelData.handle)
-                            }
-                        }
-                    }
+        width: root.contentWidth
+        text: "Click a workspace to go there. " + (CompositorService.displayName || "This session")
+            + " does not tell where a window is, so windows can't be shown on their workspace or moved from here."
+    }
+    PanelList {
+        visible: !root.told
+        width: root.contentWidth
+        most: root.theme.px(200)
+        Repeater {
+            model: root.told ? [] : CompositorService.windows
+            delegate: PanelRow {
+                id: win
+                required property var modelData
+                width: root.contentWidth
+                icon: "one"
+                picture: IconService.forEntry(DesktopEntries.heuristicLookup(win.modelData.appId))
+                bare: true
+                label: win.modelData.title || grid.appName(win.modelData)
+                sub: win.modelData.title ? grid.appName(win.modelData) : ""
+                spoken: "Go to " + win.label
+                onActivated: { CompositorService.focusWindow(win.modelData.handle); Popups.closeAll() }
+                tail: BarGlyphButton {
+                    anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                    icon: "close"; label: "Close " + win.label; iconSize: root.theme.px(14)
+                    onActivated: CompositorService.closeWindow(win.modelData.handle)
                 }
             }
         }
