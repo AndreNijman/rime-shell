@@ -38,7 +38,7 @@ code() { grep -vE '^[[:space:]]*(//|#)' "$1"; }
 # ── 1. static ────────────────────────────────────────────────────────────────
 static_checks() {   # static_checks <tree> — prints one FAIL line per finding
     local r="$1" f
-    for f in src/popups/ContextMenu.qml src/popups/WifiTab.qml src/scripts/SearchRun.sh \
+    for f in src/popups/ContextMenu.qml src/services/network/WifiLogic.qml src/scripts/SearchRun.sh \
              src/services/config_tab/KeybindService.qml src/services/DesktopExec.qml; do
         [ -s "$r/$f" ] || { echo "missing $f"; continue; }
         if code "$r/$f" | grep -nE '"(alacritty|ghostty)"|\$\{TERMINAL:-|exec "\$name"' >/dev/null; then
@@ -55,7 +55,7 @@ static_checks() {   # static_checks <tree> — prints one FAIL line per finding
         || echo "rime-terminal.sh with no command does not hand over to rime-open-terminal"
     code "$r/src/popups/ContextMenu.qml" | grep -F '/src/scripts/rime-terminal.sh"' >/dev/null \
         || echo "the desktop menu's Terminal does not use rime-terminal.sh"
-    code "$r/src/popups/WifiTab.qml" | grep -F '/src/scripts/rime-terminal.sh", "nmtui"' >/dev/null \
+    code "$r/src/services/network/WifiLogic.qml" | grep -F '/src/scripts/rime-terminal.sh", "nmtui"' >/dev/null \
         || echo "the Wi-Fi editor does not open nmtui through rime-terminal.sh"
     code "$r/src/scripts/SearchRun.sh" | grep -F 'rime-terminal.sh' >/dev/null \
         || echo "SearchRun.sh does not open its terminal through rime-terminal.sh"

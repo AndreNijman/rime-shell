@@ -4,6 +4,7 @@ import Quickshell.Io
 import "../"
 import "../components"
 import "../components/controls"
+import "../services/network"
 
 // HotspotTab — config editor for hotspot SSID/password.
 // The actual start/stop toggle lives in QuickSettings tile.
@@ -21,58 +22,8 @@ Item {
     property bool settled: false
     readonly property ThemeSet theme: ThemeSet { scale: Theme.factorForSize(Screen.width, Screen.height) }   // P1-040: this output's sizes
 
-
-    property string _ssid:      "RimeShell"
-    property string _password:  "changeme1"
+    HotspotLogic { id: logic; looking: root.settled && Popups.networkOpen && root.visible }
     property bool   _showPass:  false
-    property bool   _dirty:     false   // unsaved changes
-
-    readonly property string _cfgPath:
-        Quickshell.env("HOME") + "/.config/rime-shell/src/user_data/hotspot.json"
-
-    // ── Load ──────────────────────────────────────────────────────────────────
-    Process {
-        id: loadProc
-        command: ["bash", "-c",
-            "[ -f '" + root._cfgPath + "' ] || " +
-            "(mkdir -p \"$(dirname '" + root._cfgPath + "')\" && " +
-            "printf '%s' '{\"ssid\":\"RimeShell\",\"password\":\"changeme1\"}' " +
-            "> '" + root._cfgPath + "'); " +
-            "cat '" + root._cfgPath + "'"]
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (text.trim() === "") return
-                try {
-                    var o = JSON.parse(text)
-                    if (o.ssid)     root._ssid     = o.ssid
-                    if (o.password) root._password = o.password
-                } catch(e) {}
-            }
-        }
-    }
-
-    // ── Save ──────────────────────────────────────────────────────────────────
-    Process {
-        id: saveProc; command: []; running: false
-        onRunningChanged: if (!running) root._dirty = false
-    }
-
-    function _save() {
-        var j = JSON.stringify({ ssid: root._ssid, password: root._password })
-        saveProc.command = ["bash", "-c",
-            "printf '%s' \"$1\" > \"$2\"", "--", j, root._cfgPath]
-        saveProc.running = false; saveProc.running = true
-    }
-
-    // The Home tile that starts the hotspot watches this file (QuickSettings'
-    // hsCfgFile), so a save here reaches it at once (UI/UX Phase 19: it used to
-    // read the file only when the Home page was built).
-
-    // Re-read once the panel is up, not under its open (UI/UX Phase 22).
-    onSettledChanged: if (root.settled && Popups.networkOpen && root.visible) loadProc.running = true
-
-    Component.onCompleted: loadProc.running = true
 
     // ── Layout ────────────────────────────────────────────────────────────────
     // The same grammar as the other three panes (UI/UX roadmap v3 Phase 17): no
@@ -141,11 +92,11 @@ Item {
                             verticalAlignment: TextInput.AlignVCenter; color: Theme.textPrimary; font.pixelSize: theme.typeBody
                             selectionColor: Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.35)
                             clip: true; maximumLength: 32
-                            text: root._ssid
+                            text: logic.ssid
                             // textEdited, not textChanged: loading the saved file changes the
                             // text too, and marked a form nobody had touched as unsaved —
                             // Save showed on every open.
-                            onTextEdited: { root._ssid = text; root._dirty = true }
+                            onTextEdited: { logic.ssid = text; logic.dirty = true }
                         }
                     }
                 }
@@ -171,8 +122,8 @@ Item {
                             selectionColor: Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.35)
                             echoMode: root._showPass ? TextInput.Normal : TextInput.Password
                             clip: true; maximumLength: 63
-                            text: root._password
-                            onTextEdited: { root._password = text; root._dirty = true }
+                            text: logic.password
+                            onTextEdited: { logic.password = text; logic.dirty = true }
                         }
                     }
                     // Real buttons (UI/UX roadmap v3 Phase 21): they were pointer-only.
@@ -194,12 +145,12 @@ Item {
                     width: parent.width; height: saveBtn.visible ? theme.controlStandard : 0
                     RimePressable {
                         id: saveBtn
-                        visible: root._dirty
+                        visible: logic.dirty
                         anchors.right: parent.right
                         width: saveLbl.implicitWidth + 24; height: theme.controlStandard; radius: theme.radiusS; hitMargin: 2
                         Accessible.name: "Save hotspot settings"
                         // The button goes once saved; the keys go back to the name field.
-                        onActivated: { root._save(); ssidInput.forceActiveFocus() }
+                        onActivated: { logic.save(); ssidInput.forceActiveFocus() }
                         Rectangle { anchors.fill: parent; radius: parent.radius; color: saveBtn.tint(Theme.surfaceHigh); Behavior on color { MotionColor {} } }
                         Text { id: saveLbl; anchors.centerIn: parent; text: "Save"; font.pixelSize: theme.typeCaption; font.weight: Font.Medium; color: Theme.textPrimary }
                         RimeFocusRing { target: saveBtn }
