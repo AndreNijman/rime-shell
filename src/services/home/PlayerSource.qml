@@ -8,6 +8,10 @@ import "../players.js" as Players
 Item {
     id: root
 
+    // Somebody can see it: only then does it count the seconds.
+    property bool live: true
+    onLiveChanged: if (root.live && root.player) root.player.positionChanged()
+
     // ── Source blocklist ──────────────────────────────────────────────────────
     readonly property var _blocked: [
         "kdeconnect", 
@@ -87,7 +91,7 @@ Item {
     onPositionChanged: root._pos = position
 
     Timer {
-        interval: 1000; running: root.isPlaying; repeat: true
+        interval: 1000; running: root.live && root.isPlaying; repeat: true
         onTriggered: {
             if (root.length > 0)
                 root._pos = Math.min(root._pos + 1, root.length)

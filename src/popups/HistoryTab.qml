@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Controls
-import Quickshell.Io
 import "../"
 import "../components/controls"
+import "../services"
 import "../services/clipboard.js" as Clipboard
 
 Item {
@@ -280,25 +280,9 @@ component ClipRow: Item {
     }
 
     // Image preview: decoded to a temp file per entry id
-    property string _imgPath: ""
+    readonly property ClipImage _image: ClipImage { entryId: row.entryId; isImage: row.isImage }
+    readonly property string _imgPath: row._image.path
 
-    property var _imgDecodeProc: Process {
-        command: []
-        running: false
-        onRunningChanged: {
-            if (!running) row._imgPath = "/tmp/clip_prev_" + row.entryId
-        }
-    }
-
-    Component.onCompleted: {
-        if (row.isImage && row.entryId !== "") {
-            _imgDecodeProc.command = ["bash", "-c",
-                "cliphist decode '" + row.entryId + "' > '/tmp/clip_prev_" + row.entryId + "' 2>/dev/null"]
-            _imgDecodeProc.running = true
-        }
-    }
-
-    // Collapse height to zero for animated removal
     property bool _removing: false
 
     height:  _removing ? 0 : (card.height + 2)

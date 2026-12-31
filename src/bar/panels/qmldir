@@ -1,5 +1,20 @@
 # As in ../qmldir: every file here, so that one can use another.
 QuickPanel 1.0 QuickPanel.qml
+# What opens from the clock.
+DashPanel 1.0 DashPanel.qml
+DashFlyer 1.0 DashFlyer.qml
+DashHomePage 1.0 DashHomePage.qml
+HomePlayer 1.0 HomePlayer.qml
+HomeMonth 1.0 HomeMonth.qml
+HomeClock 1.0 HomeClock.qml
+DashSystemPage 1.0 DashSystemPage.qml
+DashTasksPage 1.0 DashTasksPage.qml
+DashPhonePage 1.0 DashPhonePage.qml
+DashAgentsPage 1.0 DashAgentsPage.qml
+DashAppsPage 1.0 DashAppsPage.qml
+ClipPanel 1.0 ClipPanel.qml
+WallPanel 1.0 WallPanel.qml
+RecordPanel 1.0 RecordPanel.qml
 # What panels are made of.
 PanelBusy 1.0 PanelBusy.qml
 PanelButton 1.0 PanelButton.qml

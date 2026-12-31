@@ -249,11 +249,7 @@ StatCard {
                             width: 36; height: 22; radius: 6; hitMargin: 5
                             Accessible.name: "Set timer to " + (modelData < 60 ? modelData + " minutes" : "1 hour")
                             onActivated: {
-                                ClockTimers._timerTotal   = modelData * 60
-                                ClockTimers._timerLeft    = modelData * 60
-                                ClockTimers._timerRunning = false
-                                ClockTimers._timerFired   = false
-                                ClockTimers._syncState()
+                                ClockTimers.setTimer(modelData * 60)
                                 timerCanvas.requestPaint()
                             }
                             Rectangle {
@@ -304,11 +300,7 @@ StatCard {
                                           + timerTimeInput.minutes * 60
                                 root._addTimerOpen = false
                                 if (total > 0) {
-                                    ClockTimers._timerTotal   = total
-                                    ClockTimers._timerLeft    = total
-                                    ClockTimers._timerRunning = false
-                                    ClockTimers._timerFired   = false
-                                    ClockTimers._syncState()
+                                    ClockTimers.setTimer(total)
                                     timerCanvas.requestPaint()
                                 }
                                 if (byKey) addTimerBtn.forceActiveFocus()
@@ -343,10 +335,7 @@ StatCard {
                         width: 58; height: 26; radius: 8; hitMargin: 3
                         Accessible.name: ClockTimers._timerRunning ? "Pause timer" : "Start timer"
                         onActivated: {
-                            ClockTimers._timerRunning = !ClockTimers._timerRunning
-                            ClockTimers._timerStarted = true
-                            ClockTimers._timerFired   = false
-                            ClockTimers._syncState()
+                            ClockTimers.toggleTimer()
                         }
                         Rectangle {
                             anchors.fill: parent; radius: parent.radius
@@ -371,11 +360,7 @@ StatCard {
                         width: 58; height: 26; radius: 8; hitMargin: 3
                         Accessible.name: "Reset timer"
                         onActivated: {
-                            ClockTimers._timerLeft    = ClockTimers._timerTotal
-                            ClockTimers._timerRunning = false
-                            ClockTimers._timerFired   = false
-                            ClockTimers._timerStarted = false
-                            ClockTimers._syncState()
+                            ClockTimers.resetTimer()
                             timerCanvas.requestPaint()
                         }
                         Rectangle {
@@ -429,15 +414,10 @@ StatCard {
                             var opening = !root._addOpen
                             root._addOpen = opening
                             if (opening) {
-                                // Snap to next nearest 5-min mark from now
-                                var d = new Date()
-                                var totalMins = d.getHours() * 60 + d.getMinutes() + 1
-                                var snapped   = Math.ceil(totalMins / 5) * 5
-                                var h = Math.floor(snapped / 60) % 24
-                                var m = snapped % 60
-                                root._addHour   = h
-                                root._addMinute = m
-                                alarmTimeInput.initialize(h, m)
+                                var at = ClockTimers.nextFive()
+                                root._addHour   = at[0]
+                                root._addMinute = at[1]
+                                alarmTimeInput.initialize(at[0], at[1])
                             }
                         }
 
@@ -639,7 +619,7 @@ StatCard {
                         id: swStartBtn
                         width: 58; height: 26; radius: 8; hitMargin: 3
                         Accessible.name: ClockTimers._swRunning ? "Stop stopwatch" : "Start stopwatch"
-                        onActivated: { ClockTimers._swRunning = !ClockTimers._swRunning; ClockTimers._swStarted = true; ClockTimers._syncState() }
+                        onActivated: ClockTimers.toggleStopwatch()
                         Rectangle {
                             anchors.fill: parent; radius: parent.radius
                             color: swStartBtn.hovered
@@ -661,7 +641,7 @@ StatCard {
                         id: swResetBtn
                         width: 58; height: 26; radius: 8; hitMargin: 3
                         Accessible.name: "Reset stopwatch"
-                        onActivated: { ClockTimers._swMs = 0; ClockTimers._swRunning = false; ClockTimers._swStarted = false; ClockTimers._syncState() }
+                        onActivated: ClockTimers.resetStopwatch()
                         Rectangle {
                             anchors.fill: parent; radius: parent.radius
                             color: swResetBtn.hovered

@@ -191,6 +191,35 @@ Singleton {
         _syncState()
     }
 
+    // Seconds; it is ready to start.
+    function setTimer(total) {
+        root._timerTotal   = total
+        root._timerLeft    = total
+        root._timerRunning = false
+        root._timerFired   = false
+        root._syncState()
+    }
+    function toggleTimer() {
+        root._timerRunning = !root._timerRunning
+        root._timerStarted = true
+        root._timerFired   = false
+        root._syncState()
+    }
+    function resetTimer() {
+        root._timerLeft    = root._timerTotal
+        root._timerRunning = false
+        root._timerFired   = false
+        root._timerStarted = false
+        root._syncState()
+    }
+    function toggleStopwatch() { root._swRunning = !root._swRunning; root._swStarted = true; root._syncState() }
+    function resetStopwatch()  { root._swMs = 0; root._swRunning = false; root._swStarted = false; root._syncState() }
+    // The next five minutes on the clock, for a new alarm: [hours, minutes].
+    function nextFive() {
+        const d = new Date(), m = Math.ceil((d.getHours() * 60 + d.getMinutes() + 1) / 5) * 5
+        return [Math.floor(m / 60) % 24, m % 60]
+    }
+
     function _deleteAlarm(id) {
         _alarms = _alarms.filter(function(a) { return a.id !== id })
         _syncState()
