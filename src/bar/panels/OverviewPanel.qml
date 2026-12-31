@@ -31,7 +31,8 @@ BarPanel {
     }
     readonly property var mine: root.fixed ? [] : CompositorService.workspaces
         .filter(w => !w.output || w.output === root.screenName).sort((a, b) => a.idx - b.idx)
-        .map((w, i) => ({ id: w.id, ref: w.ref, name: w.name || String(i + 1) }))
+        // Numbered as the bar numbers them (BarWorkspaces.qml).
+        .map((w, i) => ({ id: w.id, ref: w.ref, name: String(w.idx !== undefined ? w.idx : i + 1) }))
     readonly property int count: root.fixed ? O.PER_GROUP : root.mine.length
     readonly property int cols: root.fixed ? O.COLS : Math.max(1, Math.min(O.COLS, root.count))
 

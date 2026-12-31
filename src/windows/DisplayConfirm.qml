@@ -115,10 +115,12 @@ PanelWindow {
         anchors.centerIn: parent
         width:  theme.px(400)
         height: col.implicitHeight + theme.px(48)
-        radius: theme.notchRadius
+        // The new top bars' panels have rounder corners and no rim.
+        readonly property bool fresh: SettingsService.newBar
+        radius: card.fresh ? theme.px(24) : theme.notchRadius
         color:  Theme.background
         border.color: Theme.outlineSoft   // the surface rim, as a role (UI/UX Phase 18b)
-        border.width: 1
+        border.width: card.fresh ? 0 : 1
         opacity: life.content * life.alpha
         scale:   life.cardScale()
 
@@ -202,7 +204,7 @@ PanelWindow {
                     id: revertBtn
                     width:  theme.px(160)
                     height: theme.px(38)
-                    radius: theme.cornerRadius
+                    radius: card.fresh ? theme.px(10) : theme.cornerRadius
                     Accessible.name: "Put it back now"
                     onActivated: DisplayService.revertApplied()
 
@@ -224,7 +226,7 @@ PanelWindow {
                     id: keepBtn
                     width:  theme.px(160)
                     height: theme.px(38)
-                    radius: theme.cornerRadius
+                    radius: card.fresh ? theme.px(10) : theme.cornerRadius
                     Accessible.name: "Keep it"
                     onActivated: DisplayService.confirm()
 

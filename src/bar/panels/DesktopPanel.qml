@@ -16,7 +16,7 @@ BarPanel {
         Popups.closeAll()
         // Logging out closes every app: ask, as the Rime menu does.
         if (action === "logout")
-            Popups.showConfirm("Log out?", "You will be logged out of your session. Save your work before continuing.", "Log out", "logout")
+            Popups.showConfirm("Log Out?", "You will be logged out of your session. Save your work before continuing.", "Log Out", "logout")
         else DesktopMenuService.run(action)
     }
     // Nothing is lit when it opens under the pointer. The arrows go round and
