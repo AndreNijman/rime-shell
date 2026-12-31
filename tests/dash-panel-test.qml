@@ -52,7 +52,7 @@ ShellRoot {
         return out
     }
     function named(n) { return t.all(t.panel, o => o.objectName === n, [])[0] || null }
-    function keys(...a) { Quickshell.execDetached([Quickshell.env("BAR_WTYPE"), ...a]) }
+    function keys(...a) { Quickshell.execDetached([Quickshell.env("BAR_WTYPE"), "-s", "150", ...a]) }
 
     // What travels, on every frame: where it stands on the screen, by the layout.
     property bool looking: false
@@ -62,7 +62,7 @@ ShellRoot {
     function flyer(k) { return k === "barTime" ? t.named("dashClockFlyer") : t.named(t.pairs[k]) }
     FrameAnimation {
         running: t.looking && t.panel !== null
-        onTriggered: for (const k in t.pairs) { const f = t.flyer(k); if (f) (t.seen[k] = t.seen[k] || []).push(Object.assign(t.spot(f), { dt: frameTime })) }
+        onTriggered: { if (t.slot.body.path !== "") for (const k in t.pairs) { const f = t.flyer(k); if (f) (t.seen[k] = t.seen[k] || []).push(Object.assign(t.spot(f), { dt: frameTime, low: t.slot.body.frame.y + t.slot.body.frame.h })) } }
     }
     function flight(who, k, opens) {
         const l = t.seen[k] || [], b = t.spot(host.bar.part(k)), name = who + ({ barTime: "the clock", barCover: "the cover", barTitle: "the title" })[k]
@@ -72,7 +72,9 @@ ShellRoot {
         let jump = 0
         for (let i = 1; i < l.length; i++) jump = Math.max(jump, Math.hypot(l[i].x - l[i - 1].x, l[i].y - l[i - 1].y) / Math.max(1, way) - 14 * Math.min(0.05, Math.max(l[i].dt, l[i - 1].dt)))
         t.check(name + " travels without a jump (" + l.length + " frames, " + Math.round(way) + " px)", jump < 0.12 && (way < 20 || l.filter(p => { const d = Math.hypot(p.x - b.x, p.y - b.y); return d > way * 0.1 && d < way * 0.9 }).length >= 2), jump.toFixed(2) + ": " + l.map(p => Math.round(p.x)).join(" "))
-        t.check(name + " can be seen all the way", Math.min(...l.map(p => p.v)) > 0.9, Math.min(...l.map(p => p.v)))
+        const bare = l.filter(p => p.low < host.bar.barHeight - 7), off = Math.max(0, ...bare.map(p => Math.hypot(p.x - b.x, p.y - b.y)))
+        t.check(name + " is never there twice (" + bare.length + " frames)", off < 1, off.toFixed(1))
+        t.check(name + " can be seen all the way", Math.min(...l.map(p => p.v)) > 0.9, l.map(p => p.v.toFixed(1)).join(" "))
     }
 
     property var steps: []
@@ -128,6 +130,8 @@ ShellRoot {
         list.push(
             () => { t.check("no agents while they are switched off", !t.panel.tabs.some(x => x.key === "agents")); Popups.closeAll(); t.then(900) },
             // Search.
+            // The first key of a session is lost.
+            () => { t.keys("-k", "Shift_L"); t.then(400) },
             () => { t.go("launcher"); t.then(150) },
             () => {
                 const f = t.named("appSearch")
@@ -185,10 +189,14 @@ ShellRoot {
             },
             () => {
                 t.check("closed, no window, no view of the clock", !t.win.alive && ClockTimers.refCount === 0, ClockTimers.refCount)
-                t.pos = t.keep._pos; SettingsService.set("barStyle", "classic"); t.then(2300)
+                t.check("the player has its place in the song", t.keep !== null && t.keep._pos > 0)
+                t.pos = t.keep._pos; t.then(2300)
             },
             () => {
                 t.check("closed, the player does not count", t.keep._pos === t.pos, t.keep._pos)
+                SettingsService.set("barStyle", "classic"); t.then(1500)
+            },
+            () => {
                 t.check("the timer goes on without any card, and with the classic bar", ClockState.timerRunning && ClockState.timerLeft < 296, ClockState.timerLeft)
                 t.finish()
             })

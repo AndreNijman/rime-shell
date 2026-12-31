@@ -125,6 +125,7 @@ BarPanel {
     GridView {
         id: view
         objectName: "wallGrid"
+        x: -root.theme.px(5)
         readonly property int columns: Math.max(2, Math.floor(root.contentWidth / root.theme.px(170)))
         width: root.contentWidth + root.theme.px(10)
         height: Math.min(contentHeight, root.theme.px(430), root.maxHeight - root.pad.top - root.pad.bottom - root.theme.px(root.colours ? 130 : 84))

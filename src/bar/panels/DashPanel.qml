@@ -33,16 +33,32 @@ BarPanel {
     // travel here and back (DashFlyer.qml). 0 at the bar, 1 in place. The rest
     // fades by itself on closing, so that they can.
     ownFade: true
-    readonly property real away: go.value
+    // Never ahead of the black that covers the bar's own: they are at the bar
+    // before its edge reaches them, so there are never two (Thaw's goes up to
+    // the very edge of the screen).
+    readonly property real away: root._there ? go.value : Math.min(go.value, root._cover)
+    property bool _there: false          // it has opened: the black's height may change now
+    property real _tall: 0               // where its lower edge was when it began to close
+    readonly property real _cover: {
+        const f = root.body ? root.body.frame : null
+        if (!f || !root.bar) return 1
+        const from = root.bar.barHeight, to = root.shown ? root.body.rest.y + root.body.rest.h : root._tall
+        return to > from + 1 ? Math.max(0, Math.min(1, (f.y + f.h - from) / (to - from))) : 1
+    }
+    function _settle() { if (root.shown && root._cover > 0.999 && go.value > 0.999) root._there = true }
+    on_CoverChanged: root._settle()
     property real fade: 1
     property int  trip: 0                // counts openings and closings: where things are now
     SpringFollower {
         id: go
         role: root.shown ? "plate" : "foldUp"; epsilon: 0.002
+        onValueChanged: root._settle()
         target: root.shown && (go.value > 0 || !root.body || root.body.ready) ? 1 : 0
     }
     onShownChanged: {
         root.trip++
+        if (!root.shown && root.body) root._tall = root.body.frame.y + root.body.frame.h
+        root._there = false
         leave.stop()
         if (root.shown) root.fade = 1
         else leave.start()

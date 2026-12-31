@@ -89,12 +89,12 @@ PanelPage {
                             same: player.same
                             opacity: player.has ? 1 : root.fade
                             // 13 in the bar, 15 here.
-                            readonly property real z: 13 / 15 + 2 / 15 * name.t
+                            readonly property real size: 13 / 15 + 2 / 15 * name.t
                             BarText {
-                                y: (parent.height - height * name.z) / 2
+                                y: (parent.height - height * name.size) / 2
                                 k: root.theme.scale
-                                width: name.width / name.z
-                                scale: name.z; transformOrigin: Item.TopLeft
+                                width: name.width / name.size + root.theme.px(3)   // the letters are not quite as wide at every size
+                                scale: name.size; transformOrigin: Item.TopLeft
                                 text: player.title; textFormat: Text.PlainText
                                 font.pixelSize: root.theme.fs(15)
                                 font.weight: name.t < 0.12 ? Font.Medium : Font.DemiBold

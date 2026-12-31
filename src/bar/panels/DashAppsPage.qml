@@ -31,7 +31,12 @@ PanelPage {
         onArrived: { root.roams = false; view.contentY = view.originY }
         onQueryChanged: { root.roams = false; root.typed = true; settle.restart() }
     }
-    readonly property var  rows: launcher.filtered
+    // One letter changes the results in several steps, some of them without a
+    // single app: only the last one is shown, or every tile would be a new one.
+    property var rows: []
+    function _take() { root.rows = launcher.filtered }
+    Connections { target: launcher; function onFilteredChanged() { Qt.callLater(root._take) } }
+    Component.onCompleted: root._take()
     readonly property int  apps: root.rows.filter(r => r.kind === "app").length
     readonly property int  rest: root.rows.length - root.apps
     readonly property bool appsFirst: root.rows.length === 0 || root.rows[0].kind === "app"

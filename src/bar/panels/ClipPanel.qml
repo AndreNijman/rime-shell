@@ -19,6 +19,12 @@ BarPanel {
     readonly property var entries: ClipboardService.entries ?? []
     readonly property var rows: Clipboard.rows(root.pinned, root.entries)
     property string chosen: ""
+    property string _follow: ""          // what was just kept or let go
+    onRowsChanged: {
+        if (root._follow === "" || root.at >= 0) return
+        const to = root.rows.find(r => r.preview === root._follow)
+        if (to) { root.chosen = to.key; root._follow = "" }
+    }
     readonly property int at: root.rows.findIndex(r => r.key === root.chosen)
 
     function step(dx, dy) {
@@ -38,8 +44,11 @@ BarPanel {
     }
     function keep(row) {
         if (row.isImage) return
+        // The choice goes with it to its new place.
+        const chosen = root.chosen === row.key
         if (row.kind === "pinned") ClipboardService.unpinAt(row.pinIndex)
         else ClipboardService.pinEntry(row.id, row.preview)
+        root._follow = chosen ? row.preview : ""
     }
     function drop(row) {
         const i = root.rows.findIndex(r => r.key === row.key), after = root.rows[i + 1] || root.rows[i - 1]
@@ -99,45 +108,45 @@ BarPanel {
         }
 
         delegate: BarPart {
-            id: item
+            id: entry
             required property string modelData
             property var row: ({ kind: "entry", id: "", preview: "", isImage: false, key: "" })
-            readonly property var _now: root.rows.find(r => r.key === item.modelData)
-            on_NowChanged: if (item._now) item.row = item._now
-            readonly property bool pinned: item.row.kind === "pinned"
-            readonly property bool chosen: root.chosen === item.modelData && list.activeFocus
-            readonly property string says: item.row.isImage ? "Picture" : item.row.preview
-            readonly property bool hex: /^#[0-9a-fA-F]{6}$/.test(item.row.preview)
+            readonly property var _now: root.rows.find(r => r.key === entry.modelData)
+            on_NowChanged: if (entry._now) entry.row = entry._now
+            readonly property bool pinned: entry.row.kind === "pinned"
+            readonly property bool chosen: root.chosen === entry.modelData && list.activeFocus
+            readonly property string says: entry.row.isImage ? "Picture" : entry.row.preview
+            readonly property bool hex: /^#[0-9a-fA-F]{6}$/.test(entry.row.preview)
             width: list.width
-            height: item.row.isImage ? root.theme.px(68) : root.theme.px(48)
-            Component.onCompleted: { if (item._now) item.row = item._now; image.active = item.row.isImage }
+            height: entry.row.isImage ? root.theme.px(68) : root.theme.px(48)
+            Component.onCompleted: { if (entry._now) entry.row = entry._now; image.active = entry.row.isImage }
             // A row that joins an open list fades in where it stands.
             Rectangle {
                 anchors.fill: parent; radius: root.theme.px(13); color: Theme.surfaceRaised
-                opacity: item.chosen || over.hovered || press.pressed ? 1 : 0
+                opacity: entry.chosen || over.hovered || press.pressed ? 1 : 0
                 Behavior on opacity { MotionFade { role: "hover" } }
             }
             HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
             MouseArea {
                 id: press
-                objectName: "clip:" + item.row.preview
+                objectName: "clip:" + entry.row.preview
                 anchors.fill: parent
                 Accessible.role: Accessible.Button
-                Accessible.name: "Copy " + item.says
-                Accessible.onPressAction: root.copy(item.row, false)
-                onClicked: root.copy(item.row, false)
+                Accessible.name: "Copy " + entry.says
+                Accessible.onPressAction: root.copy(entry.row, false)
+                onClicked: root.copy(entry.row, false)
             }
             Rectangle {
                 id: chip
                 x: root.theme.px(9); anchors.verticalCenter: parent.verticalCenter
-                width: root.theme.px(item.row.isImage ? 84 : 32); height: root.theme.px(item.row.isImage ? 52 : 32); radius: root.theme.px(10)
-                color: item.hex ? item.row.preview : Theme.surfaceHigh
+                width: root.theme.px(entry.row.isImage ? 84 : 32); height: root.theme.px(entry.row.isImage ? 52 : 32); radius: root.theme.px(10)
+                color: entry.hex ? entry.row.preview : Theme.surfaceHigh
                 clip: true
-                BarIcon { anchors.centerIn: parent; visible: !item.hex && picture.status !== Image.Ready; name: item.row.isImage ? "image" : "clipboard"; size: root.theme.px(17); color: Theme.textSecondary }
+                BarIcon { anchors.centerIn: parent; visible: !entry.hex && picture.status !== Image.Ready; name: entry.row.isImage ? "image" : "clipboard"; size: root.theme.px(17); color: Theme.textSecondary }
                 Loader {
                     id: image
                     active: false
-                    sourceComponent: ClipImage { entryId: item.row.id; isImage: true }
+                    sourceComponent: ClipImage { entryId: entry.row.id; isImage: true }
                 }
                 Image {
                     id: picture
@@ -149,21 +158,21 @@ BarPanel {
             }
             BarText {
                 anchors { left: chip.right; leftMargin: root.theme.px(11); right: tail.left; rightMargin: root.theme.px(6); verticalCenter: parent.verticalCenter }
-                k: root.k; text: item.says; textFormat: Text.PlainText
-                font.weight: Font.DemiBold; color: item.row.isImage ? Theme.textSecondary : Theme.textPrimary
+                k: root.k; text: entry.says; textFormat: Text.PlainText
+                font.weight: Font.DemiBold; color: entry.row.isImage ? Theme.textSecondary : Theme.textPrimary
                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere; maximumLineCount: 2; elide: Text.ElideRight
             }
             Row {
                 id: tail
                 anchors { right: parent.right; rightMargin: root.theme.px(6); verticalCenter: parent.verticalCenter }
-                BarGlyphButton { visible: over.hovered || item.chosen; activeFocusOnTab: item.chosen; icon: "keyboard"; label: "Type it into the window"; onActivated: root.copy(item.row, true) }
-                BarGlyphButton { visible: !item.row.isImage; activeFocusOnTab: item.chosen; icon: "pin"; color: item.pinned ? Theme.active : Theme.textSecondary; label: (item.pinned ? "Do not keep " : "Keep ") + item.says; onActivated: { root.keep(item.row); list.forceActiveFocus() } }
-                BarGlyphButton { activeFocusOnTab: item.chosen; icon: "trash"; label: "Delete " + item.says; onActivated: { root.drop(item.row); list.forceActiveFocus() } }
+                BarGlyphButton { visible: over.hovered || entry.chosen; activeFocusOnTab: entry.chosen; icon: "keyboard"; label: "Type it into the window"; onActivated: root.copy(entry.row, true) }
+                BarGlyphButton { visible: !entry.row.isImage; activeFocusOnTab: entry.chosen; icon: "pin"; color: entry.pinned ? Theme.active : Theme.textSecondary; label: (entry.pinned ? "Do not keep " : "Keep ") + entry.says; onActivated: { root.keep(entry.row); list.forceActiveFocus() } }
+                BarGlyphButton { activeFocusOnTab: entry.chosen; icon: "trash"; label: "Delete " + entry.says; onActivated: { root.drop(entry.row); list.forceActiveFocus() } }
             }
             Rectangle {
                 anchors.fill: parent; radius: root.theme.px(13)
                 color: "transparent"; border.width: 2; border.color: Theme.accentText
-                visible: item.chosen && InputModality.keyboard
+                visible: entry.chosen && InputModality.keyboard
             }
         }
     }
