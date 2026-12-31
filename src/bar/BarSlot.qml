@@ -105,7 +105,8 @@ Item {
         id: leaving
         property: "opacity"; to: 0
         duration: Motion.fadeOut
-        easing.type: Easing.OutCubic     // most of it at once: two texts are never readable together
+        // Most of it at once: two texts are hardly ever readable together.
+        easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.standardDecel
         function take(p) { leaving.finishNow(); leaving.target = p; leaving.start() }
         function release(p) { if (leaving.target === p) { leaving.stop(); leaving.target = null } }
         function finishNow() { if (leaving.target) { leaving.stop(); leaving._gone() } }
@@ -219,7 +220,9 @@ Item {
                 width:  Math.ceil((reveal.goes ? Math.max(root._x + reveal.wide, reveal.goes.x + reveal.goes.width) : root._x + reveal.wide) - reveal.x)
                 height: Math.ceil((reveal.goes ? Math.max(root._y + reveal.tall, reveal.goes.y + reveal.goes.fullHeight) : root._y + reveal.tall) - reveal.y)
                 visible: body.alive
-                opacity: body.open || root.panel !== null && root.panel.ownFade ? 1 : 0
+                // It fades on the way out only; back to 1 while nothing is there, so
+                // that the next one is not faded in (its parts arrive by themselves).
+                opacity: body.open || !body.alive || root.panel !== null && root.panel.ownFade ? 1 : 0
                 Behavior on opacity { MotionFade { role: "fadeOut" } }
                 Item { id: content; x: -reveal.x; y: -reveal.y; width: root.width; height: root.height }
             }

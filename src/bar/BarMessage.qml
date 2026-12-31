@@ -147,7 +147,8 @@ PanelWindow {
                 Accessible.name: card.n ? [card.n.appName, card.n.summary, card.n.body].filter(t => t).join(". ") : ""
 
                 Rectangle {
-                    x: 20 * root.k; y: 16 * root.k
+                    id: tile
+                    anchors { left: parent.left; leftMargin: 20 * root.k; top: parent.top; topMargin: 16 * root.k }
                     width: 36 * root.k; height: width; radius: 11 * root.k
                     color: Theme.surfaceHigh
                     Image {
@@ -176,8 +177,7 @@ PanelWindow {
                 }
                 Column {
                     id: row
-                    x: 70 * root.k; y: 16 * root.k
-                    width: parent.width - x - 20 * root.k
+                    anchors { left: tile.right; leftMargin: 14 * root.k; right: parent.right; rightMargin: 20 * root.k; top: tile.top }
                     spacing: 3 * root.k
                     Item {
                         width: parent.width; height: title.height

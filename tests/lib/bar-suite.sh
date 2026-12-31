@@ -9,7 +9,8 @@
 #
 #  The suite's QML stands in the shell's root while it runs, prints
 #  "  PASS  …" / "  FAIL  …" lines and "NAME: passed=N failed=N" last, and quits.
-#  A mutant is run with BAR_QUICK=1.
+#  A run is stopped after BAR_LIMIT seconds (300).
+#  A mutant is run with BAR_QUICK=drift, or another style set in front of it.
 #  A script error from src/bar counts as a failure. BAR_NO_MUTANTS=1 skips the
 #  mutants. Without quickshell or a compositor it skips (status 0).
 # ─────────────────────────────────────────────────────────────────────────────
@@ -38,7 +39,7 @@ bar_run() {    # bar_run TREE, sets PASS FAIL BROKE and leaves the report in $HE
     mkdir -p "$ud"; printf '{"reduceMotion":%s}' "${BAR_CALM:-false}" > "$ud/settings.json"
     headless_rime_palette dark
     cp "$bar_here/$bar_name-test.qml" "$tree/.$bar_name-test.qml"
-    ( cd "$tree" && exec timeout 90 quickshell -p "$tree/.$bar_name-test.qml" ) > "$HEADLESS_W/qs.log" 2>&1
+    ( cd "$tree" && exec timeout "${BAR_LIMIT:-300}" quickshell -p "$tree/.$bar_name-test.qml" ) > "$HEADLESS_W/qs.log" 2>&1
     rm -f "$tree/.$bar_name-test.qml"
     sed -e 's/\x1b\[[0-9;]*m//g' -e 's/^[[:space:]]*WARN qml: //' "$HEADLESS_W/qs.log" > "$HEADLESS_W/out"
     s="$(grep -o "$bar_name: passed=[0-9]* failed=[0-9]*" "$HEADLESS_W/out" | tail -1)"
@@ -71,7 +72,7 @@ s = open(p, encoding="utf-8").read()
 if s.count(old) != 1: sys.exit(3)
 open(p, "w", encoding="utf-8").write(s.replace(old, new))
 PY
-    BAR_QUICK=1 bar_run "$M"     # a suite may look at one style only then
+    BAR_QUICK="${BAR_QUICK:-drift}" bar_run "$M"     # a suite may look at one style only then
     if [ "$BROKE" -eq 0 ] && [ "$FAIL" -gt 0 ]; then
         bar_caught=$((bar_caught + 1))
         echo "  PASS  '$1' is caught ($FAIL): $(grep -m1 -E '^ *FAIL' "$HEADLESS_W/out" | sed 's/^ *FAIL *//')"

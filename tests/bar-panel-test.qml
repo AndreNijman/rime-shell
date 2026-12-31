@@ -52,7 +52,7 @@ ShellRoot {
             const f = t.seen.body.frame, v = t.all(t.seen, o => o.objectName === "barReveal", [])[0], p = t.seen.panel
             // The parts are cut by the outline, and by nothing inside it.
             const whole = !p || v.x <= p.x && v.y <= p.y && v.x + v.width >= p.x + p.width && v.y + v.height >= p.y + p.fullHeight
-            t.frames.push({ l: f.l, r: f.r, y: f.y, h: f.h, dh: f.dh, dt: frameTime, moving: t.seen.body.moving, cut: v.layer.enabled, whole: whole })
+            t.frames.push({ l: f.l, r: f.r, y: f.y, h: f.h, dh: f.dh, dt: frameTime, moving: t.seen.body.moving, cut: v.layer.enabled, whole: whole, full: v.opacity })
         }
     }
 
@@ -90,6 +90,7 @@ ShellRoot {
                 const cuts = t.frames.filter(c => c.moving)
                 t.check(who + "moving, its parts are cut by the outline alone; at rest there is no layer", cuts.length > 3 && cuts.every(c => c.cut && c.whole)
                         && !t.all(s, o => o.objectName === "barReveal", [])[0].layer.enabled, cuts.filter(c => !c.cut).length + " uncut, " + cuts.filter(c => !c.whole).length + " short, of " + cuts.length)
+                t.check(who + "it is not faded in on top of its parts' own arrival", cuts.length > 3 && cuts.every(c => c.full === 1), cuts.slice(0, 12).map(c => c.full.toFixed(1)).join(" "))
                 const dumb = p.targets().filter(c => !c.Accessible.name && !(c.echoMode === TextInput.Password && c.Accessible.description))   // Qt gives a password field no name
                 t.check(who + "everything to press says what it is", dumb.length === 0, dumb.join())
                 if (t.frames.length > 3) {
@@ -126,7 +127,7 @@ ShellRoot {
         }]
         // One that takes no keyboard (the window switcher) has a suite of its own.
         const keys = Object.keys(BarState.panels).filter(k => BarState.panels[k].keys !== false)
-        for (const style of Quickshell.env("BAR_QUICK") ? ["drift"] : ["drift", "floe", "thaw"]) {
+        for (const style of Quickshell.env("BAR_QUICK") ? [Quickshell.env("BAR_QUICK")] : ["drift", "floe", "thaw"]) {
             list.push(() => { SettingsService.set("barStyle", style); t.then(500) })
             // The first open builds the window; what it looks like comes after.
             list.push(() => { t.open(keys[0]); t.then(900) }, () => { Popups.closeAll(); t.then(900) })

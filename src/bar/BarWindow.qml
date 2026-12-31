@@ -133,7 +133,9 @@ PanelWindow {
         BarShade {
             visible: !root.solid
             anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; bottom: parent.bottom }
-            width: Math.round(Ink.middle(plates.groupWidth, root.theme.scale))
+            objectName: "barMiddleShade"
+            // As wide as the group is now, not as it will be: what still moves stays on it.
+            width: Math.round(Ink.middle(plates.group.x3 - plates.group.x0, root.theme.scale))
             judgement: ink.inkMiddle; side: "middle"
         }
 
