@@ -4201,7 +4201,7 @@ jobs:
           grep -Eq '^RESULT: bar-workspaces: passed=[0-9]+ failed=0, 2 mutants caught$' bar-panel.log
           grep -Eq '^RESULT: bar-activity: passed=[0-9]+ failed=0, 9 mutants caught$' bar-panel.log
 
-      - name: The new top bar's cards: windows dragged between workspaces, switcher, shortcuts, menu
+      - name: The new top bar's cards, with windows dragged between workspaces
         background: true
         shell: bash tests/ci-step.sh bash -e {0}
         timeout-minutes: 30
