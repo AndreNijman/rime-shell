@@ -93,7 +93,7 @@ Item {
                 card.modelData.close()
                 stayed.start()
             }
-            Component.onCompleted: root.tidy.connect(card.close)
+            Connections { target: root; function onTidy() { card.close() } }
 
             readonly property bool into: MobileState.view === "home" && !root.clearing
             width: body.width; height: body.height
