@@ -314,6 +314,17 @@ check_tree() {
         has "$al" 'root\.press\("button", false\)'
     want "a click on a row previews rather than running" \
         has "$al" 'root\.press\("enter", false\)'
+    # The new top bar's page is a third file, and only a view as well: whatever
+    # is pressed there goes through press(), as a line, a tile or Run.
+    local page="$r/src/bar/panels/DashAppsPage.qml"
+    want "the new bar's page has no other way to run a row" \
+        lacks "$page" '\.activate\(|commitDecision|runAction|DesktopExec|\.launch\(|\._perform\('
+    want "a tile, a line and Enter preview first there too" \
+        count_is "$page" 'launcher\.press\("enter", false\)' 4
+    want "its Run goes through press() as well" \
+        has "$page" 'launcher\.press\("button", false\)'
+    want "the modifier is read from its key event" \
+        has "$page" 'launcher\.press\(ctrl \? "commit" : "enter", ctrl\)'
     # An action becomes a process in exactly one place, downstream of the rule.
     want "an action is run in exactly one place" \
         count_is "$al" 'SearchService\.runAction\(' 1
@@ -477,6 +488,7 @@ FILES=(
     src/services/SearchService.qml
     src/services/AppLauncher.qml
     src/services/LauncherSearch.qml
+    src/bar/panels/DashAppsPage.qml
     src/scripts/SearchRun.sh
     src/popups/Dashboard.qml
     src/qmldir
@@ -486,7 +498,7 @@ FILES=(
 fresh_copy() {
     local dst="$1"
     rm -rf "$dst"
-    mkdir -p "$dst/src/services/search" "$dst/src/scripts" "$dst/src/popups"
+    mkdir -p "$dst/src/services/search" "$dst/src/scripts" "$dst/src/popups" "$dst/src/bar/panels"
     local f
     for f in "${FILES[@]}"; do cp "$repo/$f" "$dst/$f"; done
     for f in "$repo"/src/services/search/*.qml; do
@@ -571,6 +583,19 @@ open(p, "w").write(s.replace(old, new))
 PY
 assert_changed "$MUT/m1" src/services/AppLauncher.qml \
     && expect "a click handler that runs the row directly is caught" "$MUT/m1" red
+
+# The same in the new bar's page: a tile that runs what it shows.
+fresh_copy "$MUT/m1b"
+python3 - "$MUT/m1b/src/bar/panels/DashAppsPage.qml" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old = 'onClicked: { launcher.selIndex = one.at; launcher.press("enter", false) }'
+assert s.count(old) == 1, "line anchor not found"
+open(p, "w").write(s.replace(old, 'onClicked: launcher.activate(one.row)'))
+PY
+assert_changed "$MUT/m1b" src/bar/panels/DashAppsPage.qml \
+    && expect "a line of the new bar that runs its row directly is caught" "$MUT/m1b" red
 
 # The commit rule stops being told which row the preview belongs to. Ctrl+Enter
 # then commits whatever is selected, with no preview ever shown.

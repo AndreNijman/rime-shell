@@ -72,6 +72,7 @@ BarPanel {
     ListView {
         id: list
         objectName: "clipList"
+        keyNavigationEnabled: false      // the arrows are the panel's, however long the list
         width: root.contentWidth
         height: Math.min(contentHeight, root.theme.px(440), root.maxHeight - root.pad.top - root.pad.bottom - root.theme.px(42))
         visible: root.rows.length > 0

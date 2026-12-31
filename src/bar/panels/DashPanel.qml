@@ -89,7 +89,8 @@ BarPanel {
             x: -root.theme.px(6)
             width: Math.min(root.theme.px(root.tabs.length > 5 ? 390 : 366), head.width - buttons.width - root.theme.px(8))
             anchors.verticalCenter: parent.verticalCenter
-            opacity: root.fade
+            // Out of the way of what travels past them.
+            opacity: Math.max(0, Math.min(root.fade, 2.5 * (root.away - 0.15)))
             options: root.tabs
             current: root.page
             onPicked: key => Popups.dashboardPage = key

@@ -92,9 +92,9 @@ ShellRoot {
     Process { id: started; command: ["cat", Quickshell.env("BAR_STARTED")]; stdout: StdioCollector { id: log } }
 
     Component.onCompleted: {
-        ClockTimers.testPlayers = [tune]
+        ClockState.testPlayers = [tune]
         const list = []
-        for (const style of Quickshell.env("BAR_QUICK") === "1" ? ["drift"] : ["drift", "floe", "thaw"]) {
+        for (const style of Quickshell.env("BAR_QUICK") === "1" ? ["thaw"] : ["drift", "floe", "thaw"]) {
             const who = style + ": "
             list.push(
                 () => { SettingsService.set("barStyle", style); t.then(1500) },

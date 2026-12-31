@@ -8,7 +8,7 @@ import "search.js" as Search
 
 // Rime Search without a face: the query, the rows, which one is selected, the
 // preview and what running a row does. AppLauncher.qml (the classic Dashboard)
-// and bar/panels/AppsPage.qml (the new top bar's) are views of it. The rules it
+// and bar/panels/DashAppsPage.qml (the new top bar's) are views of it. The rules it
 // follows are described at the top of AppLauncher.qml.
 Item {
     id: root
