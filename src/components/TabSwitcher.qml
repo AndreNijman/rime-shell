@@ -353,7 +353,7 @@ Item {
 				Accessible.name: modelData.spoken || modelData.label || modelData.key
 				Accessible.selectable: !isAction
 				Accessible.selected: isActive
-				Accessible.onPressAction: if (isAction) root.actionTriggered(modelData.key)
+				Accessible.onPressAction: if (isAction && !LockState.sealed) root.actionTriggered(modelData.key)
 				// An action is a Tab stop of its own, after the list's one.
 				activeFocusOnTab: isAction
 				readonly property bool focusVisible: activeFocus

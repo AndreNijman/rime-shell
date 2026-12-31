@@ -281,7 +281,7 @@ PanelWindow {
             color: root.current === idx ? Theme.surfaceHover(Theme.background) : "transparent"
             Accessible.role: Accessible.MenuItem
             Accessible.name: label
-            Accessible.onPressAction: root.run(action)
+            Accessible.onPressAction: if (!LockState.sealed) root.run(action)
             Behavior on color { MotionColor {} }
             radius: theme.cornerRadius > 6 ? 6 : theme.cornerRadius
 

@@ -245,7 +245,7 @@ PopupWindow {
         readonly property bool lit: (hov.hovered || root.curItem === row) && enabledRow
         Accessible.role: Accessible.MenuItem
         Accessible.name: row.label
-        Accessible.onPressAction: if (row.enabledRow) row.activated()
+        Accessible.onPressAction: if (row.enabledRow && !LockState.sealed) row.activated()
         readonly property color ink: Theme.textPrimary
 
         width: parent ? parent.width : 0

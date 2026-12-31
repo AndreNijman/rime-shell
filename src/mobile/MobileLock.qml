@@ -152,6 +152,7 @@ WlSessionLock {
         Item {
             id: content
             anchors.fill: parent
+            Component.onCompleted: LockState.surfaceMade(content)
             // A keyboard that is really there works too.
             focus: true
             Keys.onPressed: event => {

@@ -452,6 +452,18 @@ WlSessionLock {
             id: content
             anchors.fill: parent
             focus: true
+            Component.onCompleted: LockState.surfaceMade(content)
+
+            // The next key belongs in the password field, whatever took the
+            // focus. (While PAM checks, tryAuth holds it here.)
+            Connections {
+                target: content.Window.window
+                ignoreUnknownSignals: true
+                function onActiveFocusItemChanged() { Qt.callLater(content.keepFocus) }
+            }
+            function keepFocus() {
+                if (LockState.locked && !surface.checking && !passwordInput.activeFocus) passwordInput.forceActiveFocus()
+            }
 
             // Any stray keystroke lands in the password field, except while
             // PAM checks: a disabled TextInput still inserts what is sent to

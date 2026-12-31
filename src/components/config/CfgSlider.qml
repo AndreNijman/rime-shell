@@ -43,8 +43,8 @@ Item {
     // comes from the CfgRow around it.
     Accessible.role: Accessible.Slider
     Accessible.description: root.value + (root.suffix !== "" ? " " + root.suffix : "")
-    Accessible.onIncreaseAction: root._nudge(1)
-    Accessible.onDecreaseAction: root._nudge(-1)
+    Accessible.onIncreaseAction: if (!LockState.sealed) root._nudge(1)
+    Accessible.onDecreaseAction: if (!LockState.sealed) root._nudge(-1)
 
     readonly property real _frac: (to > from) ? Math.max(0, Math.min(1, (value - from) / (to - from))) : 0
 

@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import "./src"
 import "./src/nexus"
+import "./src/services"
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Rime Settings — the settings app for sessions that run no Rime Shell (GNOME,
@@ -39,7 +40,9 @@ ShellRoot {
     // launcher's argument.
     property string page: ""
 
+    GuardLoader { id: guard }
     Component.onCompleted: {
+        guard.start()
         PageRegistry.appMode = true
         const want = Quickshell.env("RIME_SETTINGS_PAGE") || ""
         app.page = PageRegistry.has(want) ? want : PageRegistry.firstId

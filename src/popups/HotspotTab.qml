@@ -169,6 +169,7 @@ Item {
                             Accessible.name: "Hotspot password"
                             verticalAlignment: TextInput.AlignVCenter; color: Theme.textPrimary; font.pixelSize: theme.typeBody
                             selectionColor: Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.35)
+                            inputMethodHints: Qt.ImhSensitiveData
                             echoMode: root._showPass ? TextInput.Normal : TextInput.Password
                             clip: true; maximumLength: 63
                             text: root._password

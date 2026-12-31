@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "./src"
+import "./src/services"
 import "./src/mobile"
 import "./src/apps/computers"
 
@@ -17,6 +18,10 @@ import "./src/apps/computers"
 // Everything it knows comes from rime-computers-link (rime-os), which it starts.
 // ─────────────────────────────────────────────────────────────────────────────
 ShellRoot {
+    // It asks for pairing codes.
+    GuardLoader { id: guard }
+    Component.onCompleted: guard.start()
+
     FloatingWindow {
         id: win
         title: "Computers"

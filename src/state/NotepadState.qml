@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../"
 import "../services/notepad.js" as Note
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -148,6 +149,7 @@ QtObject {
 
     // ── Open and close ───────────────────────────────────────────────────────
     function openAt(screen) {
+        if (LockState.sealed) return
         root.load()
         if (screen && screen !== "") root.screenName = screen
         root.built = true

@@ -76,7 +76,7 @@ Item {
     Behavior on opacity { MotionFade {} }
 
     Accessible.role: Accessible.Button
-    Accessible.onPressAction: if (root.interactive) root.activated()
+    Accessible.onPressAction: if (root.interactive && !LockState.sealed) root.activated()
 
     // ── The dip ──────────────────────────────────────────────────────────────
     scale: 1

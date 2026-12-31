@@ -61,7 +61,7 @@ Text {
     Accessible.name: "Clock, "
         + (SettingsService.clockShowDate ? Time.format("ddd d MMM") + ", " : "")
         + Time.clock(false) + ". Open the calendar"
-    Accessible.onPressAction: clock.openCalendar()
+    Accessible.onPressAction: if (!LockState.sealed) clock.openCalendar()
 
     HoverHandler { id: clockHov; cursorShape: Qt.PointingHandCursor }
     MouseArea {

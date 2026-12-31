@@ -42,6 +42,7 @@ QtObject {
     property string page: "appearance"
 
     function openAt(pageId, screen) {
+        if (LockState.sealed) return
         if (pageId && pageId !== "" && PageRegistry.has(pageId))
             root.page = pageId
         if (screen && screen !== "")

@@ -189,6 +189,7 @@ Item {
     // moves it (_dismissCard), and the keys go back to the list either way, so
     // the pane can still take Escape once this card has gone.
     function _sendReply(id, text) {
+        if (LockState.sealed) return false
         if (id === null || id === undefined || root._replyId !== id) return false   // only an open field sends
         if (typeof text !== "string" || text.trim() === "") return false
         const n = root._noteFor(id)
@@ -476,6 +477,7 @@ Item {
         // no click handler on the card body itself — only the labelled action
         // buttons and the ✕ — so this is a no-op unless the app declared one.
         function primary() {
+            if (LockState.sealed) return
             for (const a of card.tActions)
                 if (a && a.identifier === "default") { a.invoke(); return }
         }
@@ -815,7 +817,7 @@ Item {
                             hitMargin: 5
                             activeFocusOnTab: card.keyed
                             Accessible.name: (modelData?.text ?? "") !== "" ? modelData.text : "Action"
-                            onActivated: modelData?.invoke()
+                            onActivated: if (!LockState.sealed) modelData?.invoke()
 
                             Rectangle {
                                 anchors.fill: parent
