@@ -31,6 +31,7 @@ singleton FocusMode  state/FocusMode.qml
 # the shortcut, the Dashboard tile and the window agree on whether it is open.
 singleton NotepadState state/NotepadState.qml
 singleton ClockState state/ClockState.qml
+singleton ClockTimers state/ClockTimers.qml
 singleton Time       state/Time.qml
 singleton LockState  state/LockState.qml
 # Spark (bootc) or layered ridge (NixOS): one switch the NixOS build flips.

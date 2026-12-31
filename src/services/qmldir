@@ -155,3 +155,7 @@ PhonePhotos phone/PhonePhotos.qml
 singleton ComputersService 1.0 ComputersService.qml
 PhoneComputers phone/PhoneComputers.qml
 singleton KeyboardLayoutService 1.0 KeyboardLayoutService.qml
+# Rime Search without a face, for the two views of it.
+LauncherSearch LauncherSearch.qml
+# A picture out of the clipboard's history, for the two clipboard panels.
+ClipImage ClipImage.qml

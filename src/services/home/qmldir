@@ -2,6 +2,10 @@ ProfileCard    ProfileCard.qml
 CalendarCard   CalendarCard.qml
 ClockCard      ClockCard.qml
 PlayerCard     PlayerCard.qml
+# What the player shows and the profile picture, without a face: also for the
+# new top bar (bar/panels).
+PlayerSource   PlayerSource.qml
+Avatar         Avatar.qml
 QuickSettings  QuickSettings.qml
 # The quick-settings-tile extension point's host (roadmap §16). Declared here
 # rather than relying on implicit sibling resolution: QuickSettings is loaded
