@@ -14,14 +14,13 @@ import "power.js" as Power
 BarPanel {
     id: root
     panelWidth: root.theme.px(300)
-    property bool steady: false          // just turned into the question: a click beside it is a slip
 
     property string asking: ""           // the action in question
     property string asked: ""            // the last one, still readable while the question fades
     readonly property var words: Power.words(root.asked)
 
     onOpened: { root.asking = ""; up.reload() }
-    onClosed: { root.asking = ""; ask.end() }
+    onClosed: { root.asking = ""; root.steady = false; ask.end() }
     onShownChanged: if (!root.shown) ask.end()
     Component.onCompleted: PowerActions.wanted = true
 

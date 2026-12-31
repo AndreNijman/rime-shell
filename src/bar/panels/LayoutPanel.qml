@@ -9,6 +9,9 @@ import "../icons.js" as Icons
 BarPanel {
     id: root
     panelWidth: root.theme.px(320)
+    // What fits on a line; a screen reader says the whole of layouts.js.
+    readonly property var brief: ({ dwindle: "Each window halves the space", master: "One large, the rest beside it",
+                                    monocle: "Fills the screen, Alt+Tab switches", scrolling: "Side by side in a strip" })
     ServiceRef { service: CompositorService.layoutRef; active: root.shown }
 
     PanelHead { width: root.contentWidth; text: "Window layout" }
@@ -23,9 +26,9 @@ BarPanel {
                 required property string modelData
                 width: root.contentWidth
                 art: Icons.layout(modelData)
-                label: Layouts.name(modelData); sub: Layouts.detail(modelData)
+                label: Layouts.name(modelData); sub: root.brief[modelData] || Layouts.detail(modelData)
                 on: modelData === CompositorService.layoutName
-                spoken: label + ". " + sub + (on ? ", in use" : "")
+                spoken: label + ". " + Layouts.detail(modelData) + (on ? ", in use" : "")
                 onActivated: CompositorService.setLayout(modelData)
                 tail: BarIcon {
                     visible: row.on

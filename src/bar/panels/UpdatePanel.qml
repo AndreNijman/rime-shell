@@ -17,11 +17,10 @@ BarPanel {
     // What finishes it: a restart, or logging out where that is enough.
     readonly property string ends: UpdateStateService.status.remaining === "session-restart" ? "logout" : "reboot"
     readonly property var words: Power.words(root.ends)
-    property bool steady: false
     property bool asking: false
 
     onOpened: root.asking = false
-    onClosed: { root.asking = false; ask.end() }
+    onClosed: { root.asking = false; root.steady = false; ask.end() }
     onShownChanged: if (!root.shown) ask.end()
     Timer { id: slip; interval: 500; onTriggered: root.steady = false }
     function back() { root.asking = false; ask.end(); finish.forceActiveFocus(Qt.TabFocusReason) }

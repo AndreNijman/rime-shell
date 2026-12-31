@@ -37,9 +37,9 @@ Column {
     }
 
     BarPart {
-        width: root.width; height: title.implicitHeight
+        width: root.width; height: heading.implicitHeight
         BarText {
-            id: title
+            id: heading
             x: root.theme.px(4); width: parent.width - 2 * x
             k: root.theme.scale; text: root.title
             font.pixelSize: root.theme.fs(16); font.weight: Font.Bold

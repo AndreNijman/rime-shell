@@ -55,6 +55,12 @@ BarPanel {
         root.way = []
         for (let i = 0; i < rows.count; i++) if (rows.itemAt(i).it === was) rows.itemAt(i).focusIt()
     }
+    // An icon by a name this computer does not have is drawn as a pink square:
+    // none is better, and a row then shows the panel's own.
+    function pictureOf(icon) {
+        const s = String(icon || ""), named = /^image:\/\/icon\/([^?]+)$/.exec(s)
+        return named && Quickshell.iconPath(decodeURIComponent(named[1]), true) === "" ? "" : s
+    }
     function plain(text) { return String(text || "").replace(/\s+/g, " ").trim() }
 
     // Every level on the way stays open while a deeper one is shown: an app's
@@ -121,7 +127,7 @@ BarPanel {
             Repeater {
                 model: opener.children
                 delegate: Loader {
-                    id: slot
+                    id: place
                     required property var modelData
                     width: page.width
                     sourceComponent: modelData.isSeparator ? line : choice
@@ -138,21 +144,21 @@ BarPanel {
                     Component {
                         id: choice
                         PanelItem {
-                            label: root.plain(slot.modelData.text)
-                            picture: slot.modelData.icon
+                            label: root.plain(place.modelData.text)
+                            picture: root.pictureOf(place.modelData.icon)
                             slot: page.marks || page.pictures
-                            act: slot.modelData.enabled
-                            markable: slot.modelData.buttonType !== QsMenuButtonType.None
-                            radio: slot.modelData.buttonType === QsMenuButtonType.RadioButton
-                            marked: slot.modelData.checkState === Qt.Checked
-                            more: slot.modelData.hasChildren
+                            act: place.modelData.enabled
+                            markable: place.modelData.buttonType !== QsMenuButtonType.None
+                            radio: place.modelData.buttonType === QsMenuButtonType.RadioButton
+                            marked: place.modelData.checkState === Qt.Checked
+                            more: place.modelData.hasChildren
                             Keys.onRightPressed: function (event) {
-                                event.accepted = slot.modelData.hasChildren
-                                if (event.accepted) root.down(slot.modelData)
+                                event.accepted = place.modelData.hasChildren
+                                if (event.accepted) root.down(place.modelData)
                             }
                             onActivated: {
-                                if (slot.modelData.hasChildren) { root.down(slot.modelData); return }
-                                slot.modelData.triggered()
+                                if (place.modelData.hasChildren) { root.down(place.modelData); return }
+                                place.modelData.triggered()
                                 Popups.closeAll()
                             }
                         }
@@ -190,9 +196,14 @@ BarPanel {
                         property string face: ""
                         readonly property bool holds: row.holds
                         function focusIt() { row.focusIt() }
+                        function second() { if (fold.it) fold.it.secondaryActivate() }
+                        function roll(x, y) {
+                            const sideways = Math.abs(x) > Math.abs(y)
+                            if (fold.it) fold.it.scroll(sideways ? x : y, sideways)
+                        }
                         // What it was called, while it folds away.
                         readonly property string _name: root.nameOf(fold.it)
-                        readonly property string _face: fold.it ? String(fold.it.icon) : ""
+                        readonly property string _face: fold.it ? root.pictureOf(fold.it.icon) : ""
                         on_NameChanged: if (fold.it) fold.name = fold._name
                         on_FaceChanged: if (fold.it) fold.face = fold._face
                         Component.onCompleted: { fold.name = fold._name; fold.face = fold._face }
@@ -228,14 +239,11 @@ BarPanel {
                             WheelHandler {
                                 acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                                 orientation: Qt.Vertical | Qt.Horizontal
-                                onWheel: e => {
-                                    const sideways = Math.abs(e.angleDelta.x) > Math.abs(e.angleDelta.y)
-                                    if (fold.it) fold.it.scroll(sideways ? e.angleDelta.x : e.angleDelta.y, sideways)
-                                }
+                                onWheel: e => fold.roll(e.angleDelta.x, e.angleDelta.y)
                             }
                         }
                         TapHandler { acceptedButtons: Qt.RightButton; onTapped: root.openMenu(fold.it) }
-                        TapHandler { acceptedButtons: Qt.MiddleButton; onTapped: if (fold.it) fold.it.secondaryActivate() }
+                        TapHandler { acceptedButtons: Qt.MiddleButton; onTapped: fold.second() }
                     }
                 }
             }
