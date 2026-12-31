@@ -33,7 +33,7 @@ ShellRoot {
     // What was asked of the compositor.
     FileView { id: asked; path: Quickshell.env("NIRI_LOG"); blockLoading: true; printErrors: false }
     function log(name) {
-        asked.reload()
+        asked.reload(); asked.waitForJob()
         return (asked.text() || "").split("\n").filter(l => l !== "").map(l => JSON.parse(l)).filter(a => a[0] === name).map(a => a[1])
     }
     // A point of the grid on the output.
@@ -106,12 +106,12 @@ ShellRoot {
             () => { t.check("a second drag is on its way", t.grid.dragging)
                     Quickshell.execDetached([Quickshell.env("BAR_WTYPE"), "-k", "Escape"]); t.then(500) },
             () => {
-                t.check("Escape lets go of the window and keeps the view", !t.grid.dragging && Popups.overviewOpen)
+                t.check("Escape lets go of the window and keeps the view", !t.grid.dragging && Popups.overviewOpen, "dragging " + t.grid.dragging + ", open " + Popups.overviewOpen + ", keys at " + t.win.contentItem.Window.activeFocusItem)
                 t.then(1400)
             },
             () => {
                 t.check("…and it is back where it was, with nothing asked", t.log("MoveWindowToWorkspace").length === 1 && t.log("FocusWindow").length === 0
-                        && t.grid.byHandle[t.wid("Left")].workspaceId === 11 && !t.grid.flying && t.grid.dragWin === null && Popups.overviewOpen)
+                        && t.grid.byHandle[t.wid("Left")].workspaceId === 11 && !t.grid.flying && t.grid.dragWin === null && Popups.overviewOpen, JSON.stringify(t.log("MoveWindowToWorkspace")) + " " + t.grid.flying + " " + Popups.overviewOpen)
                 const o = t.grid.origin(0)
                 t.flown = []; t.drag(t.wid("Left"), { x: o.x + t.grid.cell.w / 2, y: -60 }, 300); t.then(1900)
             },
