@@ -3317,6 +3317,7 @@ jobs:
           ./tests/run-settings-pages-test.sh
 
       - name: The new look of Settings, opened and worked from the keyboard
+        background: true
         run: |
           # The real window with a black bar's setting on: sidebar, search,
           # Escape, switching looks while it is open, every row the search
