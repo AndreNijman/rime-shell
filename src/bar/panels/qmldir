@@ -13,3 +13,14 @@ PanelPages 1.0 PanelPages.qml
 PanelRow 1.0 PanelRow.qml
 PanelSwitch 1.0 PanelSwitch.qml
 PanelTabs 1.0 PanelTabs.qml
+# The left side, the tray, update and keyboard.
+Kept 1.0 Kept.qml
+KeyboardPanel 1.0 KeyboardPanel.qml
+LayoutPanel 1.0 LayoutPanel.qml
+MenuPanel 1.0 MenuPanel.qml
+PanelAsk 1.0 PanelAsk.qml
+PanelFold 1.0 PanelFold.qml
+PanelItem 1.0 PanelItem.qml
+TrayPanel 1.0 TrayPanel.qml
+UpdatePanel 1.0 UpdatePanel.qml
+WindowsPanel 1.0 WindowsPanel.qml
