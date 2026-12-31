@@ -4220,7 +4220,7 @@ jobs:
             LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
             bash -c './tests/run-network-panel-test.sh && ./tests/run-right-panels-test.sh' 2>&1 | tee right-panels.log
-          grep -Eq '^RESULT: network-panel: passed=[0-9]+ failed=0, 6 mutants caught$' right-panels.log
+          grep -Eq '^RESULT: network-panel: passed=[0-9]+ failed=0, 8 mutants caught$' right-panels.log
           grep -Eq '^RESULT: right-panels: passed=[0-9]+ failed=0, 5 mutants caught$' right-panels.log
 
       - name: The phone's Camera app, driven by touch

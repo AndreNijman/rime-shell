@@ -105,6 +105,8 @@ BarPanel {
         width: root.contentWidth; big: true
         visible: root.count === 0 && root.held < 0
         text: ShellState.dnd ? "Do not disturb is on" : "Nothing new"
+        // After the last card it comes softly; with the panel it comes with the rest.
+        onVisibleChanged: if (visible && root.clock >= 90) soften()
     }
 
     Item {

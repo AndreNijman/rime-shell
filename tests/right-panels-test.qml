@@ -173,11 +173,13 @@ ShellRoot {
             },
             () => {
                 t.check("sound: every app that plays has its own", t.sliders().map(x => x.label).sort().join() === "Film,Music", t.sliders().map(x => x.label).join())
-                t.sliders().find(x => x.label === "Film").moved(0.3); t.then(700)
+                const film = t.sliders().find(x => x.label === "Film")
+                t.goal = Math.abs(film.value - 0.3) < 0.1 ? 0.6 : 0.3      // PipeWire remembers the run before
+                film.moved(t.goal); t.then(700)
             },
             () => {
                 const by = n => Pipewire.nodes.values.find(x => x.isStream && x.properties["application.name"] === n)
-                t.check("sound: and only that one changes", Math.abs(by("Film").audio.volume - 0.3) < 0.02 && by("Music").audio.volume > 0.9, by("Film").audio.volume + " " + by("Music").audio.volume)
+                t.check("sound: and only that one changes", Math.abs(by("Film").audio.volume - t.goal) < 0.02 && by("Music").audio.volume > 0.9, by("Film").audio.volume + " " + by("Music").audio.volume)
                 Popups.closeAll(); t.then(900)
             })
         s.push(() => { Popups.quickOpen = true; t.then(1200) }, () => {
@@ -188,6 +190,7 @@ ShellRoot {
         t.then(2500)
     }
     property int count: 0
+    property real goal: 0
     property bool was: false
     property string other: ""
 }

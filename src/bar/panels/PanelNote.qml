@@ -10,6 +10,9 @@ BarPart {
     property bool   big: false
     property bool   warns: false
     property bool   busy: false
+    // For one that comes while the panel is open.
+    function soften() { soft.restart() }
+    NumberAnimation { id: soft; target: words; property: "opacity"; from: 0; to: 1; duration: Motion.fadeIn }
     implicitHeight: words.implicitHeight + (root.big ? 2 * root.theme.px(26) : 0) + (root.busy ? root.theme.px(26) : 0)
     height: implicitHeight
     PanelBusy { running: root.busy; anchors.horizontalCenter: parent.horizontalCenter; y: root.theme.px(20) }

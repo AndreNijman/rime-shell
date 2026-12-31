@@ -234,28 +234,33 @@ Item {
         actionProc.running = false; actionProc.running = true
     }
 
+    // For the commands below. `saved SSID` says which profiles there are for a
+    // network, by its real name (-e no: nmcli writes a colon as "\\:").
+    // `drop SSID` removes them. A first connection that fails leaves its
+    // profile behind, and nmcli then fails on that one, whatever the password
+    // (seen with 1.54: "key-mgmt: property is missing"). So what an attempt
+    // made goes when it fails; a profile that was there before never does.
+    readonly property string _sh:
+        "saved() { nmcli -g UUID,TYPE con show 2>/dev/null | awk -F: '$2==\"802-11-wireless\"{print $1}' | " +
+        "while read -r u; do [ \"$(nmcli -e no -g 802-11-wireless.ssid con show \"$u\" 2>/dev/null </dev/null)\" = \"$1\" ] && echo \"$u\"; done; }; " +
+        "drop() { for u in $(saved \"$1\"); do nmcli con delete uuid \"$u\" >/dev/null 2>&1; done; }; "
+
     function forget(ssid) {
-        actionProc.running = false;
-        forgetSsid = "";
-    
-        actionProc.command = [
-            "bash", "-c",
-            "for uuid in $(nmcli -g UUID,TYPE connection show | awk -F: '$2==\"802-11-wireless\"{print $1}'); do " +
-            "if [ \"$(nmcli -g 802-11-wireless.ssid connection show \"$uuid\" 2>/dev/null)\" = \"$1\" ]; then " +
-            "nmcli connection delete \"$uuid\"; " +
-            "fi; done",
-            "--", ssid
-        ];
-    
-        actionProc.running = true;
+        actionProc.running = false
+        forgetSsid = ""
+        actionProc.command = ["bash", "-c", root._sh + "drop \"$1\"", "--", ssid]
+        actionProc.running = true
     }
 
     function connectFirst(ssid) {
         connectingTo = ssid; expandSsid = ""
         connectProc._ssid = ssid
-        connectProc.command = ["bash", "-c",
-            "nmcli con up id \"$1\" 2>&1 ||" +
-            " nmcli dev wifi connect \"$1\" 2>&1",
+        connectProc.command = ["bash", "-c", root._sh +
+            "had=$(saved \"$1\"); " +
+            "for u in $had; do nmcli con up uuid \"$u\" 2>&1 && exit 0; done; " +
+            "[ -z \"$had\" ] || exit 4; " +
+            "nmcli dev wifi connect \"$1\" 2>&1 && exit 0; " +
+            "drop \"$1\"; exit 4",
             "--", ssid]
         connectProc.running = false; connectProc.running = true
     }
@@ -265,19 +270,29 @@ Item {
         var np = Object.assign({}, root.needsPassword)
         delete np[ssid]
         root.needsPassword = np
-        passProc._ssid = ssid
-        passProc.command = ["bash", "-c",
-            "nmcli --ask dev wifi connect \"$1\" >/dev/null 2>&1",
-            "--", ssid]
-        root._ask(password)
+        root._join(ssid, "", password)
     }
 
     // A network that does not send its name.
     function connectHidden(ssid, password) {
         connectingTo = ssid; expandSsid = ""
+        root._join(ssid, "hidden yes", password)
+    }
+
+    // A saved network whose password has changed keeps its profile and gets the
+    // new one. One with no key settings at all is what an older Shell's failed
+    // try left behind: a password cannot be put into it, so it makes way.
+    function _join(ssid, how, password) {
         passProc._ssid = ssid
-        passProc.command = ["bash", "-c",
-            "nmcli --ask dev wifi connect \"$1\" hidden yes >/dev/null 2>&1",
+        passProc.command = ["bash", "-c", root._sh +
+            "IFS= read -r pw; " +
+            "[ -z \"$pw\" ] || for u in $(saved \"$1\"); do " +
+            "[ -n \"$(nmcli -g 802-11-wireless-security.key-mgmt con show \"$u\" 2>/dev/null)\" ] || nmcli con delete uuid \"$u\" >/dev/null 2>&1; done; " +
+            "had=$(saved \"$1\"); " +
+            "for u in $had; do nmcli con up uuid \"$u\" passwd-file <(printf '802-11-wireless-security.psk:%s\\n' \"$pw\") >/dev/null 2>&1 && exit 0; done; " +
+            "[ -z \"$had\" ] || exit 4; " +
+            "printf '%s\\n' \"$pw\" | nmcli --ask dev wifi connect \"$1\" " + how + " >/dev/null 2>&1 && exit 0; " +
+            "drop \"$1\"; exit 4",
             "--", ssid]
         root._ask(password)
     }
@@ -307,7 +322,9 @@ Item {
             "802-1x.eap peap " +
             "802-1x.phase2-auth mschapv2 " +
             "802-1x.identity \"$2\" >/dev/null 2>&1 || exit 1; " +
-            "IFS= read -r pw; nmcli con up id \"$1\" passwd-file <(printf '802-1x.password:%s\\n' \"$pw\") >/dev/null 2>&1",
+            // It asks for both, though the profile has the name already.
+            "IFS= read -r pw; nmcli con up id \"$1\" passwd-file <(printf '802-1x.identity:%s\\n802-1x.password:%s\\n' \"$2\" \"$pw\") >/dev/null 2>&1 && exit 0; " +
+            "nmcli con delete id \"$1\" >/dev/null 2>&1; exit 4",
             "--", ssid, identity]
         root._ask(password)
     }

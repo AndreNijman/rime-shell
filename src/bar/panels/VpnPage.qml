@@ -9,6 +9,9 @@ import "../../services/network"
 PanelPage {
     id: root
     VpnLogic { id: vpn; looking: root.looking }
+    waiting: !root.asked
+    property bool asked: false           // the list has been read once
+    Connections { target: vpn; function onLoadingChanged() { if (!vpn.loading) root.asked = true } }
     readonly property var _by: { const by = {}; for (const c of vpn.connections) by[c.name] = c; return by }
     // One NetworkManager brought up that is not WireGuard: shown, not switched.
     readonly property bool foreign: ShellState.vpnActive && ShellState.vpnName !== "" && ShellState.vpnName !== "sing-box" && root._by[ShellState.vpnName] === undefined && !vpn.loading
@@ -66,7 +69,7 @@ PanelPage {
     PanelNote {
         width: root.contentWidth
         visible: vpn.connections.length === 0
-        text: vpn.loading ? "Looking for connections" : "No WireGuard connections are saved."
+        text: !root.asked ? "Looking for connections" : "No WireGuard connections are saved."
     }
     PanelOption {
         id: kill

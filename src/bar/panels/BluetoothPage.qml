@@ -15,6 +15,7 @@ import "art.js" as Art
 PanelPage {
     id: root
     BluetoothLogic { id: bt; looking: root.looking }
+    waiting: root.there && !bt.asked && bt.allDevices.length === 0
     readonly property bool there: bt.present && bt.btPowered
     onShownChanged: if (!root.shown) { bt.pairingMac = ""; bt.removeMac = "" }
 

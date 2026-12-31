@@ -40,7 +40,8 @@ end() { kill "${pids[@]}" 2>/dev/null; kill "${ear:-0}" 2>/dev/null; fake_bus_st
 trap end EXIT INT TERM
 bar_stage() {
     [ -z "${ear:-}" ] || kill "$ear" 2>/dev/null
-    : > "$RP_HEARD"
+    # What an earlier run left would answer for this one.
+    : > "$RP_HEARD"; : > "$RP_CALLS"
     dbus-monitor --session "interface='org.freedesktop.Notifications',type='signal'" 2>/dev/null | sed -u "s/string \"\(.*\)\"/'\1'/" >> "$RP_HEARD" & ear=$!
 }
 bar_shipped $((RP_SOUND ? 28 : 20))

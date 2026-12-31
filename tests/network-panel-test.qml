@@ -87,6 +87,7 @@ ShellRoot {
             },
             () => {
                 t.check("a wrong one says so and can be typed again", t.row("Cafe: Corner").open && t.row("Cafe: Corner").warns && t.named("field:Password").text === "", t.row("Cafe: Corner").sub)
+                t.check("the half-made profile an older Shell left is gone, and none came for it", !t.now().saved.includes("Cafe: Corner"), JSON.stringify(t.now().saved))
                 t.type("Password", "right secret $1"); t.named("field:Password").accepted(); t.then(1500)
             },
             () => {
@@ -95,6 +96,7 @@ ShellRoot {
             },
             () => {
                 t.check("a network with user names asks for both", t.named("field:User name") !== null && t.named("field:User name").activeFocus)
+                t.check("the try without a password left no profile behind", !t.now().saved.includes("Uni"), JSON.stringify(t.now().saved))
                 t.type("User name", "ada"); t.type("Password", "uni:pass word"); t.press(t.button("Connect"), "Connect"); t.then(1500)
             },
             () => {

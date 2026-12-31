@@ -26,7 +26,7 @@ bar_stage() {
 import json, sys
 d = sys.argv[1]
 json.dump({
-    "present": True, "radio": True, "active": "Home", "saved": ["Home"], "adapter": True, "power": True, "slow": 0.2,
+    "present": True, "radio": True, "active": "Home", "saved": ["Home", "Cafe: Corner"], "half": ["Cafe: Corner"], "adapter": True, "power": True, "slow": 0.2,
     "wifi": [{"ssid": "Home", "signal": 60, "pw": "h"}, {"ssid": "Cafe: Corner", "signal": 82, "pw": "right secret $1"},
              {"ssid": "Uni", "signal": 50, "pw": "uni:pass word", "user": "ada"}, {"ssid": "Guest", "signal": 30},
              {"ssid": "Attic", "signal": 40, "pw": "attic-secret", "hidden": True}],
@@ -50,7 +50,13 @@ mutant "the password stands on the command line" src/services/network/WifiLogic.
 
     function _ask'
 mutant "a wrong password goes unsaid" src/services/network/WifiLogic.qml "root.refused = code !== 0 ? passProc._ssid : \"\"" ""
-mutant "forgetting does not ask" src/bar/panels/WifiPage.qml 'onActivated: net.forgetSsid = row.forgetting ? "" : row.modelData' "onActivated: net.forget(row.modelData)"
+mutant "what a failed first try made stays" src/services/network/WifiLogic.qml '"drop \"$1\"; exit 4",
+            "--", ssid]
+        connectProc' '"exit 4",
+            "--", ssid]
+        connectProc'
+mutant "a school network is not told the user name" src/services/network/WifiLogic.qml "802-1x.identity:%s\\\\n802" "802"
+mutant "forgetting does not ask" src/bar/panels/WifiPage.qml 'net.forgetSsid = was ? "" : row.modelData' "net.forget(row.modelData)"
 mutant "the marker does not stretch" src/bar/panels/PanelTabs.qml 'role: root._right ? "markerLead" : "markerTrail"' 'role: root._right ? "markerTrail" : "markerLead"'
 mutant "it goes on asking when closed" src/bar/panels/PanelPage.qml "root.shown && root.panel.clock >= 90" "true"
 mutant "a long list does not scroll" src/bar/panels/PanelList.qml "interactive: contentHeight > height + 1" "interactive: false"

@@ -21,6 +21,8 @@ Item {
     // In front of somebody and done arriving: the time to ask the system.
     readonly property bool looking: root.shown && root.panel.clock >= 90
 
+    property bool waiting: false         // nothing to show until the first answer is in
+
     readonly property bool isBarPanel: true
     readonly property real contentWidth: root.width
     readonly property real gap: root.theme.px(10)
@@ -58,7 +60,7 @@ Item {
         root._own = Motion.spring("plate").response > 0 ? 0 : 100
         root.arriving()
     }
-    NumberAnimation { id: leave; target: root; property: "opacity"; to: 0; duration: Motion.fadeOut; easing.type: Easing.OutCubic }
+    NumberAnimation { id: leave; target: root; property: "opacity"; to: 0; duration: Motion.fadeOut; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.standardDecel }
     FrameAnimation {
         running: root._own < 90
         onTriggered: {

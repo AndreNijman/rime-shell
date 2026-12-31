@@ -13,7 +13,10 @@ Item {
     property int    _side: 1
     readonly property int _at: root.pages.findIndex(p => p.key === root.current)
     property Item page: null             // the one in front
-    height: root.page ? root.page.height : 0
+    // A page still waiting for its first answer stands as tall as the last one:
+    // the panel goes to its new height once, not down and up again.
+    property real _last: 0
+    height: !root.page ? 0 : root.page.waiting && root._last > 0 ? root._last : root.page.height
 
     Repeater {
         id: all
@@ -29,6 +32,7 @@ Item {
             source: one.visited ? modelData.file : ""
             function look() {
                 if (!one.front) { if (one.item) one.item.current = false; return }
+                root._last = root.panel.shown ? root.height : 0
                 root._side = index >= root._was ? 1 : -1
                 root._was = index
                 one.visited = true

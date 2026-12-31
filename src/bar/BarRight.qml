@@ -46,7 +46,7 @@ Row {
 
     // Plugins paint themselves in the palette's colours, so they stand on it.
     Rectangle {
-        visible: plugins.visible
+        visible: PluginService.pluginsFor("bar-widget").length > 0
         anchors.verticalCenter: parent.verticalCenter
         width: plugins.width + root.theme.px(16); height: root.theme.px(28)
         radius: height / 2

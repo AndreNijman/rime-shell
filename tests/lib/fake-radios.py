@@ -7,6 +7,11 @@ machine's Wi-Fi, Bluetooth or VPN. Unlike fake-nmcli it keeps a state
 the real tools do: on stdin or in a passwd-file. Every call goes to
 $FAKE_RADIOS/log with the command lines of the programs that started it, which
 is where a secret must never stand.
+
+What nmcli 1.54 was seen to do on pretend radios, and this does too: a first
+connection that fails leaves its profile behind ("half"), and the next one then
+fails on that profile, whatever the password; an enterprise profile asks for the
+user name as well as the password; `-g` puts a backslash before a colon.
 """
 import json, os, sys, time
 
@@ -62,13 +67,30 @@ def stdin():
     return sys.stdin.readline().rstrip("\n")
 
 
-def join(n, pw, user=None):
+def uuid(name):
+    return name.encode().hex()
+
+
+def name_of(x):
+    return next((n for n in s["saved"] + [v["name"] for v in s["vpn"]] if uuid(n) == x), x)
+
+
+def half():
+    return s.setdefault("half", [])
+
+
+def join(n, pw, user=None, made=""):
     time.sleep(s.get("slow", 0))
     if n is None or n.get("pw", "") != pw or n.get("user") != user:
+        if made and made not in s["saved"]:
+            s["saved"].append(made)
+            half().append(made)
+            save()
         print("Error: Connection activation failed: Secrets were required, but not provided.", file=sys.stderr)
         sys.exit(4)
     s["active"] = n["ssid"]
     n.pop("hidden", None)
+    s["half"] = [x for x in half() if x != n["ssid"]]
     if n["ssid"] not in s["saved"]:
         s["saved"].append(n["ssid"])
     save()
@@ -97,27 +119,35 @@ if me == "nmcli":
         n = net(a[a.index("connect") + 1])
         if n and n.get("hidden") and "hidden" not in a:
             sys.exit(10)
-        join(n, stdin() if "--ask" in a else "")
+        ssid = a[a.index("connect") + 1]
+        if ssid in half():
+            print("Error: 802-11-wireless-security.key-mgmt: property is missing.", file=sys.stderr)
+            sys.exit(1)
+        join(n, stdin() if "--ask" in a else "", made=ssid)
     elif line.startswith("con add"):
         ssid = a[a.index("ssid") + 1]
-        s["login"] = {ssid: a[a.index("802-1x.identity") + 1]}
+        s["saved"] = [x for x in s["saved"] if x != ssid] + [ssid]
+        half().append(ssid)
         save()
-    elif line.startswith("con up id"):
-        name = a[3]
+    elif line.startswith("con up id") or line.startswith("con up uuid"):
+        name = name_of(a[3])
+        if name not in s["saved"]:
+            sys.exit(10)
         if "passwd-file" in a:
-            pw = open(a[a.index("passwd-file") + 1]).read().strip().split(":", 1)[1]
-            join(net(name), pw, s.get("login", {}).get(name))
-        elif name in s["saved"]:
+            given = dict(x.split(":", 1) for x in open(a[a.index("passwd-file") + 1]).read().splitlines())
+            join(net(name), given.get("802-1x.password") or given.get("802-11-wireless-security.psk"), given.get("802-1x.identity"))
+        elif name not in half():
             s["active"] = name
             save()
         else:
-            sys.exit(10)
+            sys.exit(4)
     elif line.startswith("con up"):
         for v in s["vpn"]:
             v["on"] = v["name"] == a[2]
         save()
         sys.exit(0 if any(v["on"] for v in s["vpn"]) else 10)
     elif line.startswith("con down") or line.startswith("connection down"):
+        a[2] = name_of(a[-1])
         if a[2] == s["active"]:
             s["active"] = ""
         for v in s["vpn"]:
@@ -125,19 +155,24 @@ if me == "nmcli":
                 v["on"] = False
         save()
     elif line.startswith("connection delete") or line.startswith("con delete"):
+        a[2] = name_of(a[-1])
         s["saved"] = [x for x in s["saved"] if x != a[2]]
+        s["half"] = [x for x in half() if x != a[2]]
         if s["active"] == a[2]:
             s["active"] = ""
         save()
-    elif line.startswith("-g 802-11-wireless.ssid"):
-        print(a[-1])
+    elif "-g 802-11-wireless.ssid" in line:
+        name = name_of(a[-1])
+        print(name if line.startswith("-e no") else name.replace(":", chr(92) + ":"))
+    elif "-g 802-11-wireless-security.key-mgmt" in line:
+        print("" if name_of(a[-1]) in half() else "wpa-psk")
     elif "con show" in line or "connection show" in line:
         act = "--active" in a
         rows = [(x, "802-11-wireless", x == s["active"]) for x in s["saved"]] + [(v["name"], "wireguard", v["on"]) for v in s["vpn"]]
         for name, kind, on in rows:
             if act and not on:
                 continue
-            print(f"{name}:{kind}" + (":" + ("yes" if on else "no") if "ACTIVE" in line else ""))
+            print(f"{uuid(name) if 'UUID' in line else name}:{kind}" + (":" + ("yes" if on else "no") if "ACTIVE" in line else ""))
 elif me == "systemctl":
     if "is-active" in a:
         print("inactive")
