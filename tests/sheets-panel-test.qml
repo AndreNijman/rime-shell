@@ -62,10 +62,12 @@ ShellRoot {
             },
             () => {
                 t.check("the arrows choose", t.panel.rows[t.panel.at].preview === "#8ecae6", t.panel.chosen)
+                t.kept = t.all(t.panel, o => o.objectName === "clip:#8ecae6", [])[0]
                 t.keys("p"); t.then(900)
             },
             () => {
                 t.check("P keeps it, at the top", ClipboardService.pinned.length === 1 && t.panel.rows[0].kind === "pinned" && t.panel.rows[0].preview === "#8ecae6", JSON.stringify(ClipboardService.pinned))
+                t.check("it is the same row, moved, and still chosen", t.kept !== undefined && t.all(t.panel, o => o.objectName === "clip:#8ecae6", []).every(o => o === t.kept) && t.panel.at === 0, t.panel.at)
                 t.check("and it is there once", t.panel.rows.filter(r => r.preview === "#8ecae6").length === 1)
                 const i = t.panel.rows.findIndex(r => r.id === "12"); t.panel.chosen = t.panel.rows[i].key; t.next = t.panel.rows[i + 1].key
                 t.keys("-k", "Delete"); t.then(1100)
@@ -184,4 +186,5 @@ ShellRoot {
         t.then(2000)
     }
     property string next: ""
+    property var kept
 }

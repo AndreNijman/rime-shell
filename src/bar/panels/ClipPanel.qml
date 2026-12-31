@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Widgets
 import "../"
 import "../../"
 import "../../components/controls"
@@ -17,14 +18,17 @@ BarPanel {
 
     readonly property var pinned:  ClipboardService.pinned  ?? []
     readonly property var entries: ClipboardService.entries ?? []
-    readonly property var rows: Clipboard.rows(root.pinned, root.entries)
-    property string chosen: ""
-    property string _follow: ""          // what was just kept or let go
-    onRowsChanged: {
-        if (root._follow === "" || root.at >= 0) return
-        const to = root.rows.find(r => r.preview === root._follow)
-        if (to) { root.chosen = to.key; root._follow = "" }
+    // Known by what it says, so that keeping an entry moves its row to the top
+    // and does not make another. Two that begin alike are told apart by number.
+    readonly property var rows: {
+        const seen = {}
+        return Clipboard.rows(root.pinned, root.entries).map(r => {
+            if (r.isImage) return r
+            const n = seen[r.preview] = (seen[r.preview] || 0) + 1
+            return Object.assign(r, { key: "t" + n + ":" + r.preview })
+        })
     }
+    property string chosen: ""
     readonly property int at: root.rows.findIndex(r => r.key === root.chosen)
 
     function step(dx, dy) {
@@ -44,11 +48,8 @@ BarPanel {
     }
     function keep(row) {
         if (row.isImage) return
-        // The choice goes with it to its new place.
-        const chosen = root.chosen === row.key
         if (row.kind === "pinned") ClipboardService.unpinAt(row.pinIndex)
         else ClipboardService.pinEntry(row.id, row.preview)
-        root._follow = chosen ? row.preview : ""
     }
     function drop(row) {
         const i = root.rows.findIndex(r => r.key === row.key), after = root.rows[i + 1] || root.rows[i - 1]
@@ -88,6 +89,9 @@ BarPanel {
         model: ScriptModel { values: root.rows.map(r => r.key) }
         remove: Transition { NumberAnimation { property: "opacity"; to: 0; duration: Motion.fadeOut } }
         displaced: Transition {
+            NumberAnimation { property: "y"; duration: Motion.page; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.standardDecel }
+        }
+        move: Transition {
             NumberAnimation { property: "y"; duration: Motion.page; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.standardDecel }
         }
         function focusBack(dx, dy) {
@@ -137,12 +141,11 @@ BarPanel {
                 Accessible.onPressAction: root.copy(entry.row, false)
                 onClicked: root.copy(entry.row, false)
             }
-            Rectangle {
+            ClippingRectangle {
                 id: chip
                 x: root.theme.px(9); anchors.verticalCenter: parent.verticalCenter
                 width: root.theme.px(entry.row.isImage ? 84 : 32); height: root.theme.px(entry.row.isImage ? 52 : 32); radius: root.theme.px(10)
                 color: entry.hex ? entry.row.preview : Theme.surfaceHigh
-                clip: true
                 BarIcon { anchors.centerIn: parent; visible: !entry.hex && picture.status !== Image.Ready; name: entry.row.isImage ? "image" : "clipboard"; size: root.theme.px(17); color: Theme.textSecondary }
                 Loader {
                     id: image
