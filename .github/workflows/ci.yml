@@ -2396,6 +2396,11 @@ jobs:
         background: true
         run: node tests/bar-ink-test.js
 
+      # Where a panel's black starts, rests and goes back to, and its outline.
+      - name: The new bar's panels pour out of their icon
+        background: true
+        run: node tests/bar-body-test.js
+
       # The compositor on the shell's Motion (UI/UX roadmap v3 Phase 21): the
       # base read back from Hyprland, every declared class scaled by the
       # shell's speed, Reduce Motion's spatial-off / effects-capped split, and
@@ -4229,6 +4234,25 @@ jobs:
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
             ./tests/run-bar-style-test.sh 2>&1 | tee bar-style.log
           grep -Eq '^RESULT: bar-style: passed=[0-9]+ failed=0, 9 mutants caught$' bar-style.log
+
+      - name: The new top bar's panels, and its workspace numbers
+        background: true
+        shell: bash tests/ci-step.sh bash -e {0}
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          args=(); for p in quickshell labwc wlr-randr dbus glib gawk coreutils findutils python3 mesa wtype; do args+=("nixpkgs#$p"); done
+          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
+          dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
+            bash -c './tests/run-bar-panel-test.sh && ./tests/run-bar-workspaces-test.sh' 2>&1 | tee bar-panel.log
+          grep -Eq '^RESULT: bar-panel: passed=[0-9]+ failed=0, 6 mutants caught$' bar-panel.log
+          grep -Eq '^RESULT: bar-workspaces: passed=[0-9]+ failed=0, 2 mutants caught$' bar-panel.log
 
       - name: The phone's Camera app, driven by touch
         timeout-minutes: 25

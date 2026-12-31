@@ -1,0 +1,2 @@
+singleton BarActivity 1.0 BarActivity.qml
+singleton BarState 1.0 BarState.qml

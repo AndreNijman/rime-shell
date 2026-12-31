@@ -15,6 +15,11 @@ QtObject {
     property bool wallpaperOpen:     false
     property bool notificationToastOpen:    false
     property bool quickOpen: false
+    // A panel only the new top bar has (src/bar/panels/), by its key.
+    property string barPanel: ""
+    // The panels the new top bar shows itself, by key; empty with the classic
+    // bar. PopupLayer leaves those out.
+    property var barPanels: ({})
     property bool clipboardOpen:     false
     // Desktop right-click menu. Replaces the compositor's own root menu; see
     // popups/ContextMenu.qml.
@@ -85,12 +90,13 @@ QtObject {
                                     || notificationsOpen || archMenuOpen
                                     || dashboardOpen || wallpaperOpen || quickOpen
                                     || clipboardOpen || contextMenuOpen || overviewOpen
+                                    || barPanel !== ""
 
     // Whether a popup is open on that screen. The Dashboard and the overview
     // open on one screen; the others are drawn on every one.
     function openOn(screenName) {
         if (audioOpen || networkOpen || batteryOpen || notificationsOpen || archMenuOpen
-            || wallpaperOpen || quickOpen || clipboardOpen || contextMenuOpen) return true
+            || wallpaperOpen || quickOpen || clipboardOpen || contextMenuOpen || barPanel !== "") return true
         return dashboardOpen && (dashboardScreen === "" || dashboardScreen === screenName)
             || overviewOpen && (overviewScreen === "" || overviewScreen === screenName)
     }
@@ -104,6 +110,7 @@ QtObject {
         dashboardOpen     = false
         wallpaperOpen     = false
         quickOpen         = false
+        barPanel          = ""
         clipboardOpen     = false
         contextMenuOpen   = false
         overviewOpen      = false

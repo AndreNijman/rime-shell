@@ -1,0 +1,89 @@
+import QtQuick
+import Quickshell.Widgets
+import "../"
+import "../services"
+import "state"
+
+// The music beside the clock: the cover, the title, and four bars that move
+// with the sound (cava, as in the classic bar: only while they are seen).
+BarButton {
+    id: root
+    objectName: "barMusic"
+    property bool seen: true
+    // What it last played stays while its plate slides away.
+    property string title: ""
+    property string art: ""
+    property string by: ""
+    function take() {
+        const p = BarActivity.player
+        if (!p) return
+        root.title = p.trackTitle || p.identity || "Music"
+        root.art = p.trackArtUrl || ""
+        root.by = p.trackArtist || ""
+    }
+    Component.onCompleted: root.take()
+    Connections { target: BarActivity; function onPlayerChanged() { root.take() } }
+    Connections {
+        target: BarActivity.player
+        function onPostTrackChanged() { root.take() }
+        function onTrackTitleChanged() { root.take() }
+        function onTrackArtUrlChanged() { root.take() }
+        function onTrackArtistChanged() { root.take() }
+    }
+
+    gap: root.theme.px(9)
+    pad: 0
+    label: (BarActivity.playing ? "Playing " : "Paused, ") + root.title + (root.by !== "" ? " by " + root.by : "") + ". Open the player"
+    tip: root.title + (root.by !== "" ? ", " + root.by : "")
+
+    ClippingRectangle {
+        anchors.verticalCenter: parent.verticalCenter
+        width: root.theme.px(20); height: width; radius: root.theme.px(5)
+        color: Theme.surfaceHigh
+        BarIcon { anchors.centerIn: parent; name: "music"; size: root.theme.px(13); color: Theme.textSecondary; visible: cover.status !== Image.Ready }
+        Image {
+            id: cover
+            anchors.fill: parent
+            source: root.art
+            sourceSize: Qt.size(root.theme.px(20) * 2, root.theme.px(20) * 2)
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+        }
+    }
+    BarText {
+        k: root.theme.scale
+        anchors.verticalCenter: parent.verticalCenter
+        width: Math.min(implicitWidth, root.theme.px(150))
+        elide: Text.ElideRight
+        text: root.title
+        color: root.ink
+    }
+    Row {
+        id: bars
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: root.theme.px(2)
+        Binding { target: CavaService; property: "centerWants"; value: root.seen && root.visible && BarActivity.playing }
+        Repeater {
+            model: 4
+            Item {
+                id: bar
+                required property int index
+                width: root.theme.px(2.5); height: root.theme.px(14)
+                // A quarter of the sound each; still while it is quiet.
+                readonly property real level: {
+                    if (!CavaService.wanted) return BarActivity.playing ? [0.4, 0.9, 0.6, 0.75][bar.index] : 0
+                    const b = CavaService.bars, n = Math.floor(b.length / 4)
+                    let top = 0
+                    for (let i = bar.index * n; i < (bar.index + 1) * n; i++) top = Math.max(top, b[i] || 0)
+                    return top / 100
+                }
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: parent.width; radius: width / 2
+                    height: Math.max(root.theme.px(3), Math.min(1, bar.level) * parent.height)
+                    color: root.plain ? Theme.active : root.ink
+                }
+            }
+        }
+    }
+}

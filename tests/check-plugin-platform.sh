@@ -126,10 +126,10 @@ want "the launcher host is instantiated by AppLauncher" \
     code_has "$root/src/services/AppLauncher.qml" "PluginLauncher {"
 want "provider rows reach the launcher's result list" \
     code_has "$root/src/services/AppLauncher.qml" "concat(providers.rows)"
-want "the tile host is instantiated by QuickSettings" \
-    code_has "$root/src/services/home/QuickSettings.qml" "PluginTiles { id: pluginTiles }"
+want "the tile host is instantiated by QuickToggles" \
+    code_has "$root/src/services/home/QuickToggles.qml" "PluginTiles { id: tiles }"
 want "plugin tiles reach the quick-settings grid" \
-    code_has "$root/src/services/home/QuickSettings.qml" "model: pluginTiles.tiles"
+    code_has "$root/src/services/home/QuickSettings.qml" "model: quick.pluginTiles.tiles"
 
 # ── Registration ─────────────────────────────────────────────────────────────
 # PluginService goes in src/qmldir, next to CompositorService — that is the
@@ -225,7 +225,7 @@ want "activating a plugin row copies the visible title" \
 # `modelData.on`, so the ordering is a line-number comparison.
 qs="$root/src/services/home/QuickSettings.qml"
 n_pluginrow="$(grep -n 'on: *modelData.on' "$qs" | head -1 | cut -d: -f1)"
-n_lastown="$(grep -nE '^\s+on: *(root\.|ShellState\.)' "$qs" | tail -1 | cut -d: -f1)"
+n_lastown="$(grep -nE '^\s+on: *(quick\.|root\.|ShellState\.)' "$qs" | tail -1 | cut -d: -f1)"
 if [ -n "$n_pluginrow" ] && [ -n "$n_lastown" ] && [ "$n_pluginrow" -gt "$n_lastown" ]; then
     ok "plugin tiles come after every shell tile (line $n_pluginrow > $n_lastown)"
 else

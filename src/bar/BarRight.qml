@@ -6,6 +6,7 @@ import "../components"
 import "../modules/Right"
 import "../nexus"
 import "../services"
+import "state"
 import "icons.js" as Icons
 
 // The right side: background apps, plugins, an update that asks for you, the
@@ -19,11 +20,12 @@ Row {
     required property bool   onLight
     spacing: root.theme.px(2)
 
-    function _toggle(flag) { const next = !Popups[flag]; Popups.closeAll(); Popups[flag] = next }
+    function _toggle(flag) { const next = !Popups[flag]; Popups.closeAll(); BarState.asked = root.screenName; Popups[flag] = next }
     function _network(page) {
         const up = Popups.networkOpen && Popups.networkPage === page
         Popups.closeAll()
         if (up) return
+        BarState.asked = root.screenName
         Popups.networkPage = page
         Popups.networkOpen = true
     }
@@ -206,8 +208,8 @@ Row {
     BarButton {
         objectName: "barQuick"
         ink: root.ink; open: Popups.quickOpen
-        label: "Quick controls"
-        tip: "Quick controls"
+        label: "Quick settings"
+        tip: KeybindService.hint("Quick settings", "quick-toggle")
         onActivated: root._toggle("quickOpen")
         Glyph { name: "sliders" }
     }

@@ -1,6 +1,7 @@
 // ─── plates.js ───────────────────────────────────────────────────────────────
-// The geometry of the new top bar's plates: the black shapes in its middle that
-// hold the clock, music on its left and one other activity on its right. Pure
+// The geometry of the new top bar's black shapes: the plates in its middle, which
+// hold the clock, music on its left and one other activity on its right, and
+// the bodies of the panels that open from it. Pure
 // functions, so node checks them (tests/bar-plates-test.js); BarPlates.qml
 // feeds them three spring values a frame and draws the path they return.
 //
@@ -136,5 +137,117 @@ function group(s, g, k) {
     return d;
 }
 
+// ── A panel's body ───────────────────────────────────────────────────────────
+// The black body of a panel that opens from the bar (BarBody.qml steps its four
+// springs and draws the path):
+//   right, left   pours out of the pressed icon: a drop under it, wide first,
+//                 then down. Hangs from the screen's edge and curves into the
+//                 top and the side of it. In Floe it floats, round all over.
+//   card          falls out of the clock's plate on a neck that thins and snaps.
+//   point         grows where the pointer is (the desktop's menu).
+//   sheet         the clock's plates themselves, grown (the dashboard).
+
+// Where a body starts and where it goes back to. `o` is the icon's middle (or
+// the plate's, or the pointer), `plate` {l, r, y, h} the clock's plates.
+function start(kind, edge, o, plate, k, py) {
+    if (kind === "sheet") return { l: plate.l, r: plate.r, y: plate.y, h: plate.h, dy: 0 };
+    if (kind === "card") {
+        var q = Math.min(70 * k, (plate.r - plate.l) / 2 - 6 * k);
+        return { l: o - q, r: o + q, y: plate.y + 2 * k, h: 24 * k, dy: 520 * k };
+    }
+    if (kind === "point") return { l: o - 4 * k, r: o + 4 * k, y: py, h: 0, dy: 0 };
+    return { l: o - 19 * k, r: o + 19 * k, y: edge ? 0 : 38 * k, h: 0, dy: 0 };
+}
+function home(kind, edge, o, plate, k, py) {
+    var s = start(kind, edge, o, plate, k, py);
+    if (kind === "card") {
+        var q = Math.max(14 * k, Math.min(52 * k, (plate.r - plate.l) / 2 - 14 * k));
+        return { l: o - q, r: o + q, y: plate.y + 2 * k, h: 26 * k };
+    }
+    if (kind === "right" || kind === "left") return { l: o - 17 * k, r: o + 17 * k, y: s.y, h: 0 };
+    return s;
+}
+// Where it rests. `W` × `H` is the output, `w` × `h` the panel.
+function rest(kind, edge, w, h, W, H, plate, k, px, py) {
+    var l, y;
+    if (kind === "right")      { l = (edge ? W : W - 8 * k) - w; y = edge ? 0 : 44 * k; }
+    else if (kind === "left")  { l = edge ? 0 : 8 * k; y = edge ? 0 : 44 * k; }
+    else if (kind === "point") { l = Math.max(12 * k, Math.min(px, W - 12 * k - w)); y = Math.max(12 * k, Math.min(py, H - 12 * k - h)); }
+    else if (kind === "sheet") { l = (W - w) / 2; y = plate.y; }
+    else                       { l = (W - w) / 2; y = (H - h) / 2; }
+    l = Math.round(l); y = Math.round(y);
+    // `x`: where the panel's content starts. A body at the screen's side runs
+    // a little past it, so its closed corner never shows a gap.
+    var past = edge ? 10 * k : 0;
+    return { x: l, l: kind === "left" ? l - past : l, r: l + w + (kind === "right" ? past : 0), y: y, h: h };
+}
+// The springs' roles (theme/motion.js) for l, r, y and h.
+function roles(kind, edge, on) {
+    if (kind === "card") return on ? ["dropSide", "dropSide", "dropFall", "dropDown"] : ["foldSide", "foldSide", "dropBack", "foldUp"];
+    if (on) return ["pourSide", "pourSide", "dropFall", "pourDown"];
+    return [edge && kind === "left" ? "foldEdge" : "foldSide", edge && kind === "right" ? "foldEdge" : "foldSide", "dropBack", "foldUp"];
+}
+function gone(kind, b, plate, k) {
+    if (kind === "card")  return b.y < plate.y + 4 * k && b.h < 40 * k;
+    if (kind === "sheet") return b.h < plate.h + 0.8;
+    return b.h < 0.8;
+}
+
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+// The body as one SVG path. `b`: {l, r, y, h, dl, dr, dy, dh}, the d's px/s.
+function outline(b, kind, edge, W, plate, k) {
+    var l = b.l, r = b.r, y = b.y, h = b.h, w = r - l;
+    if (h < 0.6 * k || w < 3 * k) return ["", ""];
+    if (kind === "card" || kind === "point") edge = false;      // never hung from the screen
+    var n = function (v) { return v.toFixed(2); };
+    if (kind === "sheet") {
+        // The plates' own shape, taller: hung (or floating) as they are.
+        var big = clamp((h - plate.h) / (40 * k), 0, 1);
+        return [path({ l: l, r: r, cutL: 0, cutR: 0, flareL: edge ? (10 + 4 * big) * k : 0, flareR: edge ? (10 + 4 * big) * k : 0 },
+                           y, h, 36 * k, (edge ? 12 + 12 * big : 15 + 9 * big) * k, b.dh), ""];
+    }
+    var speed = Math.min(1, (Math.abs(b.dh) + Math.abs(b.dy) * 0.6) / (2400 * k));
+    var R = Math.min((24 + 26 * speed) * k, h / 2, w / 2), mb = w * 0.12, ms = h * 0.09;
+    var B = bulge(b.dh + (edge ? 0 : b.dy), 0.024, -Math.min(7 * k, mb * 0.4), Math.min(38 * k, mb));
+    var T = edge ? 0 : -bulge(b.dy, 0.012, -Math.min(10 * k, mb * 0.4), Math.min(8 * k, mb * 0.3));
+    var Bl = Math.max(0, bulge(-b.dl, 0.011, 0, Math.min(15 * k, ms))), Br = Math.max(0, bulge(b.dr, 0.011, 0, Math.min(15 * k, ms)));
+    // At the screen's side the corner opens and the body runs off it.
+    var kr = edge && kind === "right" ? clamp((r - W + 12 * k) / (11 * k), 0, 1) : 0;
+    var kl = edge && kind === "left" ? clamp((12 * k - l) / (11 * k), 0, 1) : 0;
+    var F = Math.min(14 * k + Math.min(16 * k, Math.abs(b.dh) * 0.01), h * 0.5);
+    var more = "";
+    var d = shape([[l, y], [r, y], [r, y + h], [l, y + h]], [-T, kr ? 0 : Br, B, kl ? 0 : Bl],
+                         [R, R, R * (1 - kr) + 0.01, R * (1 - kl) + 0.01],
+                         edge ? (kl ? 0.01 : F) : null, edge ? (kr ? 0.01 : F) : null);
+    if (edge) {
+        // The fillet under it, where it meets the screen's side.
+        var f = clamp(kind === "right" ? (r - W + 0.5 * k) / (9 * k) : (0.5 * k - l) / (9 * k), 0, 1) * Math.min(14 * k, h / 3);
+        if (f > 0.5) {
+            var Y = function (x) { var t = clamp((x - l) / w, 0, 1); return y + h + 4 * B * t * (1 - t); };
+            more = kind === "right"
+                ? "M" + n(W + 1) + " " + n(Y(W) - 3 * k) + "V" + n(Y(W) + f) + "H" + n(W) + "Q" + n(W) + " " + n(Y(W)) + " " + n(W - f) + " " + n(Y(W - f)) + "V" + n(Y(W - f) - 3 * k) + "Z"
+                : "M" + n(f) + " " + n(Y(f) - 3 * k) + "V" + n(Y(f)) + "Q0 " + n(Y(0)) + " 0 " + n(Y(0) + f) + "H-1V" + n(Y(0) - 3 * k) + "Z";
+        }
+    } else if (kind === "card") {
+        // The neck: it thins as the card falls, and then it is gone.
+        var a = plate.y + plate.h - 4 * k, g = y - a, G = 300 * k;
+        if (g > -6 * k && g < G) {
+            var q = 1 - Math.max(0, g) / G, half = Math.min(w / 2 - R, (plate.r - plate.l) / 2 - 8 * k) * q * q * q * q;
+            var c = (l + r) / 2, t = (26 * q + 4) * k, e = y + 6 * k, m = (a + e) / 2, i = (e - a) * 0.3;
+            if (half > 1.2 * k && w / 2 > half + t) {
+                var side = function (s, down) {
+                    var x = n(c + s * half), o = n(c + s * (half + t));
+                    return down ? "C" + x + " " + n(a) + " " + x + " " + n(a + i) + " " + x + " " + n(m) + "C" + x + " " + n(e - i) + " " + x + " " + n(e) + " " + o + " " + n(e)
+                                : "C" + x + " " + n(e) + " " + x + " " + n(e - i) + " " + x + " " + n(m) + "C" + x + " " + n(a + i) + " " + x + " " + n(a) + " " + o + " " + n(a);
+                };
+                more = "M" + n(c - half - t) + " " + n(a) + "H" + n(c + half + t) + side(1, true) + "H" + n(c - half - t) + side(-1, false) + "Z";
+            }
+        }
+    }
+    return [d, more];
+}
+
 if (typeof module !== "undefined" && module.exports)
-    module.exports = { CUT: CUT, STYLES: STYLES, style: style, room: room, layout: layout, path: path, shape: shape, bulge: bulge, group: group };
+    module.exports = { CUT: CUT, STYLES: STYLES, style: style, room: room, layout: layout, path: path, shape: shape, bulge: bulge, group: group,
+                       start: start, home: home, rest: rest, roles: roles, gone: gone, outline: outline };

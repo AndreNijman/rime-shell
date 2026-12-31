@@ -72,6 +72,7 @@ SRC="${RIME_WHEEL_SRC:-src}"
 # file | what the wheel does there | why that is not a value edit
 ALLOW_RAW="
 src/components/TabSwitcher.qml|flips to the next or previous page|page selection inside a popup, the same wheel a browser tab strip takes; disabled outright when the settings column has more rows than room, so there the wheel scrolls the column instead
+src/bar/BarTray.qml|passes the scroll to the app whose tray icon is under the pointer|the app decides what it means; nothing of the Shell's changes
 src/modules/Center/CenterContent.qml|advances the status carousel|the handler drives statusList.contentY, so this IS the scroll of the thing under the pointer
 src/modules/Right/SysTray.qml|forwards the delta to the tray item|the StatusNotifierItem protocol defines wheel-over-icon; the value, if any, belongs to the other application
 src/popups/WallpaperPopup.qml|turns a vertical wheel into horizontal scroll|the grid scrolls sideways and a mouse has no sideways wheel; this is scrolling, spelled differently
@@ -84,13 +85,13 @@ src/apps/clock/Wheel.qml|turns the number wheel of an alarm or a timer|the contr
 DENY_RAW="
 src/components/config/CfgSlider.qml|root._apply(|the shared settings slider, on every settings page inside a CfgScroll — where UI-004 was reported
 src/popups/ChannelColumn.qml|col.volumeChanged(|the quick controls (volume, internal brightness, one column per DDC monitor) and the audio pane's output and input columns inside a PopupPage that scrolls — out of QuickControl.qml and AudioControl.qml since UI/UX Phase 21
-src/services/home/QuickSettings.qml|root._setBright(|the dashboard brightness bar
+src/services/home/QuickSettings.qml|quick._setBright(|the dashboard brightness bar
 src/components/TimeInput.qml|root.incH()|the HH:MM spinners behind the sleep timer and the alarm
 "
 
 # Occurrences, not files, so a second handler added to a file that is already
 # listed still fails. A WheelHandler and the onWheel inside it are one site.
-EXPECT_TOTAL=5
+EXPECT_TOTAL=6
 
 TMP=$(mktemp -d) || exit 2
 trap 'rm -rf "$TMP"' EXIT
@@ -356,7 +357,7 @@ mutate "a wheel handler on the brightness bar" \
     "                    Rectangle {
                         width: btw.thumbD;" \
     "                    WheelHandler {
-                        onWheel: function(e) { root._setBright(root._brightVal + 0.05) }
+                        onWheel: function(e) { quick._setBright(quick._brightVal + 0.05) }
                     }
                     Rectangle {
                         width: btw.thumbD;" \

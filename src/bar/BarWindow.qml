@@ -4,6 +4,7 @@ import QtQuick
 import "../"
 import "../components"
 import "../services"
+import "state"
 import "ink.js" as Ink
 
 // The new top bar (SettingsService.barStyle: drift, floe or thaw), one window
@@ -14,9 +15,58 @@ PanelWindow {
     id: root
     readonly property ThemeSet theme: ThemeSet { scale: Theme.factorForScreen(root.screen) }
     property string screenName: screen ? screen.name : ""
+    property bool placed: false          // BarHost has given it its output
 
     readonly property int  barHeight: theme.px(36)
     readonly property bool shown: !ShellState.focusMode
+
+    // ── What the panels need of the bar (BarPanels.qml) ──────────────────────
+    readonly property var  style: plates.s
+    readonly property real leftX: left.x
+    readonly property real rightX: right.x
+    readonly property real leftRoom: left.room
+    readonly property var  plate: ({ l: plates.group.x0, r: plates.group.x3, y: root.style.y * theme.scale, h: root.style.h * theme.scale })
+    property point pointer: Qt.point(0, 0)     // where a panel of the kind "point" opens
+    // The least a panel hung from that side is wide: it covers all its icons.
+    function sideWidth(kind) { return (kind === "right" ? right.width + right.anchors.rightMargin : left.width + left.anchors.leftMargin) + theme.px(14) }
+    function _button(from, name) {
+        for (const c of from.children) {
+            if (c.objectName === name) return c
+            const d = root._button(c, name)
+            if (d) return d
+        }
+        return null
+    }
+    // The middle of an icon, or of the outermost one when it is not there.
+    function iconX(name, kind) {
+        const b = name ? root._button(kind === "left" ? left : right, name) : null
+        return b && b.visible && b.width > 0 ? b.mapToItem(null, b.width / 2, 0).x
+             : kind === "left" ? theme.px(31) : root.width - theme.px(32)
+    }
+    // A click at x, y that another window caught: true if it was on an icon.
+    function press(x, y) {
+        if (!root.shown || y >= root.barHeight) return false
+        const find = it => {
+            for (let i = it.children.length - 1; i >= 0; i--) {
+                const c = it.children[i]
+                if (!c.visible) continue
+                const p = c.mapFromItem(null, x, y)
+                if (c.activated !== undefined && c.interactive && p.x >= 0 && p.y >= 0 && p.x < c.width && p.y < c.height) return c
+                const d = find(c)
+                if (d) return d
+            }
+            return null
+        }
+        const hit = find(left) || find(right) || find(plates)
+        if (!hit) return false
+        hit.activated()
+        return true
+    }
+    property bool _used: false
+    readonly property bool _wants: BarState.key !== "" && BarState.screen === root.screenName
+    on_WantsChanged: if (root._wants) root._used = true
+    readonly property var panels: panelsLoader.item
+    LazyLoader { id: panelsLoader; active: root._used; BarPanels { bar: root } }
     readonly property bool solid: plates.s.solid
 
     color: "transparent"
@@ -26,8 +76,8 @@ PanelWindow {
     exclusiveZone: root.shown ? root.barHeight : 0
 
     // Unmapped under a fullscreen window, as the classic bar is.
-    visible: !ShellState.fullscreenCovers(root.screenName)
-             || root.rightLife.mapped && root.rightPane !== "toast"
+    visible: root.placed && (!ShellState.fullscreenCovers(root.screenName)
+             || root.rightLife.mapped && root.rightPane !== "toast")
 
     // Clicks land on what is painted and nowhere else, on every compositor.
     mask: Region {
@@ -48,7 +98,7 @@ PanelWindow {
         id: ink
         outW: root.width; outH: root.screen ? root.screen.height : 0
         barH: root.barHeight
-        sideW: root.theme.px(330); midW: root.theme.px(240)
+        sideW: root.theme.px(330); midW: root.theme.px(620)
     }
     function _ink(j) { return j.dark ? Ink.DARK : Ink.LIGHT }
 
@@ -107,10 +157,10 @@ PanelWindow {
     readonly property int rNaturalWidth: Math.ceil(right.width + root.theme.px(24))
     readonly property int rWidth: root.rNaturalWidth
 
-    readonly property string rightWanted: Popups.notificationsOpen ? "notifications"
-                                        : Popups.networkOpen       ? "network"
-                                        : Popups.audioOpen         ? "audio"
-                                        : Popups.batteryOpen       ? "battery"
+    readonly property string rightWanted: Popups.notificationsOpen && !Popups.barPanels.notifications ? "notifications"
+                                        : Popups.networkOpen && !Popups.barPanels[Popups.networkPage || "wifi"] ? "network"
+                                        : Popups.audioOpen && !Popups.barPanels.sound     ? "audio"
+                                        : Popups.batteryOpen && !Popups.barPanels.battery ? "battery"
                                         : root.rightToastShowing   ? "toast" : ""
     property bool   rightToastShowing: false
     property bool   rightHostReady: false
