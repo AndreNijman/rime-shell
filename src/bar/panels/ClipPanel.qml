@@ -14,7 +14,7 @@ BarPanel {
     id: root
     panelWidth: Math.min(root.theme.px(480), (root.bar ? root.bar.width : Screen.width) - root.theme.px(40))
     focusItem: list
-    onOpened: { root.chosen = ""; list.contentY = list.originY }
+    onOpened: { root.chosen = root.rows.length > 0 ? root.rows[0].key : ""; list.contentY = list.originY }
 
     readonly property var pinned:  ClipboardService.pinned  ?? []
     readonly property var entries: ClipboardService.entries ?? []
@@ -35,7 +35,7 @@ BarPanel {
         if (!list.activeFocus) return list.focusBack(dx, dy)
         if (dx || root.rows.length === 0) return false
         const n = root.rows.length, i = root.at < 0 ? (dy > 0 ? 0 : n - 1) : root.at + dy
-        if (i < 0) { clear.forceActiveFocus(Qt.TabFocusReason); return true }
+        if (i < 0) { if (clear.visible) { clear.forceActiveFocus(Qt.TabFocusReason); return true } return false }
         root.chosen = root.rows[Math.min(n - 1, i)].key
         list.positionViewAtIndex(root.at, ListView.Contain)
         return true

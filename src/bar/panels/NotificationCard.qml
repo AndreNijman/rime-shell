@@ -165,6 +165,7 @@ Item {
                 anchors { right: parent.right; rightMargin: root.theme.px(7) }
                 y: root.theme.px(7)
                 icon: "close"; iconSize: root.theme.px(15); label: "Dismiss " + root.said.title
+                onActiveFocusChanged: if (activeFocus) root.reveal()
                 onActivated: root.owner.dismiss(root.id_)
             }
             BarText {
@@ -210,6 +211,7 @@ Item {
                         x: spot.x; y: spot.y
                         text: answers ? root.said.replyLabel : modelData ? modelData.text || "Open" : ""
                         label: text + ": " + root.said.title
+                        onActiveFocusChanged: if (activeFocus) root.reveal()
                         onActivated: if (answers) root.owner.openReply(root.id_); else if (modelData) modelData.invoke()
                     }
                 }

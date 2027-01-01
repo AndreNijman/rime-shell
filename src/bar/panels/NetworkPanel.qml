@@ -9,7 +9,7 @@ BarPanel {
     id: root
     panelWidth: root.theme.px(380)
     property Item _keep: null
-    focusItem: root._keep
+    focusItem: root._keep || tabs.cell(root.key)
 
     PanelTabs {
         id: tabs

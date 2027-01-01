@@ -69,6 +69,7 @@ ShellRoot {
             implicitHeight: 720
             minimumSize: Qt.size(760, 520)
             color: Theme.background
+            onVisibleChanged: if (!visible) Qt.quit()
 
             SettingsHost {
                 id: host

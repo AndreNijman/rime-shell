@@ -27,7 +27,7 @@ Column {
         radius: root.wide ? theme.px(9) : 9
         color:  root.swatchColor
         border.width: 1
-        border.color: Qt.rgba(Theme.fixedLight.r, Theme.fixedLight.g, Theme.fixedLight.b, 0.15) // on a fixed surface
+        border.color: Theme.outlineSoft
     }
     Text {
         visible: root.label !== ""

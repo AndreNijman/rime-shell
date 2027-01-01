@@ -24,6 +24,8 @@ Item {
     }
 
     width: row.width; height: row.height
+    property bool _ready: false
+    Component.onCompleted: Qt.callLater(() => root._ready = true)
 
     // The one line under the number you are on. It stretches to the next: the
     // end in front runs ahead and the other follows.
@@ -59,11 +61,13 @@ Item {
                 readonly property bool urgent: slot.entry ? slot.entry.isUrgent : false
                 readonly property bool shown:  slot.here || slot.urgent || (slot.entry ? slot.entry.occupied : false)
                 readonly property string name: slot.entry ? String(slot.entry.idx !== undefined ? slot.entry.idx : slot.entry.name) : ""
-                readonly property SpringFollower _there: SpringFollower { target: slot.shown ? 1 : 0; epsilon: 0.002 }
+                readonly property SpringFollower _there: SpringFollower { id: thereSpring; target: slot.shown ? 1 : 0; epsilon: 0.002 }
                 readonly property real there: Math.max(0, Math.min(1, slot._there.value))
+                Component.onCompleted: if (root._ready && slot.shown) { thereSpring.value = 0; thereSpring.velocity = 0 }
 
                 width: slot.there * button.width
                 height: button.height
+                clip: slot.there < 0.999
                 visible: slot.there > 0.001
 
                 BarButton {
@@ -75,6 +79,10 @@ Item {
                     tip: ""
                     interactive: slot.shown
                     opacity: slot.there
+                    transform: Scale {
+                        origin.x: button.width / 2; origin.y: button.height / 2
+                        xScale: 0.65 + 0.35 * slot.there; yScale: xScale
+                    }
                     Accessible.checkable: true
                     Accessible.checked: slot.here
                     onActivated: if (slot.entry) CompositorService.focusWorkspace(slot.entry.ref)

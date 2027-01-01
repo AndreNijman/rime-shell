@@ -187,7 +187,7 @@ Item {
         ServiceRef { service: Time; active: SettingsService.clockSeconds }
         // The date's room comes and goes with the plate's width, and the time
         // keeps its place beside it.
-        readonly property bool full: clock.alone && (root.s.solid || SettingsService.clockShowDate)
+        readonly property bool full: clock.alone && SettingsService.clockShowDate
         readonly property real whole: 2 * clock.pad + time.implicitWidth + clock._more
         readonly property real want: clock.full || !_dateUp.gone ? clock.whole : clock.whole - clock._more
         readonly property real _more: clock.gap + date.implicitWidth
@@ -226,7 +226,7 @@ Item {
                 height: parent.height
                 opacity: root.timeUp * root.dateUp
                 visible: opacity > 0
-                text: Time.format(SettingsService.clockShowDate ? "ddd d MMM" : "ddd d")
+                text: Time.format("ddd d MMM")
                 font.weight: Font.Normal
                 color: root.black ? Theme.textSecondary : clock.ink
             }

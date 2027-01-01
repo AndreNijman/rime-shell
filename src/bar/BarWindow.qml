@@ -69,6 +69,8 @@ PanelWindow {
     readonly property bool _wants: BarState.key !== "" && BarState.screen === root.screenName
     on_WantsChanged: if (root._wants) root._used = true
     Connections { target: BarState; function onAimingChanged() { if (BarState.aiming) root._used = true } }
+    // Prewarm the panels window shortly after startup so the first open is instant.
+    Timer { interval: 1500; running: root.placed && !root._used; onTriggered: root._used = true }
     readonly property var panels: panelsLoader.item
     LazyLoader { active: BarState.aiming; BarAim { bar: root } }
     LazyLoader { id: panelsLoader; active: root._used; BarPanels { bar: root } }
@@ -86,7 +88,7 @@ PanelWindow {
     anchors { top: true; left: true; right: true }
     // The shade runs on a little below the bar; windows start under the bar.
     implicitHeight: theme.px(56)
-    exclusiveZone: root.shown ? root.barHeight : 0
+    exclusiveZone: root.shown ? (root.barHeight + root.theme.exclusionGap) : 0
 
     // Unmapped under a fullscreen window, as the classic bar is.
     visible: root.placed && (!ShellState.fullscreenCovers(root.screenName)

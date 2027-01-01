@@ -53,7 +53,7 @@ BarButton {
         anchors.verticalCenter: parent.verticalCenter
         width: root.theme.px(20); height: width; radius: root.theme.px(5)
         color: Theme.surfaceHigh
-        BarIcon { anchors.centerIn: parent; name: "music"; size: root.theme.px(13); color: Theme.textSecondary; visible: cover.status !== Image.Ready }
+        BarIcon { anchors.centerIn: parent; name: "music"; size: root.theme.px(13); color: Theme.textSecondary; visible: root.art === "" || cover.status === Image.Error }
         Image {
             id: cover
             anchors.fill: parent
@@ -61,6 +61,7 @@ BarButton {
             sourceSize: Qt.size(root.theme.px(20) * 2, root.theme.px(20) * 2)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
+            cache: true
         }
     }
     BarText {

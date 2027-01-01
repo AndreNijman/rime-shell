@@ -21,6 +21,7 @@ ShellRoot {
         title: "Apps"
         implicitWidth: Phone.width; implicitHeight: Phone.height
         color: PhoneLook.page
+        onVisibleChanged: if (!visible) Qt.quit()
 
         StoreApp {
             id: app

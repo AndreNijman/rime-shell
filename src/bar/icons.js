@@ -75,7 +75,8 @@ var ICONS = {
     note:        { s: "M6.5 4h11a2 2 0 0 1 2 2v8l-6 6h-7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM19.5 14h-4a2 2 0 0 0-2 2v4M8 9h8M8 12.5h4" },
     lid:         { s: "M6 5h12a1.5 1.5 0 0 1 1.5 1.5V15h-15V6.5A1.5 1.5 0 0 1 6 5ZM2.5 18.5h19" },
     filter:      { s: "M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17ZM12 3.5v17M12 8h7.5M12 12h8.5M12 16h7.5" },
-    plug:        { s: "M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0ZM12 17v4" }
+    plug:        { s: "M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0ZM12 17v4" },
+    agent:       { s: "M12 4v3M6 10h12a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2ZM9.5 14.5h.01M14.5 14.5h.01", f: dot(12, 3.5, 1) }
 };
 
 // The network as it is: "wifi" with 0 to 3 arcs lit, crossed out when there is none.

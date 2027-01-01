@@ -50,6 +50,7 @@ Item {
     }
 
     onKeyChanged: root._turn()
+    onReadyChanged: if (root.ready && root.key !== "" && root.def && root.def.keys !== false && root.panel) (root.panel.focusItem || root.panel).forceActiveFocus()
     Component.onCompleted: root._turn()
     function _turn() {
         if (root.key === "") {
@@ -258,14 +259,14 @@ Item {
                 visible: root.kind === "right"
                 x: root.bar.rightX
                 screenName: root.bar.screenName
-                ink: Theme.textPrimary; onLight: false
+                ink: Theme.textPrimary; onLight: !Theme.darkSurface
             }
             BarLeft {
                 id: left
                 visible: root.kind === "left"
                 x: root.bar.leftX
                 screenName: root.bar.screenName
-                ink: Theme.textPrimary; onLight: false
+                ink: Theme.textPrimary; onLight: !Theme.darkSurface
                 room: root.bar.leftRoom
             }
         }

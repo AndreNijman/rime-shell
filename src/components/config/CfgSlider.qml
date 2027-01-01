@@ -139,7 +139,7 @@ Item {
             width:  d
             height: d
             radius: d / 2
-            color:  SettingsLook.on ? Theme.fixedLight : Theme.active
+            color:  SettingsLook.on ? Theme.textPrimary : Theme.active
             border.width: SettingsLook.on ? 0 : 2
             border.color: Theme.surfaceBase
             anchors.verticalCenter: parent.verticalCenter

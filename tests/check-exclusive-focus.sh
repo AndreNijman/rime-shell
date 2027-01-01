@@ -161,7 +161,7 @@ mutant "the right panel back in its corner" src/popups/RightPanel.qml \
     anchors.bottom: !root.life.parked
 " "" FULLSCREEN:src/popups/RightPanel.qml
 mutant "a parked Dashboard that can still hold the keyboard" src/popups/Dashboard.qml \
-       "(wantsFocus || life.closing && Popups.anyOpen) && !life.parked ?" "(wantsFocus || life.closing && Popups.anyOpen) ?" FULLSCREEN:src/popups/Dashboard.qml
+       "(root.open || life.closing && Popups.anyOpen) && !life.parked ?" "(root.open || life.closing && Popups.anyOpen) ?" FULLSCREEN:src/popups/Dashboard.qml
 mutant "the power menu masking only its body" src/popups/ArchMenu.qml \
        "mask: Region { item: life.parked ? null : root.grabbing ? outside : hit }" "mask: Region { item: hit }" \
        INPUT:src/popups/ArchMenu.qml

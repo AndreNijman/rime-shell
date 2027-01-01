@@ -164,7 +164,7 @@ PanelWindow {
     // close ends: released at once, the compositor could hand the keys to a
     // window before the opener's grab lands, and that focus move closes the
     // opener (a parked window's grab lands with its next frame).
-    WlrLayershell.keyboardFocus: (wantsFocus || life.closing && Popups.anyOpen) && !life.parked ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: (root.open || life.closing && Popups.anyOpen) && !life.parked ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     // A closing Dashboard must not keep eating the clicks that follow it: while
     // it collapses, its input region is empty and the desktop is reachable.

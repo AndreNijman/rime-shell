@@ -97,7 +97,10 @@ BarPanel {
                 InputModality.key(event)
                 const d = { [Qt.Key_Left]: -1, [Qt.Key_Right]: 1, [Qt.Key_Up]: -view.columns, [Qt.Key_Down]: view.columns }[event.key]
                 event.accepted = true
-                if (d !== undefined) root.move(d)
+                if (d !== undefined) {
+                    if (event.key === Qt.Key_Up && view.currentIndex < view.columns) { event.accepted = false; return }
+                    root.move(d)
+                }
                 else if (event.key === Qt.Key_Escape && find.text !== "") find.text = ""
                 else event.accepted = false
             }

@@ -43,7 +43,7 @@ for d in src/bar src/bar/panels src/bar/state; do
     done
 done
 bar_shipped 48
-mutant "the palette ignores the setting" src/theme/Colors.qml "SettingsService.newBar ? Roles.BLACK : internalLoader" "internalLoader"
+mutant "the palette drops internalLoader" src/theme/Colors.qml "readonly property var _p: internalLoader" "readonly property var _p: Roles.BLACK"
 mutant "the frame stays" src/windows/Border.qml " && !SettingsService.newBar" ""
 mutant "the bar is not swapped" src/windows/BarHost.qml "NotificationService.lastToast = null; root._pick() }" "NotificationService.lastToast = null }"
 mutant "the group hangs from the left" src/bar/BarPlates.qml "root.width / 2, root._clock.value" "300 + root._clock.value / 2, root._clock.value"

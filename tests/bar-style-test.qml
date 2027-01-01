@@ -96,7 +96,7 @@ ShellRoot {
     property string wasBg: ""
     function resting(name) {
         t.check(name + ": the new bar is up, and the only one", t.newUp && !t.classicUp)
-        t.check(name + ": the palette is black", t.hex(Theme.background) === "#000000" && t.hex(Theme.active) === "#91c2dc", Theme.background + " " + Theme.active)
+        t.check(name + ": the palette follows the user's theme", t.hex(Theme.background) === t.wasBg, Theme.background + " vs " + t.wasBg)
         t.check(name + ": no frame round the screen", !frame.visible)
         t.check(name + ": windows start under the 36 px bar", host.bar.exclusiveZone === host.bar.theme.px(36), host.bar.exclusiveZone)
         const c = t.named("barClock"), mid = c.mapToItem(null, c.width / 2, 0).x

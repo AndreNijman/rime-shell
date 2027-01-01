@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import "../"
 
 // One part of a panel. When the panel opens the parts arrive from the pressed
@@ -31,16 +30,10 @@ Item {
     }
     Connections { target: root._panel; function onArriving() { root._place() } }
 
-    // Sharp and clear well before it has arrived.
+    // Smooth fade + scale + translate without per-part offscreen blur FBOs,
+    // which stall panel opening on large dashboards and notification lists.
     readonly property real _clear: Math.min(1, root._e / 0.45)
     opacity: root._clear
-    layer.enabled: root._late && root._p > 0 && root._clear < 1
-    layer.effect: MultiEffect {
-        autoPaddingEnabled: false
-        blurEnabled: true
-        blurMax: 8
-        blur: (1 - root._clear) * 0.6
-    }
     transform: [
         Scale {
             origin.x: root.width / 2; origin.y: root.height / 2

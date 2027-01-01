@@ -43,9 +43,9 @@ QtObject {
     readonly property color low:         look._step(0.58)
     readonly property color dim:         Theme.subtext
     readonly property color accent:      Theme.active
-    // Dark text on the accent, in the accent's own hue.
-    readonly property color accentInk:    Qt.hsla(Math.max(0, Theme.active.hslHue), 0.69, 0.10, 1)
-    readonly property color accentHover: Qt.lighter(Theme.active, 1.12)
+    // Contrast-safe text on the accent (handles both dark and light mode accents).
+    readonly property color accentInk:    Theme.onAccent
+    readonly property color accentHover: Theme.darkSurface ? Qt.lighter(Theme.active, 1.12) : Qt.darker(Theme.active, 1.12)
 
     // "ok", "warn", "bad", "blue", "dim", or "" for plain text.
     function tone(name) {
