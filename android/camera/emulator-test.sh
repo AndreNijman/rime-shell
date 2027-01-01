@@ -3,6 +3,8 @@
 set -eu
 api="$1" out="$2"; here="$(cd "$(dirname "$0")" && pwd)"; sdk="$ANDROID_HOME"; adb="$sdk/platform-tools/adb"
 mkdir -p "$out"
+# The two tools each have their own idea of where virtual phones are.
+ANDROID_AVD_HOME="$(mktemp -d)"; export ANDROID_AVD_HOME
 image="system-images;android-$api;google_apis;x86_64"
 yes | "$sdk/cmdline-tools/latest/bin/sdkmanager" --install emulator platform-tools "$image" > /dev/null
 echo no | "$sdk/cmdline-tools/latest/bin/avdmanager" create avd -f -n rime -k "$image" -d pixel_7 > /dev/null

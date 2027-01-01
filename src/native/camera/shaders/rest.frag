@@ -6,7 +6,7 @@ layout(location = 0) in vec2 at;
 layout(location = 0) out vec4 colour;
 layout(std140, binding = 0) uniform Block {
     vec4 flip;
-    vec4 how;                         // how strongly; 1: noise goes by each colour's brightness
+    vec4 how;                         // how strongly; 1: noise goes by each colour's brightness; 1: brightness too, and everywhere
     vec4 hiss0, hiss1;                // noise's variance at eight brightnesses from dark to light
 } u;
 layout(binding = 1) uniform highp sampler2D picture;      // alpha: how many pictures it is made of, in sixty-fourths
@@ -40,6 +40,6 @@ void main()
     highp vec3 by = (sum - c.rgb) * (1.0 - clamp(1.0 - 1.1 * var / max(much, 1e-9), 1.0 / weight, 1.0));
     // Detail is in the brightness, and the specks that catch the eye are in the colours. Where many pictures agree there is
     // nothing left to do.
-    by -= dot(by, kLight);
-    colour = vec4(c.rgb + by * clamp((9.0 - c.a * 64.0) / 6.0, 0.0, 1.0), 1.0);
+    by -= dot(by, kLight) * (1.0 - u.how.z);
+    colour = vec4(c.rgb + by * clamp(u.how.z + (9.0 - c.a * 64.0) / 6.0, 0.0, 1.0), 1.0);
 }

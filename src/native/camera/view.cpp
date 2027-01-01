@@ -187,7 +187,7 @@ class Renderer final : public QQuickRhiItemRenderer
         step(cb, up, quiet[to], "quiet.frag", calm[to], { of(light), of(calm[from]), of(exact[to]) },
             { 1, 0, 0, 0, 24, 2.5f, known ? 1.f : 0.f, gain, dark(0), dark(1), dark(2), dark(3), dark(4), dark(5), dark(6), dark(7), 2, 1, 0, 0 }, 0b100);
         clean.make(rhi_, light.texture->format(), size);
-        step(cb, up, resting, "rest.frag", clean, { of(calm[to]) }, { 1, 0, 0, 0, 2.5f, 1, 0, 0, dark(0), dark(1), dark(2), dark(3), dark(4), dark(5), dark(6), dark(7) });
+        step(cb, up, resting, "rest.frag", clean, { of(calm[to]) }, { 1, 0, 0, 0, 2.5f, 1, 1, 0, dark(0), dark(1), dark(2), dark(3), dark(4), dark(5), dark(6), dark(7) });
         followed++;
     }
     static void fill(Block &b, const Live &l, float flip, int marks, QSize size)
