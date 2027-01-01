@@ -211,7 +211,6 @@ Item {
                 id: date
                 objectName: "barDate"
                 k: root.k
-                x: 0
                 height: parent.height
                 opacity: root.timeUp * root.dateUp
                 visible: opacity > 0

@@ -96,7 +96,8 @@ Column {
     CfgSection {
         title: "Agents"
         CfgRow {
-            resetKey: "agentsEnabled"
+            resettable: !SettingsService.isDefault("agentsEnabled")
+            onResetClicked: SettingsService.reset("agentsEnabled")
             label: "Agent features"
             description: "Shows coding agents in the dashboard, Settings, search and notifications."
             CfgSwitch {

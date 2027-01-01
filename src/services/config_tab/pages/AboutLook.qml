@@ -122,7 +122,8 @@ Column {
         visible: PageRegistry.appMode
         title: "Agents"
         CfgRow {
-            resetKey: "agentsEnabled"
+            resettable: !SettingsService.isDefault("agentsEnabled")
+            onResetClicked: SettingsService.reset("agentsEnabled")
             label: "Agent features"
             description: "Shows the Agents page and the coding agent settings here."
             CfgSwitch {

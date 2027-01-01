@@ -1,6 +1,5 @@
 import QtQuick
 import "../../"
-import "../../services"
 import "settings-semantics.js" as Semantics
 
 // A settings row: label (+ optional description) on the left, a control on the
@@ -95,10 +94,9 @@ Item {
     property string statusTone: root.statusWarns ? "warn" : ""
     property Component lead:    null
     property real   glowPast:   0      // how much further right the search's light reaches
-    // Optional SettingsService key for a subtle per-row "Reset to default" button
-    // that appears automatically whenever the setting differs from its default.
-    property string resetKey:   ""
-    readonly property bool _canReset: root.resetKey !== "" && !SettingsService.isDefault(root.resetKey)
+    // Optional per-row "Reset to default" button, shown when `resettable` is
+    // true. Kept pure (no service import) so standalone control tests compile.
+    property bool   resettable: false
     signal resetClicked()
 
     property bool _ready: false
@@ -345,7 +343,7 @@ Item {
             Rectangle {
                 id: resetBtn
                 visible: opacity > 0
-                opacity: root._canReset && !root.unavailable ? 1 : 0
+                opacity: root.resettable && !root.unavailable ? 1 : 0
                 width:  theme.px(20)
                 height: width
                 radius: width / 2
@@ -368,10 +366,7 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        if (root.resetKey !== "") SettingsService.reset(root.resetKey)
-                        root.resetClicked()
-                    }
+                    onClicked: root.resetClicked()
                 }
                 Accessible.role: Accessible.Button
                 Accessible.name: "Reset " + root.label + " to default"
