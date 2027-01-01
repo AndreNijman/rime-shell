@@ -77,7 +77,7 @@ Column {
             CfgSwitch { checked: ScreenRecService.audioSystem; onToggled: function (v) { ScreenRecService.audioSystem = v; ScreenRecService.saveConfig() } }
         }
         CfgRow {
-            resettable: !SettingsService.isDefault("recordingDir")
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("recordingDir")
             onResetClicked: SettingsService.reset("recordingDir")
             label: "Save recordings in"
             description: root.badFolder ? "That is not a full path, so recordings go to " + root.short(ScreenRecService.saveDir) + "."

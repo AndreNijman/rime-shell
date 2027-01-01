@@ -676,7 +676,7 @@ CfgScroll {
                     title: "Focus"
 
                     CfgRow {
-                        resettable: !SettingsService.isDefault("phoneFocus")
+                        resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("phoneFocus")
                         onResetClicked: SettingsService.reset("phoneFocus")
                         label: "Do Not Disturb follows your phone"
                         // Off by default: with it off the Shell reads nothing from the
@@ -694,7 +694,7 @@ CfgScroll {
                     title: "Clipboard"
 
                     CfgRow {
-                        resettable: !SettingsService.isDefault("phoneClipboard")
+                        resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("phoneClipboard")
                         onResetClicked: SettingsService.reset("phoneClipboard")
                         label: "Send my clipboard to my phone"
                         // Off by default: with it off nothing watches the clipboard.

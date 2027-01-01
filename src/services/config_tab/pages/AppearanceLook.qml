@@ -214,7 +214,7 @@ Column {
     CfgSection {
         title: "Lock screen"
         CfgRow {
-            resettable: !SettingsService.isDefault("lockBackground")
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("lockBackground")
             onResetClicked: SettingsService.reset("lockBackground")
             label: "Background"
             plainText: true
@@ -251,7 +251,7 @@ Column {
     CfgSection {
         title: "Profile picture"
         CfgRow {
-            resettable: !SettingsService.isDefault("avatarPath")
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("avatarPath")
             onResetClicked: SettingsService.reset("avatarPath")
             label: "Picture"
             plainText: true
@@ -337,7 +337,7 @@ Column {
             }
         }
         CfgRow {
-            resettable: !SettingsService.isDefault("cornerRadius")
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("cornerRadius")
             onResetClicked: SettingsService.reset("cornerRadius")
             label: "Corner radius"
             description: "How round panels and cards are."
@@ -345,7 +345,7 @@ Column {
                 onMoved: function (v) { SettingsService.set("cornerRadius", v) } }
         }
         CfgRow {
-            resettable: !SettingsService.isDefault("borderWidth")
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("borderWidth")
             onResetClicked: SettingsService.reset("borderWidth")
             label: "Frame thickness"
             description: "The frame around the screen. Classic bar only."
@@ -353,7 +353,7 @@ Column {
                 onMoved: function (v) { SettingsService.set("borderWidth", v) } }
         }
         CfgRow {
-            resettable: !SettingsService.isDefault("notchRadius")
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("notchRadius")
             onResetClicked: SettingsService.reset("notchRadius")
             label: "Notch radius"
             description: "Classic bar only."
@@ -361,7 +361,7 @@ Column {
                 onMoved: function (v) { SettingsService.set("notchRadius", v) } }
         }
         CfgRow {
-            resettable: !SettingsService.isDefault("notchHeight")
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("notchHeight")
             onResetClicked: SettingsService.reset("notchHeight")
             label: "Notch height"
             description: "Classic bar only."

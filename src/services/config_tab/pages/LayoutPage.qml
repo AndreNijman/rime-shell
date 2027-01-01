@@ -26,7 +26,7 @@ CfgScroll {
         first: true
 
         CfgRow {
-            resettable: !SettingsService.isDefault("scaleMode")
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("scaleMode")
             onResetClicked: SettingsService.reset("scaleMode")
             label:       SettingsLook.pick("Scaling", "Mode")
             description: SettingsLook.on ? (SettingsService.scaleMode === "auto"
@@ -45,7 +45,7 @@ CfgScroll {
         }
 
         CfgRow {
-            resettable: !SettingsService.isDefault("scaleManual")
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("scaleManual")
             onResetClicked: SettingsService.reset("scaleManual")
             label:       SettingsLook.pick("Size", "Factor")
             description: {
@@ -76,7 +76,7 @@ CfgScroll {
         // chosen is WHICH output derives it — the point of this control on a
         // mixed-resolution desk.
         CfgRow {
-            resettable: !SettingsService.isDefault("scaleScreen")
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("scaleScreen")
             onResetClicked: SettingsService.reset("scaleScreen")
             label:       SettingsLook.pick("Measure from", "Scale from")
             description: SettingsLook.on
@@ -107,7 +107,7 @@ CfgScroll {
         // The readouts beside the volume and battery icons. Off, each still
         // slides out while the pointer is over its icon.
         CfgRow {
-            resettable: !SettingsService.isDefault("showVolumePercent")
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("showVolumePercent")
             onResetClicked: SettingsService.reset("showVolumePercent")
             label:       "Volume percentage"
             description: SettingsService.showVolumePercent ? SettingsLook.pick("Always shown beside the icon.", "Always shown beside the volume icon")
@@ -118,7 +118,7 @@ CfgScroll {
             }
         }
         CfgRow {
-            resettable: !SettingsService.isDefault("showBatteryPercent")
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("showBatteryPercent")
             onResetClicked: SettingsService.reset("showBatteryPercent")
             label:       "Battery percentage"
             description: SettingsService.showBatteryPercent ? SettingsLook.pick("Always shown beside the icon.", "Always shown beside the battery icon")
@@ -137,7 +137,7 @@ CfgScroll {
         title: "Clock"
 
         CfgRow {
-            resettable: !SettingsService.isDefault("clockFormat")
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("clockFormat")
             onResetClicked: SettingsService.reset("clockFormat")
             label:       "Time format"
             description: "Now " + Time.clock(false)
@@ -153,7 +153,7 @@ CfgScroll {
         }
         // The bar clock's extras. A click on the bar clock opens the calendar.
         CfgRow {
-            resettable: !SettingsService.isDefault("clockSeconds")
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("clockSeconds")
             onResetClicked: SettingsService.reset("clockSeconds")
             label:       SettingsLook.pick("Show seconds", "Seconds in the bar")
             description: SettingsLook.pick("", "Show seconds on the bar clock")
@@ -163,7 +163,7 @@ CfgScroll {
             }
         }
         CfgRow {
-            resettable: !SettingsService.isDefault("clockShowDate")
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("clockShowDate")
             onResetClicked: SettingsService.reset("clockShowDate")
             label:       SettingsLook.pick("Show the date", "Date in the bar")
             description: SettingsLook.pick("In front of the time.", "Show the date before the time on the bar clock")
@@ -179,7 +179,7 @@ CfgScroll {
         title: "Motion"
 
         CfgRow {
-            resettable: !SettingsService.isDefault("reduceMotion")
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("reduceMotion")
             onResetClicked: SettingsService.reset("reduceMotion")
             label:       "Reduce motion"
             description: SettingsLook.on ? "Nothing slides, grows or changes shape. Short fades stay, so you still see what changed."
@@ -191,7 +191,7 @@ CfgScroll {
             }
         }
         CfgRow {
-            resettable: !SettingsService.isDefault("motionSpeed")
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("motionSpeed")
             onResetClicked: SettingsService.reset("motionSpeed")
             label:       SettingsLook.pick("Speed", "Motion speed")
             description: SettingsLook.pick("How quickly things open, close and move.", "How quickly surfaces open, close and move")
@@ -206,7 +206,7 @@ CfgScroll {
             }
         }
         CfgRow {
-            resettable: !SettingsService.isDefault("motionScale")
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("motionScale")
             onResetClicked: SettingsService.reset("motionScale")
             label:       SettingsLook.pick("Fine-tune the duration", "Duration scale")
             description: SettingsLook.on ? "On top of the speed. 0% turns movement off."
@@ -253,7 +253,7 @@ CfgScroll {
         }
 
         CfgRow {
-            resettable: !SettingsService.isDefault("spacing")
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("spacing")
             onResetClicked: SettingsService.reset("spacing")
             label: SettingsLook.pick("Gap between windows", "Element gap")
             CfgSlider {
@@ -263,7 +263,7 @@ CfgScroll {
             }
         }
         CfgRow {
-            resettable: !SettingsService.isDefault("exclusionGap")
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("exclusionGap")
             onResetClicked: SettingsService.reset("exclusionGap")
             label:       SettingsLook.pick("Space at the screen edge", "Screen edge gap")
             description: SettingsLook.pick("Kept free for the bar.", "Reserved space at the screen edges")
@@ -280,7 +280,7 @@ CfgScroll {
         title: SettingsLook.pick("Panel sizes", "Dashboard & Popups")
 
         CfgRow {
-            resettable: !SettingsService.isDefault("dashboardHeight")
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("dashboardHeight")
             onResetClicked: SettingsService.reset("dashboardHeight")
             label: "Dashboard height"
             CfgSlider {
@@ -290,7 +290,7 @@ CfgScroll {
             }
         }
         CfgRow {
-            resettable: !SettingsService.isDefault("notificationsWidth")
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("notificationsWidth")
             onResetClicked: SettingsService.reset("notificationsWidth")
             label: "Notifications width"
             CfgSlider {

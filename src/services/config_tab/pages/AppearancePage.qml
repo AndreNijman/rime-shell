@@ -115,7 +115,7 @@ CfgScroll {
             title: "Profile picture"
 
             CfgRow {
-                resettable: !SettingsService.isDefault("avatarPath")
+                resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("avatarPath")
                 onResetClicked: SettingsService.reset("avatarPath")
                 label:       "Picture"
                 description: SettingsService.avatarPath === "" ? "Follows the wallpaper"
@@ -178,7 +178,7 @@ CfgScroll {
                 }
             }
             CfgRow {
-                resettable: !SettingsService.isDefault("avatarPath")
+                resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("avatarPath")
                 onResetClicked: SettingsService.reset("avatarPath")
                 label:       "Profile picture"
                 description: "Return to the shipped default: a still of the wallpaper"
@@ -195,7 +195,7 @@ CfgScroll {
             title: "Lock screen"
 
             CfgRow {
-                resettable: !SettingsService.isDefault("lockBackground")
+                resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("lockBackground")
                 onResetClicked: SettingsService.reset("lockBackground")
                 label:       "Background"
                 description: SettingsService.lockBackground === ""
@@ -215,7 +215,7 @@ CfgScroll {
             // said Reset and the button said Clear, which are two words for one act
             // and neither of them was the one every other page uses.
             CfgRow {
-                resettable: !SettingsService.isDefault("lockBackground")
+                resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("lockBackground")
                 onResetClicked: SettingsService.reset("lockBackground")
                 label:       "Lock background"
                 description: "Return to the shipped default: the desktop wallpaper"
@@ -479,7 +479,7 @@ CfgScroll {
             title: "Shape"
 
             CfgRow {
-                resettable: !SettingsService.isDefault("cornerRadius")
+                resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("cornerRadius")
                 onResetClicked: SettingsService.reset("cornerRadius")
                 label:       "Corner radius"
                 description: "Rounding of the shell's border & cards"
@@ -490,7 +490,7 @@ CfgScroll {
                 }
             }
             CfgRow {
-                resettable: !SettingsService.isDefault("borderWidth")
+                resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("borderWidth")
                 onResetClicked: SettingsService.reset("borderWidth")
                 label:       "Border thickness"
                 description: "Width of the screen-edge frame"
@@ -501,7 +501,7 @@ CfgScroll {
                 }
             }
             CfgRow {
-                resettable: !SettingsService.isDefault("notchRadius")
+                resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("notchRadius")
                 onResetClicked: SettingsService.reset("notchRadius")
                 label: "Notch radius"
                 CfgSlider {
@@ -511,7 +511,7 @@ CfgScroll {
                 }
             }
             CfgRow {
-                resettable: !SettingsService.isDefault("notchHeight")
+                resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("notchHeight")
                 onResetClicked: SettingsService.reset("notchHeight")
                 label: "Notch height"
                 CfgSlider {
