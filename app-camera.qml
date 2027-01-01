@@ -46,6 +46,7 @@ ShellRoot {
                                     late: c.late, mic: c.mic, mics: c.mics, level: c.level, tray: app.tray, count: app.count, options: app.options.about, viewer: app.viewer.open, folder: c.folder, frames: app.finder.view.frames(), size: [win.width, win.height] })
         }
         // Since it was last asked, in ms: how late the picture is, the longest wait for one, the last look, the small pictures.
+        // And whether the graphics driver refused to draw any of it.
         function times(): string { return JSON.stringify(Object.assign(app.finder.view.times(), { tiles: app.camera.tilesTook() })) }
         // As a tap on it does.
         function go(mode: string): void { app.go(mode) }

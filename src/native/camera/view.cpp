@@ -115,7 +115,7 @@ class Renderer final : public QQuickRhiItemRenderer
             p.pipe->setShaderResourceBindings(o.binds.get());
             p.pipe->setRenderPassDescriptor(to->renderPassDescriptor());
             p.pipe->setSampleCount(to->sampleCount());
-            p.pipe->create();
+            if (!p.pipe->create() && counter && !counter->broken.exchange(true)) qWarning("camera: this graphics driver can't draw the live picture (%s)", frag);
             p.made = kind;
         }
     }
@@ -456,7 +456,7 @@ class Renderer final : public QQuickRhiItemRenderer
 QVariantMap CameraView::times()
 {
     m_times->counted = 0;
-    return { { QStringLiteral("late"), double(m_times->late.exchange(0)) }, { QStringLiteral("gap"), double(m_times->gap.exchange(0)) }, { QStringLiteral("look"), double(m_times->look.load()) } };
+    return { { QStringLiteral("late"), double(m_times->late.exchange(0)) }, { QStringLiteral("gap"), double(m_times->gap.exchange(0)) }, { QStringLiteral("look"), double(m_times->look.load()) }, { QStringLiteral("broken"), m_times->broken.load() } };
 }
 
 CameraView::CameraView(QQuickItem *parent) : QQuickRhiItem(parent)

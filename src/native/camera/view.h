@@ -18,7 +18,7 @@ public:
     // Since it was last asked, in ms: from the middle of the exposure to the picture being drawn, the longest wait between
     // two of them, and from asking for a look to the first picture with it.
     Q_INVOKABLE QVariantMap times();
-    struct Times { std::atomic<int> frames{ 0 }, counted{ 0 }; std::atomic<float> late{ 0 }, gap{ 0 }, look{ 0 }; };
+    struct Times { std::atomic<int> frames{ 0 }, counted{ 0 }; std::atomic<float> late{ 0 }, gap{ 0 }, look{ 0 }; std::atomic<bool> broken{ false }; };
     std::shared_ptr<Times> counter() const { return m_times; }
     bool zebra() const { return m_zebra; }
     bool peaking() const { return m_peaking; }
