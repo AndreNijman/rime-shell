@@ -62,11 +62,6 @@ PanelWindow {
         Keys.onPressed: function (event) { InputModality.key(event); event.accepted = false }
 
         Shortcut {
-            sequence: "Escape"
-            enabled: root.grabbing
-            onActivated: Popups.closeAll()
-        }
-        Shortcut {
             sequence: "Meta+Q"
             enabled: root.grabbing
             onActivated: Popups.closeAll()
@@ -105,10 +100,10 @@ PanelWindow {
             onClicked: e => { if (!root.bar.press(e.x, e.y)) Popups.closeAll() }
         }
 
-        BarSlot { id: sheet; kind: "sheet"; bar: root.bar; here: root.here; ready: !life.parked && life.windowSized }
-        BarSlot { id: card;  kind: "card";  bar: root.bar; here: root.here; ready: !life.parked && life.windowSized }
-        BarSlot { id: left;  kind: "left";  bar: root.bar; here: root.here; ready: !life.parked && life.windowSized }
-        BarSlot { id: right; kind: "right"; bar: root.bar; here: root.here; ready: !life.parked && life.windowSized }
-        BarSlot { id: point; kind: "point"; bar: root.bar; here: root.here; ready: !life.parked && life.windowSized }
+        BarSlot { id: sheet; kind: "sheet"; bar: root.bar; here: root.here; ready: life._ready }
+        BarSlot { id: card;  kind: "card";  bar: root.bar; here: root.here; ready: life._ready }
+        BarSlot { id: left;  kind: "left";  bar: root.bar; here: root.here; ready: life._ready }
+        BarSlot { id: right; kind: "right"; bar: root.bar; here: root.here; ready: life._ready }
+        BarSlot { id: point; kind: "point"; bar: root.bar; here: root.here; ready: life._ready }
     }
 }

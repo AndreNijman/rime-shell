@@ -125,7 +125,7 @@ ShellRoot {
     function style(s) {
         const name = s
         return [
-            () => { SettingsService.set("barStyle", s); t.then(1200) },
+            () => { SettingsService.set("clockShowDate", true); SettingsService.set("barStyle", s); t.then(1200) },
             () => {
                 t.check(name + ": nothing going on, only the clock", t.plates().group.plates.length === 1 && !t.named("barLeftPlate").visible && !t.named("barRightPlate").visible,
                         t.plates().group.plates.map(p => p.id).join())

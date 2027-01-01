@@ -88,7 +88,7 @@ PanelWindow {
     anchors { top: true; left: true; right: true }
     // The shade runs on a little below the bar; windows start under the bar.
     implicitHeight: theme.px(56)
-    exclusiveZone: root.shown ? (root.barHeight + root.theme.exclusionGap) : 0
+    exclusiveZone: root.shown ? Math.max(root.barHeight, root.theme.exclusionGap) : 0
 
     // Unmapped under a fullscreen window, as the classic bar is.
     visible: root.placed && (!ShellState.fullscreenCovers(root.screenName)
