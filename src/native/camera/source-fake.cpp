@@ -77,7 +77,7 @@ class Fake final : public Source {
     struct Pending { uint32_t from; Exposure e; int focus; };
     std::deque<Pending> pending;
     int width = 0, height = 0; double step = 0.5;      // step: of a pixel, in the scene's
-    bool still = false, moving = false;
+    bool still = false, moving = false, sharp = false;
     double fps = 30, most = 0;
 
     static LensInfo info(size_t i)
@@ -95,6 +95,7 @@ public:
     {
         if (const char *s = std::getenv("RIME_CAMERA_FAKE_STILL")) still = *s == '1';
         if (const char *s = std::getenv("RIME_CAMERA_FAKE_MOVING")) moving = *s == '1';
+        if (const char *s = std::getenv("RIME_CAMERA_FAKE_SHARP")) sharp = *s == '1';      // whatever the lens is told
         if (const char *s = std::getenv("RIME_CAMERA_FAKE_FPS")) fps = std::clamp(std::atof(s), 1.0, 240.0);
         for (size_t i = 0; i < 3; i++) {
             Scene s; s.info = info(i);
@@ -171,7 +172,7 @@ public:
         due = std::max(due + each, now() - each);
         while (!pending.empty() && pending.front().from <= number) { set = pending.front().e; if (pending.front().focus >= 0) lens = pending.front().focus; pending.pop_front(); }
         const Scene &s = scenes[which];
-        const double blur = s.info.focuses ? std::fabs(lens - s.best) / 180.0 : 0;
+        const double blur = s.info.focuses && !sharp ? std::fabs(lens - s.best) / 180.0 : 0;
         const size_t soft = blur < 0.5 ? 0 : blur < 1.6 ? 1 : blur < 4 ? 2 : blur < 8 ? 3 : 4;
         const bool real = soft == 0 && !s.taken.empty();
         const size_t there = real ? number % std::max<size_t>(2 * s.taken.size() - 2, 1) : 0;

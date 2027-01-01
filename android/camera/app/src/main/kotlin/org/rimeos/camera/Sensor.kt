@@ -1,0 +1,385 @@
+package org.rimeos.camera
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.ImageFormat
+import android.graphics.Rect
+import android.hardware.camera2.CameraCaptureSession
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraConstrainedHighSpeedCaptureSession
+import android.hardware.camera2.CameraDevice
+import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CameraMetadata.*
+import android.hardware.camera2.CaptureFailure
+import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.CaptureResult
+import android.hardware.camera2.TotalCaptureResult
+import android.hardware.camera2.params.MeteringRectangle
+import android.hardware.camera2.params.OutputConfiguration
+import android.hardware.camera2.params.SessionConfiguration
+import android.media.ImageReader
+import android.os.Handler
+import android.os.HandlerThread
+import android.util.Log
+import android.util.Range
+import android.util.Size
+import android.view.Surface
+import java.util.concurrent.Executor
+import kotlin.math.abs
+import kotlin.math.max
+
+/** What the camera is asked for. Replaced as a whole. */
+data class Want(
+    val active: Boolean = false, val mode: Mode = Mode.Photo, val front: Boolean = false, val zoom: Float = 1f,
+    val ev: Double = 0.0, val shutter: Double = 0.0, val iso: Double = 0.0, val kelvin: Double = 0.0, val distance: Double = -1.0,
+    val locked: Boolean = false, val spot: Pair<Float, Float>? = null, val spotAt: Int = 0,
+    val lines: Int = 1080, val rate: Int = 30, val steady: Boolean = true, val torch: Boolean = false,
+)
+
+/** What it does now. */
+data class Now(
+    val ready: Boolean = false, val us: Double = 0.0, val iso: Double = 0.0, val kelvin: Double = 0.0, val distance: Double = 0.0, val focused: Boolean = false, val raw: Boolean = false,
+    val settled: Boolean = false,
+)
+
+/** The camera itself, on a thread of its own. */
+class Sensor(private val c: Context, private val finder: Finder, private val told: Told) {
+    interface Told {
+        fun now(n: Now)
+        fun failed(why: String)
+        /** 0 to 1 while a photo is taken, -1 after it. */
+        fun progress(p: Float)
+        /** A burst is on the disk. */
+        fun taken(name: String)
+        /** A photo from a camera that gives no raw: the whole picture as JPEG. */
+        fun finished(name: String, jpeg: ByteArray, wish: Wish)
+    }
+
+    private val manager = c.getSystemService(CameraManager::class.java)
+    val lenses = Lenses(manager)
+    private val thread = HandlerThread("sensor").apply { start() }
+    private val handler = Handler(thread.looper)
+    private val saver = HandlerThread("saver").apply { start() }
+    private val saving = Handler(saver.looper)
+    private val executor = Executor { handler.post(it) }
+
+    private data class Setup(val open: String, val size: Size, val kind: String, val still: String?, val rate: Int)
+    private var want = Want()
+    private var setup: Setup? = null
+    private var lens: Lens? = null
+    private var device: CameraDevice? = null
+    private var session: CameraCaptureSession? = null
+    private var target: Surface? = null
+    private var stills: ImageReader? = null
+    private var opening = false
+    private var last: TotalCaptureResult? = null
+    private var now = Now()
+    private var tries = 0
+    private var taking = false
+    private val noRaw = mutableSetOf<String>()      // lenses whose raw this phone doesn't give beside the live picture
+    @Volatile var clipped = 0f                       // how much of the live picture is white
+    @Volatile var still = false                      // the phone stands on something
+
+    fun ask(w: Want) { handler.post { val before = want; want = w; if (!w.active) close() else if (!taking) settle(before) } }
+
+    private fun settle(before: Want) {
+        val l = lenses.of(want.zoom, want.front) ?: return told.failed("There is no camera in this device.")
+        val film = want.mode == Mode.Video
+        val slow = film && want.rate >= 120 && l.quick != null
+        val s = when {
+            slow -> Setup(l.open, Lens.QUICK, "slow", null, l.quick!!.upper)
+            film -> Setup(l.open, filmSize(l), "film", null, want.rate)
+            else -> Setup(l.open, l.finder(), "photo", stillOf(l), 30)
+        }
+        lens = l
+        if (s != setup) { open(s); return }
+        val x = session ?: return
+        if (want.spotAt != before.spotAt) look(x)
+        repeat(x)
+    }
+    private fun stillOf(l: Lens) = if (l.raw != null && l.manual && key(l) !in noRaw) "raw:${l.physical}" else "jpeg"
+    private fun key(l: Lens) = "${l.open}/${l.physical}"
+    private fun filmSize(l: Lens): Size {
+        val lines = if (want.lines > 1080 && l.films(want.lines, if (want.rate > 60) 30 else want.rate)) want.lines else 1080
+        val s = Size(lines * 16 / 9, lines)
+        return if (s in l.sizes()) s else l.sizes().filter { abs(it.width / it.height.toFloat() - 16 / 9f) < 0.02f && it.height <= 1080 }.maxByOrNull { it.height } ?: l.finder()
+    }
+
+    private fun close() {
+        setup = null; last = null; taking = false
+        runCatching { session?.close() }; session = null
+        runCatching { device?.close() }; device = null
+        stills?.close(); stills = null
+        target?.release(); target = null
+        if (now.ready) { now = Now(); told.now(now) }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun open(s: Setup) {
+        setup = s
+        if (opening) return
+        val d = device
+        if (d != null && d.id == s.open) { session?.let { runCatching { it.stopRepeating() } }; session = null; start(d, s); return }
+        runCatching { session?.close() }; session = null
+        runCatching { d?.close() }; device = null
+        if (now.ready) { now = Now(); told.now(now) }
+        opening = true
+        try {
+            manager.openCamera(s.open, executor, object : CameraDevice.StateCallback() {
+                override fun onOpened(camera: CameraDevice) {
+                    opening = false
+                    val to = setup
+                    if (to == null || !want.active) { camera.close(); return }
+                    if (to.open != camera.id) { camera.close(); open(to); return }
+                    device = camera; tries = 0
+                    start(camera, to)
+                }
+                override fun onDisconnected(camera: CameraDevice) { camera.close(); lost(camera, "Another app is using the camera.") }
+                override fun onError(camera: CameraDevice, error: Int) { Trouble.note("the camera stopped, error $error"); camera.close(); lost(camera, if (error == ERROR_CAMERA_IN_USE) "Another app is using the camera." else "The camera stopped.") }
+            })
+        } catch (e: Exception) { Trouble.note("the camera can't be opened", e); opening = false; lost(null, "The camera can't be opened.") }
+    }
+    private fun lost(camera: CameraDevice?, why: String) {
+        opening = false
+        if (camera != null && device != null && device !== camera) return
+        device = null; close(); told.failed(why)
+        // It may be free again in a moment.
+        if (want.active && tries++ < 20) handler.postDelayed({ if (want.active && device == null && !opening) settle(want) }, 1000)
+    }
+
+    private fun start(d: CameraDevice, s: Setup) {
+        finder.surface(s.size) { surface -> handler.post {
+            if (setup != s || device !== d) { surface.release(); return@post }
+            target?.release(); target = surface
+            stills?.close(); stills = null
+            val outs = mutableListOf(OutputConfiguration(surface))
+            val l = lens!!
+            if (s.still != null) {
+                val raw = s.still.startsWith("raw")
+                val size = if (raw) l.raw!! else l.whole[CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP]!!.getOutputSizes(ImageFormat.JPEG).maxBy { it.width.toLong() * it.height }
+                val r = ImageReader.newInstance(size.width, size.height, if (raw) ImageFormat.RAW_SENSOR else ImageFormat.JPEG, if (raw) 6 else 2)
+                stills = r
+                outs += OutputConfiguration(r.surface).apply { if (raw && l.physical != null && l.zoom != 1f) setPhysicalCameraId(l.physical) }
+            }
+            val config = SessionConfiguration(if (s.kind == "slow") SessionConfiguration.SESSION_HIGH_SPEED else SessionConfiguration.SESSION_REGULAR, outs, executor, object : CameraCaptureSession.StateCallback() {
+                override fun onConfigured(x: CameraCaptureSession) {
+                    if (setup != s || device !== d) { runCatching { x.close() }; return }
+                    session = x
+                    repeat(x)
+                }
+                override fun onConfigureFailed(x: CameraCaptureSession) { Trouble.note("the camera won't do $s"); refused(l, s) }
+            })
+            if (s.kind != "slow") config.sessionParameters = request(d, s).build()
+            try { d.createCaptureSession(config) } catch (e: Exception) { Trouble.note("the camera refuses $s", e); refused(l, s) }
+        } }
+    }
+    private fun refused(l: Lens, s: Setup) {
+        if (setup != s) return
+        if (s.still?.startsWith("raw") == true) { noRaw += key(l); setup = null; settle(want) } else told.failed("This camera can't be used that way.")
+    }
+
+    // ── What it is asked for, picture by picture ────────────────────────────
+    private fun request(d: CameraDevice, s: Setup): CaptureRequest.Builder {
+        val b = d.createCaptureRequest(if (s.kind == "photo") CameraDevice.TEMPLATE_PREVIEW else CameraDevice.TEMPLATE_RECORD)
+        common(b, s)
+        return b
+    }
+    private fun has(key: CameraCharacteristics.Key<IntArray>, v: Int) = lens?.whole?.get(key)?.contains(v) == true
+
+    private fun common(b: CaptureRequest.Builder, s: Setup) {
+        val l = lens!!; val w = want
+        b[CaptureRequest.CONTROL_MODE] = CONTROL_MODE_AUTO
+        l.whole[CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE]?.let { r -> b[CaptureRequest.CONTROL_ZOOM_RATIO] = (if (l.physical != null) w.zoom else w.zoom / l.zoom).coerceIn(r.lower, r.upper) }
+        // Focus
+        val film = s.kind != "photo"
+        if (w.distance >= 0 && l.focuses && l.manual) { b[CaptureRequest.CONTROL_AF_MODE] = CONTROL_AF_MODE_OFF; b[CaptureRequest.LENS_FOCUS_DISTANCE] = (w.distance * w.distance * l.near).toFloat() }
+        else if (w.spot != null && has(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES, CONTROL_AF_MODE_AUTO)) b[CaptureRequest.CONTROL_AF_MODE] = CONTROL_AF_MODE_AUTO
+        else (if (film) CONTROL_AF_MODE_CONTINUOUS_VIDEO else CONTROL_AF_MODE_CONTINUOUS_PICTURE).let { if (has(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES, it)) b[CaptureRequest.CONTROL_AF_MODE] = it }
+        w.spot?.let { at ->
+            val box = arrayOf(MeteringRectangle(place(l, at), 1000))
+            if ((l.whole[CameraCharacteristics.CONTROL_MAX_REGIONS_AF] ?: 0) > 0) b[CaptureRequest.CONTROL_AF_REGIONS] = box
+            if ((l.whole[CameraCharacteristics.CONTROL_MAX_REGIONS_AE] ?: 0) > 0) b[CaptureRequest.CONTROL_AE_REGIONS] = box
+        }
+        // Light
+        val rates = l.rates()
+        val rate = when {
+            s.kind == "slow" -> Range(s.rate, s.rate)
+            film -> rates.firstOrNull { it.lower == s.rate && it.upper == s.rate } ?: rates.filter { it.upper == s.rate }.maxByOrNull { it.lower }
+            else -> rates.filter { it.upper == 30 }.minByOrNull { it.lower }
+        }
+        rate?.let { b[CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE] = it }
+        b[CaptureRequest.CONTROL_AE_ANTIBANDING_MODE] = CONTROL_AE_ANTIBANDING_MODE_AUTO
+        if ((w.shutter > 0 || w.iso > 0) && l.manual && s.kind != "slow") {
+            // What isn't set by hand follows what the light needs.
+            val light = (now.us * now.iso).takeIf { it > 0 } ?: 1e6
+            val longest = if (film) 1e6 / s.rate else l.times.upper / 1000.0
+            val us = (if (w.shutter > 0) w.shutter else light / w.iso).coerceIn(l.times.lower / 1000.0, longest)
+            val iso = (if (w.iso > 0) w.iso else autoLight.takeIf { it > 0 }?.div(us) ?: (light / us)).coerceIn(l.baseIso.toDouble(), (l.whole[CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE]?.upper ?: l.mostIso).toDouble())
+            b[CaptureRequest.CONTROL_AE_MODE] = CONTROL_AE_MODE_OFF
+            b[CaptureRequest.SENSOR_EXPOSURE_TIME] = (us * 1000).toLong(); b[CaptureRequest.SENSOR_SENSITIVITY] = iso.toInt()
+            b[CaptureRequest.SENSOR_FRAME_DURATION] = max((us * 1000).toLong(), 1_000_000_000L / if (film) s.rate else 30)
+        } else {
+            b[CaptureRequest.CONTROL_AE_MODE] = CONTROL_AE_MODE_ON
+            b[CaptureRequest.CONTROL_AE_LOCK] = w.locked
+            val step = l.whole[CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP]?.toDouble() ?: 0.0
+            val range = l.whole[CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE] ?: Range(0, 0)
+            if (step > 0) b[CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION] = Math.round(w.ev / step).toInt().coerceIn(range.lower, range.upper)
+        }
+        // Colour
+        val gains = if (w.kelvin > 0) l.whites?.at(w.kelvin) else null
+        val matrix = last?.get(CaptureResult.COLOR_CORRECTION_TRANSFORM)
+        if (gains != null && l.colours && matrix != null) {
+            b[CaptureRequest.CONTROL_AWB_MODE] = CONTROL_AWB_MODE_OFF
+            b[CaptureRequest.COLOR_CORRECTION_MODE] = COLOR_CORRECTION_MODE_TRANSFORM_MATRIX
+            b[CaptureRequest.COLOR_CORRECTION_GAINS] = gains(gains.first, gains.second); b[CaptureRequest.COLOR_CORRECTION_TRANSFORM] = matrix
+        } else { b[CaptureRequest.CONTROL_AWB_MODE] = CONTROL_AWB_MODE_AUTO; b[CaptureRequest.CONTROL_AWB_LOCK] = w.locked }
+        // Steadiness
+        if (film && s.kind != "slow") {
+            val soft = CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION
+            val mode = if (!w.steady) CONTROL_VIDEO_STABILIZATION_MODE_OFF else if (has(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES, soft)) soft else CONTROL_VIDEO_STABILIZATION_MODE_ON
+            if (has(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES, mode)) b[CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE] = mode
+        }
+        if (has(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION, LENS_OPTICAL_STABILIZATION_MODE_ON)) b[CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE] = LENS_OPTICAL_STABILIZATION_MODE_ON
+        if (w.torch && l.whole[CameraCharacteristics.FLASH_INFO_AVAILABLE] == true) b[CaptureRequest.FLASH_MODE] = FLASH_MODE_TORCH
+    }
+
+    /** A place on the upright picture (0 to 1 over all the camera sees) on the sensor. */
+    private fun place(l: Lens, at: Pair<Float, Float>): Rect {
+        val a = l.whole[CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE]!!
+        val (px, py) = at.let { (x, y) -> (if (l.front) 1 - x else x) to y }
+        val turn = l.whole[CameraCharacteristics.SENSOR_ORIENTATION] ?: 90
+        val (x, y) = when (turn) { 90 -> py to 1 - px; 180 -> 1 - px to 1 - py; 270 -> 1 - py to px; else -> px to py }
+        val r = a.width() / 12
+        val cx = (x * a.width()).toInt().coerceIn(r, a.width() - r); val cy = (y * a.height()).toInt().coerceIn(r, a.height() - r)
+        return Rect(cx - r, cy - r, cx + r, cy + r)
+    }
+
+    private fun repeat(x: CameraCaptureSession) {
+        val d = device ?: return; val s = setup ?: return; val t = target ?: return
+        try {
+            val b = request(d, s).apply { addTarget(t) }
+            if (x is CameraConstrainedHighSpeedCaptureSession) x.setRepeatingBurst(x.createHighSpeedRequestList(b.build()), watch, handler) else x.setRepeatingRequest(b.build(), watch, handler)
+        } catch (e: Exception) { Trouble.note("the camera doesn't go on", e) }
+    }
+    private fun look(x: CameraCaptureSession) {
+        val d = device ?: return; val s = setup ?: return; val t = target ?: return
+        if (x is CameraConstrainedHighSpeedCaptureSession) return
+        runCatching {
+            for (trigger in if (want.spot == null) listOf(CONTROL_AF_TRIGGER_CANCEL) else listOf(CONTROL_AF_TRIGGER_CANCEL, CONTROL_AF_TRIGGER_START))
+                x.capture(request(d, s).apply { addTarget(t); set(CaptureRequest.CONTROL_AF_TRIGGER, trigger) }.build(), watch, handler)
+        }
+    }
+
+    private var autoLight = 0.0
+    private var toldAt = 0L
+    private fun own(r: TotalCaptureResult): CaptureResult = lens?.physical?.let { r.physicalCameraTotalResults[it] } ?: r
+    private val watch = object : CameraCaptureSession.CaptureCallback() {
+        override fun onCaptureCompleted(x: CameraCaptureSession, q: CaptureRequest, r: TotalCaptureResult) {
+            if (x !== session) return
+            last = r
+            val l = lens ?: return
+            val us = (r[CaptureResult.SENSOR_EXPOSURE_TIME] ?: 0) / 1000.0
+            val iso = (r[CaptureResult.SENSOR_SENSITIVITY] ?: 0) * ((r[CaptureResult.CONTROL_POST_RAW_SENSITIVITY_BOOST] ?: 100) / 100.0)
+            val auto = r[CaptureResult.CONTROL_AE_MODE] != CONTROL_AE_MODE_OFF
+            if (auto) autoLight = us * iso
+            val t = android.os.SystemClock.elapsedRealtime()
+            if (now.ready && t - toldAt < 200) return
+            toldAt = t
+            val g = r[CaptureResult.COLOR_CORRECTION_GAINS]
+            val ae = r[CaptureResult.CONTROL_AE_STATE]
+            now = Now(
+                true, us, iso, if (g != null && l.whites != null) l.whites.of(g.red / g.greenEven, g.blue / g.greenEven) else 0.0,
+                if (l.near > 0) kotlin.math.sqrt(((r[CaptureResult.LENS_FOCUS_DISTANCE] ?: 0f) / l.near).toDouble()) else 0.0,
+                r[CaptureResult.CONTROL_AF_STATE].let { it == CONTROL_AF_STATE_FOCUSED_LOCKED || it == CONTROL_AF_STATE_PASSIVE_FOCUSED },
+                setup?.still?.startsWith("raw") == true, ae == CONTROL_AE_STATE_CONVERGED || ae == CONTROL_AE_STATE_LOCKED || ae == null,
+            )
+            told.now(now)
+        }
+    }
+
+    // ── A photo ─────────────────────────────────────────────────────────────
+    fun shoot(wish: Wish) { handler.post { runCatching { take(wish) }.onFailure { Trouble.note("no photo", it); taking = false; told.progress(-1f); told.failed("The photo didn't work.") } } }
+
+    private fun take(wish: Wish) {
+        val d = device ?: return; val x = session ?: return; val s = setup ?: return; val l = lens ?: return; val reader = stills ?: return; val t = target ?: return
+        if (taking) return
+        taking = true
+        told.progress(0f)
+        val name = freshName(c)
+        if (s.still == "jpeg") return whole(d, x, s, reader, t, name, wish)
+        val known = last
+        val raise = (known?.get(CaptureResult.CONTROL_POST_RAW_SENSITIVITY_BOOST) ?: 100) / 100.0
+        val us = (known?.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: 10_000_000L) / 1000.0
+        val iso = ((known?.get(CaptureResult.SENSOR_SENSITIVITY) ?: l.baseIso) * raise).toInt()
+        val p = plan(wish, us, iso, l.baseIso, l.mostIso, l.times.upper / 1000.0, clipped, still)
+        val burst = Burst(c, name, l, wish, p)
+        val total = p.frames + if (p.extraUs > 0) 2 else 0
+        var images = 0; var results = 0; var lost = 0; var done = false
+        fun end() {
+            if (done || images + lost < total || results < total) return
+            done = true; taking = false
+            reader.setOnImageAvailableListener(null, null)
+            told.progress(-1f)
+            saving.post { if (burst.finish()) told.taken(name) else told.failed("The camera gave no pictures.") }
+            if (want.active) settle(want)
+        }
+        reader.setOnImageAvailableListener({ r ->
+            val image = runCatching { r.acquireNextImage() }.getOrNull() ?: return@setOnImageAvailableListener
+            val wrong = image.use { runCatching { burst.add(it) }.exceptionOrNull() }
+            handler.post { images++; told.progress(images / total.toFloat()); if (wrong != null) { Trouble.note("a frame was lost", wrong); told.failed("There isn't enough room for the photo.") }; end() }
+        }, saving)
+        val heard = object : CameraCaptureSession.CaptureCallback() {
+            override fun onCaptureCompleted(x: CameraCaptureSession, q: CaptureRequest, r: TotalCaptureResult) { burst.say(own(r)); results++; end() }
+            override fun onCaptureFailed(x: CameraCaptureSession, q: CaptureRequest, f: CaptureFailure) { lost++; results++; end() }
+        }
+        val frames = List(total) { i ->
+            val extra = i >= p.frames
+            d.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
+                common(this, s)
+                addTarget(reader.surface)
+                if (p.us < 60_000) addTarget(t)
+                // All of them alike, and the lens where it is.
+                set(CaptureRequest.CONTROL_AE_MODE, CONTROL_AE_MODE_OFF)
+                set(CaptureRequest.SENSOR_EXPOSURE_TIME, ((if (extra) p.extraUs else p.us) * 1000).toLong().coerceIn(l.times.lower, l.times.upper))
+                set(CaptureRequest.SENSOR_SENSITIVITY, if (extra) p.extraIso else p.iso)
+                set(CaptureRequest.SENSOR_FRAME_DURATION, 0L)
+                set(CaptureRequest.CONTROL_AWB_LOCK, true)
+                if (want.distance < 0 && has(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES, CONTROL_AF_MODE_AUTO)) set(CaptureRequest.CONTROL_AF_MODE, CONTROL_AF_MODE_AUTO)
+                set(CaptureRequest.STATISTICS_LENS_SHADING_MAP_MODE, STATISTICS_LENS_SHADING_MAP_MODE_ON)
+                set(CaptureRequest.CONTROL_ENABLE_ZSL, false)
+            }.build()
+        }
+        if (p.everyMs <= 0 || p.everyMs * 1000 <= p.us * 1.3) x.captureBurst(frames, heard, handler)
+        else frames.forEachIndexed { i, f -> handler.postDelayed({ runCatching { x.capture(f, heard, handler) }.onFailure { lost++; results++; end() } }, i * p.everyMs) }
+        // Something may never come: what there is then is made into the photo.
+        handler.postDelayed({ if (!done) { Trouble.note("$images of $total frames came"); lost = total; results = total; end() } }, (total * max(p.us / 1000, p.everyMs.toDouble()) + 6000).toLong())
+    }
+
+    private fun whole(d: CameraDevice, x: CameraCaptureSession, s: Setup, reader: ImageReader, t: Surface, name: String, wish: Wish) {
+        var done = false
+        fun end() { if (!done) { done = true; taking = false; told.progress(-1f); if (want.active) session?.let { repeat(it) } } }
+        reader.setOnImageAvailableListener({ r ->
+            r.acquireNextImage()?.use { i -> val b = i.planes[0].buffer; told.finished(name, ByteArray(b.remaining()).also { b.get(it) }, wish) }
+            handler.post { end() }
+        }, saving)
+        val b = d.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
+            common(this, s); addTarget(reader.surface); addTarget(t)
+            set(CaptureRequest.JPEG_QUALITY, 98.toByte())
+            set(CaptureRequest.JPEG_ORIENTATION, lens!!.let { l -> if (l.front) (l.turn - wish.turn + 360) % 360 else (l.turn + wish.turn) % 360 })
+            if (has(CameraCharacteristics.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES, NOISE_REDUCTION_MODE_HIGH_QUALITY)) set(CaptureRequest.NOISE_REDUCTION_MODE, NOISE_REDUCTION_MODE_HIGH_QUALITY)
+            if (has(CameraCharacteristics.EDGE_AVAILABLE_EDGE_MODES, EDGE_MODE_HIGH_QUALITY)) set(CaptureRequest.EDGE_MODE, EDGE_MODE_HIGH_QUALITY)
+        }
+        x.capture(b.build(), object : CameraCaptureSession.CaptureCallback() {
+            override fun onCaptureFailed(x: CameraCaptureSession, q: CaptureRequest, f: CaptureFailure) { told.failed("The photo didn't work."); end() }
+        }, handler)
+        handler.postDelayed({ if (!done) { told.failed("The photo didn't work."); end() } }, 10_000)
+    }
+
+    /** For a film's own notes: how much noise there is in what the sensor gives. */
+    fun notes(got: (us: Double, iso: Double, gains: List<Float>, noise: List<List<Double>>) -> Unit) = handler.post {
+        val r = last; val g = r?.get(CaptureResult.COLOR_CORRECTION_GAINS)
+        got(now.us, now.iso, if (g == null) emptyList() else listOf(g.red, (g.greenEven + g.greenOdd) / 2, g.blue), r?.get(CaptureResult.SENSOR_NOISE_PROFILE)?.map { listOf(it.first, it.second) }.orEmpty())
+    }
+
+    fun end() { handler.post { want = want.copy(active = false); close(); thread.quitSafely(); saver.quitSafely() } }
+}

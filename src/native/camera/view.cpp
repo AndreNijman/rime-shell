@@ -76,6 +76,9 @@ class Renderer final : public QQuickRhiItemRenderer
     std::vector<Shared> shared; std::weak_ptr<Film> sharedWith; bool sharing = false;
     // The picture without its noise: one is made from the other, by turns.
     Target calm[2]; Pass calming[2]; int latest = -1;
+    // For films also where things move (as glass.cpp does): where each part was, looked for in small pictures of it.
+    Target quarter[2], tiny[2], coarse, fine, exact[2], clean; Pass resting, shrink[2], shrink2[2], seek[2], follow[2], polish[2], quiet[2];
+    int followed = 0;                 // pictures in a row that were
     Steady::Shift place; double brightness = 0;
     Pass unpack, whole, screen, packY, packUv;
     bool wasWhole = false;
@@ -90,7 +93,7 @@ class Renderer final : public QQuickRhiItemRenderer
     std::shared_ptr<const Shown> keep[3 * kMost]; int turn = 0;
     std::deque<std::shared_ptr<const Shown>> undrawn;
 
-    void prepare(Pass &p, const char *frag, QRhiRenderTarget *to, const QList<QRhiTexture *> &textures, bool exact, bool numbers = true)
+    void prepare(Pass &p, const char *frag, QRhiRenderTarget *to, const QList<QRhiTexture *> &textures, bool exact, bool numbers = true, unsigned alsoExact = 0)
     {
         Pass::One &o = p.each[size_t(slot)];
         if (!o.block) { o.block.reset(rhi_->newBuffer(QRhiBuffer::Dynamic, QRhiBuffer::UniformBuffer, sizeof(Block))); o.block->create(); }
@@ -100,7 +103,7 @@ class Renderer final : public QQuickRhiItemRenderer
             if (!same) o.binds.reset(rhi_->newShaderResourceBindings());
             QList<QRhiShaderResourceBinding> b;
             if (numbers) b << QRhiShaderResourceBinding::uniformBuffer(0, QRhiShaderResourceBinding::FragmentStage, o.block.get());
-            for (int i = 0; i < textures.size(); i++) b << QRhiShaderResourceBinding::sampledTexture(i + 1, QRhiShaderResourceBinding::FragmentStage, textures[i], exact ? nearest.get() : linear.get());
+            for (int i = 0; i < textures.size(); i++) b << QRhiShaderResourceBinding::sampledTexture(i + 1, QRhiShaderResourceBinding::FragmentStage, textures[i], exact || (alsoExact >> i & 1) ? nearest.get() : linear.get());
             o.binds->setBindings(b.cbegin(), b.cend());
             if (same) o.binds->updateResources(); else o.binds->create();
             o.bound = textures;
@@ -112,7 +115,7 @@ class Renderer final : public QQuickRhiItemRenderer
             p.pipe->setShaderResourceBindings(o.binds.get());
             p.pipe->setRenderPassDescriptor(to->renderPassDescriptor());
             p.pipe->setSampleCount(to->sampleCount());
-            p.pipe->create();
+            if (!p.pipe->create() && counter && !counter->broken.exchange(true)) qWarning("camera: this graphics driver can't draw the live picture (%s)", frag);
             p.made = kind;
         }
     }
@@ -129,22 +132,63 @@ class Renderer final : public QQuickRhiItemRenderer
     void soothe(QRhiCommandBuffer *cb, QRhiResourceUpdateBatch *&up, bool noisy)
     {
         const QSize size = light.texture->pixelSize();
-        if (!noisy || !rhi_->isTextureFormatSupported(QRhiTexture::RGBA16F, QRhiTexture::RenderTarget)) { latest = -1; return; }
+        if (!noisy || !rhi_->isTextureFormatSupported(QRhiTexture::RGBA16F, QRhiTexture::RenderTarget)) { latest = -1; followed = 0; return; }
         const bool known = latest >= 0 && calm[latest].texture->pixelSize() == size;
         const int to = known ? 1 - latest : 0;
         for (Target &t : calm) t.make(rhi_, QRhiTexture::RGBA16F, size);
         const double bright = now->raw.taken.light();
+        const float gain = known ? float(std::sqrt(bright / brightness)) : 1;
+        // Its cost has not been measured on a phone yet: 1440p at 30 yet, and neither 1080p at 60 nor 4K.
+        if (recorder && double(size.width()) * size.height() * recorder->settings().fps < 1e8) {
+            track(cb, up, size, to, known, gain);
+            latest = to; place = now->place; brightness = bright;
+            return;
+        }
+        followed = 0;
         prepare(calming[to], "calm.frag", calm[to].to.get(), { light.texture.get(), calm[1 - to].texture.get() }, false);
         Block b{};
         // More than was measured, which is the quietest quarter's; the dark and the corners have more.
         const float variance = 2.2f * now->noise * now->noise;
         const float v[] = { 1, 0, 0, 0, float(size.width()), float(size.height()), 1.f / float(size.width()), 1.f / float(size.height()),
-                            variance, known ? float(std::sqrt(bright / brightness)) : 1, known ? 1.f : 0.f, 0, now->place.x - place.x, now->place.y - place.y, 0, 0 };
+                            variance, gain, known ? 1.f : 0.f, 0, now->place.x - place.x, now->place.y - place.y, 0, 0 };
         std::memcpy(b.v, v, sizeof v);
         up->updateDynamicBuffer(calming[to].each[size_t(slot)].block.get(), 0, sizeof b, &b);
         run(cb, calming[to], calm[to].to.get(), up);
         up = rhi_->nextResourceUpdateBatch();
         latest = to; place = now->place; brightness = bright;
+    }
+    void track(QRhiCommandBuffer *cb, QRhiResourceUpdateBatch *&up, QSize size, int to, bool known, float gain)
+    {
+        const int from = 1 - to;
+        const auto part = [](QSize s) { return QSize((s.width() + 3) / 4, (s.height() + 3) / 4); };
+        const QSize q = part(size), t = part(q);
+        if (!quarter[0].texture || quarter[0].texture->pixelSize() != q) followed = 0;
+        for (Target &i : quarter) i.make(rhi_, QRhiTexture::RGBA16F, q);
+        for (Target *i : { &tiny[0], &tiny[1], &coarse, &fine, &exact[0], &exact[1] }) i->make(rhi_, QRhiTexture::RGBA16F, t);
+        const auto of = [](const Target &i) { return i.texture.get(); };
+        const auto plain = [&](Pass &p, const char *frag, Target &into, const QList<QRhiTexture *> &in) {
+            prepare(p, frag, into.to.get(), in, false, false);
+            run(cb, p, into.to.get(), up); up = rhi_->nextResourceUpdateBatch();
+        };
+        plain(shrink[to], "small.frag", quarter[to], { of(light) });
+        plain(shrink2[to], "small.frag", tiny[to], { of(quarter[to]) });
+        // The camera says how the hand moved. Noise is even in square roots but for the sensor's own, which shows in the dark
+        // and grows with its gain; and the filling in of colours spreads it over neighbours, so more is allowed for it.
+        const float x = place.x - now->place.x, y = place.y - now->place.y, hiss = now->noise * now->noise;
+        const float own = 0.0014f * float(now->raw.taken.gain);
+        const auto dark = [&](int i) { const float v = float(i) / 7; return hiss * (1 + own / (v * v + 0.004f)) / (1 + own / 0.1f); };
+        known = known && followed > 0;
+        if (known) {
+            step(cb, up, seek[to], "motion.frag", coarse, { of(tiny[to]), of(tiny[from]), of(tiny[from]), of(tiny[from]) }, { 1, 0, 0, 0, 4, 0, gain, 0, x, y, 0, 0 });
+            step(cb, up, follow[to], "motion.frag", fine, { of(quarter[to]), of(quarter[from]), of(coarse), followed > 1 ? of(exact[from]) : of(coarse) },
+                { 1, 0, 0, 0, 2, 1, gain, 0, x, y, 0.15f * now->noise, 0 }, 0b1100);
+            step(cb, up, polish[to], "polish.frag", exact[to], { of(light), of(calm[from]), of(fine) }, { 1, 0, 0, 0, gain, 0, 0, 0 }, 0b100);
+        }
+        step(cb, up, quiet[to], "quiet.frag", calm[to], { of(light), of(calm[from]), of(exact[to]) },
+            { 1, 0, 0, 0, 24, 2.5f, known ? 1.f : 0.f, gain, dark(0), dark(1), dark(2), dark(3), dark(4), dark(5), dark(6), dark(7), 2, 1, 0, 0 }, 0b100);
+        clean.make(rhi_, light.texture->format(), size);
+        step(cb, up, resting, "rest.frag", clean, { of(calm[to]) }, { 1, 0, 0, 0, 2.5f, 1, 1, 0, dark(0), dark(1), dark(2), dark(3), dark(4), dark(5), dark(6), dark(7) });
+        followed++;
     }
     static void fill(Block &b, const Live &l, float flip, int marks, QSize size)
     {
@@ -165,9 +209,9 @@ class Renderer final : public QQuickRhiItemRenderer
 
     static int red(const RawView &v) { for (int i = 0; i < 4; i++) if (v.cfa[size_t(i)] == 0) return i; return 0; }
     // One step of a film's: its numbers, then the drawing.
-    void step(QRhiCommandBuffer *cb, QRhiResourceUpdateBatch *&up, Pass &p, const char *frag, Target &to, const QList<QRhiTexture *> &textures, std::initializer_list<float> numbers)
+    void step(QRhiCommandBuffer *cb, QRhiResourceUpdateBatch *&up, Pass &p, const char *frag, Target &to, const QList<QRhiTexture *> &textures, std::initializer_list<float> numbers, unsigned exact = 0)
     {
-        prepare(p, frag, to.to.get(), textures, false);
+        prepare(p, frag, to.to.get(), textures, false, true, exact);
         Block b{}; std::copy(numbers.begin(), numbers.end(), b.v);
         up->updateDynamicBuffer(p.each[size_t(slot)].block.get(), 0, sizeof b, &b);
         run(cb, p, to.to.get(), up);
@@ -347,7 +391,7 @@ class Renderer final : public QQuickRhiItemRenderer
             counter->look = float(clockNow() - now->lookAsked) / 1e6f;
             up->uploadTexture(look.get(), QRhiTextureUploadEntry(0, 0, QRhiTextureSubresourceUploadDescription(a.data(), quint32(a.size() * 4))));
         }
-        const QList<QRhiTexture *> in{ latest >= 0 ? calm[latest].texture.get() : light.texture.get(), around.get(), look.get() };
+        const QList<QRhiTexture *> in{ latest >= 0 ? (followed ? clean : calm[latest]).texture.get() : light.texture.get(), around.get(), look.get() };
 
         if (recorder && fresh) {
             Live f = l;
@@ -412,7 +456,7 @@ class Renderer final : public QQuickRhiItemRenderer
 QVariantMap CameraView::times()
 {
     m_times->counted = 0;
-    return { { QStringLiteral("late"), double(m_times->late.exchange(0)) }, { QStringLiteral("gap"), double(m_times->gap.exchange(0)) }, { QStringLiteral("look"), double(m_times->look.load()) } };
+    return { { QStringLiteral("late"), double(m_times->late.exchange(0)) }, { QStringLiteral("gap"), double(m_times->gap.exchange(0)) }, { QStringLiteral("look"), double(m_times->look.load()) }, { QStringLiteral("broken"), m_times->broken.load() } };
 }
 
 CameraView::CameraView(QQuickItem *parent) : QQuickRhiItem(parent)

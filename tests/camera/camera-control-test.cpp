@@ -4,6 +4,7 @@
 #include "../../src/native/camera/source.h"
 #include <cstdio>
 #include <cstdlib>
+#include <random>
 using namespace rime;
 
 static int failures = 0;
@@ -58,6 +59,20 @@ int main()
     CHECK(focus.found() && std::abs(focus.position() - 1800) < 100, "focus stopped at %d, not 1800", focus.position());
     for (int i = 0; i < 60; i++) { const Raw r = cam->next(200); if (r && focus.next(measure(r.view, { 0.35f, 0.35f, 0.3f, 0.3f }).detail) != focus.position()) moved++; }
     CHECK(!focus.searching() && moved == 0, "focus hunts though nothing changed");
+
+    // A fast lens, which is sharp in a narrow place only: wherever that is, and with noise in what is seen.
+    {
+        std::mt19937 rng(5); std::normal_distribution<float> any;
+        double worst = 0, sum = 0; int most = 0, n = 0;
+        for (int best = 250; best < 3900; best += 73, n++) {
+            Focus f(0, 4095); int lens = 2047, count = 0;
+            for (; count < 120 && (count < 2 || f.searching()); count++) { const float d = float(lens - best) / 110; lens = f.next(0.02f * (0.12f + 1 / (1 + d * d)) * (1 + 0.02f * any(rng))); }
+            const double off = std::abs(f.position() - best); worst = std::max(worst, off); sum += off; most = std::max(most, count);
+            CHECK(f.found(), "no focus at %d", best);
+        }
+        std::printf("a narrow focus: %.0f off on average, %.0f at most, in %d frames at most\n", sum / n, worst, most);
+        CHECK(worst < 30, "the lens stops %.0f beside the sharpest place", worst);
+    }
 
     // Exposure, taken apart: lamps, limits, and the whole of the light.
     for (double light = 50; light < 500000; light *= 1.3) {

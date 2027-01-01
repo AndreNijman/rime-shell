@@ -17,8 +17,8 @@ pass=0; fail=0
 build() { local out="$1"; shift; (cd "$src" && "${CXX:-c++}" -std=c++20 -O3 -Wall -Wextra -o "$out" "$@" $(pkg-config --cflags --libs Qt6Core) -pthread); }
 one() { if "$@"; then pass=$((pass + 1)); else echo "  FAIL  $(basename "$1")"; fail=$((fail + 1)); fi; }
 build "$W/control" "$here/camera/camera-control-test.cpp" control.cpp source-fake.cpp burst.cpp & a=$!
-build "$W/film" "$here/camera/camera-film-test.cpp" film.cpp encoder.cpp & b=$!
-build "$W/match" "$here/camera/camera-match-test.cpp" match.cpp film.cpp encoder.cpp & d=$!
+build "$W/film" "$here/camera/camera-film-test.cpp" film.cpp clock.cpp encoder.cpp & b=$!
+build "$W/match" "$here/camera/camera-match-test.cpp" match.cpp clock.cpp & d=$!
 "${CC:-cc}" -shared -fPIC -O2 -Wall -Wextra -U_FORTIFY_SOURCE -o "$W/encoder.so" "$here/camera/encoder-stand-in.c" -ldl & c=$!
 wait $a && wait $b && wait $c && wait $d || { echo "FAIL: the tests did not build"; exit 1; }
 one "$W/control"

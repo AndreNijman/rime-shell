@@ -1,0 +1,310 @@
+package org.rimeos.camera
+
+import android.Manifest
+import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.hardware.Sensor as Mover
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.view.OrientationEventListener
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
+import androidx.core.content.edit
+import java.util.concurrent.Executors
+import kotlin.math.abs
+
+class App : Application() {
+    val model by lazy { Model(this) }
+}
+
+/** All that the app knows, for the screens to show. Changed on the main thread only. */
+class Model(private val app: App) {
+    private val main = Handler(Looper.getMainLooper())
+    private val aside = Executors.newSingleThreadExecutor()
+    private val kept = app.getSharedPreferences("camera", Context.MODE_PRIVATE)
+    fun allowed(what: String) = app.checkSelfPermission(what) == PackageManager.PERMISSION_GRANTED
+
+    // ── Kept from one day to the next ───────────────────────────────────────
+    private fun words(key: String, usual: String) = mutableStateOf(kept.getString(key, usual) ?: usual)
+    private fun yes(key: String, usual: Boolean) = mutableStateOf(kept.getBoolean(key, usual))
+    private val shape_ = words("shape", "4:3"); private val filmShape_ = words("film_shape", "16:9"); private val raw_ = words("raw", ""); private val look_ = words("look", ""); private val mic_ = words("mic", "")
+    private val grid_ = yes("grid", false); private val counts_ = yes("counts", false); private val zebra_ = yes("zebra", false); private val peaking_ = yes("peaking", false); private val steady_ = yes("steady", true); private val matching_ = yes("matching", true); private val calm_ = yes("calm", true)
+    private val timer_ = mutableIntStateOf(kept.getInt("timer", 0)); private val lines_ = mutableIntStateOf(kept.getInt("lines", 1080)); private val rate_ = mutableIntStateOf(kept.getInt("rate", 30)); private val seconds_ = mutableIntStateOf(kept.getInt("seconds", 4))
+    private val strength_ = mutableFloatStateOf(kept.getFloat("strength", 1f))
+    private val liked_ = mutableStateOf(kept.getStringSet("liked", emptySet())!!.toSet())
+
+    var shape by shape_; private set
+    var filmShape by filmShape_; private set
+    val raw by raw_
+    val look by look_
+    val mic by mic_
+    val grid by grid_
+    val counts by counts_
+    val zebra by zebra_
+    val peaking by peaking_
+    val steady by steady_
+    val matching by matching_
+    val calm by calm_
+    val timer by timer_
+    val lines by lines_
+    val rate by rate_
+    val seconds by seconds_
+    val strength by strength_
+    val liked by liked_
+    private fun keep(key: String, v: Any) = kept.edit { when (v) { is String -> putString(key, v); is Boolean -> putBoolean(key, v); is Int -> putInt(key, v); is Float -> putFloat(key, v) } }
+    fun chooseShape(v: String) { if (film) { filmShape = v; keep("film_shape", v) } else { shape = v; keep("shape", v) }; changed() }
+    fun chooseRaw(v: String) { raw_.value = v; keep("raw", v) }
+    fun chooseLook(v: String) { look_.value = v; strength_.floatValue = 1f; keep("look", v); keep("strength", 1f); changed() }
+    fun chooseStrength(v: Float) { strength_.floatValue = v; keep("strength", v); changed() }
+    fun chooseMic(v: String) { mic_.value = v; keep("mic", v) }
+    fun chooseGrid(v: Boolean) { grid_.value = v; keep("grid", v) }
+    fun chooseCounts(v: Boolean) { counts_.value = v; keep("counts", v); changed() }
+    fun chooseZebra(v: Boolean) { zebra_.value = v; keep("zebra", v); changed() }
+    fun choosePeaking(v: Boolean) { peaking_.value = v; keep("peaking", v); changed() }
+    fun chooseSteady(v: Boolean) { steady_.value = v; keep("steady", v); changed() }
+    fun chooseMatching(v: Boolean) { matching_.value = v; keep("matching", v) }
+    fun chooseCalm(v: Boolean) { calm_.value = v; keep("calm", v); changed() }
+    fun chooseTimer(v: Int) { timer_.intValue = v; keep("timer", v) }
+    fun chooseLines(v: Int) { lines_.intValue = v; keep("lines", v); if (v > 1080 && rate_.intValue >= 120) { rate_.intValue = 30; keep("rate", 30) }; changed() }
+    fun chooseRate(v: Int) { rate_.intValue = v; keep("rate", v); changed() }
+    fun chooseSeconds(v: Int) { seconds_.intValue = v; keep("seconds", v) }
+    fun like(id: String) { liked_.value = if (id in liked_.value) liked_.value - id else liked_.value + id; kept.edit { putStringSet("liked", liked_.value) } }
+
+    // ── For now ─────────────────────────────────────────────────────────────
+    var mode by mutableStateOf(Mode.Photo); private set
+    var front by mutableStateOf(false); private set
+    var zoom by mutableFloatStateOf(1f); private set
+    var ev by mutableStateOf(0.0); private set
+    var shutter by mutableStateOf(0.0); private set
+    var iso by mutableStateOf(0.0); private set
+    var kelvin by mutableStateOf(0.0); private set
+    var distance by mutableStateOf(-1.0); private set
+    var locked by mutableStateOf(false); private set
+    var spot by mutableStateOf<Pair<Float, Float>?>(null); private set       // on the card, 0 to 1
+    var lapse by mutableIntStateOf(1)
+    var trails by mutableStateOf(false)
+    var torch by mutableStateOf(false); private set
+    private var spotAt = 0
+    var turn by mutableIntStateOf(0); private set                            // how the phone is held, clockwise
+    val film get() = mode == Mode.Video
+    val aspect get() = if (film) filmShape else shape
+
+    var now by mutableStateOf(Now()); private set
+    var error by mutableStateOf(""); private set
+    var notice by mutableStateOf(""); private set
+    var noticeAt by mutableIntStateOf(0); private set
+    var progress by mutableFloatStateOf(-1f); private set
+    var blinks by mutableIntStateOf(0); private set
+    var developing by mutableIntStateOf(0); private set
+    var filming by mutableStateOf(false); private set
+    var filmed by mutableStateOf(0.0); private set
+    var loud by mutableStateOf(listOf<Float>()); private set
+    var histogram by mutableStateOf(FloatArray(48)); private set
+    val tiles = mutableStateMapOf<String, Bitmap>()
+    var tilesWanted: List<String> = emptyList()
+    var taken by mutableStateOf(listOf<Taken>()); private set
+    var looks by mutableStateOf(listOf<Look>()); private set
+    var adding by mutableStateOf(false); private set
+    var mics by mutableStateOf(listOf<Mic>()); private set
+    val lates = mutableStateMapOf<String, Int>()
+    /** For another app that asked for a picture: what came of it goes back there. */
+    var asked: ((Uri) -> Unit)? = null
+
+    fun say(w: String) { notice = w; noticeAt++ }
+
+    private val finder = Finder(object : Finder.Told {
+        override fun small(picture: Bitmap) { seen(picture) }
+        override fun failed(why: String) { main.post { error = why } }
+        override fun sees() { main.post { error = "" } }
+    })
+    private val sensor = Sensor(app, finder, object : Sensor.Told {
+        override fun now(n: Now) { main.post { this@Model.now = n; if (n.ready) error = "" } }
+        override fun failed(why: String) { Trouble.note(why); main.post { if (this@Model.now.ready) say(why) else error = why } }
+        override fun progress(p: Float) { main.post { if (p == 0f) { blinks++ }; progress = p } }
+        override fun taken(name: String) { main.post { count(); Maker.start(app) } }
+        override fun finished(name: String, jpeg: ByteArray, wish: Wish) { aside.execute { val r = runCatching { Maker.dress(app, name, jpeg, wish) }; main.post { r.onSuccess { done(it) }.onFailure { Trouble.note("no photo", it); say("The photo couldn't be saved.") } } } }
+    })
+    val lenses get() = sensor.lenses
+    fun report() = Trouble.report(app, lenses, "$mode, $now, ${"%.1f".format(java.util.Locale.ROOT, finder.took)} ms a picture, noise out ${finder.calming}, ${shownError()}")
+    private fun shownError() = if (error == "") "no error shown" else "shows \"$error\""
+    val lens get() = lenses.of(zoom, front)
+    val stops = stops(lenses.back.map { it.zoom }).filter { it <= lenses.most }
+    val fine: Boolean get() = lens?.films(2160, 30) == true
+    val fineFast: Boolean get() = lens?.films(2160, 60) == true
+    val quick: Boolean get() = lens?.quick != null
+    val slow get() = film && rate >= 120 && quick && lapse == 1
+    var onScreen = false; private set
+    private var hidden = false
+
+    init {
+        for ((k, v) in kept.all) if (k.startsWith("late.") && v is Int) lates[k.removePrefix("late.")] = v
+        // What came of it, from the process that makes photos.
+        ContextCompat.registerReceiver(app, object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) { i.getStringExtra("why")?.let(::say); done(i.getStringExtra("uri")?.let(Uri::parse)) }
+        }, IntentFilter(Maker.MADE), ContextCompat.RECEIVER_NOT_EXPORTED)
+        app.getSystemService(AudioManager::class.java).registerAudioDeviceCallback(object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(d: Array<out AudioDeviceInfo>) { mics = mics(app) }
+            override fun onAudioDevicesRemoved(d: Array<out AudioDeviceInfo>) { mics = mics(app) }
+        }, main)
+        aside.execute { val l = Looks(app).all(); main.post { looks = l; if (l.none { it.id == look }) chooseLook("") } }
+        refresh(); count()
+    }
+    private fun count() { aside.execute { val n = Jobs.waiting(app).size; main.post { developing = n } } }
+    private fun done(uri: Uri?) { count(); refresh(); if (uri != null) asked?.invoke(uri) }
+    fun refresh() { aside.execute { val a = runCatching { Album.all(app) }.getOrDefault(emptyList()); main.post { taken = a } } }
+
+    // ── Held how, and how still ─────────────────────────────────────────────
+    private val held = object : OrientationEventListener(app) {
+        override fun onOrientationChanged(a: Int) {
+            if (a == ORIENTATION_UNKNOWN || filming) return
+            val to = (a + 45) / 90 * 90 % 360
+            val off = abs((a - turn + 540) % 360 - 180)
+            if (off > 55) turn = to
+        }
+    }
+    private val mover = object : SensorEventListener {
+        private var calm = 0
+        override fun onSensorChanged(e: SensorEvent) { calm = if (e.values.take(3).all { abs(it) < 0.012f }) calm + 1 else 0; sensor.still = calm > 20 }
+        override fun onAccuracyChanged(s: Mover?, a: Int) = Unit
+    }
+    // Opened a second time, its old window may go only after the new one is there: that doesn't count.
+    private var window: Any? = null
+    private var pane: Any? = null
+    fun appear(by: Any) {
+        window = by; onScreen = true; held.enable()
+        app.getSystemService(SensorManager::class.java).let { m -> m.getDefaultSensor(Mover.TYPE_GYROSCOPE)?.let { m.registerListener(mover, it, SensorManager.SENSOR_DELAY_UI) } }
+        refresh(); changed()
+        if (developing > 0 || Jobs.waiting(app).isNotEmpty()) Maker.start(app)
+        aside.execute { val l = Looks(app); if (l.fetch()) { val a = l.all(); main.post { looks = a; if (a.none { it.id == look }) chooseLook("") } } }
+    }
+    fun leave(by: Any) { if (window !== by) return; window = null; onScreen = false; stopFilm(); held.disable(); app.getSystemService(SensorManager::class.java).unregisterListener(mover); torch = false; changed() }
+    /** Something lies over the camera: it rests. */
+    fun cover(v: Boolean) { if (hidden != v) { hidden = v; changed() } }
+
+    fun screen(by: Any, s: android.view.Surface?) { if (s == null && pane !== by) return; pane = if (s == null) null else by; finder.screen(s) }
+    val card get() = finder.shown.card
+    fun card(r: android.graphics.RectF, corner: Float) { finder.shown = finder.shown.copy(card = r, corner = corner); finder.again() }
+
+    private fun changed() {
+        finder.shown = finder.shown.copy(tall = ratio(aspect), look = look, strength = strength, zebra = zebra, peaking = peaking, calm = if (calm) 1f else 0f)
+        finder.again()
+        // From a place on the card to one on all that the camera sees.
+        val whole = if (film) 16 / 9f else 4 / 3f; val t = ratio(aspect)
+        val at = spot?.let { (x, y) -> if (t > whole) (0.5f + (x - 0.5f) * whole / t) to y else x to (0.5f + (y - 0.5f) * t / whole) }
+        sensor.ask(Want(onScreen && !hidden && allowed(Manifest.permission.CAMERA), mode, front, zoom, ev, shutter, iso, kelvin, distance, locked, at, spotAt, lines, if (lapse > 1) 30 else rate, steady && lapse == 1, torch))
+    }
+
+    fun go(m: Mode) {
+        if (filming || m == mode) return
+        // What was set for one picture ends there, by hand or by a touch.
+        shutter = 0.0; iso = 0.0; kelvin = 0.0; distance = -1.0; spot = null; locked = false; ev = 0.0; spotAt++; torch = false
+        mode = m; changed()
+    }
+    fun flip() { if (filming) return; if (!front && zoom < 1) zoom = 1f; front = !front; if (front) zoom = 1f; spot = null; locked = false; ev = 0.0; torch = false; changed() }
+    fun zoomTo(z: Float) {
+        val least = if (front) 1f else lenses.back.firstOrNull()?.zoom ?: 1f
+        // While a film is made it keeps its camera.
+        val own = lens?.physical == null && lenses.back.any { it.open != lens?.open }
+        val low = if (filming && own && zoom >= 0.999f) 1f else least; val high = if (filming && own && zoom < 0.999f) 0.99f else if (front) 4f else lenses.most
+        zoom = z.coerceIn(low, maxOf(low, high)); changed()
+    }
+    fun lookAt(x: Float, y: Float, hold: Boolean) {
+        spot = x to y; ev = 0.0; locked = false; spotAt++; changed()
+        if (hold) { val at = spotAt; main.postDelayed({ if (spotAt == at) { locked = true; changed() } }, 900) }
+    }
+    fun lookAround() { spot = null; locked = false; ev = 0.0; spotAt++; changed() }
+    fun lighter(v: Double) { ev = v.coerceIn(-4.0, 4.0); changed() }
+    fun hand(key: String, v: Double) { when (key) { "shutter" -> shutter = v; "iso" -> iso = v; "ev" -> ev = v; "kelvin" -> kelvin = v; "distance" -> distance = v }; changed() }
+    fun light(v: Boolean) { torch = v; changed() }
+    fun flash() = lens?.whole?.get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+
+    fun shoot() {
+        if (!now.ready || progress >= 0) return
+        if (film) { startFilm(); return }
+        sensor.shoot(Wish(mode, shape, zoom, turn, look, strength, raw, ev, seconds, trails, shutter > 0 || iso > 0))
+    }
+
+    // ── Films ───────────────────────────────────────────────────────────────
+    private var making: Film? = null
+    private val tick = object : Runnable { override fun run() { making?.let { filmed = it.seconds; main.postDelayed(this, 200) } } }
+    fun startFilm() {
+        if (making != null || filming) return
+        val slower = if (slow) (lens!!.quick!!.upper / 30) else 1
+        val long = ratio(filmShape); val fineNow = lines > 1080 && fine && !slow
+        // The long side of the picture lies along the encoder's.
+        val w = if (fineNow) 3840 else 1920; val h = (w / long / 8).toInt() * 8
+        val m = if (mic == "off") null else mics.firstOrNull { it.key == mic }
+        val sound = mic != "off" && allowed(Manifest.permission.RECORD_AUDIO)
+        // Made lying on its side; the player turns it back, and by how the phone is held.
+        val hint = if (front) (90 - turn + 360) % 360 else (90 + turn) % 360
+        filming = true; filmed = 0.0
+        aside.execute {
+            val r = runCatching {
+                Film(app, finder, Filming(w, h, if (slow || lapse > 1) 30 else if (fineNow && !fineFast) 30 else rate, hint, front, lapse, slower, sound, m, m?.let { lates[it.key]?.toLong() }, matching, 0, if (calm) 1f else 0f), object : Film.Told {
+                    override fun loud(v: List<Float>) { main.post { this@Model.loud = v } }
+                    override fun late(mic: Mic, ms: Int) { main.post { if (lates[mic.key] != ms) { lates[mic.key] = ms; keep("late.${mic.key}", ms) } } }
+                    override fun ended(uri: Uri?, why: String?) { main.post { filming = false; loud = emptyList(); why?.let(::say); done(uri) } }
+                })
+            }
+            main.post { r.onSuccess { f -> making = f; tick.run(); if (!onScreen) stopFilm() }.onFailure { Trouble.note("no film", it); filming = false; say("The film didn't start: " + (it.message ?: "the phone refused") + ".") } }
+        }
+    }
+    fun stopFilm() {
+        val f = making ?: return
+        making = null; main.removeCallbacks(tick)
+        sensor.notes { us, iso, gains, noise -> finder.noise { seen -> f.notes = Film.notes(us, iso, gains, noise, seen, if (calm) finder.calming else 0f); f.stop() } }
+    }
+
+    // ── What the small pictures are for ─────────────────────────────────────
+    private fun seen(p: Bitmap) {
+        val n = Finder.SMALL; val px = IntArray(n * n); p.getPixels(px, 0, n, 0, 0, n, n)
+        var white = 0; for (v in px) if ((v shr 16 and 255) > 250 || (v shr 8 and 255) > 250) white++
+        sensor.clipped = white / px.size.toFloat()
+        val wanted = tilesWanted; val chart = counts; val l = look; val s = strength
+        if (wanted.isEmpty() && !chart) return
+        val copy = p.copy(Bitmap.Config.ARGB_8888, true)
+        aside.execute {
+            runCatching {
+                if (chart) {
+                    val b = copy.copy(Bitmap.Config.ARGB_8888, true); Native.dress(b, l, s); val q = IntArray(n * n); b.getPixels(q, 0, n, 0, 0, n, n)
+                    val bins = FloatArray(48); for (v in q) bins[(((v shr 16 and 255) * 0.3f + (v shr 8 and 255) * 0.6f + (v and 255) * 0.1f) / 255.01f * 48).toInt()]++
+                    val most = bins.max().coerceAtLeast(1f); for (i in bins.indices) bins[i] /= most
+                    main.post { histogram = bins }
+                }
+                val made = wanted.associateWith { id -> copy.copy(Bitmap.Config.ARGB_8888, true).also { runCatching { Native.dress(it, id, 1f) } } }
+                main.post { tiles.putAll(made); if (tiles.size > 60) tiles.keys.retainAll(tilesWanted.toSet()) }
+            }
+        }
+    }
+
+    // ── Looks ───────────────────────────────────────────────────────────────
+    fun addLooks(from: Uri) {
+        if (adding) return
+        adding = true; say("Reading it…")
+        aside.execute {
+            val store = Looks(app); val r = runCatching { store.add(from) }; val a = store.all()
+            main.post { adding = false; looks = a; r.onSuccess { say(it.words()); if (it.first != "") chooseLook(it.first) }.onFailure { say("Nothing was added: ${it.message}.") } }
+        }
+    }
+    fun removeLook(id: String) { aside.execute { val s = Looks(app); s.remove(id); val a = s.all(); main.post { looks = a; if (look == id) chooseLook("") } } }
+    fun removePack(pack: String) { aside.execute { val s = Looks(app); s.removePack(pack); val a = s.all(); main.post { looks = a; if (a.none { it.id == look }) chooseLook("") } } }
+    fun drop(t: Taken) { aside.execute { val ok = Album.drop(app, t); main.post { say(if (ok) "Deleted" else "It couldn't be deleted."); refresh() } } }
+}

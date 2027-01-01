@@ -12,6 +12,7 @@ folder there instead, with bursts in `main/`, `wide/` and `front/`, plays those.
 `RIME_CAMERA_FAKE_DARK=60` makes the drawn scene that many times darker, and
 `RIME_CAMERA_FAKE_MOVING=1` has something cross it: with both, a film shows how
 much noise is left and whether anything leaves a trail.
+`RIME_CAMERA_FAKE_SHARP=1` keeps it in focus, to compare two films.
 
 ## Colours
 

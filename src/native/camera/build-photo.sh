@@ -10,7 +10,7 @@ tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 more="" libs="libjpeg"
 if pkg-config --exists libheif; then more="$more -DRIME_HEIF"; libs="$libs libheif"; fi
 if pkg-config --exists libjxl libjxl_threads; then more="$more -DRIME_JXL"; libs="$libs libjxl libjxl_threads"; fi
-for f in burst align merge look pack finish files formats main; do
+for f in burst develop align merge look pack finish files formats main; do
     # shellcheck disable=SC2086  # the flags are words
     "${CXX:-c++}" -std=c++20 -O3 -ffast-math -fno-finite-math-only -Wall -Wextra -c "$here/$f.cpp" -o "$tmp/$f.o" $more $(pkg-config --cflags Qt6Core $libs) -I"$core/$version" -I"$core/$version/QtCore" &
     pids="${pids:-} $!"

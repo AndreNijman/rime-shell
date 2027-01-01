@@ -50,7 +50,7 @@ w, h = map(int, sys.argv[1].split("x")); sys.exit(0 if abs(h / w - eval(sys.argv
 
 phone_app_start
 # What keeps the phone awake, for as long as it does.
-printf '#!/bin/sh\n[ "$1 $2" = "--what=sleep --mode=block" ] || exit 1\nshift 4; touch "%s/held"; "$@"; rm -f "%s/held"\n' "$W" "$W" > "$W/bin/systemd-inhibit"; chmod +x "$W/bin/systemd-inhibit"
+printf '#!/bin/sh\n[ "$1 $2" = "--what=sleep:idle --mode=block" ] || exit 1\nshift 4; touch "%s/held"; "$@"; rm -f "%s/held"\n' "$W" "$W" > "$W/bin/systemd-inhibit"; chmod +x "$W/bin/systemd-inhibit"
 # A pair of earbuds that sends left and right by themselves, and a phone's one
 # microphone: a different tone in each ear.
 sound=""
@@ -242,8 +242,13 @@ swipe 200 300 210 700 150; want "pulled down, the camera is back" "not s['viewer
 
 echo "── left and opened again ──"
 sleep 0.6; kill "$qs"; wait "$qs" 2>/dev/null; cat "$W/qs.log" > "$W/first.log"
-"$root/bin/rime-camera-app" > "$W/qs.log" 2>&1 & qs=$!
+# As the Pixel 7a's graphics driver is: desktop OpenGL, and no newer than 3.1.
+MESA_GL_VERSION_OVERRIDE=3.1 MESA_GLSL_VERSION_OVERRIDE=140 "$root/bin/rime-camera-app" > "$W/qs.log" 2>&1 & qs=$!
 until_ 25 is "s['ready']"; want "look and shape are as they were" "s['look'].endswith('/Red only.cube') and s['aspect'] == '1:1'"
+sleep 1; grim "$W/old.png"
+# The middle of the picture on the screen: a viewfinder that draws nothing is black there.
+bright="$(ffmpeg -v error -i "$W/old.png" -vf "crop=iw/2:iw/2:iw/4:ih*0.25,format=gray,scale=1:1:flags=area" -f rawvideo - | od -An -tu1 | tr -d ' ')"
+[ "${bright:-0}" -gt 6 ] && "$root/bin/rime-camera-app" ipc call camera times | grep -q '"broken":false' && ok "an older OpenGL draws the live picture too" || bad "on an older OpenGL the picture is $bright bright: $("$root/bin/rime-camera-app" ipc call camera times)"
 kill "$qs"; wait "$qs" 2>/dev/null
 
 RIME_CAMERA_FAKE=/nonexistent "$root/bin/rime-camera-app" >> "$W/qs.log" 2>&1 & qs=$!

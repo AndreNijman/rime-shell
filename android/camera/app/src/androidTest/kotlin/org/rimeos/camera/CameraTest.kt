@@ -1,0 +1,180 @@
+package org.rimeos.camera
+
+import android.Manifest
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.RectF
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.util.Log
+import androidx.exifinterface.media.ExifInterface
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.FixMethodOrder
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.Timeout
+import org.junit.runner.RunWith
+import org.junit.runners.MethodSorters
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/** The whole app, by touch, as somebody would use it. Pictures of every screen are kept for people to look at. */
+@RunWith(AndroidJUnit4::class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
+class CameraTest {
+    @get:Rule val limit: Timeout = Timeout.seconds(240)
+    @get:Rule val may: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+    private val instrument = InstrumentationRegistry.getInstrumentation()
+    private val app = instrument.targetContext.applicationContext as App
+    private val m get() = app.model
+    private val d = UiDevice.getInstance(instrument)
+    private val pictures = File(instrument.targetContext.getExternalFilesDir(null), "screens").apply { mkdirs() }
+
+    @Before fun begin() {
+        until(5_000) { !m.now.ready }
+        app.startActivity(Intent(app, CameraActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        val ready = until(60_000) { m.now.ready }
+        if (!ready) d.takeScreenshot(File(pictures, "not-ready.png"))
+        assertTrue("the camera starts: ${m.error}", ready)
+        main { m.go(Mode.Photo); m.chooseLook(""); m.zoomTo(1f); m.chooseShape("4:3") }
+    }
+    private fun main(f: () -> Unit) = instrument.runOnMainSync(f)
+    private fun until(ms: Long, f: () -> Boolean): Boolean { val end = System.currentTimeMillis() + ms; while (System.currentTimeMillis() < end) { if (f()) return true; Thread.sleep(50) }; return f() }
+    private fun shot(name: String) { Thread.sleep(700); d.takeScreenshot(File(pictures, "$name.png")) }
+    private fun named(name: String): UiObject2 = d.wait(Until.findObject(By.desc(name)), 8000) ?: run { shot("missing-${name.filter(Char::isLetter)}"); throw AssertionError("there is no \"$name\" on the screen") }
+    private fun tap(name: String) { named(name).click(); Thread.sleep(300) }
+    private fun sees(text: String) = assertNotNull("\"$text\" is on the screen", d.wait(Until.findObject(By.text(text)), 8000))
+
+    @Test fun a_everyScreen() {
+        assertEquals("", m.error)
+        shot("01-photo"); for (mode in listOf("Night", "Long", "Pro", "Video")) { tap(mode); assertTrue(until(20_000) { m.now.ready }); Thread.sleep(1500); shot("02-${mode.lowercase()}") }
+        tap("Photo"); tap("Shape, 4:3"); tap("1:1"); shot("03-shape"); tap("4:3"); tap("Shape, 4:3")
+        tap("Settings"); sees("Camera"); shot("04-settings"); tap("Done")
+        val report = m.report(); File(pictures, "report.txt").writeText(report)
+        assertTrue(report, report.contains("Graphics: ") && !report.contains("not started") && report.contains("Lens ") && !report.contains("noise stays in"))
+        assertTrue("its pictures take ${m.now}", m.now.ready)
+    }
+
+    @Test fun b_aPhotoIsTakenAndSeen() {
+        val before = m.taken.size
+        main { m.chooseLook(m.looks.first { it.id != "" }.id) }; named("Take a photo"); Thread.sleep(3000); shot("05-look"); val card = RectF(m.card)
+        // It counts from under the status bar, a screenshot from above it.
+        card.offset(0f, app.resources.run { getDimension(getIdentifier("status_bar_height", "dimen", "android")) })
+        tap("Take a photo")
+        assertTrue("a photo is there", until(60_000) { m.taken.size > before })
+        val t = m.taken.first(); val bytes = app.contentResolver.openInputStream(t.uri)!!.use { it.readBytes() }
+        File(pictures, "06-photo.jpg").writeBytes(bytes)
+        val b = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        assertTrue("it stands: ${b.width} x ${b.height}", b.height > b.width); assertEquals(4 / 3f, b.height / b.width.toFloat(), 0.01f)
+        // The live picture is the way the photo is, and not its mirror image.
+        val seen = card.let { r -> Bitmap.createBitmap(BitmapFactory.decodeFile(File(pictures, "05-look.png").path), r.left.toInt(), r.top.toInt(), r.width().toInt(), r.height().toInt()) }
+        File(pictures, "05-card.png").outputStream().use { seen.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val as0 = alike(seen, b) { x, y -> x to y }; val others = listOf(alike(seen, b) { x, y -> x to 31 - y }, alike(seen, b) { x, y -> 23 - x to y }, alike(seen, b) { x, y -> 23 - x to 31 - y })
+        assertTrue("the live picture is the right way up: $as0, turned over $others, $card", as0 > 0.5 && others.all { it < as0 - 0.2 })
+        tap("The last picture"); sees("Edit"); shot("06-viewer"); d.pressBack()
+        assertTrue(until(20_000) { m.now.ready })
+    }
+
+    /** How much two pictures have in common, 1 being all, once the second is turned over as said. */
+    private fun alike(a: Bitmap, b: Bitmap, at: (Int, Int) -> Pair<Int, Int>): Double {
+        fun greys(p: Bitmap) =
+            // Halved first, so that fine patterns don't decide.
+            generateSequence(p) { if (it.width >= 48) Bitmap.createScaledBitmap(it, it.width / 2, it.height / 2, true) else null }.last().let { Bitmap.createScaledBitmap(it, 24, 32, true) }.let { s -> Array(32) { y -> DoubleArray(24) { x -> s.getPixel(x, y).let { c -> ((c shr 16 and 255) + 2 * (c shr 8 and 255) + (c and 255)) / 4.0 } } } }
+        val p = greys(a); val q = greys(b); val u = mutableListOf<Double>(); val v = mutableListOf<Double>()
+        for (y in 2 until 30) for (x in 2 until 22) { u += p[y][x]; val (i, j) = at(x, y); v += q[j][i] }
+        val mu = u.average(); val mv = v.average()
+        return u.indices.sumOf { (u[it] - mu) * (v[it] - mv) } / kotlin.math.sqrt(u.sumOf { (it - mu) * (it - mu) } * v.sumOf { (it - mv) * (it - mv) })
+    }
+
+    @Test fun c_aSquareIsSquare() {
+        main { m.chooseShape("1:1") }; val before = m.taken.size; tap("Take a photo")
+        assertTrue(until(60_000) { m.taken.size > before }); val t = m.taken.first(); assertEquals(t.w, t.h)
+    }
+
+    @Test fun d_aFilmHasPicturesAndSound() {
+        tap("Video"); assertTrue(until(20_000) { m.now.ready }); Thread.sleep(1500)
+        val before = m.taken.size
+        tap("Start filming"); assertTrue("it films: ${m.notice}", until(15_000) { m.filmed > 1 }); shot("07-filming"); assertTrue(until(20_000) { m.filmed > 4 }); tap("Stop filming")
+        assertTrue("it is saved: ${m.notice}", until(30_000) { m.taken.size > before && !m.filming })
+        val t = m.taken.first(); assertTrue(t.film)
+        MediaMetadataRetriever().use { r ->
+            r.setDataSource(app, t.uri)
+            fun v(k: Int) = r.extractMetadata(k)!!.toInt()
+            Log.i("CameraTest", "film: ${v(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)} x ${v(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)}, turned ${v(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)}, ${v(MediaMetadataRetriever.METADATA_KEY_DURATION)} ms, ${v(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)} pictures")
+            r.getFrameAtTime(2_000_000)!!.let { b -> File(pictures, "08-film.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }; assertTrue("it stands", b.height > b.width) }
+            assertEquals(90, v(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)); assertTrue(v(MediaMetadataRetriever.METADATA_KEY_DURATION) > 3500); // Without a graphics chip a virtual phone draws one or two a second.
+            assertTrue(v(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT) >= 4)
+        }
+        val pictures = MediaMetadataRetriever().use { r -> r.setDataSource(app, t.uri); r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)!!.toInt() }
+        val x = MediaExtractor(); x.setDataSource(app, t.uri, null)
+        val kinds = (0 until x.trackCount).map { x.getTrackFormat(it) }
+        assertEquals(setOf("video", "audio"), kinds.map { it.getString(MediaFormat.KEY_MIME)!!.substringBefore('/') }.toSet())
+        // Sound and pictures end together.
+        // (the last picture lasts as long as one does: long, in a virtual phone).
+        val ends = kinds.map { it.getLong(MediaFormat.KEY_DURATION) / 1e6 }; assertEquals("$ends", ends[0], ends[1], maxOf(0.25, 2.0 * ends.max() / pictures)); x.release()
+        val text = app.contentResolver.openInputStream(t.uri)!!.use { String(it.readBytes(), Charsets.ISO_8859_1) }
+        assertTrue("its notes are in it", text.contains("com.rime.noise") && text.contains("\"live\""))
+    }
+
+    /** What a phone that gives raw does, with a burst worked out here: a lit ball and stripes behind it, a little further each frame. */
+    @Test fun e_rawFramesBecomeAPhoto() {
+        val w = 2048; val h = 1536; val name = "test"; val dir = File(Jobs.folder(app), name).apply { mkdirs() }; val rnd = java.util.Random(3)
+        for (f in 0 until 6) {
+            val b = ByteBuffer.allocate(w * h * 2).order(ByteOrder.LITTLE_ENDIAN)
+            for (y in 0 until h) for (x in 0 until w) {
+                val px = x + f * 1.3; val py = y + f * 0.7
+                val green = if ((x + y) % 2 == 1) 1.0 else if (y % 2 == 0) 0.55 else 0.6
+                val light = (0.10 + 0.05 * sin(px / 9) + 0.05 * sin(py / 23) + if ((px - 1000) * (px - 1000) + (py - 700) * (py - 700) < 90_000) 0.3 else 0.0) * green
+                b.putShort((64 + 960 * light + rnd.nextGaussian() * (2 + 20 * light)).roundToInt().coerceIn(0, 1023).toShort())
+            }
+            File(dir, "%02d.raw".format(f)).writeBytes(b.array())
+        }
+        File(dir, "job.json").writeText(JSONObject().put("name", name).put("raw", "merged").put("scale", 1.0).toString())
+        File(dir, "burst.json").writeText(JSONObject().put("version", 1).put("width", w).put("height", h).put("stride", w * 2).put("format", "raw16").put("cfa", "RGGB").put("white", 1023).put("black", JSONArray(listOf(64, 64, 64, 64)))
+            .put("wb", JSONArray(listOf(1.8, 1.0, 1.66))).put("ccm", JSONArray(listOf(1, 0, 0, 0, 1, 0, 0, 0, 1))).put("rotate", 90).put("mode", "photo").put("lens", JSONObject().put("make", "Rime").put("model", "Test").put("base_iso", 50)).put("taken_ms", System.currentTimeMillis()).put("zone_minutes", 480)
+            .put("frames", JSONArray((0 until 6).map { JSONObject().put("file", "%02d.raw".format(it)).put("exposure_us", 10000).put("gain", 2) })).toString())
+        main { Maker.start(app) }
+        assertTrue("the photo is made: ${m.notice}", until(120_000) { m.taken.any { it.name == "test.jpg" } })
+        val t = m.taken.first { it.name == "test.jpg" }
+        assertEquals(h, t.w); assertEquals(w, t.h)
+        app.contentResolver.openInputStream(t.uri)!!.use { assertEquals("Test", ExifInterface(it).getAttribute(ExifInterface.TAG_MODEL)) }
+        File(pictures, "09-raw.jpg").outputStream().use { o -> app.contentResolver.openInputStream(t.uri)!!.use { it.copyTo(o) } }
+        assertFalse("the burst is gone", dir.exists())
+        main { m.drop(t) }; assertTrue(until(10_000) { m.taken.none { it.name == "test.jpg" } })
+    }
+
+    @Test fun f_aLookFromAFileIsThere() {
+        val f = File(app.cacheDir, "Warm_Evening.cube")
+        f.writeText("TITLE \"x\"\nLUT_3D_SIZE 2\n" + (0..7).joinToString("\n") { "${(it and 1)} ${(it shr 1 and 1) * 0.8} ${(it shr 2) * 0.5}" } + "\n")
+        main { m.addLooks(Uri.fromFile(f)) }
+        assertTrue("it is added: ${m.notice}", until(15_000) { m.looks.any { it.name == "Warm Evening" && it.own } }); Thread.sleep(1500); shot("10-own-look")
+        main { m.removeLook(m.looks.first { it.own }.id) }; assertTrue(until(10_000) { m.looks.none { it.own } })
+    }
+
+    @Test fun f_looksFromDarkroomAreThere() {
+        // StandIn answers for Darkroom, behind the permission only apps with the same key have.
+        assertTrue("they come by themselves: ${m.looks.map { it.name }}", until(20_000) { listOf("Mine Rain", "Dusk").all { n -> m.looks.any { it.name == n } } })
+        main { m.chooseLook(m.looks.first { it.name == "Mine Rain" }.id) }; Thread.sleep(2000); shot("10-darkroom-look"); main { m.chooseLook("") }
+    }
+
+    @Test fun g_theOtherSideAndTheZoom() {
+        if (m.lenses.front != null) { tap("Use the front camera"); assertTrue(until(20_000) { m.front && m.now.ready }); Thread.sleep(3000); shot("11-front"); tap("Use the back camera"); assertTrue(until(20_000) { m.now.ready }) }
+        if (m.stops.contains(2f)) { tap("Zoom 2"); Thread.sleep(1500); assertEquals(2f, m.zoom, 0.01f); shot("12-zoom") } else Log.i("CameraTest", "no zoom here: ${m.stops}, ${m.lenses.most}")
+    }
+}

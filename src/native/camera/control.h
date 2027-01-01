@@ -63,7 +63,7 @@ private:
 };
 
 // Looks for the sharpest place of the lens by trying: across the whole range in
-// strides, then close around the best one. Afterwards it only watches.
+// strides, then twice closer around the best one. Afterwards it only watches.
 class Focus {
 public:
     Focus(int lowest = 0, int highest = 4095) : low(lowest), high(highest), place((lowest + highest) / 2) {}
@@ -72,13 +72,13 @@ public:
     void free() { if (state == State::Held) search(); }
     // One frame's detail; where the lens should go. A frame taken while the lens moves says nothing, so some are let pass.
     int next(float detail);
-    bool searching() const { return state == State::Coarse || state == State::Fine; }
+    bool searching() const { return state != State::Idle && state != State::Held; }
     bool found() const { return good; }
     int position() const { return place; }
 private:
-    enum class State { Idle, Coarse, Fine, Held } state = State::Coarse;
+    enum class State { Idle, Coarse, Fine, Finest, Held } state = State::Coarse;
     int low, high, place, step = 0, wait = 0, start = 0;
-    float best = 0, sharp = 0; int bestPlace = 0, calm = 0, changed = 0;
+    float best = 0, sharp = 0, least = 0, top = 0; int bestPlace = 0, calm = 0, changed = 0;
     bool good = false, first = true;
     std::vector<std::pair<int, float>> tried;
     void settle();
