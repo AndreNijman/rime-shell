@@ -214,7 +214,7 @@ Item {
                 x: face.dateRoom - clock._more
                 height: parent.height
                 opacity: root.timeUp * root.dateUp
-                visible: opacity > 0
+                visible: opacity > 0 && (!Motion.reduced || clock._dated)
                 text: Time.format("ddd d MMM")
                 font.weight: Font.Normal
                 color: root.black ? Theme.textSecondary : clock.ink
