@@ -14,7 +14,7 @@ BarPanel {
     id: root
     panelWidth: Math.min(root.theme.px(480), (root.bar ? root.bar.width : Screen.width) - root.theme.px(40))
     focusItem: list
-    onOpened: { root.chosen = root.rows.length > 0 ? root.rows[0].key : ""; list.contentY = list.originY }
+    onOpened: { root.chosen = ""; list.contentY = list.originY }
 
     readonly property var pinned:  ClipboardService.pinned  ?? []
     readonly property var entries: ClipboardService.entries ?? []
