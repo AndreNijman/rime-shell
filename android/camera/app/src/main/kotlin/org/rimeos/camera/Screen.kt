@@ -101,7 +101,7 @@ fun Screen(m: Model, open: Open, ask: (String) -> Unit) {
         }
         // The flash of the camera in front. Warm rather than blue, as skin is.
         if (m.glow) {
-            val window = (androidx.compose.ui.platform.LocalContext.current as? android.app.Activity)?.window
+            val window = androidx.activity.compose.LocalActivity.current?.window
             DisposableEffect(window) {
                 fun bright(v: Float) { window?.let { w -> w.attributes = w.attributes.also { it.screenBrightness = v } } }
                 bright(1f); onDispose { bright(android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE) }
