@@ -30,8 +30,8 @@ public:
         float dim = 1;
     };
     void show(const Show &s) const;
-    // Brightness after the look, 64 bins, of the last picture. A few milliseconds late at most.
-    std::array<float, 64> counts();
+    // As `s` shows it, in w x h: rows from the top, four bytes a pixel. For the looks' small pictures and the chart.
+    void read(Show s, int w, int h, uint8_t *to);
     std::array<float, 8> noise() const { return hiss; }      // variance, dark to light
     // For tests: where each part was said to have been, x and y in pixels.
     std::vector<float> followed(int &w, int &h) const;
@@ -44,12 +44,11 @@ private:
     void block(const std::vector<float> &v) const;
     void measure();
     GLuint fromCamera = 0, fromPicture = 0, small = 0, motion = 0, polish = 0, hisses = 0, quiet = 0, out = 0, vertices = 0, uniforms = 0, table = 0;
-    Target now, last, still[2], quarter[2], tiny[2], coarse, fine, exact[2], found;
-    GLuint reader = 0, countReader = 0; bool asked = false, askedCounts = false;
+    Target now, last, still[2], quarter[2], tiny[2], coarse, fine, exact[2], found, little;
+    GLuint reader = 0; bool asked = false;
     int have = 0, flip = 0, size_ = 0; bool calmed = false;
     std::array<float, 3> low{ 0, 0, 0 }, high{ 1, 1, 1 };
     std::array<float, 8> hiss{}; bool measured = false;
-    std::array<float, 64> bins{};
 };
 
 }

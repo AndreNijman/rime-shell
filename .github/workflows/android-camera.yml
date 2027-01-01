@@ -1,0 +1,58 @@
+name: Rime Camera for Android
+
+on:
+  push:
+    branches: [main]
+    paths: [android/camera/**, src/native/camera/**, .github/workflows/android-camera.yml]
+  pull_request:
+    branches: [main]
+    paths: [android/camera/**, src/native/camera/**, .github/workflows/android-camera.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-camera-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  camera:
+    name: Build it, and use it in a virtual phone
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Tools
+        run: |
+          curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.14.9-bin.zip
+          echo "a74b0d619ee5e00f660528209c00d653b176ff2bdd98f449573c5817c74cb8ff  /tmp/gradle.zip" | sha256sum -c
+          unzip -q /tmp/gradle.zip -d /tmp && echo "/tmp/gradle-8.14.9/bin" >> "$GITHUB_PATH"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;36.1.0" "ndk;28.2.13676358" "cmake;3.31.6" > /dev/null
+      - name: Build and check
+        working-directory: android/camera
+        run: gradle --no-daemon -q :app:lintDebug :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest -Pabi=x86_64
+      - name: In a virtual phone
+        run: sh android/camera/emulator-test.sh 35 /tmp/phone
+      - name: Its screens
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: virtual-phone
+          path: /tmp/phone
+          retention-days: 5
+  phone:
+    name: Build it for phones
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: |
+          curl -fsSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.14.9-bin.zip
+          echo "a74b0d619ee5e00f660528209c00d653b176ff2bdd98f449573c5817c74cb8ff  /tmp/gradle.zip" | sha256sum -c
+          unzip -q /tmp/gradle.zip -d /tmp
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-36" "build-tools;36.1.0" "ndk;28.2.13676358" "cmake;3.31.6" > /dev/null
+          cd android/camera && JAVA_HOME="$JAVA_HOME_21_X64" /tmp/gradle-8.14.9/bin/gradle --no-daemon -q :app:assembleRelease

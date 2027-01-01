@@ -35,10 +35,10 @@ void main() { colour = vec4(texture(picture, vec2(dot(u.m0.xyz, vec3(at, 1.0)), 
 
 Glass::~Glass()
 {
-    for (Target *t : { &now, &last, &still[0], &still[1], &quarter[0], &quarter[1], &tiny[0], &tiny[1], &coarse, &fine, &exact[0], &exact[1], &found }) drop(*t);
+    for (Target *t : { &now, &last, &still[0], &still[1], &quarter[0], &quarter[1], &tiny[0], &tiny[1], &coarse, &fine, &exact[0], &exact[1], &found, &little }) drop(*t);
     for (GLuint p : { fromCamera, fromPicture, small, motion, polish, hisses, quiet, out }) if (p) glDeleteProgram(p);
     if (table) glDeleteTextures(1, &table);
-    for (GLuint b : { uniforms, reader, countReader }) if (b) glDeleteBuffers(1, &b);
+    for (GLuint b : { uniforms, reader }) if (b) glDeleteBuffers(1, &b);
     if (vertices) glDeleteVertexArrays(1, &vertices);
 }
 
@@ -258,6 +258,15 @@ void Glass::show(const Show &s) const
             low[0], low[1], low[2], table ? float(size_) : 0.f, high[0], high[1], high[2], s.dim });
     glBindVertexArray(vertices);
     glDrawArrays(GL_TRIANGLES, 0, 3);
+}
+
+void Glass::read(Show s, int w, int h, uint8_t *to)
+{
+    size(little, w, h, GL_RGBA8, GL_LINEAR);
+    glBindFramebuffer(GL_FRAMEBUFFER, little.buffer);
+    s.x = s.y = 0; s.w = w; s.h = h; s.corner = 0; s.flip = false;
+    show(s);
+    glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, to);
 }
 
 }
