@@ -48,6 +48,7 @@ ShellRoot {
         // Since it was last asked, in ms: how late the picture is, the longest wait for one, the last look, the small pictures.
         function times(): string { return JSON.stringify(Object.assign(app.finder.view.times(), { tiles: app.camera.tilesTook() })) }
         // As a tap on it does.
+        function go(mode: string): void { app.go(mode) }
         function look(id: string): void { app.camera.look = id }
         function where(name: string): string {
             const find = o => {
