@@ -184,19 +184,26 @@ void Focus::search()
 
 void Focus::settle()
 {
-    // The top of a parabola through the best place and its two neighbours.
-    std::sort(tried.begin(), tried.end());
+    // Detail falls off from its top as one over a parabola: the one that fits all of the last look best, the sharp places
+    // above all, has its lowest point there. Three places alone would say what their noise says.
     size_t b = 0;
-    float low1 = 1e30f;
-    for (size_t i = 0; i < tried.size(); i++) { if (tried[i].second > tried[b].second) b = i; low1 = std::min(low1, tried[i].second); }
+    for (size_t i = 0; i < tried.size(); i++) if (tried[i].second > tried[b].second) b = i;
     double at = tried[b].first;
-    if (b > 0 && b + 1 < tried.size()) {
-        const double x0 = tried[b - 1].first, x1 = tried[b].first, x2 = tried[b + 1].first, y0 = tried[b - 1].second, y1 = tried[b].second, y2 = tried[b + 1].second;
-        const double p = (x1 - x0) * (y1 - y2), q = (x1 - x2) * (y1 - y0);
-        if (std::fabs(p - q) > 1e-12) at = std::clamp(x1 - 0.5 * ((x1 - x0) * p - (x1 - x2) * q) / (p - q), x0, x2);
+    double s[5]{}, t[3]{};
+    for (const auto &[x, y] : tried) {
+        const double d = double(x - tried[b].first) / step, much = std::max(double(y) / double(tried[b].second), 0.05);
+        double p = much * much * much * much;
+        for (int k = 0; k < 5; k++) { s[k] += p; if (k < 3) t[k] += p / much; p *= d; }
+    }
+    // c + b d + a d^2, by Cramer's rule.
+    const auto det = [](double a, double b, double c, double d, double e, double f, double g, double h, double i) { return a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g); };
+    const double all = det(s[0], s[1], s[2], s[1], s[2], s[3], s[2], s[3], s[4]);
+    if (tried.size() >= 4 && std::fabs(all) > 1e-9) {
+        const double bend = det(s[0], s[1], t[0], s[1], s[2], t[1], s[2], s[3], t[2]) / all, lean = det(s[0], t[0], s[2], s[1], t[1], s[3], s[2], t[2], s[4]) / all;
+        if (bend > 0) at += std::clamp(-0.5 * lean / bend, -1.0, 1.0) * step;
     }
     place = std::clamp(int(std::lround(at)), low, high);
-    good = tried[b].second > 1.25f * low1 && tried[b].second > 1e-4f;
+    good = top > 1.25f * least && top > 1e-4f;
     state = State::Idle; sharp = 0; calm = 0; changed = 0; wait = 3;
 }
 
@@ -212,12 +219,24 @@ int Focus::next(float detail)
         // Well past the top: no need to go on to the end.
         if (place + step > high || (tried.size() > 4 && best > 1e-3f && detail < 0.3f * best && place - bestPlace >= 2 * step)) {
             const int near = std::max(bestPlace - step, low), far = std::min(bestPlace + step, high);
-            state = State::Fine; tried.clear(); best = 0;
+            state = State::Fine; least = top = detail;
+            for (const auto &i : tried) { least = std::min(least, i.second); top = std::max(top, i.second); }
+            tried.clear(); best = 0;
             step = std::max((far - near) / 5, 1); start = far; place = near; wait = 2;
         } else { place += step; wait = 1; }
         break;
     case State::Fine:
         tried.push_back({ place, detail });
+        if (detail > best) { best = detail; bestPlace = place; }
+        least = std::min(least, detail); top = std::max(top, detail);
+        if (place + step <= start) { place += step; wait = 1; break; }
+        // Once more, closer: between these steps a fast lens still goes from sharp to soft.
+        state = State::Finest; tried.clear();
+        step = std::max(step * 2 / 5, 1); place = std::max(bestPlace - 2 * step, low); start = std::min(bestPlace + 2 * step, high); wait = 2;
+        break;
+    case State::Finest:
+        tried.push_back({ place, detail });
+        least = std::min(least, detail); top = std::max(top, detail);
         if (place + step > start) settle();
         else { place += step; wait = 1; }
         break;
