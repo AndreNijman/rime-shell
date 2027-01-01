@@ -293,6 +293,7 @@ Variants {
             }
 
             // ── Drift top plate bar (mirrors Lockscreen) ─────────────
+            readonly property bool _driftLock: SettingsService.lockStyle === "drift"
             readonly property var _driftStyle: Plates.style("drift")
             readonly property real _driftTopH: theme.px(38)
             readonly property var _driftTop: Plates.layout(
@@ -304,6 +305,7 @@ Variants {
             )
             Shape {
                 anchors.fill: parent
+                visible: parent._driftLock
                 opacity: win._clock
                 preferredRendererType: Shape.CurveRenderer
                 ShapePath {
@@ -321,6 +323,7 @@ Variants {
                 }
             }
             Row {
+                visible: parent._driftLock
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: (parent._driftTopH - height) / 2
                 spacing: theme.px(10)
@@ -344,7 +347,7 @@ Variants {
             // ── The lock's clock and card, as the lock surface lays them out ──
             Column {
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: Math.round(parent.height * 0.22)
+                y: parent._driftLock ? Math.round(parent.height * 0.22) : Math.max(theme.px(24), card.y - height - theme.px(56))
                 spacing: theme.px(4)
                 opacity: win._clock
                 transform: Translate { y: (1 - win._clock) * -Motion.travel(theme.px(28)) }
@@ -392,6 +395,7 @@ Variants {
             )
             Item {
                 anchors.fill: parent
+                visible: parent._driftLock
                 opacity: win._card
                 transform: [
                     Scale { origin.x: parent.width / 2; origin.y: parent.height / 2; yScale: -1 }
@@ -417,8 +421,9 @@ Variants {
             Column {
                 id: card
                 anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom:           parent.bottom
-                anchors.bottomMargin:     theme.px(22)
+                y: parent._driftLock
+                    ? parent.height - height - theme.px(22)
+                    : Math.round((parent.height - height) / 2 + theme.px(90))
                 spacing: theme.px(12)
                 opacity: win._card
                 scale: Motion.reduced ? 1 : 0.97 + 0.03 * win._card

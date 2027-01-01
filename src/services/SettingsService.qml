@@ -64,6 +64,7 @@ QtObject {
     // Absolute path to a dedicated lock-screen background. Empty means "follow
     // the current desktop wallpaper", which is the historical behaviour.
     property string lockBackground:  ""
+    property string lockStyle:       "drift"    // "drift" | "classic"
 
     // ── Night light ──────────────────────────────────────────────────────────
     // Kelvin. 6500 is neutral on both mechanisms, so the slider's top end is
@@ -176,7 +177,7 @@ QtObject {
         "barEnabled", "spacing", "exclusionGap", "reduceMotion",
         "motionSpeed", "motionScale",
         "dashboardWidth", "dashboardHeight", "notificationsWidth",
-        "lockBackground", "scaleMode", "scaleManual", "scaleScreen",
+        "lockBackground", "lockStyle", "scaleMode", "scaleManual", "scaleScreen",
         "nightLightTemp",
         "showVolumePercent", "showBatteryPercent", "clockFormat", "recordingDir", "avatarPath",
         "windowLayout", "openReleaseNotes", "phoneFocus", "phoneClipboard", "agentsEnabled",
@@ -192,6 +193,7 @@ QtObject {
         dashboardWidth: 900, dashboardHeight: 520,
         notificationsWidth: 400,
         lockBackground: "",
+        lockStyle: "drift",
         scaleMode: "auto", scaleManual: 1.0, scaleScreen: "",
         nightLightTemp: 5600,
         showVolumePercent: false, showBatteryPercent: false, clockFormat: "system",
@@ -250,6 +252,7 @@ QtObject {
     // as a preset name nobody defined.
     readonly property var _choices: ({
         barStyle: ["classic", "drift", "floe", "thaw"],
+        lockStyle: ["drift", "classic"],
         motionSpeed: ["snappy", "balanced", "relaxed"],
         clockFormat: ["system", "12", "24"],
         lockNotifications: ["hidden", "all", "none"],
@@ -316,6 +319,7 @@ QtObject {
     onDashboardHeightChanged:   _scheduleSave()
     onNotificationsWidthChanged:_scheduleSave()
     onLockBackgroundChanged:    _scheduleSave()
+    onLockStyleChanged:         _scheduleSave()
     onScaleModeChanged:         _scheduleSave()
     onScaleManualChanged:       _scheduleSave()
     onScaleScreenChanged:       _scheduleSave()
