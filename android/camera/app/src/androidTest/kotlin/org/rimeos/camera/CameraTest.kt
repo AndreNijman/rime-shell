@@ -46,7 +46,9 @@ class CameraTest {
 
     @Before fun begin() {
         app.startActivity(Intent(app, CameraActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-        assertTrue("the camera starts", until(60_000) { m.now.ready })
+        val ready = until(60_000) { m.now.ready }
+        if (!ready) d.takeScreenshot(File(pictures, "not-ready.png"))
+        assertTrue("the camera starts: ${m.error}", ready)
         main { m.go(Mode.Photo); m.chooseLook(""); m.zoomTo(1f); m.chooseShape("4:3") }
     }
     private fun main(f: () -> Unit) = instrument.runOnMainSync(f)

@@ -69,7 +69,9 @@ class Finder(private val told: Told) {
     @Volatile var calming = 1f; private set
     @Volatile var took = 0f; private set       // milliseconds for one, smoothed
 
-    init { handler.post { runCatching { begin() }.onFailure { told.failed(it.message ?: "the graphics chip can't be used") } } }
+    @Volatile var mixes = false; private set
+
+    init { handler.post { runCatching { begin() }.onFailure { Log.e("RimeCamera", "no graphics: ${EGL14.eglQueryString(display, EGL14.EGL_VERSION)}, error ${EGL14.eglGetError()}", it); told.failed(it.message ?: "the graphics chip can't be used") } } }
 
     /** The surface the camera draws into, for pictures of this size. */
     fun surface(s: Size, got: (Surface) -> Unit) {
@@ -116,11 +118,13 @@ class Finder(private val told: Told) {
 
     private fun use(s: EGLSurface) = EGL14.eglMakeCurrent(display, s, s, context)
 
-    private fun config(deep: Boolean): EGLConfig? {
+    // One for films if there is one; if not, one that can at least show the picture.
+    private fun config(deep: Boolean): EGLConfig? = config(deep, true) ?: if (deep) null else config(false, false)
+    private fun config(deep: Boolean, films: Boolean): EGLConfig? {
         val n = if (deep) 10 else 8
         val want = intArrayOf(
             EGL14.EGL_RED_SIZE, n, EGL14.EGL_GREEN_SIZE, n, EGL14.EGL_BLUE_SIZE, n, EGL14.EGL_RENDERABLE_TYPE, EGLExt.EGL_OPENGL_ES3_BIT_KHR,
-            EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT or if (deep) 0 else EGL14.EGL_PBUFFER_BIT, RECORDABLE, 1, EGL14.EGL_NONE,
+            EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT or if (deep) 0 else EGL14.EGL_PBUFFER_BIT, if (films) RECORDABLE else EGL14.EGL_NONE, 1, EGL14.EGL_NONE,
         )
         val out = arrayOfNulls<EGLConfig>(1)
         return if (EGL14.eglChooseConfig(display, want, 0, out, 0, 1, IntArray(1), 0)) out[0] else null
@@ -144,8 +148,8 @@ class Finder(private val told: Told) {
         for (p in intArrayOf(GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_TEXTURE_MAG_FILTER)) GLES30.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, p, GLES30.GL_LINEAR)
         for (p in intArrayOf(GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_TEXTURE_WRAP_T)) GLES30.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, p, GLES30.GL_CLAMP_TO_EDGE)
         source = SurfaceTexture(texture).apply { setOnFrameAvailableListener({ runCatching { came() }.onFailure { e -> Log.e("RimeCamera", "a picture was lost", e) } }, handler) }
+        Log.i("RimeCamera", "graphics: ${GLES30.glGetString(GLES30.GL_RENDERER)}, ${GLES30.glGetString(GLES30.GL_VERSION)}")
     }
-    @Volatile var mixes = false; private set
 
     private fun came() {
         val t = source ?: return

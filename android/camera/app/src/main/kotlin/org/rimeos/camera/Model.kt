@@ -132,12 +132,12 @@ class Model(private val app: App) {
 
     private val finder = Finder(object : Finder.Told {
         override fun small(picture: Bitmap) { seen(picture) }
-        override fun failed(why: String) { main.post { error = why } }
+        override fun failed(why: String) { Log.w("RimeCamera", "the viewfinder: $why"); main.post { error = why } }
         override fun sees() { main.post { error = "" } }
     })
     private val sensor = Sensor(app, finder, object : Sensor.Told {
         override fun now(n: Now) { main.post { this@Model.now = n; if (n.ready) error = "" } }
-        override fun failed(why: String) { main.post { if (this@Model.now.ready) say(why) else error = why } }
+        override fun failed(why: String) { Log.w("RimeCamera", why); main.post { if (this@Model.now.ready) say(why) else error = why } }
         override fun progress(p: Float) { main.post { if (p == 0f) { blinks++ }; progress = p } }
         override fun taken(name: String) { main.post { count(); Maker.start(app) } }
         override fun finished(name: String, jpeg: ByteArray, wish: Wish) { aside.execute { val r = runCatching { Maker.dress(app, name, jpeg, wish) }; main.post { r.onSuccess { done(it) }.onFailure { Log.e("RimeCamera", "no photo", it); say("The photo couldn't be saved.") } } } }
