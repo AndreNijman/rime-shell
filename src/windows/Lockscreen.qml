@@ -635,6 +635,7 @@ WlSessionLock {
             }
 
             // ── Drift top plate bar ──────────────────────────────────
+            readonly property bool _driftLock: SettingsService.lockStyle === "drift"
             readonly property var _driftStyle: Plates.style("drift")
             readonly property real _driftTopH: theme.px(38)
             readonly property var _driftTop: Plates.layout(
@@ -646,6 +647,7 @@ WlSessionLock {
             )
             Shape {
                 anchors.fill: parent
+                visible: parent._driftLock
                 opacity: surface._clock
                 preferredRendererType: Shape.CurveRenderer
                 ShapePath {
@@ -663,6 +665,7 @@ WlSessionLock {
                 }
             }
             Row {
+                visible: parent._driftLock
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: (parent._driftTopH - height) / 2
                 spacing: theme.px(10)
@@ -689,7 +692,7 @@ WlSessionLock {
             Column {
                 id: clockBlock
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: Math.round(parent.height * 0.22)
+                y: parent._driftLock ? Math.round(parent.height * 0.22) : Math.max(theme.px(24), card.y - height - theme.px(56))
                 spacing: theme.px(4)
                 opacity: surface._clock
                 transform: Translate {
@@ -740,6 +743,7 @@ WlSessionLock {
             )
             Item {
                 anchors.fill: parent
+                visible: parent._driftLock
                 opacity: surface._card
                 transform: [
                     Scale { origin.x: parent.width / 2; origin.y: parent.height / 2; yScale: -1 }
@@ -767,8 +771,9 @@ WlSessionLock {
             Column {
                 id: card
                 anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom:           parent.bottom
-                anchors.bottomMargin:     theme.px(22)
+                y: parent._driftLock
+                    ? parent.height - height - theme.px(22)
+                    : Math.round((parent.height - height) / 2 + theme.px(90))
                 spacing: theme.px(12)
                 opacity: surface._card
                 scale: Motion.reduced ? 1 : 0.97 + 0.03 * surface._card

@@ -345,6 +345,22 @@ Column {
     CfgSection {
         title: "Lock screen"
         CfgRow {
+            label: "Style"
+            description: SettingsService.lockStyle === "drift"
+                ? "Matches the Drift top bar with a top date plate and bottom auth dock."
+                : "Centred clock and password field."
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("lockStyle")
+            onResetClicked: SettingsService.reset("lockStyle")
+            CfgSegmented {
+                options: [
+                    { value: "drift",   label: "Drift" },
+                    { value: "classic", label: "Classic" }
+                ]
+                value: SettingsService.lockStyle
+                onSelected: function (v) { SettingsService.set("lockStyle", v) }
+            }
+        }
+        CfgRow {
             resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("lockBackground")
             onResetClicked: SettingsService.reset("lockBackground")
             label: "Background"
