@@ -182,7 +182,7 @@ class Finder(private val told: Told) {
         }
         // The chip's own time, now and then: waiting for it costs some.
         if (frames++ % 8 == 0) { GLES30.glFinish(); measured((SystemClock.elapsedRealtimeNanos() - start) / 1e6f) }
-        if (first) told.sees()
+        if (first) { Log.i("RimeCamera", "pictures: $size, turned by ${place.slice(listOf(0, 4, 12, 1, 5, 13))}"); told.sees() }
     }
     private var frames = 0
     private fun measured(ms: Float) {

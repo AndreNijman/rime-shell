@@ -122,6 +122,7 @@ class Sensor(private val c: Context, private val finder: Finder, private val tol
         if (d != null && d.id == s.open) { session?.let { runCatching { it.stopRepeating() } }; session = null; start(d, s); return }
         runCatching { session?.close() }; session = null
         runCatching { d?.close() }; device = null
+        if (now.ready) { now = Now(); told.now(now) }
         opening = true
         try {
             manager.openCamera(s.open, executor, object : CameraDevice.StateCallback() {

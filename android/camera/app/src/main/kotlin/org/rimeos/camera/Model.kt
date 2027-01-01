@@ -183,18 +183,21 @@ class Model(private val app: App) {
         override fun onSensorChanged(e: SensorEvent) { calm = if (e.values.take(3).all { abs(it) < 0.012f }) calm + 1 else 0; sensor.still = calm > 20 }
         override fun onAccuracyChanged(s: Mover?, a: Int) = Unit
     }
-    fun appear() {
-        onScreen = true; held.enable()
+    // Opened a second time, its old window may go only after the new one is there: that doesn't count.
+    private var window: Any? = null
+    private var pane: Any? = null
+    fun appear(by: Any) {
+        window = by; onScreen = true; held.enable()
         app.getSystemService(SensorManager::class.java).let { m -> m.getDefaultSensor(Mover.TYPE_GYROSCOPE)?.let { m.registerListener(mover, it, SensorManager.SENSOR_DELAY_UI) } }
         refresh(); changed()
         if (developing > 0 || Jobs.waiting(app).isNotEmpty()) Maker.start(app)
         aside.execute { val l = Looks(app); if (l.fetch()) { val a = l.all(); main.post { looks = a; if (a.none { it.id == look }) chooseLook("") } } }
     }
-    fun leave() { onScreen = false; stopFilm(); held.disable(); app.getSystemService(SensorManager::class.java).unregisterListener(mover); torch = false; changed() }
+    fun leave(by: Any) { if (window !== by) return; window = null; onScreen = false; stopFilm(); held.disable(); app.getSystemService(SensorManager::class.java).unregisterListener(mover); torch = false; changed() }
     /** Something lies over the camera: it rests. */
     fun cover(v: Boolean) { if (hidden != v) { hidden = v; changed() } }
 
-    fun screen(s: android.view.Surface?) = finder.screen(s)
+    fun screen(by: Any, s: android.view.Surface?) { if (s == null && pane !== by) return; pane = if (s == null) null else by; finder.screen(s) }
     fun card(r: android.graphics.RectF, corner: Float) { finder.shown = finder.shown.copy(card = r, corner = corner); finder.again() }
 
     private fun changed() {

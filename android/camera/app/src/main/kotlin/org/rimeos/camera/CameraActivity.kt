@@ -37,7 +37,7 @@ class CameraActivity : ComponentActivity() {
         may = m.allowed(Manifest.permission.CAMERA)
         refused = !may && !shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) && Manifest.permission.CAMERA in got
         if (got[Manifest.permission.RECORD_AUDIO] == false) m.say("Films will have no sound until the microphone is allowed.")
-        if (may) m.appear()
+        if (may) m.appear(this)
     }
 
     override fun onCreate(state: Bundle?) {
@@ -75,8 +75,8 @@ class CameraActivity : ComponentActivity() {
         setResult(if (ok) Activity.RESULT_OK else Activity.RESULT_CANCELED, back); finish()
     }
 
-    override fun onStart() { super.onStart(); may = m.allowed(Manifest.permission.CAMERA); if (may) m.appear() }
-    override fun onStop() { super.onStop(); m.leave(); open.count = 0 }
+    override fun onStart() { super.onStart(); may = m.allowed(Manifest.permission.CAMERA); if (may) m.appear(this) }
+    override fun onStop() { super.onStop(); m.leave(this); open.count = 0 }
 
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
         if (code !in SHUTTER || !may || open.viewer) return super.onKeyDown(code, e)

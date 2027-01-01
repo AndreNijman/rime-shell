@@ -125,8 +125,8 @@ private fun Glass(m: Model, x: Dp, y: Dp, w: Dp, h: Dp) {
             holder.setFormat(android.graphics.PixelFormat.RGBX_8888)
             holder.addCallback(object : SurfaceHolder.Callback {
                 override fun surfaceCreated(s: SurfaceHolder) = Unit
-                override fun surfaceChanged(s: SurfaceHolder, f: Int, w: Int, h: Int) { m.screen(s.surface) }
-                override fun surfaceDestroyed(s: SurfaceHolder) { m.screen(null) }
+                override fun surfaceChanged(s: SurfaceHolder, f: Int, w: Int, h: Int) { m.screen(s, s.surface) }
+                override fun surfaceDestroyed(s: SurfaceHolder) { m.screen(s, null) }
             })
         }
     }, Modifier.fillMaxSize())
@@ -302,12 +302,12 @@ private val HANDS = listOf(
 @Composable
 private fun Manual(m: Model) {
     val view = LocalView.current
-    var at by remember { mutableIntStateOf(0) }; val one = HANDS[at]
     fun set(h: Hand) = when (h.key) { "shutter" -> m.shutter; "iso" -> m.iso; "ev" -> m.ev; "kelvin" -> m.kelvin; else -> m.distance }
     fun mine(h: Hand) = abs(set(h) - h.auto) > 0.001
     fun value(h: Hand) = if (mine(h) || h.key == "ev") set(h) else when (h.key) { "shutter" -> m.now.us; "iso" -> m.now.iso; "kelvin" -> m.now.kelvin; else -> m.now.distance }
     fun able(h: Hand) = when (h.key) { "distance" -> m.lens?.focuses == true && m.lens?.manual == true; "kelvin" -> m.lens?.whites != null && m.lens?.colours == true; "ev" -> true; else -> m.lens?.manual == true }
-    val first = m.now.ready; LaunchedEffect(first) { if (first && !able(HANDS[at])) at = 2 }
+    var at by remember { mutableIntStateOf(if (able(HANDS[0])) 0 else 2) }; val one = HANDS[at]
+    val lens = m.lens; LaunchedEffect(lens) { if (!able(HANDS[at])) at = 2 }
     Column {
         BoxWithConstraints(Modifier.padding(horizontal = EDGE).fillMaxWidth().height(56.dp)) {
             val cell = maxWidth / HANDS.size; val x by animateDpAsState(cell * at, soft(), label = "hand")
