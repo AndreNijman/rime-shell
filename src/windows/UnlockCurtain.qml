@@ -1,9 +1,11 @@
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
 import "../"
 import "../services/"
+import "../bar/plates.js" as Plates
 import "lockpour.js" as Pour
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -290,11 +292,59 @@ Variants {
                 antialiasing: true
             }
 
+            // ── Drift top plate bar (mirrors Lockscreen) ─────────────
+            readonly property var _driftStyle: Plates.style("drift")
+            readonly property real _driftTopH: theme.px(38)
+            readonly property var _driftTop: Plates.layout(
+                _driftStyle,
+                parent.width / 2,
+                theme.px(190),
+                0, 0,
+                theme.scale
+            )
+            Shape {
+                anchors.fill: parent
+                opacity: win._clock
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    fillColor: Theme.fixedBlack
+                    strokeWidth: 0
+                    PathSvg {
+                        path: {
+                            const g = card.parent._driftTop
+                            let d = ""
+                            for (const p of g.plates)
+                                d += Plates.path(p, 0, card.parent._driftTopH, card.parent._driftTopH, theme.px(12), 0)
+                            return d
+                        }
+                    }
+                }
+            }
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: (parent._driftTopH - height) / 2
+                spacing: theme.px(10)
+                opacity: win._clock
+                Text {
+                    text: Time.format("ddd d MMM")
+                    color: Theme.textSecondary
+                    font.family: Theme.fontUi
+                    font.pixelSize: theme.fs(13)
+                    font.weight: Font.Normal
+                }
+                Text {
+                    text: "Locked"
+                    color: Theme.textPrimary
+                    font.family: Theme.fontUi
+                    font.pixelSize: theme.fs(13)
+                    font.weight: Font.DemiBold
+                }
+            }
+
             // ── The lock's clock and card, as the lock surface lays them out ──
             Column {
                 anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom:           card.top
-                anchors.bottomMargin:     theme.px(56)
+                y: Math.round(parent.height * 0.22)
                 spacing: theme.px(4)
                 opacity: win._clock
                 transform: Translate { y: (1 - win._clock) * -Motion.travel(theme.px(28)) }
@@ -307,16 +357,16 @@ Variants {
                         color:              Theme.text
                         font.family:        Theme.fontUi
                         font.features:      ({ "tnum": 1 })
-                        font.pixelSize:     theme.fs(118)
+                        font.pixelSize:     theme.fs(136)
                         font.weight:        Font.Bold
-                        font.letterSpacing: theme.px(-2)
+                        font.letterSpacing: theme.px(-3)
                     }
                     Text {
                         visible:        Time.meridiem !== ""
                         text:           Time.meridiem
                         color:          Theme.subtext
                         font.family:    Theme.fontUi
-                        font.pixelSize: theme.fs(26)
+                        font.pixelSize: theme.fs(28)
                         font.weight:    Font.DemiBold
                         anchors.baseline: bigTime.baseline
                     }
@@ -326,15 +376,50 @@ Variants {
                     text:           Time.format("dddd, d MMMM")
                     color:          Theme.textSecondary
                     font.family:    Theme.fontUi
-                    font.pixelSize: theme.fs(20)
+                    font.pixelSize: theme.fs(21)
                     font.weight:    Font.Medium
+                }
+            }
+
+            // ── Drift bottom auth dock (mirrors Lockscreen) ──────────
+            readonly property real _dockH: theme.px(142)
+            readonly property var _dockGroup: Plates.layout(
+                _driftStyle,
+                parent.width / 2,
+                theme.px(404),
+                0, 0,
+                theme.scale
+            )
+            Item {
+                anchors.fill: parent
+                opacity: win._card
+                transform: [
+                    Scale { origin.x: parent.width / 2; origin.y: parent.height / 2; yScale: -1 }
+                ]
+                Shape {
+                    anchors.fill: parent
+                    preferredRendererType: Shape.CurveRenderer
+                    ShapePath {
+                        fillColor: Theme.fixedBlack
+                        strokeWidth: 0
+                        PathSvg {
+                            path: {
+                                const g = card.parent._dockGroup
+                                let d = ""
+                                for (const p of g.plates)
+                                    d += Plates.path(p, 0, card.parent._dockH, card.parent._dockH, theme.px(22), 0)
+                                return d
+                            }
+                        }
+                    }
                 }
             }
             Column {
                 id: card
-                anchors.centerIn: parent
-                anchors.verticalCenterOffset: theme.px(90)
-                spacing: theme.px(16)
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom:           parent.bottom
+                anchors.bottomMargin:     theme.px(22)
+                spacing: theme.px(12)
                 opacity: win._card
                 scale: Motion.reduced ? 1 : 0.97 + 0.03 * win._card
                 transform: Translate { y: (1 - win._card) * Motion.travel(theme.px(28)) }
