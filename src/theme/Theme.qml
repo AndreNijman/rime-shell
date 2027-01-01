@@ -50,6 +50,11 @@ QtObject {
     readonly property color textOnAccentContainer: Colors.textOnAccentContainer   // see Colors.qml: why not onAccentContainer
     readonly property color accentText:        Colors.accentText
     readonly property color onAccent:          Colors.onAccent
+    readonly property var   customPalette:     Colors.customPalette
+    readonly property bool  hasCustomPalette:  Colors.hasCustomPalette
+    function setCustomColor(key, hex) { Colors.setCustomColor(key, hex) }
+    function resetCustomColor(key)    { Colors.resetCustomColor(key) }
+    function clearCustomPalette()     { Colors.clearCustomPalette() }
     readonly property color outlineSoft:       Colors.outlineSoft
     readonly property color outlineStrong:     Colors.outlineStrong
     readonly property color hairline:          Colors.hairline

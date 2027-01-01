@@ -188,9 +188,9 @@ Column {
         CfgRow {
             id: paletteRow
             label: "Palette"
-            description: Colors.hasCustomPalette ? "Custom colours active. Click any swatch to edit." : "Click any swatch to pick a custom colour."
-            resettable: Colors.hasCustomPalette
-            onResetClicked: { Colors.clearCustomPalette(); paletteRow.editing = "" }
+            description: Theme.hasCustomPalette ? "Custom colours active. Click any swatch to edit." : "Click any swatch to pick a custom colour."
+            resettable: Theme.hasCustomPalette
+            onResetClicked: { Theme.clearCustomPalette(); paletteRow.editing = "" }
             wide: true
             property string editing: ""
             readonly property var swatches: [
@@ -236,7 +236,7 @@ Column {
                                 border.color: paletteRow.editing === modelData.k ? Theme.active : Theme.textSecondary
                             }
                             Rectangle {
-                                visible: modelData.edit && Colors.customPalette && Colors.customPalette[modelData.k] !== undefined
+                                visible: modelData.edit && Theme.customPalette && Theme.customPalette[modelData.k] !== undefined
                                 width: theme.px(6); height: width; radius: width / 2
                                 anchors.right: parent.right; anchors.top: parent.top
                                 anchors.margins: theme.px(4)
@@ -291,13 +291,13 @@ Column {
                                     const s = t.trim()
                                     const hx = s.startsWith("#") ? s : ("#" + s)
                                     if (paletteRow.activeSwatch && /^#[0-9a-fA-F]{6}$/.test(hx))
-                                        Colors.setCustomColor(paletteRow.activeSwatch.k, hx)
+                                        Theme.setCustomColor(paletteRow.activeSwatch.k, hx)
                                 }
                             }
                             CfgButton {
-                                visible: paletteRow.activeSwatch !== null && Colors.customPalette && Colors.customPalette[paletteRow.activeSwatch.k] !== undefined
+                                visible: paletteRow.activeSwatch !== null && Theme.customPalette && Theme.customPalette[paletteRow.activeSwatch.k] !== undefined
                                 label: "Reset colour"
-                                onClicked: if (paletteRow.activeSwatch) Colors.resetCustomColor(paletteRow.activeSwatch.k)
+                                onClicked: if (paletteRow.activeSwatch) Theme.resetCustomColor(paletteRow.activeSwatch.k)
                             }
                         }
                         Row {
@@ -330,7 +330,7 @@ Column {
                                             const g = modelData.ch === "g" ? v / 255 : editorCol.cur.g
                                             const b = modelData.ch === "b" ? v / 255 : editorCol.cur.b
                                             const h = x => Math.max(0, Math.min(255, Math.round(x * 255))).toString(16).padStart(2, "0")
-                                            Colors.setCustomColor(paletteRow.activeSwatch.k, "#" + h(r) + h(g) + h(b))
+                                            Theme.setCustomColor(paletteRow.activeSwatch.k, "#" + h(r) + h(g) + h(b))
                                         }
                                     }
                                 }
