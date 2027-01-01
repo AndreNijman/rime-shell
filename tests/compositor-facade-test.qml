@@ -85,7 +85,7 @@ ShellRoot {
     readonly property var expectedCaps: [
         "workspaces", "workspaceSwitch", "specialWorkspace",
         "windows", "windowGeometry", "outputGeometry",
-        "windowFocus", "windowMove", "windowClose", "windowPreview",
+        "windowFocus", "windowMove", "windowClose", "windowPreview", "windowPlaces",
         "overview", "accentBorder", "gaps", "tilingLayout",
         "keyboardInterception", "screenShader", "nightLight", "keyboardLayouts", "motion",
         "launchEvent", "shellKeybinds"

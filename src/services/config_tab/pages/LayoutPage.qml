@@ -20,37 +20,23 @@ CfgScroll {
     lifecycle: "live"
     lifecycleError: SettingsService.lastError
 
-    // ── Declutter ─────────────────────────────────────────────────────────────
-    // First, because it changes more of the shell than anything below it.
-    // SettingsService.declutterShell says what it hides; nothing it hides
-    // loses its keybind or its IPC target.
+    // ── Display scaling ───────────────────────────────────────────────────────
     CfgSection {
-        title: "Declutter"
+        title: SettingsLook.pick("Size of the Shell", "Display scaling")
         first: true
 
         CfgRow {
-            objectName:  "declutterRow"
-            label:       "Declutter shell"
-            description: "Fewer tiles, tabs and settings pages on show; everything else one click or key away"
-            CfgSwitch {
-                checked:   SettingsService.declutterShell   // declutter-route: the-setting
-                onToggled: function(v) { SettingsService.set("declutterShell", v) }
-            }
-        }
-    }
-
-    // ── Display scaling ───────────────────────────────────────────────────────
-    CfgSection {
-        title: "Display scaling"
-
-        CfgRow {
-            label:       "Mode"
-            description: SettingsService.scaleMode === "auto"
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("scaleMode")
+            onResetClicked: SettingsService.reset("scaleMode")
+            label:       SettingsLook.pick("Scaling", "Mode")
+            description: SettingsLook.on ? (SettingsService.scaleMode === "auto"
+                             ? "Follows the size of the screen. Now " + theme.scale.toFixed(2) + "×." : "You choose the size.")
+                         : SettingsService.scaleMode === "auto"
                              ? "From the screen size — currently ×" + theme.scale.toFixed(2)
                              : "Fixed factor"
             CfgSegmented {
                 options: [
-                    { value: "auto",   label: "Auto"   },
+                    { value: "auto",   label: SettingsLook.pick("Automatic", "Auto") },
                     { value: "manual", label: "Manual" }
                 ]
                 value: SettingsService.scaleMode
@@ -59,21 +45,28 @@ CfgScroll {
         }
 
         CfgRow {
-            label:       "Factor"
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("scaleManual")
+            onResetClicked: SettingsService.reset("scaleManual")
+            label:       SettingsLook.pick("Size", "Factor")
             description: {
                 const s = Metrics.referenceScreen
                 const cap = s ? OutputScale.maxFor(s.width, s.height) : 0
+                if (SettingsLook.on)
+                    return cap <= 0 ? "" : SettingsService.scaleManual > cap + 0.001
+                        ? "Held at " + cap.toFixed(2) + "× on " + s.name + ". Larger would not fit the dashboard."
+                        : "Up to " + cap.toFixed(2) + "× fits " + s.name + "."
                 return (cap > 0 && SettingsService.scaleManual > cap + 0.001)
                     ? "Held to " + cap.toFixed(2) + "× on " + s.name + ": larger would not fit the dashboard and settings"
                     : "Only used in Manual mode" + (cap > 0 ? " · up to " + cap.toFixed(2) + "× fits " + s.name : "")
             }
-            visible:     SettingsService.scaleMode === "manual"
+            shown:       SettingsService.scaleMode === "manual"
             CfgSlider {
                 value:  SettingsService.scaleManual
                 from:   0.5
                 to:     3.0
                 step:   0.05
                 suffix: "×"
+                format: SettingsLook.on ? v => v.toFixed(2) + "×" : null
                 onMoved: function(v) { SettingsService.set("scaleManual", v) }
             }
         }
@@ -83,15 +76,20 @@ CfgScroll {
         // chosen is WHICH output derives it — the point of this control on a
         // mixed-resolution desk.
         CfgRow {
-            label:       "Scale from"
-            description: SettingsService.scaleScreen === ""
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("scaleScreen")
+            onResetClicked: SettingsService.reset("scaleScreen")
+            label:       SettingsLook.pick("Measure from", "Scale from")
+            description: SettingsLook.on
+                ? (SettingsService.scaleScreen !== "" ? "This screen decides the size."
+                   : "The tallest screen decides" + (Metrics.referenceScreen ? ", now " + Metrics.referenceScreen.name : "") + ".")
+                : SettingsService.scaleScreen === ""
                              ? "Tallest screen (" + (Metrics.referenceScreen ? Metrics.referenceScreen.name : "—")
                                + ", " + Metrics.referenceHeight + "px)"
                              : SettingsService.scaleScreen
-            visible:     SettingsService.scaleMode === "auto" && Quickshell.screens.length > 1
+            shown:       SettingsService.scaleMode === "auto" && Quickshell.screens.length > 1
             CfgSegmented {
                 options: {
-                    const out = [{ value: "", label: "Auto" }]
+                    const out = [{ value: "", label: SettingsLook.pick("Automatic", "Auto") }]
                     for (const s of Quickshell.screens)
                         out.push({ value: s.name, label: s.name })
                     return out
@@ -104,23 +102,27 @@ CfgScroll {
 
     // ── Bar & Frame ───────────────────────────────────────────────────────────
     CfgSection {
-        title: "Bar & Frame"
+        title: SettingsLook.pick("Top bar", "Bar & Frame")
 
         // The readouts beside the volume and battery icons. Off, each still
         // slides out while the pointer is over its icon.
         CfgRow {
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("showVolumePercent")
+            onResetClicked: SettingsService.reset("showVolumePercent")
             label:       "Volume percentage"
-            description: SettingsService.showVolumePercent ? "Always shown beside the volume icon"
-                                                           : "Shown while you point at the volume icon"
+            description: SettingsService.showVolumePercent ? SettingsLook.pick("Always shown beside the icon.", "Always shown beside the volume icon")
+                                                           : SettingsLook.pick("Shown while you point at the icon.", "Shown while you point at the volume icon")
             CfgSwitch {
                 checked:   SettingsService.showVolumePercent
                 onToggled: function(v) { SettingsService.set("showVolumePercent", v) }
             }
         }
         CfgRow {
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("showBatteryPercent")
+            onResetClicked: SettingsService.reset("showBatteryPercent")
             label:       "Battery percentage"
-            description: SettingsService.showBatteryPercent ? "Always shown beside the battery icon"
-                                                            : "Shown while you point at the battery icon"
+            description: SettingsService.showBatteryPercent ? SettingsLook.pick("Always shown beside the icon.", "Always shown beside the battery icon")
+                                                            : SettingsLook.pick("Shown while you point at the icon.", "Shown while you point at the battery icon")
             CfgSwitch {
                 checked:   SettingsService.showBatteryPercent
                 onToggled: function(v) { SettingsService.set("showBatteryPercent", v) }
@@ -135,6 +137,8 @@ CfgScroll {
         title: "Clock"
 
         CfgRow {
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("clockFormat")
+            onResetClicked: SettingsService.reset("clockFormat")
             label:       "Time format"
             description: "Now " + Time.clock(false)
             CfgSegmented {
@@ -149,16 +153,20 @@ CfgScroll {
         }
         // The bar clock's extras. A click on the bar clock opens the calendar.
         CfgRow {
-            label:       "Seconds in the bar"
-            description: "Show seconds on the bar clock"
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("clockSeconds")
+            onResetClicked: SettingsService.reset("clockSeconds")
+            label:       SettingsLook.pick("Show seconds", "Seconds in the bar")
+            description: SettingsLook.pick("", "Show seconds on the bar clock")
             CfgSwitch {
                 checked:   SettingsService.clockSeconds
                 onToggled: function(v) { SettingsService.set("clockSeconds", v) }
             }
         }
         CfgRow {
-            label:       "Date in the bar"
-            description: "Show the date before the time on the bar clock"
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("clockShowDate")
+            onResetClicked: SettingsService.reset("clockShowDate")
+            label:       SettingsLook.pick("Show the date", "Date in the bar")
+            description: SettingsLook.pick("In front of the time.", "Show the date before the time on the bar clock")
             CfgSwitch {
                 checked:   SettingsService.clockShowDate
                 onToggled: function(v) { SettingsService.set("clockShowDate", v) }
@@ -171,8 +179,11 @@ CfgScroll {
         title: "Motion"
 
         CfgRow {
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("reduceMotion")
+            onResetClicked: SettingsService.reset("reduceMotion")
             label:       "Reduce motion"
-            description: "Removes movement, morphing and scaling everywhere in the shell. " +
+            description: SettingsLook.on ? "Nothing slides, grows or changes shape. Short fades stay, so you still see what changed."
+                       : "Removes movement, morphing and scaling everywhere in the shell. " +
                          "Short fades stay, so a change is still visible."
             CfgSwitch {
                 checked:   SettingsService.reduceMotion
@@ -180,8 +191,10 @@ CfgScroll {
             }
         }
         CfgRow {
-            label:       "Motion speed"
-            description: "How quickly surfaces open, close and move"
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("motionSpeed")
+            onResetClicked: SettingsService.reset("motionSpeed")
+            label:       SettingsLook.pick("Speed", "Motion speed")
+            description: SettingsLook.pick("How quickly things open, close and move.", "How quickly surfaces open, close and move")
             CfgSegmented {
                 options: [
                     { value: "snappy",   label: "Snappy"   },
@@ -193,8 +206,11 @@ CfgScroll {
             }
         }
         CfgRow {
-            label:       "Duration scale"
-            description: "Advanced. Multiplies every duration on top of the speed " +
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("motionScale")
+            onResetClicked: SettingsService.reset("motionScale")
+            label:       SettingsLook.pick("Fine-tune the duration", "Duration scale")
+            description: SettingsLook.on ? "On top of the speed. 0% turns movement off."
+                       : "Advanced. Multiplies every duration on top of the speed " +
                          "above; 0% turns animation off entirely."
             CfgSlider {
                 from: 0; to: 250; step: 5; suffix: "%"
@@ -208,19 +224,51 @@ CfgScroll {
     CfgSection {
         title: "Spacing"
 
+        // Two windows with this much room round them.
+        Loader {
+            active: SettingsLook.on
+            visible: active
+            width: parent.width
+            height: theme.px(132 + 32)
+            sourceComponent: Item {
+                LookPicture {
+                    id: desk
+                    y: theme.px(16)
+                    readonly property real gap: theme.px(SettingsService.spacing)
+                    readonly property real above: theme.px(SettingsService.exclusionGap + 8)
+                    Repeater {
+                        model: 2
+                        delegate: Rectangle {
+                            required property int index
+                            width: desk.width / 2 - desk.gap * 1.5
+                            x: index === 0 ? desk.gap : desk.width / 2 + desk.gap / 2
+                            y: desk.above
+                            height: desk.height
+                            radius: theme.px(9)
+                            color: index === 0 ? SettingsLook.card : Theme.textPrimary
+                        }
+                    }
+                }
+            }
+        }
+
         CfgRow {
-            label: "Element gap"
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("spacing")
+            onResetClicked: SettingsService.reset("spacing")
+            label: SettingsLook.pick("Gap between windows", "Element gap")
             CfgSlider {
-                from: 0; to: 40; step: 1; suffix: "px"
+                from: 0; to: 40; step: 1; suffix: SettingsLook.pick(" px", "px")
                 value:   SettingsService.spacing
                 onMoved: function(v) { SettingsService.set("spacing", v) }
             }
         }
         CfgRow {
-            label:       "Screen edge gap"
-            description: "Reserved space at the screen edges"
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("exclusionGap")
+            onResetClicked: SettingsService.reset("exclusionGap")
+            label:       SettingsLook.pick("Space at the screen edge", "Screen edge gap")
+            description: SettingsLook.pick("Kept free for the bar.", "Reserved space at the screen edges")
             CfgSlider {
-                from: 0; to: 80; step: 1; suffix: "px"
+                from: 0; to: 80; step: 1; suffix: SettingsLook.pick(" px", "px")
                 value:   SettingsService.exclusionGap
                 onMoved: function(v) { SettingsService.set("exclusionGap", v) }
             }
@@ -229,20 +277,24 @@ CfgScroll {
 
     // ── Dashboard & Popups ────────────────────────────────────────────────────
     CfgSection {
-        title: "Dashboard & Popups"
+        title: SettingsLook.pick("Panel sizes", "Dashboard & Popups")
 
         CfgRow {
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("dashboardHeight")
+            onResetClicked: SettingsService.reset("dashboardHeight")
             label: "Dashboard height"
             CfgSlider {
-                from: 360; to: 900; step: 10; suffix: "px"
+                from: 360; to: 900; step: 10; suffix: SettingsLook.pick(" px", "px")
                 value:   SettingsService.dashboardHeight
                 onMoved: function(v) { SettingsService.set("dashboardHeight", v) }
             }
         }
         CfgRow {
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("notificationsWidth")
+            onResetClicked: SettingsService.reset("notificationsWidth")
             label: "Notifications width"
             CfgSlider {
-                from: 280; to: 640; step: 10; suffix: "px"
+                from: 280; to: 640; step: 10; suffix: SettingsLook.pick(" px", "px")
                 value:   SettingsService.notificationsWidth
                 onMoved: function(v) { SettingsService.set("notificationsWidth", v) }
             }
@@ -259,14 +311,27 @@ CfgScroll {
         title: "Notifications"
 
         CfgRow {
-            label:       "Stored"
-            description: NotificationService.count + " in history"
+            visible:     SettingsLook.on
+            label:       "Do not disturb"
+            description: "New notifications arrive silently."
+            CfgSwitch {
+                checked: ShellState.dnd
+                onToggled: function(v) { ShellState.dnd = v }
+            }
+        }
+        CfgRow {
+            label:       SettingsLook.pick("History", "Stored")
+            description: !SettingsLook.on ? NotificationService.count + " in history"
+                       : NotificationService.count === 0 ? "Empty"
+                       : NotificationService.count + (NotificationService.count === 1 ? " notification kept" : " notifications kept")
             CfgButton {
                 label:   "Clear all"
+                enabled: !SettingsLook.on || NotificationService.count > 0
                 onClicked: NotificationService.dismissAll()
             }
         }
         CfgRow {
+            visible:     !SettingsLook.on
             label:       "Do Not Disturb"
             description: "Silence incoming notifications"
             CfgSwitch {
@@ -277,15 +342,21 @@ CfgScroll {
     }
 
     CfgSection {
-        title: "Reset"
+        title: SettingsLook.pick("Defaults", "Reset")
 
         CfgRow {
-            label:       "Layout & behaviour"
-            description: "Return every slider and toggle on this page to the " +
+            label:       SettingsLook.pick("Reset this page", "Layout & behaviour")
+            description: SettingsLook.on ? "Motion, spacing and panel sizes go back to how Rime ships them. Scaling stays."
+                       : "Return every slider and toggle on this page to the " +
                          "shipped default. Scaling is not touched."
             CfgButton {
                 label: "Reset"
                 icon:  "↺"
+                art:   "undo"
+                enabled: !SettingsLook.on || SettingsService.reduceMotion || SettingsService.motionSpeed !== "balanced"
+                      || Math.abs(SettingsService.motionScale - 1) > 0.001 || SettingsService.spacing !== 10
+                      || SettingsService.exclusionGap !== 34 || SettingsService.dashboardHeight !== 520
+                      || SettingsService.notificationsWidth !== 400
                 onClicked: {
                     SettingsService.set("reduceMotion",       false)
                     SettingsService.set("motionSpeed",        "balanced")
@@ -299,5 +370,5 @@ CfgScroll {
         }
     }
 
-    Item { width: parent.width; height: 10 }
+    Item { visible: !SettingsLook.on; width: parent.width; height: 10 }
 }

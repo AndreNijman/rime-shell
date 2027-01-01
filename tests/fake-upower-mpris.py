@@ -114,6 +114,7 @@ class Player(Props):
                 "CanSeek": dbus.Boolean(False), "CanControl": dbus.Boolean(control),
                 "Metadata": dbus.Dictionary({"mpris:trackid": dbus.ObjectPath("/rimetest/1"),
                                              "xesam:title": dbus.String("Test tone"),
+                                             "xesam:artist": dbus.Array(["Rime"], signature="s"),
                                              "mpris:length": dbus.Int64(600000000)}, signature="sv"),
             }})
 

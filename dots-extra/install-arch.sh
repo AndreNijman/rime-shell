@@ -461,7 +461,7 @@ DEFAULTS = {
     "dashboard-home":      {"mods": "SUPER",        "key": "D",      "label": "Dashboard: System"},
     "dashboard-stats":     {"mods": "CTRL + SHIFT", "key": "ESCAPE", "label": "Dashboard: Home"},
     "dashboard-kanban":    {"mods": "SUPER",        "key": "Z",      "label": "Dashboard: Tasks"},
-    "dashboard-launcher":  {"mods": "SUPER",        "key": "Q",      "label": "Dashboard: Apps"},
+    "dashboard-launcher":  {"mods": "ALT",          "key": "SPACE",  "label": "Dashboard: Apps"},
     "dashboard-config":    {"mods": "SUPER",        "key": "C",      "label": "Settings"},
     "PowerMenu-toggle":    {"mods": "SUPER",        "key": "ESCAPE", "label": "Power Menu"},
     "notification-toggle": {"mods": "SUPER",        "key": "N",      "label": "Notifications"},

@@ -105,7 +105,7 @@ until_true() {  # seconds command...
     while [ "$SECONDS" -lt "$end" ]; do "$@" && return 0; sleep 0.1; done
     "$@"
 }
-log_has() { sed -e 's/\x1b\[[0-9;]*m//g' "$W/qs.log" | grep -q "$1"; }
+log_has() { grep -q "$1" < <(sed -e 's/\x1b\[[0-9;]*m//g' "$W/qs.log"); }
 calls() { if [ -f "$RIME_LOG" ]; then wc -l < "$RIME_LOG"; else echo 0; fi; }
 calls_are() { [ "$(calls)" = "$1" ]; }
 starts() { if [ -f "$WLP_LOG" ]; then wc -l < "$WLP_LOG"; else echo 0; fi; }

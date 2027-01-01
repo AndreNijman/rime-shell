@@ -54,7 +54,13 @@ QtObject {
         function onActiveToplevelChanged() { root.focusMoved() }
     }
 
-    onFocusedWorkspaceIdChanged: root.focusMoved()
+    onFocusedWorkspaceIdChanged: {
+        // The workspace list can arrive after the first window has the focus.
+        if (root._focusedNow && root._focusedNow.ws === -1) root._focusedNow.ws = root.focusedWorkspaceId
+        if (root._lastFocused.some(e => e.ws === -1))
+            root._lastFocused = root._lastFocused.map(e => e.ws === -1 ? Object.assign({}, e, { ws: root.focusedWorkspaceId }) : e)
+        root.focusMoved()
+    }
 
     readonly property var capabilities: ({
         workspaces:           true,
@@ -69,6 +75,7 @@ QtObject {
         // activate a window, but no protocol moves a window between workspaces.
         windowMove:           false,
         windowClose:          true,
+        windowPlaces:         false,
         windowPreview:        false,
         overview:             false,
         // The border colour lives in themerc-override, which matugen generates
@@ -176,6 +183,40 @@ QtObject {
         return a !== "" ? a : ((t.title && t.title !== "") ? t.title : "Desktop")
     }
 
+    // labwc does not say which workspace a window is on. The last window focused
+    // on an output is still the one on show there, until the workspace changes:
+    // [{ t, ws, screens }], newest first, one entry per output.
+    property var _lastFocused: []
+    property var _focusedNow:  null
+    function _noteFocus() {
+        const names = t => (t && t.screens ? Array.from(t.screens) : []).map(s => s ? s.name : "")
+        let rest = root._lastFocused
+        const add = (t, ws) => {
+            const on = names(t)
+            rest = [{ t: t, ws: ws, screens: on }].concat(
+                rest.filter(e => e.t !== t && !e.screens.some(s => on.indexOf(s) >= 0)))
+        }
+        // The window losing focus first, with the screens it has now: it may have
+        // moved, or been given its screen only after it took the focus.
+        const was = root._focusedNow
+        const t = ToplevelManager.activeToplevel
+        const alive = (ToplevelManager.toplevels && ToplevelManager.toplevels.values) || []
+        rest = rest.filter(e => alive.indexOf(e.t) >= 0)
+        if (was && was.t !== t && alive.indexOf(was.t) >= 0) add(was.t, was.ws)
+        root._focusedNow = t ? { t: t, ws: root.focusedWorkspaceId } : null
+        if (t) add(t, root.focusedWorkspaceId)
+        root._lastFocused = rest
+    }
+    property Connections _focusNotes: Connections {
+        target: ToplevelManager
+        function onActiveToplevelChanged() { root._noteFocus() }
+    }
+    Component.onCompleted: root._noteFocus()
+    function toplevelShown(t) {
+        return t === ToplevelManager.activeToplevel
+            || root._lastFocused.some(e => e.t === t && e.ws === root.focusedWorkspaceId)
+    }
+
     // foreign-toplevel gives a screen list per window, so the focused output is
     // the screen the active window is on. With no active window there is nothing
     // to report — the bar falls back to its own screen name.
@@ -191,6 +232,7 @@ QtObject {
     readonly property var    layouts:           []
     // No window pixels from outside the compositor here (capability false).
     readonly property var    previewSources:    ({})
+    readonly property var    windowLayouts:     ({})
 
     readonly property string windowBoxScript: ""            // no geometry
     readonly property string outputBoxScript: Boxes.WLR_OUTPUTS

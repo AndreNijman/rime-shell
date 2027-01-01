@@ -22,6 +22,7 @@ ShellRoot {
         implicitWidth: Phone.desk ? Phone.theme.px(480) : Phone.width; implicitHeight: Phone.desk ? Phone.theme.px(900) : Phone.height
         minimumSize: Phone.desk ? Qt.size(Phone.theme.px(400), Phone.theme.px(700)) : Qt.size(0, 0)
         color: PhoneLook.page
+        onVisibleChanged: if (!visible) Qt.quit()
         CameraApp {
             id: app
             anchors.fill: parent

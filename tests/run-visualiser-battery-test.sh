@@ -127,7 +127,7 @@ start_run() {  # on_battery(0|1) [players(local|phone)]
         timeout 120 quickshell -p "$staged" ) > "$W/qs.log" 2>&1 &
     qs_pid=$!
 }
-log_has() { sed -e 's/\x1b\[[0-9;]*m//g' "$W/qs.log" | grep -q "$1"; }
+log_has() { grep -q "$1" < <(sed -e 's/\x1b\[[0-9;]*m//g' "$W/qs.log"); }
 
 # ── 1. Plugged in: both run; the charger pulled: both stop; back: both run ───
 start_run 0
@@ -168,7 +168,7 @@ stop_run
 #  CenterContent makes. CenterContent itself is not loaded here: its own
 #  centerWants binding would fight the one this test sets. So the file is held
 #  to that call, and a notch that went back to `Mpris.players.values[0]` fails.
-if grep -Eq 'readonly property var +player: +Players\.preferLocal\(Mpris\.players\.values\)' "$root/src/modules/Center/CenterContent.qml" \
+if grep -Eq 'readonly property var +player: +Players\.preferLocal\(Players\.music\(Mpris\.players\.values\)\)' "$root/src/modules/Center/CenterContent.qml" \
    && ! grep -q 'Mpris\.players\.values\[0\]' "$root/src/modules/Center/CenterContent.qml"
 then ok "the notch (CenterContent) picks its player with Players.preferLocal"
 else bad "the notch (CenterContent) picks its player with Players.preferLocal"; fi

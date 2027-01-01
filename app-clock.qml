@@ -24,6 +24,7 @@ ShellRoot {
         implicitWidth: Phone.desk ? Phone.theme.px(1120) : Phone.width; implicitHeight: Phone.desk ? Phone.theme.px(760) : Phone.height
         minimumSize: Phone.desk ? Qt.size(Phone.theme.px(400), Phone.theme.px(560)) : Qt.size(0, 0)
         color: Look.page
+        onVisibleChanged: if (!visible) Qt.quit()
         ClockApp {
             id: app
             anchors.fill: parent

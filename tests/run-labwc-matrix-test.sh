@@ -206,7 +206,7 @@ out="$(QT_LOGGING_RULES="qml=true" timeout 180 quickshell -p "$staged" 2>&1 \
 
 echo "$out" | grep -E "^(  PASS|  FAIL|  ....|──|labwc-matrix:)" || true
 
-if echo "$out" | grep -q "Failed to load configuration"; then
+if <<<"$out" grep -q "Failed to load configuration"; then
     echo "$out" | tail -25
     echo "RESULT: the test config failed to load"
     exit 1

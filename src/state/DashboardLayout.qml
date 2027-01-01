@@ -31,7 +31,11 @@ QtObject {
         { key: "kanban",   icon: "󰄬", label: "Tasks"  },
         { key: "phone",    icon: "󰄜", label: "Phone"  },
         { key: "launcher", icon: "󱓞", label: "Apps"   }
-    ]
+    ].filter(t => t.key !== "agents" || SettingsService.agentsEnabled)
+
+    // The page to show for `key`: Home when there is no such page (Agents while
+    // agent features are off), so the Dashboard is never empty.
+    function pageOr(key) { return root.tabs.some(t => t.key === key) ? key : "home" }
 
     // ── The way to Settings ──────────────────────────────────────────────────
     // Settings have one home, the Nexus, a window of its own — and nothing
@@ -42,10 +46,8 @@ QtObject {
     // Nexus and is never the selected tab (TabSwitcher, `action`). Not a page:
     // `tabs` above is the pages; `tabBar` is what the bar draws.
     readonly property var settingsTab: ({ key: "settings", icon: "󰒓", label: "Settings", action: true })
-    readonly property var tabBar: SettingsService.declutterShell   // declutter-route: dash-tabs
-        ? root.declutterTabBar : root.tabs.concat([root.settingsTab])
 
-    // ── Declutter shell ──────────────────────────────────────────────────────
+    // ── The bar ──────────────────────────────────────────────────────────────
     // Home, System and Apps stay on the bar; Agents, Tasks and Phone go behind
     // a More slot that opens a menu of them (DashTabBar). It is an action like
     // Settings, and the selected slot while one of them is the page, so a
@@ -53,15 +55,14 @@ QtObject {
     readonly property var moreKeys: ["agents", "kanban", "phone"]
     readonly property var moreTabs: root.tabs.filter(t => root.moreKeys.indexOf(t.key) >= 0)
     // The More menu: those pages, then the volume and brightness panel, which
-    // the frame's right edge opens without Declutter shell and which nothing
-    // on screen opened with it. `action` names the keybind action a row runs
+    // nothing else on screen opens. `action` names the keybind action a row runs
     // instead of a page; the menu shows that action's shortcut.
     readonly property var moreMenu: root.moreTabs.concat([
         { key: "quick", icon: "󰕾", label: "Volume & brightness", action: "quick-toggle" }])
     readonly property var moreTab: ({ key: "more", icon: "󰇘", label: "More", action: true,
                                       activeFor: root.moreKeys,
                                       spoken: "More: " + root.moreTabs.map(t => t.label).join(", ") })
-    readonly property var declutterTabBar: root.tabs
+    readonly property var tabBar: root.tabs
         .filter(t => root.moreKeys.indexOf(t.key) < 0)
         .concat([root.moreTab, root.settingsTab])
 

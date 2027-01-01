@@ -21,12 +21,29 @@ QtObject {
     property color border:     "#ffffff"
     property color iconFont:   "#2f8d97"
 
-    // ── File watcher ──────────────────────────────────────────────────────────
+    property var _base: ({})
+    property var custom: ({})
+    property string _home: ""
+    readonly property var _keys: ["background", "active", "text", "subtext", "icon", "border", "iconFont"]
+
+    // ── File watchers ─────────────────────────────────────────────────────────
     property var _file: FileView {
         id: colorsFile
         watchChanges: true
         onFileChanged: reload()
         onLoaded: root._parse(colorsFile.text())
+    }
+
+    property var _customFile: FileView {
+        id: customFile
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: root._parseCustom(customFile.text())
+    }
+
+    property var _writeProc: Process {
+        command: []
+        running: false
     }
 
     property var _homeProc: Process {
@@ -35,25 +52,86 @@ QtObject {
         stdout: SplitParser {
             onRead: function(line) {
                 var h = line.trim()
-                if (h !== "")
+                if (h !== "") {
+                    root._home = h
                     colorsFile.path = h + "/.cache/rime-shell/colors.json"
+                    customFile.path = h + "/.config/rime-shell/src/user_data/custom-colors.json"
+                }
             }
         }
     }
 
-    // ── Parser ────────────────────────────────────────────────────────────────
+    // ── Parsers ───────────────────────────────────────────────────────────────
+    function _validHex(v) {
+        return typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v)
+    }
+
+    function _apply() {
+        for (var i = 0; i < root._keys.length; i++) {
+            var k = root._keys[i]
+            var c = root._validHex(root.custom[k]) ? root.custom[k]
+                  : (k === "icon" && root._base.text) ? root._base.text
+                  : root._base[k]
+            if (c) root[k] = c
+        }
+    }
+
     function _parse(raw) {
         if (!raw || raw.trim() === "") return
         try {
             var obj = JSON.parse(raw)
-            if (obj.background) root.background = obj.background
-            if (obj.active)     root.active     = obj.active
-            if (obj.text)       { root.text = obj.text; root.icon = obj.text }
-            if (obj.subtext)    root.subtext    = obj.subtext
-            if (obj.border)     root.border     = obj.border
-            if (obj.iconFont)   root.iconFont   = obj.iconFont
+            root._base = obj || {}
+            root._apply()
         } catch (e) {
             // Malformed JSON — keep fallback values
         }
+    }
+
+    function _parseCustom(raw) {
+        if (!raw || raw.trim() === "") { root.custom = ({}); root._apply(); return }
+        try {
+            var obj = JSON.parse(raw)
+            var next = {}
+            for (var i = 0; i < root._keys.length; i++) {
+                var k = root._keys[i]
+                if (obj && root._validHex(obj[k])) next[k] = obj[k].toLowerCase()
+            }
+            root.custom = next
+            root._apply()
+        } catch (e) {
+            // Malformed JSON — ignore
+        }
+    }
+
+    function _saveCustom() {
+        if (!root._home) return
+        var path = root._home + "/.config/rime-shell/src/user_data/custom-colors.json"
+        var payload = JSON.stringify(root.custom, null, 2) + "\n"
+        root._writeProc.command = ["sh", "-c", "mkdir -p \"$(dirname \"$1\")\" && printf '%s' \"$2\" > \"$1\"", "_", path, payload]
+        root._writeProc.running = true
+    }
+
+    function setCustom(key, hex) {
+        if (root._keys.indexOf(key) < 0 || !root._validHex(hex)) return
+        var next = Object.assign({}, root.custom)
+        next[key] = hex.toLowerCase()
+        root.custom = next
+        root._apply()
+        root._saveCustom()
+    }
+
+    function resetCustom(key) {
+        if (!root.custom || root.custom[key] === undefined) return
+        var next = Object.assign({}, root.custom)
+        delete next[key]
+        root.custom = next
+        root._apply()
+        root._saveCustom()
+    }
+
+    function clearCustom() {
+        root.custom = ({})
+        root._apply()
+        root._saveCustom()
     }
 }

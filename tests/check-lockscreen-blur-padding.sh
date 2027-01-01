@@ -80,14 +80,14 @@ echo "── self-test: the line removed from a copy of Lockscreen.qml is caught
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 sed '/^ *autoPaddingEnabled: false$/d' "$root/src/windows/Lockscreen.qml" > "$tmp/Lockscreen.qml"
 removed=$(( $(wc -l < "$root/src/windows/Lockscreen.qml") - $(wc -l < "$tmp/Lockscreen.qml") ))
-if [ "$removed" -ge 1 ] && scan "$tmp/Lockscreen.qml" | grep -q ' UNPADDED$'; then
+if [ "$removed" -ge 1 ] && grep -q ' UNPADDED$' < <(scan "$tmp/Lockscreen.qml"); then
     ok "self-test: removing $removed line(s) makes the scan report UNPADDED"
 else
     bad "self-test: removing the line makes the scan report UNPADDED" "removed $removed line(s)"
 fi
 # …and a comment that names the property does not count as setting it.
 sed 's|^\( *\)autoPaddingEnabled: false$|\1// autoPaddingEnabled: false|' "$root/src/windows/Lockscreen.qml" > "$tmp/Lockscreen.qml"
-if scan "$tmp/Lockscreen.qml" | grep -q ' UNPADDED$'; then
+if grep -q ' UNPADDED$' < <(scan "$tmp/Lockscreen.qml"); then
     ok "self-test: the line commented out is reported UNPADDED"
 else
     bad "self-test: the line commented out is reported UNPADDED"

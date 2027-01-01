@@ -75,7 +75,7 @@ if old not in s: sys.exit(3)
 open(p, "w").write(s.replace(old, new, 1))
 PY
     then bad "self-test $1: the mutation did not apply"; return; fi
-    if check_tree "$MW/t" | grep -q "^$5 FAIL"; then ok "self-test $1: caught"
+    if grep -q "^$5 FAIL" < <(check_tree "$MW/t"); then ok "self-test $1: caught"
     else bad "self-test $1: SURVIVED"; fi
 }
 mutant "the row sized to the live notch" src/windows/TopBar.qml \

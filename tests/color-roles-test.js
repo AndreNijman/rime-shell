@@ -129,5 +129,30 @@ check(`the fallbacks that fire are the known ${EXPECT_FALLBACKS}`, fallbacks.red
           bad.fired.join("; "));
 }
 
+// ── 4. the black palette of the new top bar ──────────────────────────────────
+// Its values are the design's, to the digit; every target holds on it with no
+// fallback; and Colors.qml gives it to every role in one place.
+{
+    const B = R.BLACK, { roles: r, fired } = R.resolve({ background: hex(B.background), active: hex(B.active), text: hex(B.text), steps: B.steps });
+    const want = { surfaceBase: "#000000", surfaceRaised: "#0c0c0c", surfaceOverlay: "#141414", surfaceHigh: "#1c1c1c",
+                   textPrimary: "#f2f2f2", accentText: "#91c2dc" };
+    const off = Object.keys(want).filter(k => toHex(r[k]) !== want[k]);
+    check("black: the surfaces, the text and the accent are the design's", off.length === 0, off.map(k => k + "=" + toHex(r[k])).join(" "));
+    check("black: no fallback fires", fired.length === 0, fired.join("; "));
+    const grey = ["surfaceRaised", "surfaceOverlay", "surfaceHigh", "surfaceSelected", "outlineSoft", "hairline", "textSecondary", "textTertiary"]
+        .filter(k => Math.max(r[k].r, r[k].g, r[k].b) - Math.min(r[k].r, r[k].g, r[k].b) > 0.001);
+    check("black: the accent tints no surface and no text", grey.length === 0, grey.join(" "));
+    const over = [r.surfaceBase, r.surfaceRaised, r.surfaceOverlay, r.surfaceHigh, r.surfaceSelected];
+    const lum = over.map(R.luminance);
+    check("black: every step is lighter than the one before it", lum.every((v, i) => i === 0 || v > lum[i - 1]));
+    check("black: text, secondary text and the focus ring read on every step",
+          over.every(c => R.contrast(r.textPrimary, c) >= 7 && R.contrast(r.textSecondary, c) >= 4.5 && R.contrast(r.accentText, c) >= 3));
+    check("black: a control on a selected surface still shows", R.contrast(r.surfaceOnSelected, r.surfaceSelected) >= T.onSelectedStep);
+    const colors = require("fs").readFileSync(path.join(__dirname, "..", "src", "theme", "Colors.qml"), "utf8").replace(/\/\/.*$/gm, "");
+    check("Colors.qml follows internalLoader for both classic and new bars",
+          /_p:\s*internalLoader\b/.test(colors)
+          && ["background", "active", "text", "subtext", "border", "iconFont"].every(k => new RegExp("property color " + k + ":\\s*root\\._p\\." + k + "\\b").test(colors)));
+}
+
 console.log("\ncolor-roles: passed=" + passed + " failed=" + failed);
 process.exit(failed === 0 ? 0 : 1);

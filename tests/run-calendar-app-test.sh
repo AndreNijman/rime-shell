@@ -31,10 +31,19 @@ phone_app_begin
 
 headless_rime_palette "${PALETTE:-dark}"
 export LC_ALL=C.UTF-8 RIME_SHELL_DIR="$root"
-# Where it is nine in the morning now, so that the workshop is at ten today.
-off=$((10#$(date -u +%H) - 9)); [ $off -gt 12 ] && off=$((off - 24))
-export TZ="RIME$off"
-day() { date -d "$1" "+%A %-d %B"; }
+# It is always the morning of the last day of 2026 here, whatever day it is, so
+# that the workshop is at ten today and tomorrow is in another year.
+clock="${RIME_CLOCK_SHIM:-}"
+if [ -z "$clock" ]; then
+    clock="$W/clock-shim.so"
+    "${CC:-cc}" -shared -fPIC -O1 -o "$clock" "$here/clock-shim.c" || { echo "FAIL: the clock shim did not compile"; exit 1; }
+fi
+export TZ=UTC0
+echo $(($(date -d '2026-12-31 09:05' +%s) - $(date +%s))) > "$W/shift"
+export LD_PRELOAD="$clock" RIME_CLOCK_SHIFT="$W/shift"
+[ "$(date +%F)" = 2026-12-31 ] || { echo "FAIL: the clock did not move (it is $(date))"; exit 1; }
+# As the app says it: with the year, when that is not this one.
+day() { date -d "$1" "+%A %-d %B$([ "$(date -d "$1" +%Y)" = "$(date +%Y)" ] || date -d "$1" "+ %Y")"; }
 : > "$W/asked"
 python3 "$here/calendar-fake.py" "$XDG_RUNTIME_DIR/rime-calendar.sock" "$W/asked" <> "$W/say" > "$W/fake.log" 2>&1 & fake=$!
 trap 'kill "$fake" 2>/dev/null; cleanup' EXIT INT TERM
@@ -47,18 +56,22 @@ echo "── the month ──"
 if until_ 20 is "s['pages'] == ['MonthPage'] and s['events'] > 3 and s['next'] == 'Robotics workshop'"; then ok "it opens on the month, with what is on"; else bad "it did not open (state: $(state))"; tail -20 "$W/qs.log"; exit 1; fi
 until_ 5 grep -q "touchscreen added" "$W/comp.log" || { bad "the compositor has no touchscreen"; exit 1; }
 mark=0; asked "it asks for the months around it" "v['t'] == 'watch' and v['end'] - v['start'] > 80 * 86400000"
+# How long a swipe from page to page takes, in ms. A list moves from the first
+# movement it sees, and a busy runner has read all of a 150 ms swipe in one frame:
+# nothing moved. It is the way it goes that turns the page here, not its speed.
+PAGE=600
 sleep 0.4; shot month
-swipe 360 400 60 400 150; want "a swipe turns to the next month" "s['month'] == 1"; shot month-next
-swipe 60 400 360 400 150; want "and back" "s['month'] == 0"
-swipe 60 400 360 400 150; want "or to the last" "s['month'] == -1"; press "Today"; want "and one tap to today" "s['month'] == 0 and s['day'] == 0"
+swipe 360 400 60 400 $PAGE; want "a swipe turns to the next month" "s['month'] == 1"; shot month-next
+swipe 60 400 360 400 $PAGE; want "and back" "s['month'] == 0"
+swipe 60 400 360 400 $PAGE; want "or to the last" "s['month'] == -1"; press "Today"; want "and one tap to today" "s['month'] == 0 and s['day'] == 0"
 swipe 360 400 330 400 400 200; want "a small one turns nothing" "s['month'] == 0 and s['pages'] == ['MonthPage']"
 
 echo "── a week and its days ──"
 press "Week"; want "today's week, with today's events" "s['week'] and s['day'] == 0"
 until_ 4 place "Robotics workshop, 10:00 to 12:00, Hall 2" >/dev/null && ok "the next one on top" || bad "no workshop"; shot week
-swipe 360 500 60 500 150; want "a swipe over them is the next day" "s['day'] == 1"; shot week-tomorrow
-swipe 60 500 360 500 150; want "and back" "s['day'] == 0"
-swipe 360 180 60 180 150; want "a swipe over the week is the next week" "s['day'] == 7"; press "Today"; want "and one tap to today" "s['day'] == 0"
+swipe 360 500 60 500 $PAGE; want "a swipe over them is the next day" "s['day'] == 1"; shot week-tomorrow
+swipe 60 500 360 500 $PAGE; want "and back" "s['day'] == 0"
+swipe 360 180 60 180 $PAGE; want "a swipe over the week is the next week" "s['day'] == 7"; press "Today"; want "and one tap to today" "s['day'] == 0"
 wtype -s 120 -M alt -k Left -m alt; want "Alt+Left, the side swipe, goes back to the month" "not s['week'] and s['pages'] == ['MonthPage']"
 press "$(day today)"; want "a day in the month opens its week" "s['week'] and s['day'] == 0"
 

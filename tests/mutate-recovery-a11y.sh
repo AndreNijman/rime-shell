@@ -342,15 +342,15 @@ mutate R3 "$PAGE" '                    font.pixelSize: theme.fs(28)' \
                     font.pixelSize: theme.fs(28)' \
     'no object whose text IS a glyph carries any Accessible.* binding'
 
-mutate R4 "$PAGE" '                                Accessible.name: (lossRow.loss ? lossRow.loss.relative : "")
-                                    + (lossRow.loss && !lossRow.loss.backedUp
-                                       ? " — NOT backed up" : "")' \
-                  '                                Accessible.name: (lossRow.loss ? lossRow.loss.relative : "")' \
+mutate R4 "$PAGE" '                                            Accessible.name: (lossRow.loss ? lossRow.loss.relative : "")
+                                                + (lossRow.loss && !lossRow.loss.backedUp
+                                                   ? " — NOT backed up" : "")' \
+                  '                                            Accessible.name: (lossRow.loss ? lossRow.loss.relative : "")' \
     'a loss row that is not backed up says so in its NAME'
 
-mutate R5 "$PAGE" '                Accessible.role: Accessible.ListItem
-                Accessible.name: (routeRow.route ? routeRow.route.id : "")' \
-                  '                Accessible.name: (routeRow.route ? routeRow.route.id : "")' \
+mutate R5 "$PAGE" '                            Accessible.role: Accessible.ListItem
+                            Accessible.name: (routeRow.route ? routeRow.route.id : "")' \
+                  '                            Accessible.name: (routeRow.route ? routeRow.route.id : "")' \
     'the 6 recovery routes are named on the bus (routeRow)'
 
 mutate R6 "$PAGE" '                            Accessible.onPressAction: commitBtn.press()' \

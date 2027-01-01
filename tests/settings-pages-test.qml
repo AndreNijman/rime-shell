@@ -108,6 +108,9 @@ ShellRoot {
         return ""
     }
 
+    // Agents is a page only while agent features are on; it is graded too.
+    Component.onCompleted: SettingsService.set("agentsEnabled", true)
+
     Timer {
         interval: 1200          // let every page's bindings settle once
         repeat: false

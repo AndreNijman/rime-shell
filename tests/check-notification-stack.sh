@@ -97,7 +97,7 @@ if old not in s: sys.exit(3)
 open(p, "w").write(s.replace(old, new, 1))
 PY
     then bad "self-test $1: the mutation did not apply"; return; fi
-    if check_file "$MW/f.qml" | grep -q "^$4 FAIL"; then ok "self-test $1: caught"
+    if grep -q "^$4 FAIL" < <(check_file "$MW/f.qml"); then ok "self-test $1: caught"
     else bad "self-test $1: SURVIVED"; fi
 }
 mutant "the model back to the raw array" 'model:          ScriptModel { values: root.entries }' 'model:          NotificationService.list' MODEL

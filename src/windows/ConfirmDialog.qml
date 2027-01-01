@@ -11,7 +11,8 @@ import "../components/controls"
 // Driven entirely by Popups.confirm* props.
 // Call Popups.showConfirm() to open, Popups.cancelConfirm() to close.
 //
-// Supported confirmAction values — all routed through scripts/PowerControl.sh:
+// Supported confirmAction values — all routed through scripts/PowerControl.sh
+// (services/PowerActions.qml, shared with the power menus):
 //   "shutdown"        → hyprshutdown --post-cmd "systemctl poweroff"
 //   "reboot"          → hyprshutdown --post-cmd "systemctl reboot"
 //   "logout"          → hyprshutdown
@@ -102,72 +103,35 @@ PanelWindow {
 
     // ── Action dispatch ───────────────────────────────────────────────────────
     function confirm() {
-        const powerScript = Quickshell.shellDir + "/src/scripts/PowerControl.sh"
-        const gfxScript   = Quickshell.shellDir + "/src/scripts/GfxSwitch.sh"
+        const action = Popups.confirmAction
+        if (action !== "gpu-switch-envy") {
+            if (!["shutdown", "reboot", "logout", "lock", "suspend", "gamingmode", "windows"].includes(action)) return
+            Popups.cancelConfirm()
+            PowerActions.run(action)
+            return
+        }
 
-        // Every action here but lock can end this shell with SIGTERM, which
-        // runs no QML: the notepad's last edit goes to disk first, for at
-        // most 200 ms, and the action runs whatever the notepad does.
+        // It ends in a restart, so the notepad's last edit goes to disk first
+        // here too (PowerActions.run).
         let ran = false
         const run = function () { if (ran) return; ran = true; proc.running = true }
-        const start = Popups.confirmAction === "lock" ? run : function () {
-            try { NotepadState.beforePower(run) }
-            catch (e) { console.warn("ConfirmDialog: the notepad was not written first: " + e); run() }
-        }
-
-        switch (Popups.confirmAction) {
-            case "shutdown":
-                Popups.cancelConfirm()
-                proc.pendingCmd = ["bash", powerScript, "shutdown"]
-                start()
-                break
-            case "reboot":
-                Popups.cancelConfirm()
-                proc.pendingCmd = ["bash", powerScript, "reboot"]
-                start()
-                break
-            case "logout":
-                Popups.cancelConfirm()
-                proc.pendingCmd = ["bash", powerScript, "logout"]
-                start()
-                break
-            case "lock":
-                Popups.cancelConfirm()
-                proc.pendingCmd = ["bash", powerScript, "lock"]
-                start()
-                break
-            case "suspend":
-                Popups.cancelConfirm()
-                proc.pendingCmd = ["bash", powerScript, "suspend"]
-                start()
-                break
-            // Gaming Mode: records the greeter's next session, then ends this
-            // one. Routed through PowerControl.sh like every other power action
-            // so the privileged call lives in one place.
-            case "gamingmode":
-                Popups.cancelConfirm()
-                proc.pendingCmd = ["bash", powerScript, "gamingmode"]
-                start()
-                break
-            case "windows":
-                Popups.cancelConfirm()
-                proc.pendingCmd = ["bash", powerScript, "windows"]
-                start()
-                break
-            case "gpu-switch-envy":
-                // Capture mode BEFORE cancelConfirm() clears Popups state.
-                const gfxMode   = Popups.confirmGfxMode
-                reboot.command  = ["bash", powerScript, "reboot"]
-                proc.pendingCmd = ["pkexec", "bash", gfxScript, gfxMode]
-                Popups.cancelConfirm()
-                start()
-                break
-        }
+        // Capture mode BEFORE cancelConfirm() clears Popups state.
+        const gfxMode   = Popups.confirmGfxMode
+        reboot.command  = ["bash", Quickshell.shellDir + "/src/scripts/PowerControl.sh", "reboot"]
+        proc.pendingCmd = ["pkexec", "bash", Quickshell.shellDir + "/src/scripts/GfxSwitch.sh", gfxMode]
+        Popups.cancelConfirm()
+        try { NotepadState.beforePower(run) }
+        catch (e) { console.warn("ConfirmDialog: the notepad was not written first: " + e); run() }
     }
 
     function cancel() {
         if (!Popups.confirmRunning) Popups.cancelConfirm()
     }
+
+    // With one of the new top bars it has their panels' look: corners, rim,
+    // their icons and their buttons' fill. Nothing else about it changes.
+    readonly property bool fresh: SettingsService.newBar
+    readonly property real cardRadius: root.fresh ? theme.px(24) : theme.notchRadius
 
     // ── Dim overlay ───────────────────────────────────────────────────────────
     // KEPT deliberately. A modal scrim has to darken whatever is behind it on
@@ -199,10 +163,10 @@ PanelWindow {
         // size it DOES scale: the radius below and every font size in the card.
         width:  360
         height: col.implicitHeight + 48
-        radius: theme.notchRadius
+        radius: root.cardRadius
         color:  Theme.background
         border.width: 1
-        border.color: Theme.outlineSoft   // the surface rim; it had none (UI/UX Phase 18b)
+        border.color: root.fresh ? Theme.surfaceSelected : Theme.outlineSoft   // the surface rim; it had none (UI/UX Phase 18b)
         visible: Popups.confirmOpen && !Popups.confirmRunning
         opacity: life.content * life.alpha
         scale:   life.cardScale()
@@ -221,7 +185,19 @@ PanelWindow {
             }
             spacing: 16
 
+            Loader {
+                visible: root.fresh
+                source: root.fresh ? "../bar/BarIcon.qml" : ""
+                anchors.horizontalCenter: parent.horizontalCenter
+                readonly property string art: ({ shutdown: "power", reboot: "reboot", windows: "windows", logout: "logout", gamingmode: "game" })[Popups.confirmAction] || "alert"
+                onLoaded: {
+                    item.name = Qt.binding(() => art)
+                    item.size = Qt.binding(() => theme.px(30))
+                    item.color = Qt.binding(() => Theme.textPrimary)
+                }
+            }
             Text {
+                visible: !root.fresh
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: {
                     switch (Popups.confirmAction) {
@@ -251,6 +227,7 @@ PanelWindow {
             Text {
                 width:          parent.width
                 text:           Popups.confirmMessage
+                horizontalAlignment: root.fresh ? Text.AlignHCenter : Text.AlignLeft
                 color:          Theme.textSecondary
                 font.pixelSize: theme.fs(12)
                 wrapMode:       Text.WordWrap
@@ -273,7 +250,7 @@ PanelWindow {
                     id: cancelBtn
                     width:  130
                     height: 38
-                    radius: theme.cornerRadius
+                    radius: root.fresh ? theme.px(10) : theme.cornerRadius
                     Accessible.name: "Cancel"
                     KeyNavigation.right: confirmBtn
                     KeyNavigation.tab:   confirmBtn
@@ -282,7 +259,8 @@ PanelWindow {
                     Rectangle {
                         anchors.fill: parent
                         radius: parent.radius
-                        color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b,
+                        color: root.fresh ? cancelBtn.tint(Theme.surfaceHigh)
+                             : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b,
                                        cancelBtn.pressed ? 0.14 : cancelBtn.hovered ? 0.10 : 0.05)
                         Behavior on color { MotionColor {} }
                     }
@@ -299,7 +277,7 @@ PanelWindow {
                     id: confirmBtn
                     width:  130
                     height: 38
-                    radius: theme.cornerRadius
+                    radius: root.fresh ? theme.px(10) : theme.cornerRadius
                     Accessible.name: Popups.confirmLabel
                     KeyNavigation.left:    cancelBtn
                     KeyNavigation.backtab: cancelBtn
@@ -331,10 +309,10 @@ PanelWindow {
         anchors.centerIn: parent
         width:  300
         height: processingCol.implicitHeight + 56
-        radius: theme.notchRadius
+        radius: root.cardRadius
         color:  Theme.background
         border.width: 1
-        border.color: Theme.outlineSoft
+        border.color: root.fresh ? Theme.surfaceSelected : Theme.outlineSoft
         visible: Popups.confirmRunning
         opacity: life.content * life.alpha
         scale:   life.cardScale()

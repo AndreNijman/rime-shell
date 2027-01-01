@@ -277,7 +277,9 @@ sleep 1
 
 shell_log="$sandbox/shell.log"
 : > "$shell_log"
-( cd "$root" && exec "${ENVV[@]}" QT_LOGGING_RULES="qml=true" \
+# A longer countdown here: what brings the output back below has to be the key,
+# not the deadline.
+( cd "$root" && exec "${ENVV[@]}" RIME_DISPLAY_CONFIRM_SECONDS=15 QT_LOGGING_RULES="qml=true" \
     quickshell -p "$root/shell.qml" ) >"$shell_log" 2>&1 &
 shell_pid=$!
 
@@ -298,9 +300,15 @@ else
     # off. That is the arrangement the bug report describes: the confirmation
     # was inside this window, on this output.
     ( cd "$root" && run quickshell -p "$root/shell.qml" ipc call nexus open display ) >/dev/null 2>&1
-    sleep 1
-
-    echo "  ipc set    -> $(ipc set HEADLESS-2 enabled false)"
+    # The page reads the outputs when it opens, and stays empty until then
+    # (0.2 to 1.5 s on a CI runner).
+    staged=""
+    for _ in $(seq 1 100); do
+        staged="$(ipc set HEADLESS-2 enabled false)"
+        [[ "$staged" == staged* ]] && break
+        sleep 0.1
+    done
+    echo "  ipc set    -> $staged"
     echo "  ipc apply  -> $(ipc apply)"
 
     shown=0
@@ -347,25 +355,43 @@ else
         *)            bad "Revert left HEADLESS-2 off (on: $back)" ;;
     esac
 
-    # The same question answered from the keyboard (UI/UX Phase 21): its two
-    # buttons are real buttons now, so Tab reaches "Put it back now" (the
-    # first) and Return presses it — and the output comes back, as it did for
-    # the IPC revert above. Skipped where wtype is not installed.
+    # The same question answered from the keyboard. "Put it back now" has focus
+    # from the start, so Return alone puts it back, and Tab, Return keeps. The
+    # window gets the keyboard some time after it shows, and keys sent before
+    # that are lost; whichever are lost, the layout may stay only when the
+    # "Keep it" button got both. Skipped where wtype is not installed.
     if command -v wtype >/dev/null 2>&1; then
-        before="$(grep -c "rime-display-confirm: shown on" "$shell_log")"
-        ipc set HEADLESS-2 enabled false >/dev/null; ipc apply >/dev/null
-        for _ in $(seq 1 80); do
-            [ "$(grep -c "rime-display-confirm: shown on" "$shell_log")" -gt "$before" ] && break
-            sleep 0.25
-        done
-        sleep 0.8
+        on() { run wlr-randr --json | python3 -c 'import json,sys; print(",".join(o["name"] for o in json.load(sys.stdin) if o["enabled"]))'; }
+        ask() {   # turn HEADLESS-2 off and return as soon as the question shows
+            local before; before="$(grep -c "rime-display-confirm: shown on" "$shell_log")"
+            ipc set HEADLESS-2 enabled false >/dev/null; ipc apply >/dev/null
+            for _ in $(seq 1 1000); do
+                [ "$(grep -c "rime-display-confirm: shown on" "$shell_log")" -gt "$before" ] && return 0
+                sleep 0.02
+            done
+            return 1
+        }
         run wtype -k Shift_L; sleep 0.3                  # the first key of a session is lost
-        run wtype -k Tab; sleep 0.4; run wtype -k Return; sleep 2
-        back="$(run wlr-randr --json | python3 -c 'import json,sys; print(",".join(o["name"] for o in json.load(sys.stdin) if o["enabled"]))')"
-        case "$back" in
-            *HEADLESS-2*) ok "from the keyboard: Tab to \"Put it back now\", Return brings the output back" ;;
-            *)            bad "Tab, Return on the confirmation left HEADLESS-2 off (on: $back)"; ipc revert >/dev/null ;;
-        esac
+        # The countdown alone would also bring it back, so look before it ends.
+        for wait_s in 0 0.05 0.15 0.5 2; do
+            ask || { bad "the question did not come up again (Return after $wait_s s)"; continue; }
+            sleep "$wait_s"; run wtype -k Return; sleep 1.5
+            case "$(on)" in *HEADLESS-2*) back=1 ;; *) back=0 ;; esac
+            # Early, the Return may be lost: then nothing is answered yet.
+            if [ "$back" = 1 ] || { [ "$wait_s" != 2 ] && [[ "$(ipc status)" == waiting* ]]; }; then
+                ok "from the keyboard: Return alone, $wait_s s after the question shows, never keeps the layout$([ "$back" = 1 ] && echo ' (it came back)' || echo ' (lost, still asking)')"
+            else
+                bad "Return alone, $wait_s s after the question shows, left HEADLESS-2 off ($(ipc status))"
+            fi
+            ipc revert >/dev/null; sleep 1.5
+        done
+        ask; sleep 2; run wtype -k Tab; sleep 0.4; run wtype -k Return; sleep 1.5
+        kept="$(ipc status)"
+        if [[ "$(on)" == HEADLESS-1 && "$kept" != waiting* ]]; then
+            ok "from the keyboard: Tab to \"Keep it\", Return keeps the layout"
+        else
+            bad "Tab, Return on \"Keep it\" did not keep the layout (on: $(on), $kept)"
+        fi
     fi
 
     kill -9 "$shell_pid" 2>/dev/null

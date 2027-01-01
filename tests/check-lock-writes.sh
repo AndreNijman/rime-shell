@@ -124,7 +124,7 @@ bad_writers = [w for w in writers
 verdict("WRITERS", not bad_writers, "; ".join("%s = %s" % w for w in bad_writers))
 
 ipc = code("src/state/IpcManager.qml")
-pm  = code("src/services/PowerMenu.qml")
+pm  = code("src/services/PowerActions.qml")
 lk  = re.search(r'target:\s*"lockscreen"(.*?)\n    \}', ipc, re.S)
 lk  = lk.group(1) if lk else ""
 lockfn = re.search(r'function\s+lock\s*\(\s*\)\s*\{([^}]*)\}', lk)
@@ -339,11 +339,11 @@ if old not in s: sys.exit(3)
 open(p, "w").write(s.replace(old, new, 1))
 PY
     then bad "self-test $1: the mutation did not apply"; return; fi
-    if check_tree "$MW/t" | grep -q "^$5 FAIL"; then ok "self-test $1: caught"
+    if grep -q "^$5 FAIL" < <(check_tree "$MW/t"); then ok "self-test $1: caught"
     else bad "self-test $1: SURVIVED"; fi
 }
 mutant "a direct write from IPC" src/state/IpcManager.qml "LockState.lock()" "LockState.locked = true" WRITERS
-mutant "the power menu bypassing lock()" src/services/PowerMenu.qml "LockState.lock()" "LockState.locked = true" CALLERS
+mutant "the power menu bypassing lock()" src/services/PowerActions.qml "LockState.lock()" "LockState.locked = true" CALLERS
 mutant "an unguarded release" src/windows/Lockscreen.qml "if (!LockState.unlocking) return" "if (false) return" CANCEL
 mutant "lock() not cancelling" src/state/LockState.qml "        root.unlocking = false
         root.lockStarting()" "        root.lockStarting()" CANCEL

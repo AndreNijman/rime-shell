@@ -207,7 +207,7 @@ want "the page never runs sudo as a command" \
 want "the root notice names the command for the user to run" \
     grep -q 'run `sudo rime apply`' "$clogic"
 want "the root notice section has no button" \
-    bash -c '! grep -q "CfgButton" < <(sed -n "/title: \"Needs root\"/,/^    }$/p" "$1")' _ "$cpage"
+    bash -c 'b=$(sed -n "/title: \"Needs root\"/,/^                }$/p" "$1"); [ -n "$b" ] && ! grep -q "CfgButton" <<<"$b"' _ "$cpage"
 want "the page explains that it does not escalate" \
     grep -q "does not escalate" "$page"
 

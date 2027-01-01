@@ -89,12 +89,11 @@ verdict("DND-HOME",
 # ── NO-DEAD-HOVER ────────────────────────────────────────────────────────────
 popups = code("src/state/Popups.qml")
 dead = [n for n in ("archMenuTriggerHovered", "audioTriggerHovered", "networkTriggerHovered",
-                    "notificationsTriggerHovered", "wallpaperTriggerHovered") if n in popups]
+                    "notificationsTriggerHovered", "wallpaperTriggerHovered", "quickTriggerHovered") if n in popups]
 gone = [f for f in ("src/components/PopupSlide.qml", "src/shapes/PopupShape.qml") if (root / f).exists()]
 arch = code("src/popups/ArchMenu.qml")
 verdict("NO-DEAD-HOVER",
-        not dead and not gone and '"performance"' not in arch and '"stats"' not in arch
-        and "quickTriggerHovered" in popups,
+        not dead and not gone and '"performance"' not in arch and '"stats"' not in arch,
         "flags " + ",".join(dead) + " files " + ",".join(gone))
 
 # ── NAMES ────────────────────────────────────────────────────────────────────
@@ -102,9 +101,9 @@ names = {
     "src/services/home/QuickSettings.qml":         ['label: "Screen Recording"'],
     "src/services/config_tab/KeybindService.qml":  ['label: "Screen Recording"'],
     "src/modules/Left/ControlPanel.qml":           ['label: "Power menu"'],
-    "src/services/PowerMenu.qml":                  ['label:   "Shut Down"'],
+    "src/services/PowerActions.qml":                 ['label:   "Shut Down"'],
     "src/services/search.js":                      ['title: "Shut Down"'],
-    "src/popups/ContextMenu.qml":                  ['label: "Apps"'],
+    "src/services/DesktopMenuService.qml":                  ['label: "Apps"'],
     "src/state/DashboardLayout.qml":               ['label: "Apps"'],
     "src/services/AudioControl.qml":               ['spoken: "Output"', 'spoken: "Input"', 'spoken: "Devices"'],
     "src/services/ScreenRecService.qml":           ['return "None"', "--app-name 'Screen Recording'"],

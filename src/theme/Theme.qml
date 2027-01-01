@@ -26,6 +26,7 @@ QtObject {
 
     property color fixedLight: Colors.fixedLight
     property color fixedDark:  Colors.fixedDark
+    readonly property color fixedBlack: Colors.fixedBlack
 
     // True while the palette's surface is dark. Read it to choose a treatment,
     // never to choose a colour — a call site that branches on it is writing a
@@ -34,6 +35,8 @@ QtObject {
 
     // The readable foreground for a glyph or label drawn ON a status fill.
     function onStatus(fill) { return Colors.onStatus(fill) }
+    // …and a status colour on a light or dark ground that is not the palette's.
+    function statusOn(kind, light) { return Colors.statusOn(kind, light) }
 
     // Surface and text roles (Colors.qml, roles.js). Prefer these to the raw
     // palette colours and to any Qt.rgba(1, 1, 1, α): they follow the scheme.
@@ -47,6 +50,11 @@ QtObject {
     readonly property color textOnAccentContainer: Colors.textOnAccentContainer   // see Colors.qml: why not onAccentContainer
     readonly property color accentText:        Colors.accentText
     readonly property color onAccent:          Colors.onAccent
+    readonly property var   customPalette:     Colors.customPalette
+    readonly property bool  hasCustomPalette:  Colors.hasCustomPalette
+    function setCustomColor(key, hex) { Colors.setCustomColor(key, hex) }
+    function resetCustomColor(key)    { Colors.resetCustomColor(key) }
+    function clearCustomPalette()     { Colors.clearCustomPalette() }
     readonly property color outlineSoft:       Colors.outlineSoft
     readonly property color outlineStrong:     Colors.outlineStrong
     readonly property color hairline:          Colors.hairline

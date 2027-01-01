@@ -1,8 +1,9 @@
 import QtQuick
 import QtQuick.Controls
-import Quickshell.Io
 import "../"
 import "../components/controls"
+import "../services"
+import "../services/clipboard.js" as Clipboard
 
 Item {
     id: root
@@ -13,50 +14,7 @@ Item {
     readonly property var history: ClipboardService.entries ?? []
 
     // ── Flat unified model ─────────────────────────────────────────────────────
-    readonly property var flatModel: {
-        var result = []
-        var pins   = root.pinned
-        var hist   = root.history
-
-        // Build fast-lookup set of pinned previews/texts for O(1) dedup
-        var lookup = {}
-        for (var k = 0; k < pins.length; k++) {
-            if (pins[k].preview) lookup[pins[k].preview] = true
-            if (pins[k].text)    lookup[pins[k].text]    = true
-        }
-
-        // Pinned section (top)
-        for (var pi = 0; pi < pins.length; pi++) {
-            result.push({
-                kind:     "pinned",
-                text:     pins[pi].text    ?? "",
-                preview:  pins[pi].preview ?? pins[pi].text ?? "",
-                storedId: pins[pi].id      ?? "",
-                pinIndex: pi,
-                isImage:  false,
-                // Stable across other pins being pinned/unpinned — pinIndex is
-                // NOT: unpinning an earlier pin renumbers every pin after it
-                // (UI/UX roadmap v3 Phase 21). Falls back to pi only for a
-                // pin persisted before `timestamp` existed.
-                key: "p:" + (pins[pi].timestamp ?? pi)
-            })
-        }
-
-        // History section
-        for (var hi = 0; hi < hist.length; hi++) {
-            var e = hist[hi]
-            if (!e.isImage && (lookup[e.preview] || lookup[(e.preview ?? "").trim()])) continue
-            result.push({
-                kind:    "entry",
-                id:      e.id,
-                preview: e.preview,
-                isImage: e.isImage ?? false,
-                key:     "e:" + e.id
-            })
-        }
-
-        return result
-    }
+    readonly property var flatModel: Clipboard.rows(root.pinned, root.history)
 
     // ── Keyboard (UI/UX roadmap v3 Phase 21) ────────────────────────────────
     // The entry list is ONE Tab stop: Up and Down move a highlight over the
@@ -322,25 +280,9 @@ component ClipRow: Item {
     }
 
     // Image preview: decoded to a temp file per entry id
-    property string _imgPath: ""
+    readonly property ClipImage _image: ClipImage { entryId: row.entryId; isImage: row.isImage }
+    readonly property string _imgPath: row._image.path
 
-    property var _imgDecodeProc: Process {
-        command: []
-        running: false
-        onRunningChanged: {
-            if (!running) row._imgPath = "/tmp/clip_prev_" + row.entryId
-        }
-    }
-
-    Component.onCompleted: {
-        if (row.isImage && row.entryId !== "") {
-            _imgDecodeProc.command = ["bash", "-c",
-                "cliphist decode '" + row.entryId + "' > '/tmp/clip_prev_" + row.entryId + "' 2>/dev/null"]
-            _imgDecodeProc.running = true
-        }
-    }
-
-    // Collapse height to zero for animated removal
     property bool _removing: false
 
     height:  _removing ? 0 : (card.height + 2)

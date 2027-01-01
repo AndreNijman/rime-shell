@@ -153,7 +153,7 @@ if old not in s: sys.exit(3)
 open(p, "w").write(s.replace(old, new, 1))
 PY
     then bad "self-test $1: the mutation did not apply"; return; fi
-    if check_tree "$MW/t" | grep -q "^$5 FAIL"; then ok "self-test $1: caught"
+    if grep -q "^$5 FAIL" < <(check_tree "$MW/t"); then ok "self-test $1: caught"
     else bad "self-test $1: SURVIVED"; fi
 }
 mutant "the right panel back in its corner" src/popups/RightPanel.qml \
@@ -161,7 +161,7 @@ mutant "the right panel back in its corner" src/popups/RightPanel.qml \
     anchors.bottom: !root.life.parked
 " "" FULLSCREEN:src/popups/RightPanel.qml
 mutant "a parked Dashboard that can still hold the keyboard" src/popups/Dashboard.qml \
-       "(wantsFocus || life.closing && Popups.anyOpen) && !life.parked ?" "(wantsFocus || life.closing && Popups.anyOpen) ?" FULLSCREEN:src/popups/Dashboard.qml
+       "(root.open || life.closing && Popups.anyOpen) && !life.parked ?" "(root.open || life.closing && Popups.anyOpen) ?" FULLSCREEN:src/popups/Dashboard.qml
 mutant "the power menu masking only its body" src/popups/ArchMenu.qml \
        "mask: Region { item: life.parked ? null : root.grabbing ? outside : hit }" "mask: Region { item: hit }" \
        INPUT:src/popups/ArchMenu.qml

@@ -4,6 +4,7 @@ import Quickshell.Io
 import "../"
 import "../components/controls"
 import "../components"
+import "../services/network"
 
 // WifiTab
 // Connect → attempt without credentials → on failure expand fields inline.
@@ -24,183 +25,9 @@ Item {
     property bool settled: false
     readonly property ThemeSet theme: ThemeSet { scale: Theme.factorForSize(Screen.width, Screen.height) }   // P1-040: this output's sizes
 
-
-    property var    _networks:      []
-    property var    _needsPassword: ({})
-    property bool   _scanning:      false
-    // What the scan in flight has read so far (see scanProc).
-    property var    _scanBuf:       []
-    property bool   _wifiEnabled:   true
-    property string _connectingTo:  ""
-    property string _forgetSsid:    ""
-    property string _expandSsid:    ""
-
-    readonly property var _current: {
-        for (var i = 0; i < _networks.length; i++)
-            if (_networks[i].inUse) return _networks[i]
-        return null
-    }
-    readonly property var _available: {
-        var r = []
-        for (var i = 0; i < _networks.length; i++)
-            if (!_networks[i].inUse) r.push(_networks[i])
-        return r
-    }
-
-    Connections {
-        target: Popups
-        function onNetworkOpenChanged() {
-            if (Popups.networkOpen) {
-                root._forgetSsid    = ""
-                root._expandSsid    = ""
-                root._connectingTo  = ""
-                root._needsPassword = ({})
-            }
-        }
-    }
-    // The scan once the panel is up, not as it starts to open.
-    onSettledChanged: if (root.settled && Popups.networkOpen) { root._checkRadio(); root._scan(false) }
+    WifiLogic { id: logic; looking: root.settled && Popups.networkOpen }
 
     // ── Processes ─────────────────────────────────────────────────────────────
-
-    Process {
-        id: scanProc
-        command: []
-        running: false
-        stdout: SplitParser {
-            onRead: function(line) {
-                var t = line.trim()
-                if (t === "") return
-                var lastC = t.lastIndexOf(":")
-                if (lastC < 0) return
-                var security  = t.substring(lastC + 1)
-                var t2        = t.substring(0, lastC)
-                var secC      = t2.lastIndexOf(":")
-                if (secC < 0) return
-                var signalStr = t2.substring(secC + 1)
-                var t3        = t2.substring(0, secC)
-                var firstC    = t3.indexOf(":")
-                if (firstC < 0) return
-                var inUseStr  = t3.substring(0, firstC)
-                var ssid      = t3.substring(firstC + 1).replace(/\\:/g, ":")
-                if (ssid === "" || ssid === "--") return
-                var inUse   = inUseStr.trim() === "*"
-                var signal  = parseInt(signalStr.trim()) || 0
-                var secured = security.trim() !== "" && security.trim() !== "--"
-                // nmcli prints enterprise security as e.g. "WPA2 802.1X"
-                var enterprise = security.trim().indexOf("802.1X") >= 0
-                var nets = root._scanBuf.slice()
-                var found = false
-                for (var i = 0; i < nets.length; i++) {
-                    if (nets[i].ssid === ssid) {
-                        if (inUse || signal > nets[i].signal)
-                            nets[i] = { ssid: ssid, signal: signal, secured: secured, inUse: inUse, enterprise: enterprise }
-                        found = true; break
-                    }
-                }
-                if (!found) nets.push({ ssid: ssid, signal: signal, secured: secured, inUse: inUse, enterprise: enterprise })
-                root._scanBuf = nets
-            }
-        }
-        // The list on screen is replaced once, when the scan has finished — it
-        // used to be emptied when the scan STARTED and refilled line by line,
-        // so every refresh (one runs as the panel finishes opening) blanked
-        // the list to "Searching" and poured it back in a beat later.
-        onRunningChanged: if (!running) {
-            root._networks = root._scanBuf
-            root._scanning = false
-        }
-    }
-
-    // First attempt — captures stderr to detect secret requirement
-    Process {
-        id: connectProc
-        command: []
-        running: false
-        property string _ssid: ""
-        stderr: StdioCollector { id: connectStderr }
-        onExited: function(code, status) {
-            if (code === 0) {
-                // Success — clear password state and close the field
-                var np = Object.assign({}, root._needsPassword)
-                delete np[connectProc._ssid]
-                root._needsPassword = np
-                root._expandSsid    = ""
-            } else {
-                var err = connectStderr.text.toLowerCase()
-                if (err.indexOf("secret") >= 0 || err.indexOf("password") >= 0
-                        || err.indexOf("no network") < 0) {
-                    var np2 = Object.assign({}, root._needsPassword)
-                    np2[connectProc._ssid] = true
-                    root._needsPassword = np2
-                    root._expandSsid    = connectProc._ssid
-                }
-            }
-            root._connectingTo = ""
-            root._scan(false)
-        }
-    }
-
-    Process {
-        id: passProc
-        command: []
-        running: false
-        property string _ssid: ""
-        stderr: StdioCollector { id: passStderr }
-        onExited: function(code, status) {
-            if (code !== 0 && passProc._ssid !== "") {
-                // Failed — re-expand the row so the user can fix and retry
-                var np = Object.assign({}, root._needsPassword)
-                np[passProc._ssid] = true
-                root._needsPassword = np
-                root._expandSsid    = passProc._ssid
-            } else {
-                root._expandSsid = ""
-            }
-            passProc._ssid     = ""
-            root._connectingTo = ""
-            root._scan(false)
-        }
-    }
-
-    Process {
-        id: actionProc
-        command: []
-        running: false
-        onRunningChanged: if (!running) {
-            root._connectingTo  = ""
-            root._forgetSsid    = ""
-            root._expandSsid    = ""
-            root._needsPassword = ({})
-            root._scan(false)
-        }
-    }
-
-    // nmtui needs a terminal: the user's default one, through the shell's one
-    // terminal launcher (src/scripts/rime-terminal.sh — xdg-terminal-exec
-    // first, then $TERMINAL and the emulators it knows, each with its own exec
-    // flag). It sends the "No terminal found" notification itself.
-    Process {
-        id: nmtuiProc
-        command: ["sh", Quickshell.shellDir + "/src/scripts/rime-terminal.sh", "nmtui"]
-        running: false
-    }
-
-    Process {
-        id: radioProc; command: []; running: false
-        onRunningChanged: if (!running) root._checkRadio()
-    }
-
-    Process {
-        id: radioCheckProc
-        command: ["bash", "-c", "nmcli radio wifi"]
-        running: false
-        stdout: SplitParser {
-            onRead: function(line) { root._wifiEnabled = line.trim() === "enabled" }
-        }
-    }
-
-    function _checkRadio() { radioCheckProc.running = false; radioCheckProc.running = true }
 
     // ── Keyboard (UI/UX roadmap v3 Phase 21) ────────────────────────────────
     // The network list is ONE Tab stop: Up and Down move a highlight over the
@@ -209,8 +36,8 @@ Item {
     // list reaches the highlighted row's buttons, which are Tab stops only
     // while it is highlighted, so a list of twenty networks is not sixty stops.
     property string _curSsid: ""
-    readonly property var _rowSsids: (root._current ? [root._current.ssid] : [])
-                                     .concat(root._available.map(function (n) { return n.ssid }))
+    readonly property var _rowSsids: (logic.current ? [logic.current.ssid] : [])
+                                     .concat(logic.available.map(function (n) { return n.ssid }))
     function _stepRow(d) {
         const list = root._rowSsids
         if (list.length === 0) return
@@ -226,90 +53,6 @@ Item {
         }
         return null
     }
-
-    function _setWifiEnabled(on) {
-        root._wifiEnabled = on
-        radioProc.command = ["bash", "-c", "nmcli radio wifi " + (on ? "on" : "off")]
-        radioProc.running = false; radioProc.running = true
-    }
-
-    function _scan(rescan) {
-        if (_scanning || !root._wifiEnabled) return
-        _scanning = true; _scanBuf = []
-        scanProc.command = ["bash", "-c",
-            "nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY dev wifi list " +
-            (rescan ? "--rescan yes" : "--rescan no") + " 2>/dev/null"]
-        scanProc.running = false; scanProc.running = true
-    }
-
-    function _disconnect() {
-        actionProc.command = ["bash", "-c",
-            "nmcli con down \"$(nmcli -t -f NAME,TYPE con show --active" +
-            " | grep ':802-11-wireless' | head -1 | cut -d: -f1)\" 2>/dev/null"]
-        actionProc.running = false; actionProc.running = true
-    }
-
-    function _forget(ssid) {
-        actionProc.running = false;
-        _forgetSsid = "";
-    
-        actionProc.command = [
-            "bash", "-c",
-            "for uuid in $(nmcli -g UUID,TYPE connection show | awk -F: '$2==\"802-11-wireless\"{print $1}'); do " +
-            "if [ \"$(nmcli -g 802-11-wireless.ssid connection show \"$uuid\" 2>/dev/null)\" = \"$1\" ]; then " +
-            "nmcli connection delete \"$uuid\"; " +
-            "fi; done",
-            "--", ssid
-        ];
-    
-        actionProc.running = true;
-    }
-
-    function _connectFirst(ssid) {
-        _connectingTo = ssid; _expandSsid = ""
-        connectProc._ssid = ssid
-        connectProc.command = ["bash", "-c",
-            "nmcli con up id \"$1\" 2>&1 ||" +
-            " nmcli dev wifi connect \"$1\" 2>&1",
-            "--", ssid]
-        connectProc.running = false; connectProc.running = true
-    }
-
-    function _connectWithPassword(ssid, password) {
-        _connectingTo = ssid; _expandSsid = ""
-        var np = Object.assign({}, root._needsPassword)
-        delete np[ssid]
-        root._needsPassword = np
-        passProc._ssid = ssid
-        passProc.command = ["bash", "-c",
-            "nmcli dev wifi connect \"$1\" password \"$2\" 2>/dev/null",
-            "--", ssid, password]
-        passProc.running = false; passProc.running = true
-    }
-
-    // WPA2-Enterprise (802.1X): school/university networks are almost always
-    // PEAP/MSCHAPv2. `con add` saves a profile (nmcli autoconnects it from
-    // then on), so subsequent connections are automatic. Any stale profile
-    // from a failed earlier attempt is replaced first.
-    function _connectEnterprise(ssid, identity, password) {
-        _connectingTo = ssid; _expandSsid = ""
-        var np = Object.assign({}, root._needsPassword)
-        delete np[ssid]
-        root._needsPassword = np
-        passProc._ssid = ssid
-        passProc.command = ["bash", "-c",
-            "nmcli con delete \"$1\" 2>/dev/null; " +
-            "nmcli con add type wifi con-name \"$1\" ssid \"$1\" -- " +
-            "wifi-sec.key-mgmt wpa-eap " +
-            "802-1x.eap peap " +
-            "802-1x.phase2-auth mschapv2 " +
-            "802-1x.identity \"$2\" " +
-            "802-1x.password \"$3\"",
-            "--", ssid, identity, password]
-        passProc.running = false; passProc.running = true
-    }
-
-    Component.onCompleted: { _checkRadio(); _scan(false) }
 
     // ── Components ────────────────────────────────────────────────────────────
 
@@ -327,7 +70,7 @@ Item {
                 border.color: Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.80)
                 border.width: 1.5; opacity: 0; scale: 0.08
                 SequentialAnimation {
-                    running: root._scanning && Motion.ambient; alwaysRunToEnd: true; loops: Animation.Infinite
+                    running: logic.scanning && Motion.ambient; alwaysRunToEnd: true; loops: Animation.Infinite
                     PauseAnimation { duration: index * Motion.scanStagger }
                     ParallelAnimation {
                         NumberAnimation { property: "scale";   from: 0.08; to: 1.0; duration: Motion.scanPeriod; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.standardDecel }
@@ -340,7 +83,7 @@ Item {
             anchors.centerIn: parent; text: ringsRoot.centerGlyph; font.pixelSize: ringsRoot.glyphSize
             color: Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.55)
             SequentialAnimation on opacity {
-                running: root._scanning && Motion.ambient; alwaysRunToEnd: true; loops: Animation.Infinite
+                running: logic.scanning && Motion.ambient; alwaysRunToEnd: true; loops: Animation.Infinite
                 NumberAnimation { to: 0.20; duration: Motion.pulseHalf; easing.type: Easing.InOutSine }
                 NumberAnimation { to: 0.80; duration: Motion.pulseHalf; easing.type: Easing.InOutSine }
             }
@@ -382,10 +125,10 @@ Item {
         // and on every scan and every open it pulled focus into its own hidden
         // password field (measured, UI/UX Phase 21) — the keyboard lost the list.
         readonly property bool real:            net.ssid !== ""
-        readonly property bool isForgetPending: real && root._forgetSsid   === net.ssid
-        readonly property bool isExpanded:      real && root._expandSsid   === net.ssid
-        readonly property bool isConnecting:    real && root._connectingTo === net.ssid
-        readonly property bool needsPassword:   !!root._needsPassword[net.ssid]
+        readonly property bool isForgetPending: real && logic.forgetSsid   === net.ssid
+        readonly property bool isExpanded:      real && logic.expandSsid   === net.ssid
+        readonly property bool isConnecting:    real && logic.connectingTo === net.ssid
+        readonly property bool needsPassword:   !!logic.needsPassword[net.ssid]
         property bool _showPass: false
         width: parent?.width ?? 0
         height: baseRow.height + expandArea.height
@@ -396,16 +139,16 @@ Item {
         // The Connect button's action, for Return on the list as well.
         function primary() {
             if (netRow.isCurrent || netRow.isConnecting) return
-            root._forgetSsid = ""
+            logic.forgetSsid = ""
             if (netRow.isExpanded && passInput.text !== "") {
                 if (netRow.net.enterprise) {
                     if (userInput.text !== "")
-                        root._connectEnterprise(netRow.net.ssid, userInput.text, passInput.text)
+                        logic.connectEnterprise(netRow.net.ssid, userInput.text, passInput.text)
                 } else {
-                    root._connectWithPassword(netRow.net.ssid, passInput.text)
+                    logic.connectWithPassword(netRow.net.ssid, passInput.text)
                 }
             } else {
-                root._connectFirst(netRow.net.ssid)
+                logic.connectFirst(netRow.net.ssid)
             }
         }
         Accessible.role: Accessible.ListItem
@@ -415,7 +158,7 @@ Item {
         // passes on, and the pane closes.
         Keys.onEscapePressed: function (event) {
             if (!netRow.open) { event.accepted = false; return }
-            root._forgetSsid = ""; root._expandSsid = ""
+            logic.forgetSsid = ""; logic.expandSsid = ""
             root._curSsid = netRow.net.ssid
             flick.forceActiveFocus()
         }
@@ -493,7 +236,7 @@ Item {
                     activeFocusOnTab: netRow.keyed || netRow.open
                     Accessible.name: "Disconnect from " + netRow.net.ssid
                     // The row goes when it disconnects; the keys go back to the list.
-                    onActivated: { root._disconnect(); flick.forceActiveFocus() }
+                    onActivated: { logic.disconnect(); flick.forceActiveFocus() }
                     // On the selected row: Theme.surfaceOnSelected (roles.js says why).
                     Rectangle { anchors.fill: parent; radius: parent.radius; color: disBtn.tint(Theme.surfaceOnSelected); Behavior on color { MotionColor {} } }
                     Text { id: disLbl; anchors.centerIn: parent; text: "Disconnect"; font.pixelSize: theme.typeCaption; font.weight: Font.Medium; color: Theme.textPrimary }
@@ -509,7 +252,7 @@ Item {
                     hitMargin: 2
                     activeFocusOnTab: netRow.keyed || netRow.open
                     Accessible.name: "Forget " + netRow.net.ssid
-                    onActivated: root._forgetSsid = netRow.isForgetPending ? "" : netRow.net.ssid
+                    onActivated: logic.forgetSsid = netRow.isForgetPending ? "" : netRow.net.ssid
                     Rectangle { anchors.fill: parent; radius: parent.radius; color: forBtn.tint(Theme.surfaceOnSelected); Behavior on color { MotionColor { role: "state" } } }
                     Text { id: forLbl; anchors.centerIn: parent; text: "Forget"; font.pixelSize: theme.typeCaption; font.weight: Font.Medium; color: Theme.textPrimary }
                     RimeFocusRing { target: forBtn }
@@ -558,7 +301,7 @@ Item {
                             id: cfBtn
                             width: cfLbl.implicitWidth + 20; height: theme.controlStandard; radius: theme.radiusS; hitMargin: 2
                             Accessible.name: "Keep " + netRow.net.ssid
-                            onActivated: { root._forgetSsid = ""; forBtn.forceActiveFocus() }
+                            onActivated: { logic.forgetSsid = ""; forBtn.forceActiveFocus() }
                             Rectangle { anchors.fill: parent; radius: parent.radius; color: cfBtn.tint(Theme.surfaceHigh); Behavior on color { MotionColor {} } }
                             Text { id: cfLbl; anchors.centerIn: parent; text: "Cancel"; font.pixelSize: theme.typeCaption; font.weight: Font.Medium; color: Theme.textPrimary }
                             RimeFocusRing { target: cfBtn }
@@ -569,7 +312,7 @@ Item {
                             id: ffBtn
                             width: ffLbl.implicitWidth + 20; height: theme.controlStandard; radius: theme.radiusS; hitMargin: 2
                             Accessible.name: "Forget " + netRow.net.ssid
-                            onActivated: { root._forget(netRow.net.ssid); flick.forceActiveFocus() }
+                            onActivated: { logic.forget(netRow.net.ssid); flick.forceActiveFocus() }
                             Rectangle { anchors.fill: parent; radius: parent.radius; color: Theme.dangerFill }
                             Rectangle {
                                 anchors.fill: parent; radius: parent.radius; color: Theme.dangerFillHover
@@ -611,7 +354,7 @@ Item {
                             anchors { left: parent.left; leftMargin: 10; right: parent.right; rightMargin: 10; top: parent.top; bottom: parent.bottom }
                             verticalAlignment: TextInput.AlignVCenter; color: Theme.text; font.pixelSize: theme.fs(12)
                             selectionColor: Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.35); clip: true
-                            Keys.onReturnPressed: { if (text.length > 0 && passInput.text.length > 0) root._connectEnterprise(netRow.net.ssid, text, passInput.text) }
+                            Keys.onReturnPressed: { if (text.length > 0 && passInput.text.length > 0) logic.connectEnterprise(netRow.net.ssid, text, passInput.text) }
                         }
                     }
                     Rectangle {
@@ -633,9 +376,9 @@ Item {
                             Keys.onReturnPressed: {
                                 if (text.length === 0) return
                                 if (netRow.net.enterprise) {
-                                    if (userInput.text.length > 0) root._connectEnterprise(netRow.net.ssid, userInput.text, text)
+                                    if (userInput.text.length > 0) logic.connectEnterprise(netRow.net.ssid, userInput.text, text)
                                 } else {
-                                    root._connectWithPassword(netRow.net.ssid, text)
+                                    logic.connectWithPassword(netRow.net.ssid, text)
                                 }
                             }
                         }
@@ -688,14 +431,14 @@ Item {
                 RimePressable {
                     id: pwrBtn
                     width: 32; height: 32; radius: 8
-                    Accessible.name: root._wifiEnabled ? "Turn Wi-Fi off" : "Turn Wi-Fi on"
-                    onActivated: root._setWifiEnabled(!root._wifiEnabled)
+                    Accessible.name: logic.wifiEnabled ? "Turn Wi-Fi off" : "Turn Wi-Fi on"
+                    onActivated: logic.setWifiEnabled(!logic.wifiEnabled)
                     Rectangle { anchors.fill: parent; radius: parent.radius; color: pwrBtn.stateLayer() }
                     Text {
-                        anchors.centerIn: parent; text: "⏻"; font.pixelSize: theme.fs(14)
+                        anchors.centerIn: parent; text: "󰐥"; font.pixelSize: theme.fs(14)
                         // Genuine state colour: accent while off (inviting it back on),
                         // a hover preview of the disable while on.
-                        color: !root._wifiEnabled ? Theme.active : pwrBtn.hovered ? Theme.danger : Theme.iconDefault
+                        color: !logic.wifiEnabled ? Theme.active : pwrBtn.hovered ? Theme.danger : Theme.iconDefault
                         Behavior on color { MotionColor { role: "state" } }
                     }
                     RimeFocusRing { target: pwrBtn }
@@ -705,7 +448,7 @@ Item {
                     id: setBtn
                     width: 32; height: 32; radius: 8
                     Accessible.name: "Network settings in a terminal"
-                    onActivated: { nmtuiProc.running = false; nmtuiProc.running = true }
+                    onActivated: { logic.openSettings() }
                     Rectangle { anchors.fill: parent; radius: parent.radius; color: setBtn.stateLayer() }
                     Text { anchors.centerIn: parent; text: "󰒓"; font.pixelSize: theme.fs(14); color: setBtn.hovered ? Theme.textPrimary : Theme.iconDefault; Behavior on color { MotionColor {} } }
                     RimeFocusRing { target: setBtn }
@@ -714,16 +457,16 @@ Item {
                 RimePressable {
                     id: rfBtn
                     width: 32; height: 32; radius: 8
-                    interactive: root._wifiEnabled
+                    interactive: logic.wifiEnabled
                     Accessible.name: "Scan for networks"
-                    onActivated: if (!root._scanning) root._scan(true)
+                    onActivated: if (!logic.scanning) logic.scan(true)
                     Rectangle { anchors.fill: parent; radius: parent.radius; color: rfBtn.stateLayer() }
                     Text {
                         id: rfIcon; anchors.centerIn: parent; text: "󰑐"; font.pixelSize: theme.fs(15)
                         // Genuine state colour: dimmed accent while the spin runs.
-                        color: root._scanning ? Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.4) : (rfBtn.hovered ? Theme.textPrimary : Theme.iconDefault)
+                        color: logic.scanning ? Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.4) : (rfBtn.hovered ? Theme.textPrimary : Theme.iconDefault)
                         Behavior on color { MotionColor { role: "state" } }
-                        RotationAnimator { target: rfIcon; from: 0; to: 360; duration: Motion.spinPeriod; loops: Animation.Infinite; running: root._scanning && Motion.loops; easing.type: Easing.Linear }
+                        RotationAnimator { target: rfIcon; from: 0; to: 360; duration: Motion.spinPeriod; loops: Animation.Infinite; running: logic.scanning && Motion.loops; easing.type: Easing.Linear }
                     }
                     RimeFocusRing { target: rfBtn }
                 }
@@ -761,25 +504,25 @@ Item {
             Column {
                 id: contentCol; width: flick.width; height: implicitHeight; spacing: 4
 
-                Item { width: parent.width; height: visible ? sLbl1.implicitHeight + 4 : 0; visible: root._current !== null
+                Item { width: parent.width; height: visible ? sLbl1.implicitHeight + 4 : 0; visible: logic.current !== null
                     SectionLabel { id: sLbl1; text: "CONNECTED" } }
 
-                NetworkRow { id: currentRow; visible: root._current !== null; width: parent.width - 2; x: 1; net: root._current ?? { ssid: "", signal: 0, secured: false, inUse: true }; isCurrent: true }
+                NetworkRow { id: currentRow; visible: logic.current !== null; width: parent.width - 2; x: 1; net: logic.current ?? { ssid: "", signal: 0, secured: false, inUse: true }; isCurrent: true }
 
-                Item { width: parent.width; height: 10; visible: root._current !== null && root._available.length > 0 }
+                Item { width: parent.width; height: 10; visible: logic.current !== null && logic.available.length > 0 }
 
-                Item { width: parent.width; height: visible ? sLbl2.implicitHeight + 4 : 0; visible: root._available.length > 0
+                Item { width: parent.width; height: visible ? sLbl2.implicitHeight + 4 : 0; visible: logic.available.length > 0
                     SectionLabel { id: sLbl2; text: "AVAILABLE" } }
 
                 Repeater {
                     id: availRows
-                    model: root._available
+                    model: logic.available
                     delegate: NetworkRow { required property var modelData; width: contentCol.width - 2; x: 1; net: modelData; isCurrent: false }
                 }
 
                 Item {
                     width: parent.width; height: 160
-                    visible: !root._scanning && root._networks.length === 0 && root._wifiEnabled
+                    visible: !logic.scanning && logic.networks.length === 0 && logic.wifiEnabled
                     // The shared empty state (UI/UX Phase 17).
                     EmptyState {
                         anchors.centerIn: parent; width: parent.width * 0.8
@@ -791,7 +534,7 @@ Item {
 
                 Item {
                     width: parent.width; height: 160
-                    visible: root._scanning && root._networks.length === 0
+                    visible: logic.scanning && logic.networks.length === 0
                     ScanRings { anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 12 }
                     width: 96; height: 96; centerGlyph: "󰤨"; glyphSize: 18 }
                     Text { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 8 }
@@ -809,7 +552,7 @@ Item {
             fill:      parent
             topMargin: 49   // below header 40 + divider 1 + gap 8
         }
-        visible: !root._wifiEnabled
+        visible: !logic.wifiEnabled
         z: 2
 
         Rectangle { anchors.fill: parent; color: Qt.rgba(Theme.background.r, Theme.background.g, Theme.background.b, 0.95) }
@@ -823,7 +566,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: wfEnRow.implicitWidth + 24; height: 34; radius: 17
                 Accessible.name: "Turn Wi-Fi on"
-                onActivated: root._setWifiEnabled(true)
+                onActivated: logic.setWifiEnabled(true)
               Rectangle {
                 anchors.fill: parent; radius: parent.radius
                 color: onBtn.hovered ? Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.22) : Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.12)

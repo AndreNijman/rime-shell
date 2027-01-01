@@ -1,9 +1,11 @@
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Wayland
 import "../"
 import "../services/"
+import "../bar/plates.js" as Plates
 import "lockpour.js" as Pour
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -290,12 +292,63 @@ Variants {
                 antialiasing: true
             }
 
+            // ── Drift top plate bar (mirrors Lockscreen) ─────────────
+            readonly property bool _driftLock: SettingsService.lockStyle === "drift"
+            readonly property var _driftStyle: Plates.style("drift")
+            readonly property real _driftTopH: theme.px(38)
+            readonly property var _driftTop: Plates.layout(
+                _driftStyle,
+                parent.width / 2,
+                theme.px(190),
+                0, 0,
+                theme.scale
+            )
+            Shape {
+                anchors.fill: parent
+                visible: parent._driftLock
+                opacity: win._clock
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {
+                    fillColor: Theme.fixedBlack
+                    strokeWidth: 0
+                    PathSvg {
+                        path: {
+                            const g = card.parent._driftTop
+                            let d = ""
+                            for (const p of g.plates)
+                                d += Plates.path(p, 0, card.parent._driftTopH, card.parent._driftTopH, theme.px(12), 0)
+                            return d
+                        }
+                    }
+                }
+            }
+            Row {
+                visible: parent._driftLock
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: (parent._driftTopH - height) / 2
+                spacing: theme.px(10)
+                opacity: win._clock
+                Text {
+                    text: Time.format("ddd d MMM")
+                    color: Theme.textSecondary
+                    font.family: Theme.fontUi
+                    font.pixelSize: theme.fs(13)
+                    font.weight: Font.Normal
+                }
+                Text {
+                    text: "Locked"
+                    color: Theme.textPrimary
+                    font.family: Theme.fontUi
+                    font.pixelSize: theme.fs(13)
+                    font.weight: Font.DemiBold
+                }
+            }
+
             // ── The lock's clock and card, as the lock surface lays them out ──
             Column {
                 anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom:           card.top
-                anchors.bottomMargin:     56
-                spacing: 4
+                y: parent._driftLock ? Math.round(parent.height * 0.22) : Math.max(theme.px(24), card.y - height - theme.px(56))
+                spacing: theme.px(4)
                 opacity: win._clock
                 transform: Translate { y: (1 - win._clock) * -Motion.travel(theme.px(28)) }
                 Row {
@@ -303,70 +356,132 @@ Variants {
                     spacing: theme.px(10)
                     Text {
                         id: bigTime
-                        text:           Time.clock(false, false)
-                        color:          Theme.text
-                        font.family:    "JetBrainsMono Nerd Font"
-                        font.pixelSize: theme.fs(120)
-                        font.bold:      true
+                        text:               Time.clock(false, false)
+                        color:              Theme.text
+                        font.family:        Theme.fontUi
+                        font.features:      ({ "tnum": 1 })
+                        font.pixelSize:     theme.fs(136)
+                        font.weight:        Font.Bold
+                        font.letterSpacing: theme.px(-3)
                     }
                     Text {
                         visible:        Time.meridiem !== ""
                         text:           Time.meridiem
                         color:          Theme.subtext
-                        font.family:    "JetBrainsMono Nerd Font"
+                        font.family:    Theme.fontUi
                         font.pixelSize: theme.fs(28)
-                        font.bold:      true
+                        font.weight:    Font.DemiBold
                         anchors.baseline: bigTime.baseline
                     }
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text:           Time.format("dddd, d MMMM")
-                    color:          Theme.subtext
-                    font.family:    "JetBrainsMono Nerd Font"
-                    font.pixelSize: theme.fs(22)
+                    color:          Theme.textSecondary
+                    font.family:    Theme.fontUi
+                    font.pixelSize: theme.fs(21)
+                    font.weight:    Font.Medium
+                }
+            }
+
+            // ── Drift bottom auth dock (mirrors Lockscreen) ──────────
+            readonly property real _dockH: theme.px(142)
+            readonly property var _dockGroup: Plates.layout(
+                _driftStyle,
+                parent.width / 2,
+                theme.px(404),
+                0, 0,
+                theme.scale
+            )
+            Item {
+                anchors.fill: parent
+                visible: parent._driftLock
+                opacity: win._card
+                transform: [
+                    Scale { origin.x: parent.width / 2; origin.y: parent.height / 2; yScale: -1 }
+                ]
+                Shape {
+                    anchors.fill: parent
+                    preferredRendererType: Shape.CurveRenderer
+                    ShapePath {
+                        fillColor: Theme.fixedBlack
+                        strokeWidth: 0
+                        PathSvg {
+                            path: {
+                                const g = card.parent._dockGroup
+                                let d = ""
+                                for (const p of g.plates)
+                                    d += Plates.path(p, 0, card.parent._dockH, card.parent._dockH, theme.px(22), 0)
+                                return d
+                            }
+                        }
+                    }
                 }
             }
             Column {
                 id: card
-                anchors.centerIn: parent
-                anchors.verticalCenterOffset: 90
-                spacing: 14
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: parent._driftLock
+                    ? parent.height - height - theme.px(22)
+                    : Math.round((parent.height - height) / 2 + theme.px(90))
+                spacing: theme.px(12)
                 opacity: win._card
                 scale: Motion.reduced ? 1 : 0.97 + 0.03 * win._card
                 transform: Translate { y: (1 - win._card) * Motion.travel(theme.px(28)) }
-                Text {
+                Row {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text:           Quickshell.env("USER") || "Locked"
-                    color:          Theme.text
-                    font.family:    "JetBrainsMono Nerd Font"
-                    font.pixelSize: theme.fs(20)
-                    font.bold:      true
+                    spacing: theme.px(10)
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width:  theme.px(32)
+                        height: width
+                        radius: width / 2
+                        color:  Qt.rgba(Theme.surfaceSelected.r, Theme.surfaceSelected.g, Theme.surfaceSelected.b, 0.85)
+                        border.width: 1
+                        border.color: Theme.outlineSoft
+                        Text {
+                            anchors.centerIn: parent
+                            text: ((Quickshell.env("USER") || "L")[0]).toUpperCase()
+                            color: Theme.text
+                            font.family: Theme.fontUi
+                            font.pixelSize: theme.fs(14)
+                            font.weight: Font.Bold
+                        }
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text:           Quickshell.env("USER") || "Locked"
+                        color:          Theme.text
+                        font.family:    Theme.fontUi
+                        font.pixelSize: theme.fs(19)
+                        font.weight:    Font.DemiBold
+                    }
                 }
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width:  340
-                    height: 52
+                    width:  theme.px(360)
+                    height: theme.px(54)
                     radius: height / 2
-                    color:  Qt.rgba(Theme.background.r, Theme.background.g, Theme.background.b, 0.55)
+                    color:  Qt.rgba(Theme.surfaceRaised.r, Theme.surfaceRaised.g, Theme.surfaceRaised.b, 0.72)
                     border.width: 2
                     border.color: Theme.active
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.left:           parent.left
-                        anchors.leftMargin:     18
+                        anchors.leftMargin:     theme.px(20)
                         text:  "󰌾"
-                        color: Theme.subtext
+                        color: Theme.text
                         font.family:    "JetBrainsMono Nerd Font"
                         font.pixelSize: theme.fs(18)
                     }
                 }
-                // No status line: the lock's is an empty Text after a
-                // correct password, and a Column does not lay out an item of
-                // zero width (one that it did moved this card 16 px off the
-                // lock's, measured on the handover frame). Caps Lock on at the
-                // unlock is the exception: the lock's card is then one line
-                // taller, and this one sits 16 px higher than it was.
+                // Fixed-height spacer matching Lockscreen's status line so the
+                // unlock handover never jumps even when Caps Lock was on.
+                Item {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: 1
+                    height: theme.px(22)
+                }
             }
         }
     }

@@ -135,11 +135,16 @@ before() {
     [ -n "$a" ] && [ -n "$b" ] && [ "$a" -lt "$b" ]
 }
 
+BOTH="$(mktemp -d)"
+trap 'rm -rf "$BOTH"' EXIT INT TERM
 check_tree() {
     local r="$1"
     local js="$r/src/services/search.js"
     local svc="$r/src/services/SearchService.qml"
-    local al="$r/src/services/AppLauncher.qml"
+    # The launcher is two files: what it does (LauncherSearch) and the classic
+    # view of it (AppLauncher). They are read as one.
+    local al="$BOTH/launcher.qml"
+    cat "$r/src/services/LauncherSearch.qml" "$r/src/services/AppLauncher.qml" > "$al" || rm -f "$al"
     local run="$r/src/scripts/SearchRun.sh"
     local dash="$r/src/popups/Dashboard.qml"
     local qmldir="$r/src/qmldir"
@@ -309,6 +314,17 @@ check_tree() {
         has "$al" 'root\.press\("button", false\)'
     want "a click on a row previews rather than running" \
         has "$al" 'root\.press\("enter", false\)'
+    # The new top bar's page is a third file, and only a view as well: whatever
+    # is pressed there goes through press(), as a line, a tile or Run.
+    local page="$r/src/bar/panels/DashAppsPage.qml"
+    want "the new bar's page has no other way to run a row" \
+        lacks "$page" '\.activate\(|commitDecision|runAction|DesktopExec|\.launch\(|\._perform\('
+    want "a tile, a line and Enter preview first there too" \
+        count_is "$page" 'launcher\.press\("enter", false\)' 4
+    want "its Run goes through press() as well" \
+        has "$page" 'launcher\.press\("button", false\)'
+    want "the modifier is read from its key event" \
+        has "$page" 'launcher\.press\(ctrl \? "commit" : "enter", ctrl\)'
     # An action becomes a process in exactly one place, downstream of the rule.
     want "an action is run in exactly one place" \
         count_is "$al" 'SearchService\.runAction\(' 1
@@ -465,12 +481,14 @@ echo
 echo "── self-test: mutants ──"
 
 MUT="$(mktemp -d)"
-trap 'rm -rf "$MUT"' EXIT INT TERM
+trap 'rm -rf "$MUT" "$BOTH"' EXIT INT TERM
 
 FILES=(
     src/services/search.js
     src/services/SearchService.qml
     src/services/AppLauncher.qml
+    src/services/LauncherSearch.qml
+    src/bar/panels/DashAppsPage.qml
     src/scripts/SearchRun.sh
     src/popups/Dashboard.qml
     src/qmldir
@@ -480,7 +498,7 @@ FILES=(
 fresh_copy() {
     local dst="$1"
     rm -rf "$dst"
-    mkdir -p "$dst/src/services/search" "$dst/src/scripts" "$dst/src/popups"
+    mkdir -p "$dst/src/services/search" "$dst/src/scripts" "$dst/src/popups" "$dst/src/bar/panels"
     local f
     for f in "${FILES[@]}"; do cp "$repo/$f" "$dst/$f"; done
     for f in "$repo"/src/services/search/*.qml; do
@@ -566,12 +584,25 @@ PY
 assert_changed "$MUT/m1" src/services/AppLauncher.qml \
     && expect "a click handler that runs the row directly is caught" "$MUT/m1" red
 
+# The same in the new bar's page: a tile that runs what it shows.
+fresh_copy "$MUT/m1b"
+python3 - "$MUT/m1b/src/bar/panels/DashAppsPage.qml" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old = 'onClicked: { launcher.selIndex = one.at; launcher.press("enter", false) }'
+assert s.count(old) == 1, "line anchor not found"
+open(p, "w").write(s.replace(old, 'onClicked: launcher.activate(one.row)'))
+PY
+assert_changed "$MUT/m1b" src/bar/panels/DashAppsPage.qml \
+    && expect "a line of the new bar that runs its row directly is caught" "$MUT/m1b" red
+
 # The commit rule stops being told which row the preview belongs to. Ctrl+Enter
 # then commits whatever is selected, with no preview ever shown.
 fresh_copy "$MUT/m2"
 sed -i 's|"previewedId": root.previewId|"previewedId": root.selectedId|' \
-    "$MUT/m2/src/services/AppLauncher.qml"
-assert_changed "$MUT/m2" src/services/AppLauncher.qml \
+    "$MUT/m2/src/services/LauncherSearch.qml"
+assert_changed "$MUT/m2" src/services/LauncherSearch.qml \
     && expect "feeding the rule the selection as its own preview is caught" "$MUT/m2" red
 
 # A second process start, in a function the reducer never reaches.
@@ -656,8 +687,8 @@ assert_changed "$MUT/m8" src/services/AppLauncher.qml \
 # The Wolfram gate is dropped, so a plain app search instantiates the singleton
 # and reads its credential file.
 fresh_copy "$MUT/m9"
-sed -i 's|        if (!_usedWolfram) return$||' "$MUT/m9/src/services/AppLauncher.qml"
-assert_changed "$MUT/m9" src/services/AppLauncher.qml \
+sed -i 's|        if (!_usedWolfram) return$||' "$MUT/m9/src/services/LauncherSearch.qml"
+assert_changed "$MUT/m9" src/services/LauncherSearch.qml \
     && expect "losing the Wolfram gate is caught" "$MUT/m9" red
 
 # The unit allowlist becomes a charset — "any unit whose name looks sensible".
@@ -695,8 +726,8 @@ assert_changed "$MUT/m12" src/services/AppLauncher.qml \
 # 160 ms after the user stopped typing moves what Enter acts on.
 fresh_copy "$MUT/m13"
 sed -i 's|^    onFilteredChanged: root._reanchor()$||' \
-    "$MUT/m13/src/services/AppLauncher.qml"
-assert_changed "$MUT/m13" src/services/AppLauncher.qml \
+    "$MUT/m13/src/services/LauncherSearch.qml"
+assert_changed "$MUT/m13" src/services/LauncherSearch.qml \
     && expect "a selection that does not survive an arriving answer is caught" "$MUT/m13" red
 
 # ── the inverse mutant ───────────────────────────────────────────────────────

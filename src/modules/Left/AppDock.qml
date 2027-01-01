@@ -16,8 +16,14 @@ Row {
 
     required property string screenName
     required property int availableWidth
+    // The new bar has no background: its dock is drawn in the bar's ink, and
+    // its targets are as tall as the bar. Unset, the palette's own colours.
+    property color ink: "transparent"
+    readonly property bool inked: root.ink.a > 0
+    property int itemWidth:  26
+    property int itemHeight: 26
     readonly property int maxItems: Math.min(5,
-        Math.max(0, Math.floor((availableWidth + spacing) / (26 + spacing))))
+        Math.max(0, Math.floor((availableWidth + spacing) / (itemWidth + spacing))))
     readonly property var applications: Compositor.isLabwc ? _applications() : []
     readonly property var visibleApplications: applications.slice(0, maxItems)
 
@@ -129,19 +135,18 @@ Row {
                 ? modelData.entry.name
                 : (modelData.appId || (modelData.toplevels[0] ? modelData.toplevels[0].title : "Application"))
 
-            width: 26
-            height: 26
+            width: root.itemWidth
+            height: root.itemHeight
             hoverEnabled: true
-            // Middle-click closes the app; Declutter shell turns that off
-            // (SUPER+Q and the window's own close stay).
-            acceptedButtons: SettingsService.declutterShell ? Qt.LeftButton   // declutter-route: dock-close
-                                                            : Qt.LeftButton | Qt.MiddleButton
             cursorShape: Qt.PointingHandCursor
 
             Rectangle {
-                anchors.fill: parent
+                anchors.centerIn: parent
+                width: 26; height: 26
                 radius: 6
-                color: appButton.active
+                color: root.inked
+                    ? Qt.alpha(root.ink, appButton.active ? 0.18 : appButton.containsMouse ? 0.14 : 0)
+                    : appButton.active
                     ? Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.16)
                     : appButton.containsMouse
                         ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.09)
@@ -164,7 +169,7 @@ Row {
                     anchors.centerIn: parent
                     visible: appIcon.status !== Image.Ready
                     text: "󰣆"
-                    color: appButton.active ? Theme.active : Theme.icon
+                    color: root.inked ? root.ink : appButton.active ? Theme.active : Theme.icon
                     font.pixelSize: theme.fs(15)
                 }
 
@@ -175,7 +180,7 @@ Row {
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: 1
-                    color: appButton.active ? Theme.active : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.35)
+                    color: root.inked ? Qt.alpha(root.ink, appButton.active ? 1 : 0.5) : appButton.active ? Theme.active : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.35)
                 }
             }
 
@@ -185,14 +190,7 @@ Row {
                 shown: appButton.containsMouse && !appButton.pressed
             }
 
-            onClicked: function(mouse) {
-                if (mouse.button === Qt.MiddleButton) {
-                    const toplevel = root._primary(modelData)
-                    if (toplevel) toplevel.close()
-                } else {
-                    root._activate(modelData)
-                }
-            }
+            onClicked: root._activate(modelData)
         }
     }
 

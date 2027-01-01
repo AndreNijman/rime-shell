@@ -25,6 +25,13 @@ QtObject {
     property int  notchRadius:  15
     property int  notchHeight:  40
 
+    // ── The top bar (Settings → Appearance → Top bar) ────────────────────────
+    // "classic" is the bar with three notches (windows/TopBar.qml). The others
+    // are three shapes of one new bar (src/bar/), marked Experimental. The
+    // choice also picks the palette: the new bar is black (theme/Colors.qml).
+    property string barStyle:   "classic"  // "classic" | "drift" | "floe" | "thaw"
+    readonly property bool newBar: barStyle !== "classic"
+
     // Layout & behavior
     // Read by nothing that draws: the top bar is always shown (outside a
     // fullscreen window and Focus Mode). Its switch in Settings → Layout did
@@ -57,6 +64,7 @@ QtObject {
     // Absolute path to a dedicated lock-screen background. Empty means "follow
     // the current desktop wallpaper", which is the historical behaviour.
     property string lockBackground:  ""
+    property string lockStyle:       "drift"    // "drift" | "classic"
 
     // ── Night light ──────────────────────────────────────────────────────────
     // Kelvin. 6500 is neutral on both mechanisms, so the slider's top end is
@@ -84,13 +92,6 @@ QtObject {
     // click now opens the calendar, and these are the settings in its place.
     property bool   clockSeconds:       false
     property bool   clockShowDate:      false
-    // Declutter shell (Settings → Layout & Behavior, first section). Off is
-    // the shell as it was. On: eight quick tiles and a More row on Home, the
-    // Clock card's clock alone, Agents, Tasks and Phone behind the Dashboard's
-    // More tab, the settings list folded to its common pages, the frame's
-    // hover and tap zones inert and the bar's hidden gestures off. Every
-    // keybind and IPC target keeps working either way. `declutter` over IPC.
-    property bool   declutterShell:     false
     property string recordingDir:       ""         // empty → ~/Videos/screen_recordings
     property string avatarPath:         ""         // empty → a still of the wallpaper
 
@@ -118,6 +119,14 @@ QtObject {
     // here goes to the paired phones that asked for it. Off by default:
     // PhoneClipboardService does not watch the clipboard at all.
     property bool   phoneClipboard:     false
+
+    // ── Agent features ───────────────────────────────────────────────────────
+    // Everything the Shell shows or runs for coding agents: the Dashboard's
+    // Agents page, the Agents settings, their search rows, shortcuts, IPC
+    // answers and notifications, push to talk, and the polling behind them. Off
+    // by default. It is only the Shell's side: `rime agent` works the same
+    // either way, and so does keeping agent work running with the lid closed.
+    property bool   agentsEnabled:      false
 
     // ── Rime on a phone (2026-12-28) ─────────────────────────────────────────
     // Read by the phone shell only (src/mobile/), set in its Settings app.
@@ -164,26 +173,27 @@ QtObject {
 
     // ── Ordered schema — drives (de)serialization & reset ─────────────────────
     readonly property var _keys: [
-        "cornerRadius", "borderWidth", "notchRadius", "notchHeight",
+        "cornerRadius", "borderWidth", "notchRadius", "notchHeight", "barStyle",
         "barEnabled", "spacing", "exclusionGap", "reduceMotion",
         "motionSpeed", "motionScale",
         "dashboardWidth", "dashboardHeight", "notificationsWidth",
-        "lockBackground", "scaleMode", "scaleManual", "scaleScreen",
+        "lockBackground", "lockStyle", "scaleMode", "scaleManual", "scaleScreen",
         "nightLightTemp",
         "showVolumePercent", "showBatteryPercent", "clockFormat", "recordingDir", "avatarPath",
-        "windowLayout", "openReleaseNotes", "phoneFocus", "phoneClipboard",
-        "clockSeconds", "clockShowDate", "declutterShell",
+        "windowLayout", "openReleaseNotes", "phoneFocus", "phoneClipboard", "agentsEnabled",
+        "clockSeconds", "clockShowDate",
         "appScale", "screenTimeout", "backLeft", "backRight", "backEdge", "pillHoldMs", "navButtons", "suggestWords",
         "haptics", "keyHaptics",
         "lockNotifications", "iconStyle"
     ]
     readonly property var _defaults: ({
-        cornerRadius: 17, borderWidth: 6, notchRadius: 15, notchHeight: 40,
+        cornerRadius: 17, borderWidth: 6, notchRadius: 15, notchHeight: 40, barStyle: "classic",
         barEnabled: false, spacing: 10, exclusionGap: 34,
         reduceMotion: false, motionSpeed: "balanced", motionScale: 1.0,
         dashboardWidth: 900, dashboardHeight: 520,
         notificationsWidth: 400,
         lockBackground: "",
+        lockStyle: "drift",
         scaleMode: "auto", scaleManual: 1.0, scaleScreen: "",
         nightLightTemp: 5600,
         showVolumePercent: false, showBatteryPercent: false, clockFormat: "system",
@@ -192,8 +202,8 @@ QtObject {
         openReleaseNotes: true,
         phoneFocus: false,
         phoneClipboard: false,
+        agentsEnabled: false,
         clockSeconds: false, clockShowDate: false,
-        declutterShell: false,
         appScale: 2.5, screenTimeout: 60,
         backLeft: true, backRight: true, backEdge: 12, pillHoldMs: 350, navButtons: false, suggestWords: true,
         haptics: "medium", keyHaptics: true,
@@ -241,6 +251,8 @@ QtObject {
     // hand-edited typo — falls back to the default instead of reaching Motion
     // as a preset name nobody defined.
     readonly property var _choices: ({
+        barStyle: ["classic", "drift", "floe", "thaw"],
+        lockStyle: ["drift", "classic"],
         motionSpeed: ["snappy", "balanced", "relaxed"],
         clockFormat: ["system", "12", "24"],
         lockNotifications: ["hidden", "all", "none"],
@@ -278,6 +290,14 @@ QtObject {
             root[key] = _clampInt(key, value)
     }
 
+    function isDefault(key) {
+        return _keys.indexOf(key) < 0 || root[key] === _defaults[key]
+    }
+
+    function reset(key) {
+        if (_keys.indexOf(key) >= 0) root[key] = _defaults[key]
+    }
+
     function resetAll() {
         for (var i = 0; i < _keys.length; i++)
             root[_keys[i]] = _defaults[_keys[i]]
@@ -288,6 +308,7 @@ QtObject {
     onBorderWidthChanged:       _scheduleSave()
     onNotchRadiusChanged:       _scheduleSave()
     onNotchHeightChanged:       _scheduleSave()
+    onBarStyleChanged:          _scheduleSave()
     onBarEnabledChanged:        _scheduleSave()
     onSpacingChanged:           _scheduleSave()
     onExclusionGapChanged:      _scheduleSave()
@@ -298,6 +319,7 @@ QtObject {
     onDashboardHeightChanged:   _scheduleSave()
     onNotificationsWidthChanged:_scheduleSave()
     onLockBackgroundChanged:    _scheduleSave()
+    onLockStyleChanged:         _scheduleSave()
     onScaleModeChanged:         _scheduleSave()
     onScaleManualChanged:       _scheduleSave()
     onScaleScreenChanged:       _scheduleSave()
@@ -313,7 +335,7 @@ QtObject {
     onOpenReleaseNotesChanged:  _scheduleSave()
     onPhoneFocusChanged:        _scheduleSave()
     onPhoneClipboardChanged:    _scheduleSave()
-    onDeclutterShellChanged:    _scheduleSave()
+    onAgentsEnabledChanged:     _scheduleSave()
     onAppScaleChanged:          _scheduleSave()
     onScreenTimeoutChanged:     _scheduleSave()
     onBackLeftChanged:          _scheduleSave()
@@ -436,5 +458,19 @@ QtObject {
         _saveProc.running = true
     }
 
-    Component.onCompleted: _initProc.running = true
+    // Everything else in the file may arrive a moment after the shell starts;
+    // which bar to build may not, or every login would show the classic bar
+    // first and then swap it. So this one key is read before anything is built.
+    property FileView _early: FileView {
+        path: root._cfgPath
+        blockLoading: true
+        printErrors: false
+    }
+    Component.onCompleted: {
+        try {
+            const s = JSON.parse(root._early.text() || "{}").barStyle
+            if (s !== undefined) root.barStyle = root._choice("barStyle", String(s))
+        } catch (e) {}   // _initProc below reports a file that does not parse
+        _initProc.running = true
+    }
 }

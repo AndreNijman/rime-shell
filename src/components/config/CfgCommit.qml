@@ -91,6 +91,12 @@ QtObject {
     property string countdownTitle: ""
     property string countdownNote: ""
     property bool   canKeep: false
+    // The whole wait, for the line that runs down under it, and whether the
+    // bar may offer to put the old state back before it is over. Both are drawn
+    // in the new look only.
+    property int    countdownTotal: 0
+    property bool   canPutBack: false
+    signal putBackRequested()
 
     // False while the page itself needs the keys a shortcut would take — the
     // Keybinds page capturing a combination, where Ctrl+S may be the very

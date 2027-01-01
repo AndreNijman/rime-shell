@@ -14,8 +14,8 @@ RimePressable {
     property bool checked: false
     signal toggled(bool value)
 
-    implicitWidth:  36
-    implicitHeight: 20
+    implicitWidth:  SettingsLook.on ? theme.px(43) : 36
+    implicitHeight: SettingsLook.on ? theme.px(32) : 20
     width:  implicitWidth
     height: implicitHeight
     radius: height / 2
@@ -35,24 +35,30 @@ RimePressable {
 
     Rectangle {
         id: track
-        anchors.fill: parent
+        anchors.fill: SettingsLook.on ? undefined : parent
+        anchors.right:          SettingsLook.on ? parent.right : undefined
+        anchors.verticalCenter: SettingsLook.on ? parent.verticalCenter : undefined
+        width:        SettingsLook.on ? theme.px(40) : parent.width
+        height:       SettingsLook.on ? theme.px(24) : parent.height
         radius:       height / 2
-        color:        root.checked ? Theme.active : root.tint(Theme.surfaceHigh)
+        color:        root.checked ? Theme.active : root.tint(SettingsLook.on ? SettingsLook.track : Theme.surfaceHigh)
         Behavior on color { MotionColor { role: "state" } }
     }
     Rectangle {
         id: knob
-        width:  parent.height - 4
-        height: parent.height - 4
+        readonly property real inset: SettingsLook.on ? theme.px(3) : 2
+        parent: track
+        width:  parent.height - 2 * inset
+        height: width
         radius: height / 2
-        y:      2
+        y:      inset
         // The knob travels on a spring (a whisper of settle, kept velocity when
         // flipped back mid-travel; SpringFollower is exact at any refresh rate).
         x:      knobX.value
         SpringFollower { id: knobX; role: "toggle"
-                         target: root.checked ? knob.parent.width - knob.width - 2 : 2 }
+                         target: root.checked ? knob.parent.width - knob.width - knob.inset : knob.inset }
         scale:  root.pressed ? 0.94 : 1
-        color:  root.checked ? Theme.onAccent : Theme.textSecondary
+        color:  root.checked ? (SettingsLook.on ? SettingsLook.accentInk : Theme.onAccent) : Theme.textSecondary
         Behavior on scale { MotionMove { role: "pressIn" } }
         Behavior on color { MotionColor { role: "state" } }
     }

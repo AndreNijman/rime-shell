@@ -53,7 +53,10 @@ PanelWindow {
     // fullscreen game and pays to composite it on every frame. `visible: false`
     // really does unmap the surface (verified against `hyprctl layers`), so the
     // compositor has nothing to draw instead of something invisible to draw.
+    // It stays for a pane the user opened until that pane has gone back into it.
+    // A toast needs no bar: it hangs from the screen's edge (RightPanel.seam).
     visible: !ShellState.fullscreenCovers(root.screenName)
+             || root.rightLife.mapped && root.rightPane !== "toast"
 
     anchors {
         top:   true

@@ -30,11 +30,14 @@ The standard desktop shell of Rime OS: a modular Wayland shell built with Quicks
   mid-way. One motion system (`Motion.qml`) times everything, and Reduce Motion
   and the motion speed setting apply to all of it, Hyprland's window animations
   included
-- **Settings (Nexus)**: sixteen pages in five groups (Look & feel, Input,
-  Privacy & agents, Devices, System). Open it with SUPER+C or the Dashboard's
+- **Settings (Nexus)**: pages in five groups (Look & feel, Input,
+  Privacy, Devices, System). Open it with SUPER+C or the Dashboard's
   Settings tab; the window extrudes from the centre notch
-- **Dashboard**: Home, System (CPU, RAM, battery, temperatures), Agents, Tasks
-  and Apps tabs, plus the Settings tab
+- **Dashboard**: Home, System (CPU, RAM, battery, temperatures), Tasks, Phone
+  and Apps, plus the Settings tab
+- **Agent features (off by default)**: coding agent sessions in the Dashboard,
+  Settings, search and notifications, and push to talk. Turn them on in
+  Settings → Misc → Agent features; it takes effect at once
 - **Kanban/Tasks**: To Do, Ongoing and Completed lists with Priority and
   Deadlines
 - **Notepad**: a pad that stays on screen while you work. Open it with
@@ -62,7 +65,7 @@ The standard desktop shell of Rime OS: a modular Wayland shell built with Quicks
   how many copies go. A note written by a newer Rime Shell is left alone and
   the pad stays read-only
 - **App Launcher**: apps (pinned first, then frecency-ranked recents), files,
-  settings, windows, clipboard, calculator, commands, projects, agents, SSH
+  settings, windows, clipboard, calculator, commands, projects, SSH
   hosts and package search, plus inline answers for queries typed with a leading
   `?`. Entries that set `PrefersNonDefaultGPU` (Steam) launch on the discrete
   GPU
@@ -186,6 +189,9 @@ installed **disabled** (it never autostarts) with its config at
 <h2>
   Agent sandbox default (Always Unrestricted)
 </h2>
+
+The Agents page is there once agent features are on (Settings → Misc → Agent
+features).
 
 **Settings → Agents** carries one toggle. On, an agent session started from then
 on runs with no Rime sandbox: it reads and writes any file you can, the same as
@@ -348,8 +354,8 @@ it read-only at the same path.
 
 - [x] Scaling on Different Screen-Sizes: each surface builds its size tokens
       (`ThemeSet`) at its own output's scale factor
-- [x] Config Pages for Shell Customization: sixteen Settings pages in five
-      groups (Look & feel, Input, Privacy & agents, Devices, System)
+- [x] Config Pages for Shell Customization: Settings pages in five
+      groups (Look & feel, Input, Privacy, Devices, System)
 - [ ] Multi-Monitor Support: *partial.* Per-screen bars, borders and dashboard
       focus, per-output sizing and per-monitor brightness (DDC/CI through
       `ddcutil`) work; mixed refresh rates are untested on real panels

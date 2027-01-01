@@ -191,7 +191,8 @@ p swipe 5 1200 400 1200 150; page "and back with a swipe from the side" HomePage
 p swipe 5 1200 400 1200 150; sleep 0.4; want "which stays on the first page" "s['pages'] == ['HomePage']"
 echo "── from the shell ──"
 drawer() { until_ 5 phone "s['view'] == 'app' and not s['moving']"; sleep 0.3; p swipe 540 2385 540 1300 120; until_ 5 phone "s['view'] == 'home' and not s['moving']"; sleep 0.4; p swipe 540 1500 540 500 150; until_ 4 phone "s['drawer'] == 1"; sleep 0.4; }
-drawer; p hold 392 376 700; until_ 3 phone "s['sheet'] == 'app'"; sleep 0.4; shot phone-sheet
+# AppDrawer.qml calls it a hold after 0.45 s; a stalled runner makes a short one a tap.
+drawer; p hold 392 376 2000; until_ 3 phone "s['sheet'] == 'app'"; sleep 0.4; shot phone-sheet
 p tap 540 2150; page "an app that came from here is updated or removed here" AppInfoPage
 want "on its own page" "s['pages'] == ['HomePage', 'AppInfoPage']"; sleep 0.5; shot phone-sheet-app
 drawer; p tap 540 2195; until_ 4 phone "s['keyboard']"; sleep 0.4; for c in z e b r a; do key "$c"; done; sleep 0.4; shot phone-drawer-none

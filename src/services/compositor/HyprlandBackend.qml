@@ -96,6 +96,7 @@ QtObject {
         // Hyprland has no built-in overview dispatch — hyprexpo is a plugin and
         // Rime does not ship it. Declared false rather than dispatching into a
         // plugin that is probably not loaded.
+        windowPlaces:         true,
         windowPreview:        true,
         overview:             false,
         accentBorder:         true,
@@ -632,6 +633,7 @@ QtObject {
     // hyprctl's addresses are "0x…"; a HyprlandToplevel's `address` is the same
     // hex WITHOUT the prefix (measured), and its `wayland` can arrive after the
     // object does, so a toplevel is listed once it has one. Event-driven: no poll.
+    readonly property var windowLayouts: ({})             // its windows have boxes
     readonly property var previewSources: {
         const out = {}
         const src = Hyprland.toplevels ? Hyprland.toplevels.values : []
@@ -640,6 +642,16 @@ QtObject {
             if (t && t.wayland) out["0x" + t.address] = t.wayland
         }
         return out
+    }
+
+    // Shown: its workspace is the one its monitor shows. Not yet known counts as
+    // shown, so a window that has just gone fullscreen covers the bar at once.
+    function toplevelShown(t) {
+        const src = Hyprland.toplevels ? Hyprland.toplevels.values : []
+        for (let i = 0; i < src.length; i++)
+            if (src[i] && src[i].wayland === t)
+                return !src[i].workspace || src[i].workspace.active
+        return true
     }
 
     // ── Keyboard layouts ──────────────────────────────────────────────────────
@@ -651,7 +663,8 @@ QtObject {
     property var _kbLst: null
 
     function switchKeyboardLayout(dir) {
-        root._start(root._kbActProc, ["hyprctl", "switchxkblayout", "all", dir === "prev" ? "prev" : "next"])
+        const to = typeof dir === "number" ? String(Math.max(0, Math.floor(dir))) : dir === "prev" ? "prev" : "next"
+        root._start(root._kbActProc, ["hyprctl", "switchxkblayout", "all", to])
     }
     function _refreshKeyboardLayouts() {
         if (!root._kbReadProc.running) root._kbReadProc.running = true
@@ -814,6 +827,15 @@ QtObject {
         }
         root._start(root._gapsWriteProc, ["hyprctl", "eval",
             `hl.config({ general = { gaps_in = ${i}, gaps_out = ${o} } })`])
+    }
+
+    property Connections _spacingConn: Connections {
+        target: SettingsService
+        function onSpacingChanged() {
+            const o = Math.round(SettingsService.spacing)
+            const i = Math.round(o / 2)
+            root.setGaps(i, o)
+        }
     }
 
     // Both gaps in one call. This used to be two chained Processes in

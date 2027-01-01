@@ -8,9 +8,9 @@ import "../"
 //
 // A pane of RightPanel (RIGHT_POUR), which draws the body and reveals this at
 // its finished layout; `showing` is what asks the bar's right clock to open for
-// it (RightPanel pushes it to TopBar.rightToastShowing, per screen). The queue
-// logic is unchanged from when this was its own window: one card, the rest
-// queued, identity deciding whether a delivery is new.
+// it (RightPanel pushes it to TopBar.rightToastShowing, per screen). Which one
+// is up, and for how long, is ToastQueue's: one card, the rest queued, identity
+// deciding whether a delivery is new.
 //
 // Two rules are new with the shared surface:
 //   * it does not show while the network panel or the notification centre is
@@ -27,7 +27,7 @@ import "../"
 // (Popups.replyToNotification); the centre opening retires the toast as it
 // always does (`blocked`), and the notification stays.
 // ─────────────────────────────────────────────────────────────────────────────
-Item {
+ToastQueue {
 	id: root
 
 	property ThemeSet theme: ThemeSet {}
@@ -38,112 +38,6 @@ Item {
 	// The body's finished size (W1 - the notch radius the pour adds, and D1).
 	width:  toastWidth + fw
 	readonly property int bodyHeight: cardCol.y + cardCol.implicitHeight + 24
-
-	// Set by RightPanel.
-	property bool blocked:     false
-	property bool surfaceIdle: true
-
-	property bool showing:       false
-	property var  current:       null
-	property var  queue:         []
-	property bool _advancePending: false
-
-	// Called by LazyPopup right after this window is built. The notification
-	// that caused the build was announced before this object existed, so take
-	// it from the service rather than waiting for the next one to arrive.
-	function applyOpenState() {
-		if (root.current !== null) return
-		const n = NotificationService.lastToast
-		if (!n || !n.tracked) return
-		if (root.queue.indexOf(n) !== -1) return
-		root.startShow(n)
-	}
-
-	Connections {
-		target: NotificationService
-		function onNotificationAdded(n) {
-			if (!n || !n.tracked) return
-			// This window may have been built BY this very notification, in
-			// which case applyOpenState already claimed it and the signal is a
-			// second delivery of the same thing — it showed twice, five seconds
-			// apart. Identity decides, so either path may run first.
-			if (n === root.current || root.queue.indexOf(n) !== -1) return
-			// The centre is open and lists it; a toast afterwards would repeat it.
-			if (Popups.notificationsOpen) return
-			if (root.current === null && !root.blocked && !root._advancePending) {
-				root.startShow(n)
-			} else {
-				root.queue = [...root.queue, n]
-			}
-		}
-	}
-
-	function reply() {
-		const n = root.current
-		if (!n || !n.tracked || !n.hasInlineReply) return
-		Popups.replyToNotification(n.id)
-	}
-
-	function startShow(n) {
-		root.current       = n
-		root.showing       = false
-		slideInTimer.restart()
-		Popups.notificationToastOpen = false
-	}
-
-	function startDismiss() {
-		autoTimer.stop()
-		slideInTimer.stop()
-		root.showing = false
-		Popups.notificationToastOpen = false
-		root._advancePending = true
-		root._advance()
-	}
-
-	// The next toast, once the surface this one was on has actually gone.
-	function _advance() {
-		if (!root._advancePending || !root.surfaceIdle || root.blocked) return
-		root._advancePending = false
-		// A queued notification its sender (or the centre) has closed since it
-		// was queued is gone: it must not toast. Measured by
-		// tests/visual/stress-matrix.sh — a burst of 12, closed at once by
-		// their sender, went on toasting one by one for a minute.
-		const live = root.queue.filter(function (q) { return q && q.tracked })
-		if (live.length > 0) {
-			root.queue = live.slice(1)
-			root.startShow(live[0])
-		} else {
-			root.queue = []
-			root.current = null
-		}
-	}
-	onSurfaceIdleChanged: root._advance()
-	onBlockedChanged: {
-		if (root.blocked) {
-			if (Popups.notificationsOpen) root.queue = []
-			if (root.current !== null) root.startDismiss()
-		} else {
-			root._advance()
-		}
-	}
-
-	Connections {
-		target:               root.current
-		ignoreUnknownSignals: true
-		function onClosed() { if (root.current !== null && !root._advancePending) root.startDismiss() }
-	}
-
-	Timer {
-		id:          slideInTimer
-		interval:    30
-		onTriggered: { root.showing = true; Popups.notificationToastOpen = true; autoTimer.restart() }
-	}
-
-	Timer {
-		id:          autoTimer
-		interval:    5000
-		onTriggered: root.startDismiss()
-	}
 
 	// ── Card ───────────────────────────────────────────────────
 	// At its finished size; RightPanel's body is the card's silhouette.

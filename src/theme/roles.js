@@ -35,6 +35,23 @@ function contrast(a, b) {
     return x > y ? (x + 0.05) / (y + 0.05) : (y + 0.05) / (x + 0.05);
 }
 
+function hex(h) {
+    return { r: parseInt(h.slice(1, 3), 16) / 255, g: parseInt(h.slice(3, 5), 16) / 255,
+             b: parseInt(h.slice(5, 7), 16) / 255 };
+}
+
+// ── The black palette ────────────────────────────────────────────────────────
+// What the whole shell is drawn with while the new top bar is on, in place of
+// the wallpaper's palette and in both schemes: true black, neutral greys a
+// small step apart, and Rime Blue for what is on or chosen. The steps are
+// written out rather than mixed: selected is a neutral step too, because the
+// accent marks things here and never tints a surface.
+var BLACK = {
+    background: "#000000", active: "#91C2DC", text: "#F2F2F2", subtext: "#A6A6A6",
+    border: "#2A2A2A", iconFont: "#D9D9D9",
+    steps: { surfaceRaised: "#0C0C0C", surfaceOverlay: "#141414", surfaceHigh: "#1C1C1C", surfaceSelected: "#222222" }
+};
+
 // The targets the roles are held to (brief §C.5).
 var TARGETS = {
     textPrimary:   7.0,     // body text, on every surface it lands on
@@ -94,6 +111,7 @@ function resolve(p) {
         // 1.03 while pressed.
         surfaceOnSelected: B
     };
+    for (var k in (p.steps || {})) r[k] = hex(p.steps[k]);
     var fired = [];
     // Checked first, so the text checks below see the final selected surface.
     if (contrast(r.surfaceOnSelected, r.surfaceSelected) < TARGETS.onSelectedStep) {
@@ -132,6 +150,7 @@ function resolve(p) {
 
 if (typeof module !== "undefined" && module.exports)
     module.exports = {
+        BLACK: BLACK, hex: hex,
         rgb: rgb, mix: mix, channel: channel, luminance: luminance, contrast: contrast,
         TARGETS: TARGETS, hover: hover, pressed: pressed, resolve: resolve
     };

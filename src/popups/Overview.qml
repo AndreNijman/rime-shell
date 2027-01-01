@@ -102,7 +102,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
 
     property bool wantsFocus: false
-    WlrLayershell.keyboardFocus: wantsFocus ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: (root.open || life.closing && Popups.anyOpen) && !life.parked ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     mask: Region { item: root.open ? inputAll : null }
     Item { id: inputAll; anchors.fill: parent }
@@ -170,43 +170,9 @@ PanelWindow {
     readonly property real _rim: life.alpha * Geo.smooth(Geo.span(life.trail, 0.9, 1))
                                             * Geo.smooth(Geo.span(life.body, 0.6, 1))
 
-    // ── What the workspace, window or drag in front of you is ───────────────
-    readonly property int activeId: {
-        const ws = CompositorService.workspaces
-        let focused = -1
-        for (let i = 0; i < ws.length; i++) {
-            if (ws[i].output === root.screenName && ws[i].isActive && ws[i].id > 0) return ws[i].id
-            if (ws[i].isFocused && ws[i].id > 0) focused = ws[i].id
-        }
-        return focused > 0 ? focused : 1
-    }
+    readonly property int activeId: O.activeOn(CompositorService.workspaces, root.screenName)
     readonly property string wallpaper: WallpaperService.currentWall !== ""
         ? WallpaperService.currentWall : Quickshell.env("HOME") + "/.curr_wall_static.jpg"
-
-    function _appName(w) {
-        const e = w && w.appId ? DesktopEntries.heuristicLookup(w.appId) : null
-        return e && e.name ? e.name : (w && w.appId ? w.appId : "Window")
-    }
-    function _count(ws) {
-        const n = grid.windowsIn(ws).length
-        return n === 0 ? "empty" : n === 1 ? "1 window" : n + " windows"
-    }
-    readonly property string caption: {
-        if (grid.dragging) {
-            const t = grid.dropIndex
-            if (t >= 0 && grid.dragWin && grid.workspaceOf(t) !== grid.dragWin.workspaceId)
-                return "Move " + root._appName(grid.dragWin) + " to workspace " + grid.workspaceOf(t)
-            return "Drop on a workspace to move it there"
-        }
-        if (grid.hoverWin) {
-            const t = grid.hoverWin.title
-            const a = root._appName(grid.hoverWin)
-            return t && t !== a ? a + " · " + t : a
-        }
-        const i = grid.keyboardSel ? grid.selIndex : grid.hoverIndex
-        if (i >= 0) return "Workspace " + grid.workspaceOf(i) + " · " + root._count(grid.workspaceOf(i))
-        return "Workspace " + root.activeId + " · " + root._count(root.activeId)
-    }
 
     Item {
         id: content
@@ -217,16 +183,8 @@ PanelWindow {
         // (Dashboard.qml records the day that mattered).
         Keys.onPressed: function (event) {
             InputModality.key(event)
-            const k = event.key
-            if (k === Qt.Key_Escape) root.close()
-            else if (k === Qt.Key_Left)  grid.moveSel("left")
-            else if (k === Qt.Key_Right) grid.moveSel("right")
-            else if (k === Qt.Key_Up)    grid.moveSel("up")
-            else if (k === Qt.Key_Down)  grid.moveSel("down")
-            else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space)
-                grid.goTo(grid.selIndex >= 0 ? grid.selIndex : grid.activeIndex)
-            else if (O.digitIndex(event.text) >= 0) grid.goTo(O.digitIndex(event.text))
-            else return
+            if (event.key === Qt.Key_Escape) root.close()
+            else if (!grid.press(event)) return
             event.accepted = true
         }
 
@@ -282,7 +240,7 @@ PanelWindow {
                     y: root.pad; height: root.captionH
                     verticalAlignment: Text.AlignVCenter
                     horizontalAlignment: Text.AlignHCenter
-                    text: root.caption
+                    text: grid.caption
                     color: Theme.textPrimary
                     font.pixelSize: theme.typeBody
                     font.weight: Font.DemiBold

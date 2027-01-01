@@ -12,7 +12,9 @@ Column {
     property color swatchColor: "#000000"
     property string label: ""
     property int   size:   34
-    spacing: 5
+    // The new look's: a wide sample with its name under it, on the left.
+    property bool  wide: SettingsLook.on
+    spacing: root.wide ? theme.px(6) : 5
 
     // Not interactive, but the caption is the only thing that says which colour
     // this is, and a reader given an unnamed rectangle learns nothing.
@@ -20,19 +22,19 @@ Column {
     Accessible.name: root.label
 
     Rectangle {
-        width:  root.size
-        height: root.size
-        radius: 9
+        width:  root.wide ? root.width : root.size
+        height: root.wide ? theme.px(36) : root.size
+        radius: root.wide ? theme.px(9) : 9
         color:  root.swatchColor
         border.width: 1
-        border.color: Qt.rgba(Theme.fixedLight.r, Theme.fixedLight.g, Theme.fixedLight.b, 0.15) // on a fixed surface
+        border.color: Theme.outlineSoft
     }
     Text {
         visible: root.label !== ""
-        width:   root.size
-        horizontalAlignment: Text.AlignHCenter
+        width:   root.wide ? root.width : root.size
+        horizontalAlignment: root.wide ? Text.AlignLeft : Text.AlignHCenter
         text:           root.label
-        font.pixelSize: theme.fs(8)
+        font.pixelSize: root.wide ? theme.fs(12) : theme.fs(8)
         color:          Theme.textSecondary
         elide:          Text.ElideRight
     }

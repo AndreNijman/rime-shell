@@ -112,7 +112,7 @@ run_suite() {
 # totals, and a harness that reads "no failures reported" off a crash scores
 # every crash as a survival — which is the single most expensive way to be
 # wrong here, because it reports a working suite as a broken one.
-has_totals() { printf '%s\n' "$1" | grep -qE '^check-lockscreen-a11y: passed='; }
+has_totals() { <<<"$1" grep -qE '^check-lockscreen-a11y: passed='; }
 
 suite_failures() {
     printf '%s\n' "$1" \
@@ -126,7 +126,7 @@ classify() {
     local out="$1" want="$2"
     if ! has_totals "$out"; then
         echo CRASHED
-    elif printf '%s' "$out" | grep -q "^  FAIL .*$want"; then
+    elif <<<"$out" grep -q "^  FAIL .*$want"; then
         echo CAUGHT
     elif [ "$(suite_failures "$out")" -gt 0 ]; then
         echo MISSCORED
@@ -286,12 +286,12 @@ echo
 echo "── baseline: green, or nothing below means anything ──"
 base="$(run_suite)"
 printf '%s\n' "$base" | grep -E '^check-lockscreen-a11y'
-if ! printf '%s' "$base" | grep -qE '^check-lockscreen-a11y: passed=[0-9]+ failed=0'; then
+if ! <<<"$base" grep -qE '^check-lockscreen-a11y: passed=[0-9]+ failed=0'; then
     echo "ABORT: the suite is not green to begin with" >&2
     printf '%s\n' "$base" | grep -E '^  (FAIL|SKIP)' >&2
     exit 3
 fi
-if ! printf '%s' "$base" | grep -qE 'skipped=0$'; then
+if ! <<<"$base" grep -qE 'skipped=0$'; then
     echo "NOTE: the baseline SKIPPED something — a could-not-run is not a pass," >&2
     echo "      and any mutant aimed at a skipped check is scored against nothing." >&2
     printf '%s\n' "$base" | grep -E '^  SKIP' >&2

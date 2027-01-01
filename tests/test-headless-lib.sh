@@ -112,7 +112,7 @@ ln -sf "$W/desk/wayland-1" "$W/sneak/wayland-9"
 XDG_RUNTIME_DIR="$W/sneak"
 WAYLAND_DISPLAY="wayland-9"
 out="$(headless_assert_private 2>&1)"; rc=$?
-if [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -q 'symlink'; then
+if [ "$rc" -ne 0 ] && <<<"$out" grep -q 'symlink'; then
     ok "a private path that is a symlink to the desk's socket is refused, and named"
 else
     bad "a private path that is a symlink to the desk's socket is refused" \
@@ -127,7 +127,7 @@ ln -sfn "$W/desk" "$W/deskalias"
 XDG_RUNTIME_DIR="$W/deskalias"
 WAYLAND_DISPLAY="wayland-1"
 out="$(headless_assert_private 2>&1)"; rc=$?
-if [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -qi 'ambient'; then
+if [ "$rc" -ne 0 ] && <<<"$out" grep -qi 'ambient'; then
     ok "a runtime dir aliased to the desk's is refused on identity, not spelling"
 else
     bad "a runtime dir aliased to the desk's is refused on identity, not spelling" \
@@ -139,7 +139,7 @@ fi
 XDG_RUNTIME_DIR="$W/desk"
 WAYLAND_DISPLAY="wayland-1"
 out="$(headless_assert_private 2>&1)"; rc=$?
-if [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -q 'XDG_RUNTIME_DIR'; then
+if [ "$rc" -ne 0 ] && <<<"$out" grep -q 'XDG_RUNTIME_DIR'; then
     ok "the desk's own runtime dir is still refused by name"
 else
     bad "the desk's own runtime dir is still refused by name" "rc=$rc out=$out"
@@ -151,7 +151,7 @@ XDG_RUNTIME_DIR="$W/priv2"
 # shellcheck disable=SC2034
 WAYLAND_DISPLAY="wayland-7"
 out="$(headless_assert_private 2>&1)"; rc=$?
-if [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -q 'does not name a socket'; then
+if [ "$rc" -ne 0 ] && <<<"$out" grep -q 'does not name a socket'; then
     ok "a display that names no socket in the private dir is refused"
 else
     bad "a display that names no socket in the private dir is refused" "rc=$rc out=$out"
@@ -288,7 +288,7 @@ fi
 # Garbage is still refused before anything starts.
 out="$( (. tests/lib/headless.sh; headless_begin; headless_start labwc 'enormous'; \
         headless_cleanup) 2>&1 )"
-if printf '%s' "$out" | grep -q 'mode must be WxH'; then
+if <<<"$out" grep -q 'mode must be WxH'; then
     ok "a mode that is not WxH is refused before a compositor is started"
 else
     bad "a mode that is not WxH is refused before a compositor is started" "out=$out"

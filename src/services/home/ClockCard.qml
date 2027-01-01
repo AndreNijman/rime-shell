@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell.Io
 import "../../"
 import "../../components"
 import "../../components/controls"
@@ -17,188 +16,14 @@ StatCard {
     // ── Mode ──────────────────────────────────────────────────────────────────
     property string _mode: "clock"
 
-    // ── Clock ─────────────────────────────────────────────────────────────────
-    property string _hm:       "00:00"
-    property string _hStr:     "00"
-    property string _mStr:     "00"
-    property string _sec:      "00"
-    property string _mer:      ""
-    Connections { target: Time; function onUse24hChanged() { root._tick() } }
-    property int    _currentH: 0
-    property int    _currentM: 0
+    // The time, the timer, the stopwatch and the alarms are ClockTimers'
+    // (state/), which goes on while no card is shown.
+    ServiceRef { service: ClockTimers; active: root.onScreen }
 
-    // ── Timer ─────────────────────────────────────────────────────────────────
-    property int  _timerTotal:   10 * 60
-    property int  _timerLeft:    10 * 60
-    property bool _timerRunning: false
-    property bool _timerStarted: false
-    property bool _timerFired:   false
     property bool _addTimerOpen: false
-
-    // ── Stopwatch ─────────────────────────────────────────────────────────────
-    property int  _swMs:      0
-    property bool _swRunning: false
-    property bool _swStarted:   false
-
-    // ── Alarms ────────────────────────────────────────────────────────────────
-    property var  _alarms:     []
-    property int  _alarmIdSeq: 0
     property bool _addOpen:    false
     property int  _addHour:    7
     property int  _addMinute:  0
-
-    // ── Notification ─────────────────────────────────────────────────────────
-    Process {
-        id: notifyProc
-        command: []
-        running: false
-    }
-
-    function _notify(title, body) {
-        notifyProc.command = ["notify-send", "-a", "Rime Shell", "-i", "alarm", title, body]
-        notifyProc.running = false
-        notifyProc.running = true
-    }
-
-    // ── Master tick ───────────────────────────────────────────────────────────
-    // Second-precision work, and therefore a second-precision wakeup, is only
-    // needed when a human can see the seconds tick or when something is
-    // genuinely counting. A stopwatch or countdown must keep running while the
-    // dashboard is closed, so those force it on; idle with nothing running and
-    // the dashboard shut, the card costs nothing.
-    //
-    // Alarms are handled separately, below, on the always-live minute clock —
-    // they must fire with the dashboard closed, and checking them once a second
-    // was never necessary since they have minute resolution.
-    readonly property bool _needsSeconds: root.onScreen || root._swRunning || root._timerRunning
-
-    ServiceRef {
-        service: Time
-        active: root._needsSeconds
-    }
-
-    Connections {
-        target: Time
-        enabled: root._needsSeconds
-
-        function onSecondsDateChanged() {
-            root._tick()
-            if (root._swRunning) root._swMs += 1000
-            if (root._timerRunning && root._timerLeft > 0) {
-                root._timerLeft--
-                if (root._timerLeft === 0) {
-                    root._timerRunning = false
-                    if (!root._timerFired) {
-                        root._timerFired = true
-                        root._notify("Timer finished",
-                            "Your " + root._timerTotalLabel() + " timer is done.")
-                    }
-                }
-            }
-            // Repaint ring only when on timer page and timer is running
-            if (root._mode === "timer") timerCanvas.requestPaint()
-            root._syncState()
-        }
-    }
-
-    // Alarm checks ride the minute clock, which is always running and wakes the
-    // process 60x less often than the old 1 Hz tick did.
-    Connections {
-        target: Time
-
-        function onDateChanged() {
-            root._tick()
-            root._checkAlarms()
-            root._syncState()
-        }
-    }
-
-    Component.onCompleted: { _tick(); _syncState() }
-
-    // ── Helpers ───────────────────────────────────────────────────────────────
-    function _zp(n) { return n < 10 ? "0"+n : ""+n }
-
-    function _tick() {
-        var d = new Date()
-        var h = d.getHours(), m = d.getMinutes(), s = d.getSeconds()
-        _currentH = h; _currentM = m
-        _hm  = _zp(h) + ":" + _zp(m) + ":" + _zp(s)
-        // 12 or 24 h (Time.use24h, from SettingsService.clockFormat).
-        _hStr = _zp(Time.use24h ? h : (h % 12 || 12))
-        _mer  = Time.use24h ? "" : (h < 12 ? "AM" : "PM")
-        _mStr = _zp(m)
-        _sec = _zp(s)
-    }
-
-    function _timerDisplay() {
-        var h = Math.floor(_timerLeft / 3600)
-        var m = Math.floor((_timerLeft % 3600) / 60)
-        var s = _timerLeft % 60
-        return h > 0
-            ? _zp(h) + ":" + _zp(m) + ":" + _zp(s)
-            : _zp(m) + ":" + _zp(s)
-    }
-
-    function _timerTotalLabel() {
-        var h = Math.floor(_timerTotal / 3600)
-        var m = Math.floor((_timerTotal % 3600) / 60)
-        return h > 0 ? h + "h " + _zp(m) + "m" : m + "m"
-    }
-
-    function _timerProgress() {
-        return _timerTotal > 0 ? (_timerTotal - _timerLeft) / _timerTotal : 0
-    }
-
-    function _swDisplay() {
-        var t = Math.floor(_swMs / 1000)
-        return _zp(Math.floor(t / 60)) + ":" + _zp(t % 60)
-    }
-
-    function _checkAlarms() {
-        var list = _alarms.slice(), changed = false
-        for (var i = 0; i < list.length; i++) {
-            var a = list[i]
-            if (!a.enabled) continue
-            if (a.hour === _currentH && a.minute === _currentM && !a.firedToday) {
-                list[i] = Object.assign({}, a, { firedToday: true })
-                changed = true
-                _notify("Alarm", (a.label !== "" ? a.label : "Alarm") +
-                        " — " + _zp(a.hour) + ":" + _zp(a.minute))
-            }
-            if (a.firedToday && !(a.hour === _currentH && a.minute === _currentM)) {
-                list[i] = Object.assign({}, a, { firedToday: false })
-                changed = true
-            }
-        }
-        if (changed) _alarms = list
-    }
-
-    function _addAlarm() {
-        var list = _alarms.slice()
-        list.push({
-            id:         _alarmIdSeq++,
-            hour:       _addHour,
-            minute:     _addMinute,
-            label:      "",
-            enabled:    true,
-            firedToday: false
-        })
-        _alarms  = list
-        _addOpen = false
-        _syncState()
-    }
-
-    function _toggleAlarm(id) {
-        var list = _alarms.slice()
-        for (var i = 0; i < list.length; i++) {
-            if (list[i].id === id) {
-                list[i] = Object.assign({}, list[i], { enabled: !list[i].enabled })
-                break
-            }
-        }
-        _alarms = list
-        _syncState()
-    }
 
     // Every alarm edit replaces _alarms and the list rebuilds each row, so the
     // row whose button was pressed is gone by the next line. A keyboard toggle
@@ -212,66 +37,12 @@ StatCard {
         })
     }
 
-    function _deleteAlarm(id) {
-        _alarms = _alarms.filter(function(a) { return a.id !== id })
-        _syncState()
+    // The "Timer & alarms" button gives way to the tabs, so the keyboard that
+    // pressed it goes on from them instead of losing its place.
+    function _showTimers(byKey) {
+        root._mode = "timer"
+        if (byKey) tabs.forceActiveFocus()
     }
-
-    function _syncState() {
-        ClockState.timerRunning = _timerRunning
-        ClockState.timerLeft    = _timerLeft
-        ClockState.timerTotal   = _timerTotal
-        ClockState.timerDisplay = _timerDisplay()
-        ClockState.swRunning    = _swRunning
-        ClockState.swDisplay    = _swDisplay()
-        ClockState.alarms       = _alarms
-        ClockState.swStarted    = _swStarted
-        ClockState.timerStarted = _timerStarted
-
-        var now = _currentH * 60 + _currentM, best = null
-        for (var i = 0; i < _alarms.length; i++) {
-            var a = _alarms[i]
-            if (!a.enabled) continue
-            var t    = a.hour * 60 + a.minute
-            var diff = t >= now ? t - now : t + 1440 - now
-            if (best === null || diff < best.minsUntil)
-                best = { hour: a.hour, minute: a.minute, label: a.label, minsUntil: diff }
-        }
-        ClockState.nextAlarm = best
-    }
-    
-    Connections {
-        target: ClockState
-      
-        function onSwRunningChanged() {
-            // Sync internal state if the singleton is changed externally (e.g., from the notch)
-            if (root._swRunning !== ClockState.swRunning) {
-                root._swRunning = ClockState.swRunning
-            }
-        }
-        
-        function onRequestStopwatchReset() {
-            root._swMs = 0
-            root._swRunning = false
-            root._swStarted = false
-            root._syncState()
-        }
-        
-        function onTimerRunningChanged() {
-            if (root._timerRunning !== ClockState.timerRunning) {
-                root._timerRunning = ClockState.timerRunning
-            }
-        }
-        
-        function onRequestTimerReset() {
-            root._timerLeft    = root._timerTotal
-            root._timerRunning = false
-            root._timerStarted = false
-            root._syncState()
-            timerCanvas.requestPaint()
-        }
-    }
-    
     // ── UI ────────────────────────────────────────────────────────────────────
     Item {
         anchors.fill: parent
@@ -284,10 +55,10 @@ StatCard {
             id: tabs
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             orientation: "horizontal"; width: parent.width
-            // Declutter shell: the clock alone, and one button where the tabs
+            // The clock alone, and one button where the tabs
             // were. The tabs come back once a timer, an alarm or the
             // stopwatch is showing, so the way back to the clock is there.
-            visible: !SettingsService.declutterShell || root._mode !== "clock"   // declutter-route: clock-tabs
+            visible: root._mode !== "clock"
             stackFallback: true   // all four labels at 1366x768, under their icons
             currentPage: root._mode
             model: [
@@ -300,7 +71,7 @@ StatCard {
         }
 
         Loader {
-            active: SettingsService.declutterShell && root._mode === "clock"   // declutter-route: clock-tabs
+            active: root._mode === "clock"
             anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: tabs.verticalCenter }
             sourceComponent: RimePressable {
                 id: timersBtn
@@ -309,7 +80,7 @@ StatCard {
                 height: tabs.height - theme.px(8)
                 radius: height / 2
                 Accessible.name: "Timer & alarms"
-                onActivated: root._mode = "timer"
+                onActivated: root._showTimers(timersBtn.focusVisible)
                 Rectangle { anchors.fill: parent; radius: parent.radius; color: timersBtn.tint(Theme.surfaceOverlay) }
                 Text {
                     id: timersText
@@ -343,7 +114,7 @@ StatCard {
                         id: hhText
                         anchors.left: parent.left
                         anchors.top:  parent.top
-                        text: root._hStr
+                        text: ClockTimers._hStr
                         font.pixelSize: theme.fs(72); font.weight: Font.Bold
                         font.family: "JetBrains Mono"; font.letterSpacing: -4
                         color: Theme.text
@@ -354,7 +125,7 @@ StatCard {
                         anchors.leftMargin: parent.charOffset
                         anchors.top:  hhText.bottom
                         anchors.topMargin: -8
-                        text: root._mStr
+                        text: ClockTimers._mStr
                         font.pixelSize: theme.fs(72); font.weight: Font.Bold
                         font.family: "JetBrains Mono"; font.letterSpacing: -4
                         color: Theme.active
@@ -367,14 +138,14 @@ StatCard {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 2
                     Text {
-                        text: root._sec
+                        text: ClockTimers._sec
                         font.pixelSize: theme.fs(22); font.weight: Font.Medium
                         font.family: "JetBrains Mono"
                         color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.45)
                     }
                     Text {
-                        visible: root._mer !== ""
-                        text: root._mer
+                        visible: ClockTimers._mer !== ""
+                        text: ClockTimers._mer
                         font.pixelSize: theme.fs(14); font.weight: Font.Bold
                         font.family: "JetBrains Mono"
                         color: Theme.active
@@ -433,7 +204,7 @@ StatCard {
                             ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2)
                             ctx.strokeStyle = Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.08)
                             ctx.lineWidth = 5; ctx.stroke()
-                            var p = root._timerProgress()
+                            var p = ClockTimers._timerProgress()
                             if (p > 0) {
                                 ctx.beginPath()
                                 ctx.arc(cx, cy, r, -Math.PI/2, -Math.PI/2 + Math.PI*2*p)
@@ -445,14 +216,20 @@ StatCard {
                             target: Theme
                             function onActiveChanged() { timerCanvas.requestPaint() }
                         }
+                        // Only while the ring is there to be seen.
+                        Connections {
+                            target: ClockTimers
+                            enabled: root._mode === "timer"
+                            function on_TimerLeftChanged() { timerCanvas.requestPaint() }
+                        }
                     }
 
                     Column {
                         anchors.centerIn: parent; spacing: 1
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            text: root._timerDisplay()
-                            font.pixelSize: root._timerLeft >= 3600 ? 16 : 22
+                            text: ClockTimers._timerDisplay()
+                            font.pixelSize: ClockTimers._timerLeft >= 3600 ? 16 : 22
                             font.weight: Font.Bold; font.family: "JetBrains Mono"
                             color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.9)
                         }
@@ -468,7 +245,7 @@ StatCard {
                 Row {
                     anchors.horizontalCenter: parent.horizontalCenter
                     spacing: 5
-                    visible: !root._addTimerOpen && !root._timerRunning
+                    visible: !root._addTimerOpen && !ClockTimers._timerRunning
                     Repeater {
                         model: [5, 10, 15, 30]
                         delegate: RimePressable {
@@ -478,11 +255,7 @@ StatCard {
                             width: 36; height: 22; radius: 6; hitMargin: 5
                             Accessible.name: "Set timer to " + (modelData < 60 ? modelData + " minutes" : "1 hour")
                             onActivated: {
-                                root._timerTotal   = modelData * 60
-                                root._timerLeft    = modelData * 60
-                                root._timerRunning = false
-                                root._timerFired   = false
-                                root._syncState()
+                                ClockTimers.setTimer(modelData * 60)
                                 timerCanvas.requestPaint()
                             }
                             Rectangle {
@@ -533,11 +306,7 @@ StatCard {
                                           + timerTimeInput.minutes * 60
                                 root._addTimerOpen = false
                                 if (total > 0) {
-                                    root._timerTotal   = total
-                                    root._timerLeft    = total
-                                    root._timerRunning = false
-                                    root._timerFired   = false
-                                    root._syncState()
+                                    ClockTimers.setTimer(total)
                                     timerCanvas.requestPaint()
                                 }
                                 if (byKey) addTimerBtn.forceActiveFocus()
@@ -570,12 +339,9 @@ StatCard {
                     RimePressable {
                         id: timerStartBtn
                         width: 58; height: 26; radius: 8; hitMargin: 3
-                        Accessible.name: root._timerRunning ? "Pause timer" : "Start timer"
+                        Accessible.name: ClockTimers._timerRunning ? "Pause timer" : "Start timer"
                         onActivated: {
-                            root._timerRunning = !root._timerRunning
-                            root._timerStarted = true
-                            root._timerFired   = false
-                            root._syncState()
+                            ClockTimers.toggleTimer()
                         }
                         Rectangle {
                             anchors.fill: parent; radius: parent.radius
@@ -587,7 +353,7 @@ StatCard {
                         }
                         Text {
                             anchors.centerIn: parent
-                            text: root._timerRunning ? "Pause" : "Start"
+                            text: ClockTimers._timerRunning ? "Pause" : "Start"
                             font.pixelSize: theme.fs(10); font.weight: Font.Medium
                             color: Theme.active
                         }
@@ -600,11 +366,7 @@ StatCard {
                         width: 58; height: 26; radius: 8; hitMargin: 3
                         Accessible.name: "Reset timer"
                         onActivated: {
-                            root._timerLeft    = root._timerTotal
-                            root._timerRunning = false
-                            root._timerFired   = false
-                            root._timerStarted = false
-                            root._syncState()
+                            ClockTimers.resetTimer()
                             timerCanvas.requestPaint()
                         }
                         Rectangle {
@@ -658,15 +420,10 @@ StatCard {
                             var opening = !root._addOpen
                             root._addOpen = opening
                             if (opening) {
-                                // Snap to next nearest 5-min mark from now
-                                var d = new Date()
-                                var totalMins = d.getHours() * 60 + d.getMinutes() + 1
-                                var snapped   = Math.ceil(totalMins / 5) * 5
-                                var h = Math.floor(snapped / 60) % 24
-                                var m = snapped % 60
-                                root._addHour   = h
-                                root._addMinute = m
-                                alarmTimeInput.initialize(h, m)
+                                var at = ClockTimers.nextFive()
+                                root._addHour   = at[0]
+                                root._addMinute = at[1]
+                                alarmTimeInput.initialize(at[0], at[1])
                             }
                         }
 
@@ -722,7 +479,8 @@ StatCard {
                                 const byKey = setAlarmBtn.focusVisible   // read before the panel closes
                                 root._addHour   = alarmTimeInput.hours
                                 root._addMinute = alarmTimeInput.minutes
-                                root._addAlarm()
+                                ClockTimers._addAlarm(root._addHour, root._addMinute)
+                                root._addOpen = false
                                 if (byKey) addAlarmBtn.forceActiveFocus()
                             }
                             Rectangle {
@@ -751,7 +509,7 @@ StatCard {
                         top: addPanel.bottom; topMargin: 6
                         bottom: parent.bottom
                     }
-                    model: root._alarms
+                    model: ClockTimers._alarms
                     clip: true; spacing: 4
                     boundsBehavior: Flickable.StopAtBounds
 
@@ -769,7 +527,7 @@ StatCard {
                         // Time label
                         Text {
                             anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
-                            text: root._zp(modelData.hour) + ":" + root._zp(modelData.minute)
+                            text: ClockTimers._zp(modelData.hour) + ":" + ClockTimers._zp(modelData.minute)
                             font.pixelSize: theme.fs(15); font.weight: Font.Bold; font.family: "JetBrains Mono"
                             color: modelData.enabled
                                    ? Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.9)
@@ -783,10 +541,10 @@ StatCard {
                             width: 28; height: 18; radius: 9; hitMargin: 7
                             Accessible.checkable: true
                             Accessible.checked: modelData.enabled
-                            Accessible.name: "Alarm " + root._zp(modelData.hour) + ":" + root._zp(modelData.minute)
+                            Accessible.name: "Alarm " + ClockTimers._zp(modelData.hour) + ":" + ClockTimers._zp(modelData.minute)
                             onActivated: {
                                 if (toggleBtn.focusVisible) root._refocusAlarm(modelData.id)
-                                root._toggleAlarm(modelData.id)
+                                ClockTimers._toggleAlarm(modelData.id)
                             }
                             Rectangle {
                                 anchors.fill: parent; radius: parent.radius
@@ -811,11 +569,11 @@ StatCard {
                             id: deleteBtn
                             anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
                             width: 22; height: 22; radius: 6; hitMargin: 5
-                            Accessible.name: "Delete alarm " + root._zp(modelData.hour) + ":" + root._zp(modelData.minute)
+                            Accessible.name: "Delete alarm " + ClockTimers._zp(modelData.hour) + ":" + ClockTimers._zp(modelData.minute)
                             // Focus first: this row is destroyed by the delete.
                             onActivated: {
                                 if (deleteBtn.focusVisible) addAlarmBtn.forceActiveFocus()
-                                root._deleteAlarm(modelData.id)
+                                ClockTimers._deleteAlarm(modelData.id)
                             }
                             Rectangle {
                                 anchors.fill: parent; radius: parent.radius
@@ -834,7 +592,7 @@ StatCard {
                     EmptyState {
                         anchors.centerIn: parent
                         width: parent.width * 0.8
-                        visible: root._alarms.length === 0 && !root._addOpen
+                        visible: ClockTimers._alarms.length === 0 && !root._addOpen
                         title: "No alarms set"
                         hint: "Add one with the + button."
                     }
@@ -852,7 +610,7 @@ StatCard {
 
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: root._swDisplay()
+                    text: ClockTimers._swDisplay()
                     font.pixelSize: theme.fs(52); font.weight: Font.Bold
                     font.family: "JetBrains Mono"; font.letterSpacing: -1
                     color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.9)
@@ -866,8 +624,8 @@ StatCard {
                     RimePressable {
                         id: swStartBtn
                         width: 58; height: 26; radius: 8; hitMargin: 3
-                        Accessible.name: root._swRunning ? "Stop stopwatch" : "Start stopwatch"
-                        onActivated: { root._swRunning = !root._swRunning; root._swStarted = true; root._syncState() }
+                        Accessible.name: ClockTimers._swRunning ? "Stop stopwatch" : "Start stopwatch"
+                        onActivated: ClockTimers.toggleStopwatch()
                         Rectangle {
                             anchors.fill: parent; radius: parent.radius
                             color: swStartBtn.hovered
@@ -878,7 +636,7 @@ StatCard {
                         }
                         Text {
                             anchors.centerIn: parent
-                            text: root._swRunning ? "Stop" : "Start"
+                            text: ClockTimers._swRunning ? "Stop" : "Start"
                             font.pixelSize: theme.fs(10); font.weight: Font.Medium
                             color: Theme.active
                         }
@@ -889,7 +647,7 @@ StatCard {
                         id: swResetBtn
                         width: 58; height: 26; radius: 8; hitMargin: 3
                         Accessible.name: "Reset stopwatch"
-                        onActivated: { root._swMs = 0; root._swRunning = false; root._swStarted = false; root._syncState() }
+                        onActivated: ClockTimers.resetStopwatch()
                         Rectangle {
                             anchors.fill: parent; radius: parent.radius
                             color: swResetBtn.hovered

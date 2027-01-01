@@ -1,0 +1,58 @@
+# As in ../qmldir: every file here, so that one can use another.
+AppsPage 1.0 AppsPage.qml
+BatteryPanel 1.0 BatteryPanel.qml
+BluetoothPage 1.0 BluetoothPage.qml
+HotspotPage 1.0 HotspotPage.qml
+NetworkPanel 1.0 NetworkPanel.qml
+NotificationCard 1.0 NotificationCard.qml
+NotificationsPanel 1.0 NotificationsPanel.qml
+QuickPanel 1.0 QuickPanel.qml
+SoundPage 1.0 SoundPage.qml
+SoundPanel 1.0 SoundPanel.qml
+VpnPage 1.0 VpnPage.qml
+WifiPage 1.0 WifiPage.qml
+# What opens from the clock.
+ClipPanel 1.0 ClipPanel.qml
+DashAgentsPage 1.0 DashAgentsPage.qml
+DashAppsPage 1.0 DashAppsPage.qml
+DashFlyer 1.0 DashFlyer.qml
+DashHomePage 1.0 DashHomePage.qml
+DashPanel 1.0 DashPanel.qml
+DashPhonePage 1.0 DashPhonePage.qml
+DashSystemPage 1.0 DashSystemPage.qml
+DashTasksPage 1.0 DashTasksPage.qml
+HomeClock 1.0 HomeClock.qml
+HomeMonth 1.0 HomeMonth.qml
+HomePlayer 1.0 HomePlayer.qml
+RecordPanel 1.0 RecordPanel.qml
+WallPanel 1.0 WallPanel.qml
+# Cards and desktop menu.
+DesktopPanel 1.0 DesktopPanel.qml
+OverviewPanel 1.0 OverviewPanel.qml
+ShortcutsPanel 1.0 ShortcutsPanel.qml
+SwitcherPanel 1.0 SwitcherPanel.qml
+# What panels are made of.
+PanelAnswer 1.0 PanelAnswer.qml
+PanelBusy 1.0 PanelBusy.qml
+PanelButton 1.0 PanelButton.qml
+PanelField 1.0 PanelField.qml
+PanelHead 1.0 PanelHead.qml
+PanelList 1.0 PanelList.qml
+PanelNote 1.0 PanelNote.qml
+PanelOption 1.0 PanelOption.qml
+PanelPage 1.0 PanelPage.qml
+PanelPages 1.0 PanelPages.qml
+PanelRow 1.0 PanelRow.qml
+PanelSwitch 1.0 PanelSwitch.qml
+PanelTabs 1.0 PanelTabs.qml
+# The left side, the tray, update and keyboard.
+Kept 1.0 Kept.qml
+KeyboardPanel 1.0 KeyboardPanel.qml
+LayoutPanel 1.0 LayoutPanel.qml
+MenuPanel 1.0 MenuPanel.qml
+PanelAsk 1.0 PanelAsk.qml
+PanelFold 1.0 PanelFold.qml
+PanelItem 1.0 PanelItem.qml
+TrayPanel 1.0 TrayPanel.qml
+UpdatePanel 1.0 UpdatePanel.qml
+WindowsPanel 1.0 WindowsPanel.qml

@@ -38,7 +38,7 @@ code() { grep -vE '^[[:space:]]*(//|#)' "$1"; }
 # ── 1. static ────────────────────────────────────────────────────────────────
 static_checks() {   # static_checks <tree> — prints one FAIL line per finding
     local r="$1" f
-    for f in src/popups/ContextMenu.qml src/popups/WifiTab.qml src/scripts/SearchRun.sh \
+    for f in src/services/DesktopMenuService.qml src/services/network/WifiLogic.qml src/scripts/SearchRun.sh \
              src/services/config_tab/KeybindService.qml src/services/DesktopExec.qml; do
         [ -s "$r/$f" ] || { echo "missing $f"; continue; }
         if code "$r/$f" | grep -nE '"(alacritty|ghostty)"|\$\{TERMINAL:-|exec "\$name"' >/dev/null; then
@@ -53,9 +53,9 @@ static_checks() {   # static_checks <tree> — prints one FAIL line per finding
         || echo "the niri keybind generator does not resolve \$terminal to rime-open-terminal"
     code "$r/src/scripts/rime-terminal.sh" | grep -F 'exec /usr/libexec/rime-open-terminal' >/dev/null \
         || echo "rime-terminal.sh with no command does not hand over to rime-open-terminal"
-    code "$r/src/popups/ContextMenu.qml" | grep -F '/src/scripts/rime-terminal.sh"' >/dev/null \
+    code "$r/src/services/DesktopMenuService.qml" | grep -F '/src/scripts/rime-terminal.sh"' >/dev/null \
         || echo "the desktop menu's Terminal does not use rime-terminal.sh"
-    code "$r/src/popups/WifiTab.qml" | grep -F '/src/scripts/rime-terminal.sh", "nmtui"' >/dev/null \
+    code "$r/src/services/network/WifiLogic.qml" | grep -F '/src/scripts/rime-terminal.sh", "nmtui"' >/dev/null \
         || echo "the Wi-Fi editor does not open nmtui through rime-terminal.sh"
     code "$r/src/scripts/SearchRun.sh" | grep -F 'rime-terminal.sh' >/dev/null \
         || echo "SearchRun.sh does not open its terminal through rime-terminal.sh"
@@ -220,7 +220,7 @@ mutant "SUPER+T hardcoded to alacritty again (Hyprland)" src/services/config_tab
     '.replace("$terminal",    "/usr/libexec/rime-open-terminal")' '.replace("$terminal",    "alacritty")'
 mutant "rime-terminal.sh with no command skips rime-open-terminal" src/scripts/rime-terminal.sh \
     'exec /usr/libexec/rime-open-terminal' ':'
-mutant "the desktop menu back to \${TERMINAL:-alacritty}" src/popups/ContextMenu.qml \
+mutant "the desktop menu back to \${TERMINAL:-alacritty}" src/services/DesktopMenuService.qml \
     'proc.exec(["sh", Quickshell.shellDir + "/src/scripts/rime-terminal.sh"])' 'proc.exec(["sh", "-c", "${TERMINAL:-alacritty}"])'
 mutant "SearchRun keeps its own emulator list" src/scripts/SearchRun.sh \
     'exec sh "$launcher" bash -c "$script"' 'exec alacritty -e bash -c "$script"'

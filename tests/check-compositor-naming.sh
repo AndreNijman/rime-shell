@@ -120,7 +120,7 @@ want "the compositor control still has an option list" test -n "$OPTS"
 # would write a compositor name isValidName() rejects, and the override would be
 # silently dropped on the next read.
 for id in auto "${IDS[@]}"; do
-    if printf '%s' "$OPTS" | grep -q "value: \"$id\""; then
+    if <<<"$OPTS" grep -q "value: \"$id\""; then
         ok "the control offers the id \"$id\" as a value"
     else
         bad "the control offers the id \"$id\" as a value" "missing"
@@ -134,7 +134,7 @@ is "the labels are Auto and the projects' names" "Auto Hyprland niri labwc" "${L
 # Each id is labelled with its own name, not another's.
 for id in "${IDS[@]}"; do
     case "$id" in hyprland) w=Hyprland ;; *) w=$id ;; esac
-    if printf '%s' "$OPTS" | grep -qE "value: *\"$id\", *label: *\"$w\""; then
+    if <<<"$OPTS" grep -qE "value: *\"$id\", *label: *\"$w\""; then
         ok "the option for \"$id\" is labelled \"$w\""
     else
         bad "the option for \"$id\" is labelled \"$w\"" "not found as one entry"
@@ -144,7 +144,7 @@ done
 # …and each product name must actually appear as a label, or the map is
 # decorative.
 for word in "${PRESENTED[@]}"; do
-    if printf '%s' "$OPTS" | grep -q "label: *\"$word\""; then
+    if <<<"$OPTS" grep -q "label: *\"$word\""; then
         ok "\"$word\" is offered in the control"
     else
         bad "\"$word\" is offered in the control" "not among the labels"

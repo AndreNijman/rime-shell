@@ -37,7 +37,7 @@ Item {
     // an explicit `x:`.
     LayoutMirroring.enabled: Qt.application.layoutDirection === Qt.RightToLeft
     LayoutMirroring.childrenInherit: true
-    property int contentSpacing: 2
+    property int contentSpacing: SettingsLook.on ? 0 : 2
 
     // One of settings-semantics.js's STATES. Empty renders nothing, so a page
     // that has not declared one is visibly undeclared rather than quietly
@@ -74,15 +74,15 @@ Item {
     CfgLifecycle {
         id: banner
         anchors.left:       root.left
-        anchors.leftMargin: 12
+        anchors.leftMargin: SettingsLook.on ? root._edge : 12
         y:     banner.visible ? 8 : 0
-        width: root.width - 16
+        width: SettingsLook.on ? col.width : root.width - 16
     }
 
     Flickable {
         id: flick
         anchors.top:         parent.top
-        anchors.topMargin:   banner.visible ? banner.height + 12 : 6
+        anchors.topMargin:   banner.visible ? banner.height + 12 : SettingsLook.on ? 0 : 6
         anchors.left:        parent.left
         anchors.right:       parent.right
         anchors.bottom:      parent.bottom
@@ -91,25 +91,63 @@ Item {
         // lane of its own at the right instead of running over the content.
         anchors.leftMargin:  4
         anchors.rightMargin: 4
-        anchors.bottomMargin: 12
+        anchors.bottomMargin: SettingsLook.on ? 0 : 12
         contentWidth:  width
-        contentHeight: col.implicitHeight + 16 + root.bottomInset
+        contentHeight: SettingsLook.on ? col.y + col.implicitHeight + 10 + root.bottomInset
+                                       : col.implicitHeight + 16 + root.bottomInset
         clip:          true
         boundsBehavior: Flickable.StopAtBounds
 
         ScrollBar.vertical: ScrollBar {
             policy: ScrollBar.AsNeeded
-            contentItem: Rectangle { implicitWidth: 3; implicitHeight: 40; radius: 1.5; color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.22) }
+            contentItem: Rectangle { visible: !SettingsLook.on || flick.contentHeight > flick.height + 1; implicitWidth: SettingsLook.on ? 5 : 3; implicitHeight: 40; radius: 1.5; color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.22) }
             background: Item {}
         }
 
         Column {
             id: col
             anchors.left:       parent.left
-            anchors.leftMargin: 8
-            width:   flick.width - 16
+            anchors.leftMargin: SettingsLook.on ? root._edge - 4 : 8
+            y:       SettingsLook.on ? 10 : 0
+            width:   SettingsLook.on ? flick.width - 2 * (root._edge - 4) : flick.width - 16
             spacing: root.contentSpacing
         }
+    }
+
+    // The new look's edge: the page title starts on it too (SettingsHost). The
+    // top of the view fades into the window, so rows do not end in a hard cut
+    // under the title.
+    readonly property ThemeSet theme: ThemeSet { scale: Theme.factorForSize(Screen.width, Screen.height) }
+    readonly property real _edge: theme.px(31)
+    Rectangle {
+        visible: SettingsLook.on && flick.contentY > 0
+        anchors { left: flick.left; right: flick.right; top: flick.top; rightMargin: 10 }
+        height: root.theme.px(10)
+        gradient: Gradient {
+            GradientStop { position: 0; color: Theme.background }
+            GradientStop { position: 1; color: Qt.rgba(Theme.background.r, Theme.background.g, Theme.background.b, 0) }
+        }
+    }
+
+    // A jump in the new look glides there; it is a step with Reduce motion.
+    NumberAnimation {
+        id: glide
+        target: flick; property: "contentY"
+        duration: SettingsLook.pageMove
+        easing.type: Easing.BezierSpline; easing.bezierCurve: SettingsLook.glide
+    }
+    function toTop() { glide.stop(); flick.contentY = 0 }
+
+    // The first thing in `it` the keyboard can land on.
+    function firstControl(it) {
+        const from = it || col
+        for (const c of from.children) {
+            if (!c.visible || !c.enabled) continue
+            if (c.activeFocusOnTab) return c
+            const deeper = root.firstControl(c)
+            if (deeper) return deeper
+        }
+        return null
     }
 
     // Tab onto a control below the fold scrolls it into view (UI/UX roadmap v3
@@ -139,7 +177,10 @@ Item {
     // settings list's search, through NexusState.jumpTo). Sections match by
     // title, rows by label, ignoring case; false when the page has neither.
     function jumpTo(name) {
-        const want = String(name || "").toLowerCase()
+        // "Mouse > Pointer speed" is that row in that section, where a page has
+        // two rows of one name.
+        const path = String(name || "").toLowerCase().split(" > ")
+        let want = path[0]
         if (want === "") return false
         let hit = null
         const visit = function (it) {
@@ -150,6 +191,13 @@ Item {
             for (const c of it.children) visit(c)
         }
         visit(col)
+        if (hit && path.length > 1) {
+            const within = hit
+            if (typeof within.openNow === "function") within.openNow()
+            hit = null
+            want = path[1]
+            for (const c of within.children) visit(c)
+        }
         if (!hit) return false
         // A page built a moment ago may not be laid out yet: the positioners
         // place their children at the next polish, and y would read 0.
@@ -159,6 +207,16 @@ Item {
         }
         settle(col)
         const y = hit.mapToItem(col, 0, 0).y
+        if (SettingsLook.on) {
+            const to = Math.max(0, Math.min(Math.max(0, flick.contentHeight - flick.height), y - theme.px(180)))
+            const c = root.firstControl(hit)
+            if (c) c.forceActiveFocus(Qt.TabFocusReason)
+            glide.stop()
+            if (glide.duration > 0) { glide.to = to; glide.start() }
+            else flick.contentY = to
+            if (typeof hit.flash === "function") hit.flash()
+            return true
+        }
         flick.contentY = Math.max(0, Math.min(Math.max(0, flick.contentHeight - flick.height), y - 8))
         return true
     }

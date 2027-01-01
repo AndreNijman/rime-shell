@@ -64,6 +64,14 @@ runs all of them:
   They need `quickshell` and the compositor installed, and skip when a tool is
   missing.
 
+Two commands shorten the loop while you edit:
+
+- `tools/preview.sh [settings.qml]` runs your checkout on an invisible screen and
+  redraws `.preview/<name>.png` after every save, or prints the QML error. It
+  never touches the desktop you are using.
+- `tools/check.sh` runs only the tests that name a file you changed. `--explain`
+  says why each was picked. CI still runs all of them.
+
 A fixed bug comes with a test that fails without the fix. Change the UI on
 your own resolution, and on a second monitor or scale factor when the change
 touches layout.

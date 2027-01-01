@@ -43,36 +43,66 @@ Item {
     property alias  detailItem: detailText
     default property alias actions: actionRow.data
 
+    // The new look (SettingsLook): the icon in a tinted chip, `tint` one of
+    // its tones, and `turning` while the page is asking again.
+    property string art:     ""
+    property string tint:    ""
+    property bool   turning: false
+    readonly property bool _chip: SettingsLook.on && root.art !== ""
+
     width:  parent ? parent.width : implicitWidth
-    implicitHeight: Math.max(theme.px(62), textCol.implicitHeight + theme.spaceL)
+    implicitHeight: SettingsLook.on ? Math.max(theme.px(78), textCol.implicitHeight + theme.px(32))
+                                    : Math.max(theme.px(62), textCol.implicitHeight + theme.spaceL)
 
     Text {
         id: glyphText
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
-        visible: root.glyph !== ""
+        visible: root.glyph !== "" && !SettingsLook.on
         text: root.glyph
         font.pixelSize: theme.fs(28)
         color: root.tone
         Behavior on color { MotionColor { role: "state" } }
     }
 
+    Rectangle {
+        id: chip
+        visible: root._chip
+        anchors.left: parent.left
+        anchors.verticalCenter: parent.verticalCenter
+        width: theme.px(46); height: width
+        radius: theme.px(14)
+        color: SettingsLook.wash(root.tint)
+        Behavior on color { MotionColor { role: "state" } }
+        LookIcon {
+            anchors.centerIn: parent
+            name: root.art
+            size: theme.px(23)
+            color: root.tint === "" ? SettingsLook.dim : SettingsLook.tone(root.tint)
+            RotationAnimation on rotation {
+                running: root.turning && root._chip && root.visible && Motion.ambient
+                from: 0; to: 360; duration: Motion.spinPeriod; loops: Animation.Infinite
+                onRunningChanged: if (!running && target) target.rotation = 0
+            }
+        }
+    }
+
     Column {
         id: textCol
-        anchors.left: glyphText.visible ? glyphText.right : parent.left
-        anchors.leftMargin: glyphText.visible ? theme.spaceM : 0
+        anchors.left: root._chip ? chip.right : glyphText.visible ? glyphText.right : parent.left
+        anchors.leftMargin: root._chip ? theme.px(16) : glyphText.visible ? theme.spaceM : 0
         anchors.right: actionRow.left
         anchors.rightMargin: actionRow.width > 0 ? theme.spaceL : 0
         anchors.verticalCenter: parent.verticalCenter
-        spacing: theme.px(3)
+        spacing: SettingsLook.on ? 0 : theme.px(3)
 
         Text {
             id: titleText
             width: parent.width
             text: root.title
             font.family: Theme.fontUi
-            font.pixelSize: theme.typeHeading
-            font.weight: Font.DemiBold
+            font.pixelSize: SettingsLook.on ? theme.fs(16) : theme.typeHeading
+            font.weight: SettingsLook.on ? 650 : Font.DemiBold
             color: Theme.textPrimary
             wrapMode: Text.WordWrap
             Accessible.role: Accessible.StaticText
@@ -83,11 +113,11 @@ Item {
             width: parent.width
             visible: text !== ""
             text: root.detail
-            font.family: Theme.fontMono
-            font.pixelSize: theme.typeCaption
-            color: root.detailColor
-            wrapMode: root.detailWraps ? Text.WordWrap : Text.NoWrap
-            elide: root.detailWraps ? Text.ElideNone : Text.ElideRight
+            font.family: SettingsLook.on ? Theme.fontUi : Theme.fontMono
+            font.pixelSize: SettingsLook.on ? theme.fs(13) : theme.typeCaption
+            color: SettingsLook.on ? SettingsLook.dim : root.detailColor
+            wrapMode: root.detailWraps || SettingsLook.on ? Text.WordWrap : Text.NoWrap
+            elide: root.detailWraps || SettingsLook.on ? Text.ElideNone : Text.ElideRight
         }
     }
 

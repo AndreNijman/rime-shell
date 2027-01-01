@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import "../../"
 import "boxes.js" as Boxes
 
@@ -38,11 +39,20 @@ QtObject {
     signal focusMoved()
 
     // niri says so directly: the event stream reports focus moving between
-    // workspaces and between windows as distinct events.
+    // workspaces and between windows as distinct events. No window at all is
+    // what it reports while a layer surface has the keyboard, and the same
+    // window again once that lets go: nobody has looked elsewhere, and counting
+    // it closed every popup that takes the keyboard as it opened (measured).
+    property int _lastWindow: -1
     property Connections _focus: Connections {
         target: NiriService
         function onFocusedWorkspaceIdChanged() { root.focusMoved() }
-        function onFocusedWindowIdChanged()    { root.focusMoved() }
+        function onFocusedWindowIdChanged() {
+            const id = NiriService.focusedWindowId
+            if (id === -1 || id === root._lastWindow) return
+            root._lastWindow = id
+            root.focusMoved()
+        }
     }
 
     readonly property var capabilities: ({
@@ -59,6 +69,8 @@ QtObject {
         windowFocus:          true,
         windowMove:           true,
         windowClose:          true,
+        // Columns and sizes, not boxes: windowLayouts, for the workspace view.
+        windowPlaces:         true,
         windowPreview:        false,
         overview:             true,
         // Border colour and gaps are config.kdl, reloaded from disk — there is
@@ -86,6 +98,7 @@ QtObject {
     // Nothing here costs anything — the event stream runs for the workspace
     // strip regardless — so demand is accepted and ignored.
     property bool windowsWanted: false
+    property Binding _layoutsWanted: Binding { target: NiriService; property: "layoutsWanted"; value: root.windowsWanted }
     property bool titleWanted:   false
     property bool layoutWanted:  false
 
@@ -147,8 +160,21 @@ QtObject {
     readonly property string layoutName:        ""
     readonly property int    layoutWindowCount: 0
     readonly property var    layouts:           []
+    // Shown: the active window of a workspace its monitor shows. niri scrolls, so
+    // a fullscreen window can be on the visible workspace and out of view. The
+    // protocols share no id; app id and title match the two, and the app id alone
+    // covers the moment a title has reached one of them and not the other.
+    function toplevelShown(t) {
+        const app = NiriService.windows.filter(w => w.appId === (t.appId || ""))
+        const exact = app.filter(w => w.title === (t.title || ""))
+        const ids = (exact.length > 0 ? exact : app).map(w => Number(w.handle))
+        if (ids.length === 0) return t === ToplevelManager.activeToplevel
+        return NiriService.workspaces.some(w => w.isActive && ids.indexOf(w.activeWindowId) >= 0)
+    }
+
     // niri draws its own overview (toggleOverview); no previews for ours.
     readonly property var    previewSources:    ({})
+    readonly property var    windowLayouts:     NiriService.layouts
 
     readonly property string windowBoxScript: ""            // no geometry
     readonly property string outputBoxScript: Boxes.WLR_OUTPUTS
@@ -197,7 +223,8 @@ QtObject {
     }
 
     function moveWindowToWorkspace(handle, ws) {
-        root._action(["move-window-to-workspace", "--window-id", String(handle), String(ws)])
+        // By the workspace's id, as Hyprland's; and without going along.
+        NiriService.action("MoveWindowToWorkspace", { window_id: Number(handle), reference: { Id: Number(ws) }, focus: false })
     }
 
     function toggleOverview() { root._action(["toggle-overview"]) }

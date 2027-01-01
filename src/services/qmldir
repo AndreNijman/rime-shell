@@ -1,4 +1,6 @@
 PowerMenu    PowerMenu.qml
+# What a power menu offers and what each action runs, for both bars.
+singleton PowerActions 1.0 PowerActions.qml
 SystemStats  ./system/SystemStats.qml
 BatteryStatus  BatteryStatus.qml
 BatteryWarning BatteryWarning.qml
@@ -35,6 +37,8 @@ singleton ScreenRecService 1.0 ScreenRecService.qml
 # The ALT+Tab switcher's state. A singleton because the overlay is built per
 # output and all of them show one selection.
 singleton WindowSwitcherService 1.0 WindowSwitcherService.qml
+# What the desktop's right-click menu offers and does.
+singleton DesktopMenuService 1.0 DesktopMenuService.qml
 singleton ReleaseService 1.0 ReleaseService.qml
 # What the top bar's update icon shows, read once for every screen's bar.
 singleton UpdateStateService 1.0 UpdateStateService.qml
@@ -153,3 +157,8 @@ PhonePhotos phone/PhonePhotos.qml
 singleton ComputersService 1.0 ComputersService.qml
 PhoneComputers phone/PhoneComputers.qml
 singleton KeyboardLayoutService 1.0 KeyboardLayoutService.qml
+# Rime Search without a face, for the two views of it.
+LauncherSearch LauncherSearch.qml
+# A picture out of the clipboard's history, for the two clipboard panels.
+ClipImage ClipImage.qml
+singleton LiveActivityService 1.0 LiveActivityService.qml

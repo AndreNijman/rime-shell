@@ -107,7 +107,8 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Top
     
     // Detech Keyboard events for Escape key to dismiss popups
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+    // (the new bars' panels take the keys themselves: BarPanels.qml).
+    WlrLayershell.keyboardFocus: SettingsService.newBar ? WlrKeyboardFocus.None : WlrKeyboardFocus.OnDemand
 
     // --- Click anywhere to dismiss ---
     MouseArea {
@@ -144,7 +145,11 @@ PanelWindow {
     // behind on a monitor the user has walked away from.
     Connections {
         target: CompositorService
-        function onFocusMoved() { Popups.closeAll(); }
+        function onFocusMoved() {
+            // A window dragged to another workspace took the focus with it.
+            if (Popups.overviewOpen && Popups.barPanels.overview && Date.now() - CompositorService.movedAt < 800) return
+            Popups.closeAll()
+        }
     }
 
 }

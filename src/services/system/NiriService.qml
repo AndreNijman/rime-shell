@@ -23,6 +23,7 @@ import "../../"
 //   {"WorkspacesChanged":{"workspaces":[Workspace,…]}}
 //   {"WorkspaceActivated":{"id":u64,"focused":bool}}
 //   {"WorkspaceUrgencyChanged":{"id":u64,"urgent":bool}}
+//   {"WorkspaceActiveWindowChanged":{"workspace_id":u64,"active_window_id":Option<u64>}}
 //   {"WindowsChanged":{"windows":[Window,…]}}
 //   {"WindowOpenedOrChanged":{"window":Window}}
 //   {"WindowClosed":{"id":u64}}
@@ -71,6 +72,24 @@ QtObject {
         }
         return out
     }
+
+    // Where each window lies on its workspace, by handle: {col, tile, w, h, x, y,
+    // recency} (modules/Overview/overview.js, strip()). niri sends it with every
+    // resize, so it is published only while something shows it.
+    property bool layoutsWanted: false
+    readonly property var layouts: root.layoutsWanted ? root._layoutsOut : ({})
+    property var _layouts: ({})
+    property var _layoutsOut: ({})
+    onLayoutsWantedChanged: root._publishLayouts()
+    function _publishLayouts() { if (root.layoutsWanted) root._layoutsOut = Object.assign({}, root._layouts) }
+    function _noteLayout(id, l, stamp) {
+        const was = root._layouts[id] || {}, at = l && l.pos_in_scrolling_layout, xy = l && l.tile_pos_in_workspace_view
+        root._layouts[id] = !l ? Object.assign({}, was, { seen: stamp || was.seen || 0 }) : {
+            col: at ? at[0] : 0, tile: at ? at[1] : 0,
+            w: l.tile_size ? l.tile_size[0] : 0, h: l.tile_size ? l.tile_size[1] : 0,
+            x: xy ? xy[0] : 0, y: xy ? xy[1] : 0, seen: stamp || was.seen || 0 }
+    }
+    function _stamp(w) { return w.focus_timestamp ? w.focus_timestamp.secs + w.focus_timestamp.nanos / 1e9 : 0 }
 
     // ── Internals ─────────────────────────────────────────────────────────────
     property int  focusedWindowId: -1
@@ -160,7 +179,15 @@ QtObject {
             case "WindowOpenedOrChanged":    root._onWindow(d.window);                 break
             case "WindowClosed":             root._onWindowClosed(d.id);               break
             case "WindowFocusChanged":       root._onFocusChanged(d.id);               break
-            default: /* WorkspaceActiveWindowChanged, layout, casts, … — ignored */    break
+            case "WorkspaceActiveWindowChanged":
+                root._onWsActiveWindow(d.workspace_id, d.active_window_id);            break
+            case "WindowLayoutsChanged":
+                for (const c of d.changes || []) root._noteLayout(c[0], c[1], 0)
+                root._publishLayouts(); break
+            case "WindowFocusTimestampChanged":
+                root._noteLayout(d.id, null, root._stamp({ focus_timestamp: d.focus_timestamp }))
+                root._publishLayouts(); break
+            default: /* casts, … — ignored */            break
         }
     }
 
@@ -178,7 +205,9 @@ QtObject {
                 output:    w.output || "",
                 isActive:  !!w.is_active,
                 isFocused: !!w.is_focused,
-                isUrgent:  !!w.is_urgent
+                isUrgent:  !!w.is_urgent,
+                activeWindowId: w.active_window_id !== undefined && w.active_window_id !== null
+                                ? w.active_window_id : -1
             })
             if (w.is_focused) focused = w.id
         }
@@ -201,6 +230,13 @@ QtObject {
         if (focused) root.focusedWorkspaceId = id
     }
 
+    function _onWsActiveWindow(id, win) {
+        var arr = root.workspaces.slice()
+        for (var i = 0; i < arr.length; i++)
+            if (arr[i].id === id) arr[i].activeWindowId = (win === null || win === undefined) ? -1 : win
+        root.workspaces = arr
+    }
+
     function _onWsUrgency(id, urgent) {
         var arr = root.workspaces.slice()
         for (var i = 0; i < arr.length; i++)
@@ -213,8 +249,10 @@ QtObject {
         if (!list) return
         var m   = ({})
         var fid = -1
+        root._layouts = ({})
         for (var i = 0; i < list.length; i++) {
             var w = list[i]
+            root._noteLayout(w.id, w.layout, root._stamp(w))
             m[w.id] = {
                 title:       w.title  || "",
                 appId:       w.app_id || "",
@@ -224,6 +262,7 @@ QtObject {
             if (w.is_focused) fid = w.id
         }
         root._windows = m
+        root._publishLayouts()
         if (fid !== -1) root.focusedWindowId = fid
         root._refreshTitle()
     }
@@ -240,6 +279,8 @@ QtObject {
 
     function _onWindow(w) {
         if (!w) return
+        root._noteLayout(w.id, w.layout, root._stamp(w))
+        root._publishLayouts()
         var m = root._copyWindows()
         m[w.id] = {
             title:       w.title  || "",
@@ -256,6 +297,8 @@ QtObject {
         if (root._windows[id] !== undefined) {
             var m = root._copyWindows()
             delete m[id]
+            delete root._layouts[id]
+            root._publishLayouts()
             root._windows = m
         }
         if (id === root.focusedWindowId) { root.focusedWindowId = -1; root._refreshTitle() }
@@ -277,6 +320,27 @@ QtObject {
     }
 
     // ── Actions ───────────────────────────────────────────────────────────────
+    // One request over niri's socket. `niri msg` can name a workspace only by its
+    // place on the monitor, which shifts when an empty one goes; this takes ids.
+    property var _asks: []
+    property Socket _ask: Socket {
+        path: Compositor.niriSocket
+        connected: false
+        parser: SplitParser { onRead: root._ask.connected = false }
+        onConnectionStateChanged: {
+            if (connected) { write(root._asks[0] + "\n"); flush() }
+            else { root._asks = root._asks.slice(1); if (root._asks.length > 0) Qt.callLater(root._askNext) }
+        }
+        onError: Qt.callLater(root._askDrop)
+    }
+    function _askNext() { if (root._asks.length > 0 && !root._ask.connected) root._ask.connected = true }
+    function _askDrop() { if (!root._ask.connected) root._asks = []; else root._ask.connected = false }
+    function action(name, args) {
+        if (!root._active) return
+        root._asks = root._asks.concat([JSON.stringify({ Action: { [name]: args } })])
+        root._askNext()
+    }
+
     property Process _actionProc: Process { command: []; running: false }
 
     // Focus a workspace by its 1-based index (niri FocusWorkspace / Index reference).

@@ -8,6 +8,8 @@
 # beside the modules it imports, so each one is copied to the repo root for the
 # duration of its run and removed afterwards).
 /.service-tier-test.qml
+/.layout-test.qml
+/.fullscreen-probe.qml
 /.compositor-facade-test.qml
 /.plugin-host-test.qml
 /.agent-settings-legacy-test.qml
@@ -16,6 +18,8 @@
 /.reload-lock-test.qml
 /.home-cards-test.qml
 /.agent-service-idle-test.qml
+/.agents-off-test.qml
 # Written by the image build beside the installed shell; staged by
 # tests/run-updates-page-test.sh for the length of its run.
 /.rime-shell-commit
+.preview/

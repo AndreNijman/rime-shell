@@ -23,10 +23,14 @@ Item {
     property real   step:   1
     property string suffix: ""
     property int    readoutWidth: 48
+    // What the readout says for a value, when it is more than the number and
+    // the suffix.
+    property var    format: null
+    readonly property string said: root.format ? root.format(root.value) : Math.round(root.value) + root.suffix
     signal moved(real value)
 
-    implicitWidth:  212
-    implicitHeight: 24
+    implicitWidth:  SettingsLook.on ? theme.px(208 + 12 + Math.max(54, root.readoutWidth)) : 212
+    implicitHeight: SettingsLook.on ? theme.px(32) : 24
     width:  implicitWidth
     height: implicitHeight
 
@@ -42,7 +46,7 @@ Item {
     // and no value, so the arrow keys moved something unreportable. The name
     // comes from the CfgRow around it.
     Accessible.role: Accessible.Slider
-    Accessible.description: root.value + (root.suffix !== "" ? " " + root.suffix : "")
+    Accessible.description: root.format ? root.said : root.value + (root.suffix !== "" ? " " + root.suffix : "")
     Accessible.onIncreaseAction: root._nudge(1)
     Accessible.onDecreaseAction: root._nudge(-1)
 
@@ -86,37 +90,38 @@ Item {
         id: readout
         anchors.right:          parent.right
         anchors.verticalCenter: parent.verticalCenter
-        width:               root.readoutWidth
+        width:               SettingsLook.on ? theme.px(Math.max(54, root.readoutWidth)) : root.readoutWidth
         horizontalAlignment: Text.AlignRight
-        text:           Math.round(root.value) + root.suffix
+        text:           root.said
         // A value: the readout treatment (UI/UX Phase 17, P2.17).
-        font.pixelSize: theme.typeMono
-        font.family:    Theme.fontMono
-        color:          Theme.textSecondary
+        font.pixelSize: SettingsLook.on ? theme.fs(13) : theme.typeMono
+        font.family:    SettingsLook.on ? Theme.fontUi : Theme.fontMono
+        font.weight:    SettingsLook.on ? Font.DemiBold : Font.Normal
+        color:          SettingsLook.on ? Theme.textPrimary : Theme.textSecondary
     }
 
     Item {
         id: bar
         anchors.left:           parent.left
         anchors.right:          readout.left
-        anchors.rightMargin:    10
+        anchors.rightMargin:    SettingsLook.on ? theme.px(12) : 10
         anchors.verticalCenter: parent.verticalCenter
         height: parent.height
-        readonly property int thumbD: 14
+        readonly property int thumbD: SettingsLook.on ? theme.px(16) : 14
 
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             width:  parent.width
             height: 4
             radius: 2
-            color:  Theme.outlineStrong
+            color:  SettingsLook.on ? SettingsLook.track : Theme.outlineStrong
             Rectangle {
                 anchors.left:   parent.left
                 anchors.top:    parent.top
                 anchors.bottom: parent.bottom
                 width:  Math.max(parent.radius * 2, parent.width * root._frac)
                 radius: parent.radius
-                color:  Theme.active
+                color:  SettingsLook.on ? Theme.textPrimary : Theme.active
                 // No easing while the thumb is being dragged (brief §E): it is
                 // under the pointer. A value that changes by itself follows
                 // smoothly, by velocity, instead of restarting a tween.
@@ -129,12 +134,13 @@ Item {
         Rectangle {
             // 14, and 16 under the pointer or held (brief §E "Slider"): the
             // accent with a ring of the surface it sits on.
-            readonly property int d: drag.pressed || drag.containsMouse ? bar.thumbD + 2 : bar.thumbD
+            readonly property int d: drag.pressed || drag.containsMouse
+                ? bar.thumbD + (SettingsLook.on && drag.pressed ? theme.px(4) : 2) : bar.thumbD
             width:  d
             height: d
             radius: d / 2
-            color:  Theme.active
-            border.width: 2
+            color:  SettingsLook.on ? Theme.textPrimary : Theme.active
+            border.width: SettingsLook.on ? 0 : 2
             border.color: Theme.surfaceBase
             anchors.verticalCenter: parent.verticalCenter
             x: Math.max(0, Math.min(bar.width - bar.thumbD, root._frac * (bar.width - bar.thumbD))) - (d - bar.thumbD) / 2

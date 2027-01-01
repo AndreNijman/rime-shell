@@ -2,6 +2,7 @@ import QtQuick
 import "../../"
 import "../../components"
 import "../../components/controls"
+import "month.js" as Month
 
 // Calendar card — month grid with prev/next navigation.
 // Self-contained: owns all calendar state.
@@ -59,18 +60,7 @@ StatCard {
 
     function _rebuild() {
         _label = _monthNames[_month].substring(0,3).toUpperCase() + "  " + _year
-        var firstDow   = new Date(_year, _month, 1).getDay()
-        var daysInMon  = new Date(_year, _month + 1, 0).getDate()
-        var daysInPrev = new Date(_year, _month, 0).getDate()
-        var days = []
-        for (var p = firstDow - 1; p >= 0; p--)
-            days.push({ n: daysInPrev - p, cur: false })
-        for (var d = 1; d <= daysInMon; d++)
-            days.push({ n: d, cur: true })
-        var tail = 42 - days.length
-        for (var t = 1; t <= tail; t++)
-            days.push({ n: t, cur: false })
-        _days = days
+        _days = Month.days(_year, _month)
     }
 
     function _prev() {

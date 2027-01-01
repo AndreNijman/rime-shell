@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import "../../"
 
 // ─── CompositorService ────────────────────────────────────────────────────────
@@ -172,6 +173,7 @@ QtObject {
         windowFocus:          false,
         windowMove:           false,   // can move a window between workspaces
         windowClose:          false,
+        windowPlaces:         false,   // tells where a window lies on its workspace: a box, or a column and a size (windowLayouts)
         windowPreview:        false,   // a window's live picture (previewSources)
         overview:             false,
         accentBorder:         false,   // can retheme the active-window border
@@ -290,6 +292,13 @@ QtObject {
     // HyprlandBackend.qml, which records the decision and what it replaced.
     signal focusMoved()
 
+    // Whether a window (a ToplevelManager toplevel) is on a workspace that is on
+    // screen now, focused or not. A binding that calls it follows the answer.
+    function toplevelShown(t) {
+        return root.backend && typeof root.backend.toplevelShown === "function"
+             ? root.backend.toplevelShown(t) : t === ToplevelManager.activeToplevel
+    }
+
     property Connections _backendFocus: Connections {
         target: root.backend
         ignoreUnknownSignals: true
@@ -379,7 +388,11 @@ QtObject {
 
     function focusWindow(handle)        { return root._act("windowFocus", "focusWindow", [handle]) }
     function closeWindow(handle)        { return root._act("windowClose", "closeWindow", [handle]) }
+    // When a window was last sent away from here: the focus it leaves behind
+    // moves, and that is not somebody looking elsewhere (PopupDismiss).
+    property double movedAt: 0
     function moveWindowToWorkspace(handle, ws) {
+        root.movedAt = Date.now()
         return root._act("windowMove", "moveWindowToWorkspace", [handle, ws])
     }
 
@@ -389,6 +402,10 @@ QtObject {
     // `rime ui hypr-boost` answers with its bounded UI boost; elsewhere there
     // is no watcher to tell, and this is a capability answer of false.
     function announceLaunch()           { return root._act("launchEvent", "announceLaunch", []) }
+
+    // Where windows lie, by handle, when they have no box (niri): {col, tile, w,
+    // h, x, y, seen}. Filled while windowsRef is held.
+    readonly property var windowLayouts: (root.can.windowPlaces && root.backend && root.backend.windowLayouts) ? root.backend.windowLayouts : ({})
 
     // ── Window previews (the workspace overview) ──────────────────────────────
     // { <window handle>: <what a ScreencopyView captures> } — the handles are
@@ -454,7 +471,7 @@ QtObject {
     // reads this through services/KeyboardLayoutService.
     readonly property var keyboardLayouts: (root.can.keyboardLayouts && root.backend && root.backend.keyboardLayouts)
         ? root.backend.keyboardLayouts : ({ labels: [], names: [], index: 0 })
-    // dir: "next" or "prev"
+    // dir: "next", "prev", or a layout's place in the list (a number)
     function switchKeyboardLayout(dir)  { return root._act("keyboardLayouts", "switchKeyboardLayout", [dir]) }
 
     // ── Screen shader ─────────────────────────────────────────────────────────

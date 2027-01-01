@@ -43,17 +43,68 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: archlinux:latest
+    env:
+      CI_SLOTS: 5
+      CI_PRIVATE_HOME: 1
+    defaults:
+      run:
+        shell: bash tests/ci-step.sh sh -e {0}
 
+    # Everything after the install runs in the background, CI_SLOTS at a time,
+    # each step in a copy of the checkout of its own (tests/ci-step.sh). So a
+    # step here:
+    #
+    #   * has `background: true`, and does not lean on an earlier step;
+    #   * installs nothing: pacman takes one lock for the machine. Its packages
+    #     go in the list below.
+    #
+    # One that fails is red at once; the rest still run, and "Every step
+    # finished" fails the job.
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      - name: Update pacman & install base tools
+      # One transaction for the whole job. A package that is gone from the
+      # repositories fails here, by name: a suite without its tool reports a
+      # SKIP, and a job full of those is green.
+      - name: Update pacman & install what the steps use
+        shell: sh -e {0}
         run: |
-          pacman -Syu --noconfirm
-          pacman -S --needed --noconfirm git base-devel python nodejs luajit
+          pacman -Syu --needed --noconfirm \
+            git base-devel python nodejs luajit shellcheck strace pkgconf \
+            qt6-base qt6-declarative qt6-tools qt6-shadertools qt6-translations qt6ct ki18n \
+            at-spi2-core dbus python-gobject labwc xdg-terminal-exec \
+            ttf-jetbrains-mono noto-fonts-cjk
+
+      # The two longest go first: started last, they are what the job waits for.
+      #
+      # The transient-surface state machine (Phase 6): a surface stays mapped
+      # until its close has actually finished, reverses from wherever it is,
+      # survives open/close spam, and opens by itself when a LazyPopup builds it
+      # already open. The real component under qmltestrunner -platform
+      # offscreen; skips here without qt6-declarative's test runner.
+      # Also: a kept window parks between opens, a released liquid channel
+      # starts at the instant of the crossing, and a FluidShape builds its
+      # path once a moved frame; five mutants must be caught.
+      - name: The surface lifecycle
+        background: true
+        run: ./tests/run-surface-lifecycle-test.sh
+
+      # ...and that the suite above can go red, in both directions. The mutant
+      # that matters is M1: it takes qmlRegisterModule() out of the plugin's
+      # registerTypes(), which is the exact trap that cost this round an
+      # afternoon -- the .so is still dlopen()ed and the qmldir is still read,
+      # and the import fails with "module is not installed" while every symptom
+      # says the plugin is fine. Like every mutation harness in this repository
+      # it refuses to score anything when the baseline made too few assertions
+      # to be a baseline, and exits 0 saying so.
+      - name: Internationalisation — the host change, mutation pair
+        background: true
+        if: ${{ !cancelled() }}
+        run: ./tests/mutate-i18n-host.sh
 
       - name: Validate pacman dependencies exist in repos
+        background: true
         run: |
           PACMAN_DEPS=(
             hyprland qt6-base qt6-declarative qt6-multimedia
@@ -81,6 +132,7 @@ jobs:
           fi
 
       - name: Validate AUR packages exist on AUR RPC
+        background: true
         run: |
           AUR_DEPS=(
             quickshell-git
@@ -109,22 +161,25 @@ jobs:
           fi
 
       - name: Lint install.sh
+        background: true
         run: |
-          pacman -S --needed --noconfirm shellcheck
           shellcheck install.sh
           echo "✓ install.sh passed ShellCheck"
 
       - name: Lint dots-extra/install-arch.sh
+        background: true
         run: |
           bash -n dots-extra/install-arch.sh
           echo "✓ install-arch.sh syntax OK"
 
       - name: Lint dots-extra/validate-install.sh
+        background: true
         run: |
           bash -n dots-extra/validate-install.sh
           echo "✓ validate-install.sh passed ShellCheck"
 
       - name: Lint shell scripts in src/scripts/
+        background: true
         run: |
           bash -n src/scripts/GfxSwitch.sh
           bash -n src/scripts/PowerControl.sh
@@ -134,6 +189,7 @@ jobs:
           echo "✓ src/scripts/ passed ShellCheck"
 
       - name: Assert no per-open subprocess app scan crept back
+        background: true
         run: |
           # The launcher enumerates apps through Quickshell's native
           # DesktopEntries index. list_apps.py was deleted because it spawned a
@@ -153,39 +209,54 @@ jobs:
           echo "✓ launcher uses native DesktopEntries"
 
       - name: Test launcher answer logic
+        background: true
         run: |
           node tests/answer-test.js
 
       # The phone shell's gestures and on-screen keyboard keys. No process,
       # nothing to skip. The shell itself, driven by touch, is in the NixOS job.
       - name: The phone shell's gestures and keys
+        background: true
         run: node tests/mobile-logic-test.js
 
       - name: The phone's vibration, what the kernel is asked for
+        background: true
         run: python3 tests/rime-haptics-test.py
 
       - name: What Rime Computers says and the keys it names
+        background: true
         run: node tests/computers-app-logic-test.js
 
       - name: What the Camera app works out by itself
+        background: true
         run: node tests/camera-app-logic-test.js
 
       - name: What Rime Apps says about an app
+        background: true
         run: node tests/store-app-logic-test.js
 
       - name: Rime Calendar's days, weeks, lengths and words
+        background: true
         run: node tests/calendar-app-logic-test.js
 
+      - name: The new look of Settings, its search list and where displays land
+        background: true
+        run: node tests/settings-look-test.js
+
       - name: The phone's Settings, its search and what it reads from tools
+        background: true
         run: node tests/mobile-settings-test.js
 
       - name: The earbud controls, what they ask rime-buds for, and where the earbuds are
+        background: true
         run: node tests/earbuds-test.js
 
       - name: The words the phone's keyboard offers, and what it remembers
+        background: true
         run: node tests/mobile-words-test.js
 
       - name: Rime Search decision logic
+        background: true
         run: |
           # §15 turned the launcher into a command surface with system reach,
           # reached by fuzzy match while typing. Every rule about what that may
@@ -216,6 +287,7 @@ jobs:
       # single-instance off, and the writer behind Settings → Default terminal
       # (keeps the user's own lines, idempotent). No process, nothing to skip.
       - name: Terminal identities and the Default terminal writer
+        background: true
         run: node tests/terminals-test.js
 
       # Every terminal the shell opens follows the user's default: no launch
@@ -224,11 +296,12 @@ jobs:
       # --gtk-single-instance=false, 127 with nothing), and the REAL
       # xdg-terminal-exec resolves what the Settings writer wrote. Six mutants.
       - name: Every terminal the shell opens follows the default terminal
+        background: true
         run: |
-          pacman -S --needed --noconfirm xdg-terminal-exec || echo "xdg-terminal-exec unavailable: its checks will SKIP"
           ./tests/check-terminal-default.sh
 
       - name: Test blueprint editor logic
+        background: true
         run: |
           # §10's editor keeps every decision it makes in a plain module —
           # plan classification, the omit-not-null rule for cleared fields, the
@@ -238,6 +311,7 @@ jobs:
           node tests/blueprint-editor-test.js
 
       - name: Test Gaming settings logic
+        background: true
         run: |
           # P1-049's page has to be good at ONE state above all: not installed.
           # Steam, gamescope and the overlay are on-demand `rime install`
@@ -251,6 +325,7 @@ jobs:
           node tests/gaming-settings-test.js
 
       - name: Lint test harness scripts
+        background: true
         run: |
           # -S warning matches the threshold rime-os uses: style/info findings in
           # a test harness are not worth failing a build over.
@@ -269,6 +344,7 @@ jobs:
           echo "✓ test harnesses passed ShellCheck"
 
       - name: No merge conflict markers anywhere in the tree
+        background: true
         run: |
           # This check was written because `roadmap/v2.2` SHIPPED with
           # unresolved markers in src/state/IpcManager.qml and
@@ -282,17 +358,18 @@ jobs:
           ./tests/check-no-conflict-markers.sh
 
       - name: Shaders are built from their sources
+        background: true
         run: |
           # Fluid F9. Qt 6 loads shaders as precompiled .qsb packages: a .frag
           # edited without rebuilding changes nothing on screen, and a uniform
           # the QML does not declare is silently zero (a Nexus with no body).
           # tests/check-shaders.sh pins every package to its source and its
           # QML interface. It FAILS without qsb, by design — a shader check
-          # that skips passes everything — so the tool is installed here.
-          pacman -S --needed --noconfirm qt6-shadertools
+          # that skips passes everything — so the job installs the tool.
           ./tests/check-shaders.sh
 
       - name: A surface holding the keyboard catches the click outside it
+        background: true
         run: |
           # Hyprland pins the pointer to a layer surface with exclusive
           # keyboard focus; a small popup holding it swallowed every click
@@ -304,6 +381,7 @@ jobs:
           ./tests/check-exclusive-focus.sh
 
       - name: The level in the centre notch does not stretch
+        background: true
         run: |
           # Volume and brightness show in the centre notch, which widens as the
           # level scrolls in; sized to its live width the row stretched and its
@@ -312,6 +390,7 @@ jobs:
           ./tests/check-notch-osd.sh
 
       - name: The window-layout button says what each layout does
+        background: true
         run: |
           # The bar's layout button showed `><`, `M`, `|n|`, `<n>` and cycled
           # blind on a click (2026-09-29: "its so hard to understand what each
@@ -320,6 +399,7 @@ jobs:
           ./tests/check-layout-menu.sh
 
       - name: Controls that did nothing stay fixed
+        background: true
         run: |
           # A Settings switch that wrote a key nothing read, a bell with no
           # unread mark, a battery icon and a clock whose clicks did nothing
@@ -327,13 +407,16 @@ jobs:
           # here; tests/run-rough-edges-test.sh is the behavioural half.
           ./tests/check-shell-rough-edges.sh
 
-      - name: Declutter shell turns things off, never a way in
+      - name: What the layout keeps out of sight stays reachable
+        background: true
         run: |
-          # Every click zone and bar gesture the setting turns off names the
-          # keybind or visible control that stays (tests/declutter-routes.tsv).
-          ./tests/check-declutter-routes.sh
+          # Everything the Dashboard, the settings list and the bar do not show
+          # names the keybind or visible control that leads to it
+          # (tests/layout-routes.tsv).
+          ./tests/check-layout-routes.sh
 
       - name: The shell talks to Hyprland in Lua only
+        background: true
         run: |
           # Hyprland's only config manager is Lua. The shell's old "conf"
           # dialect was chosen by a probe that read "conf" until it answered,
@@ -345,6 +428,7 @@ jobs:
           ./tests/check-hypr-lua-only.sh
 
       - name: The Hyprland config probe's verdicts
+        background: true
         run: |
           # "unknown" (a reload in flight, a hyprctl hiccup) changes neither the
           # state nor the one-notice-per-problem guard; "loaded again" is only a
@@ -353,6 +437,7 @@ jobs:
           node tests/hypr-config-test.js
 
       - name: Saved keybinds cannot write code into the keybind files
+        background: true
         run: |
           # A combo from the saved keybinds JSON is a key name or it is ignored,
           # and every Lua literal escapes control characters (a newline in one
@@ -360,6 +445,7 @@ jobs:
           node tests/keybind-text-test.js
 
       - name: Every singleton a file uses is imported there
+        background: true
         run: |
           # IpcManager called WindowSwitcherService without importing
           # ../services, so every ALT+Tab threw a ReferenceError at runtime and
@@ -370,6 +456,7 @@ jobs:
           ./tests/check-phone-sizes.sh
 
       - name: The frame's corners merge into its strips
+        background: true
         run: |
           # The frame's three strips are layer surfaces sized to the corner
           # radius alone, so every fillet was cut short of its tangent and met
@@ -379,17 +466,19 @@ jobs:
           ./tests/check-frame-fillets.sh
 
       - name: A home from APEX keeps its settings under the Rime names
+        background: true
         run: |
           # The rename moved the shell's data from ~/.config/apex-shell,
           # ~/.cache/apex-shell and ~/.local/state/apex-shell to the rime-shell
           # names; src/scripts/rime-shell-migrate.sh moves an existing home
           # once, by rename, and leaves a symlink at each old path. Every rule
-          # runs on a fixture HOME, and eight mutants of the script (copy
+          # runs on a fixture HOME, and nine mutants of the script (copy
           # instead of rename, no symlink, move over an existing directory, …)
           # must each fail a case.
           ./tests/check-shell-migrate.sh
 
       - name: Ghostty's Rime theme is rendered where Ghostty reads it
+        background: true
         run: |
           # Ghostty is Rime's terminal on NixOS and every user's config.ghostty
           # says `theme = rime-os`. The matugen template renders that theme to
@@ -399,6 +488,7 @@ jobs:
           ./tests/check-ghostty-theme.sh
 
       - name: Firewall surface logic
+        background: true
         run: |
           # P1-044. Drives src/services/firewall.js — the file the shell loads
           # — over payloads in tests/fixtures/firewall/, every one of them
@@ -437,6 +527,7 @@ jobs:
           node tests/compositor-pin-test.js
 
       - name: Firewall surface invariants
+        background: true
         run: |
           # Static half, and the part node cannot see: that the sweep asks for
           # `--json` rather than prose, that a document failing validation
@@ -450,6 +541,7 @@ jobs:
           ./tests/check-firewall-ui.sh --self-test
 
       - name: Agent state colours, measured
+        background: true
         run: |
           # P0-021. Computes WCAG 2.1 contrast and CIE76 ΔE over Viénot-1999
           # dichromat simulations against the palettes the shell ships, rather
@@ -458,6 +550,7 @@ jobs:
           node tests/agent-state-test.js
 
       - name: Display colour section invariants
+        background: true
         run: |
           # P1-041. The behavioural half needs quickshell and a compositor and
           # skips on every runner, which is exactly why the static half exists
@@ -465,6 +558,7 @@ jobs:
           ./tests/check-colour-page.sh
 
       - name: Service-tier behavioural test
+        background: true
         run: |
           # Needs a compositor; the harness skips cleanly without one so this
           # documents the entry point rather than silently not existing. Run it
@@ -472,6 +566,7 @@ jobs:
           ./tests/run-service-tier-test.sh
 
       - name: A Terminal=true desktop entry lands in a terminal
+        background: true
         run: |
           # nvim ships in every image with Terminal=true, and DesktopEntry
           # .execute() does not honour that field — it starts the program on
@@ -487,6 +582,7 @@ jobs:
           ./tests/run-terminal-entry-test.sh
 
       - name: PrefersNonDefaultGPU=true starts an entry on the discrete GPU
+        background: true
         run: |
           # Steam declares the key and Quickshell does not parse it, so Steam
           # and every game it started ran on the integrated GPU. On katana an
@@ -498,17 +594,8 @@ jobs:
           # the entry, a journal line with the PATH), not exec'd into silence.
           bash tests/check-desktop-launch.sh
 
-      - name: The quick controls open on purpose, not when the pointer passes
-        run: |
-          # The right strip opened the volume and brightness panel on plain
-          # hover, for anyone aiming at a scrollbar beside the frame or crossing
-          # to a monitor on the right. It now wants the pointer resting against
-          # the edge, or a click. Pointer events are QtTest's, into the real
-          # strip (windows/Border.qml). Needs a compositor and skips cleanly
-          # without one.
-          ./tests/run-edge-intent-test.sh
-
       - name: A resting pointer does not pick the launcher row Enter opens
+        background: true
         run: |
           # A row took the selection on `entered`, which Qt also sends to rows
           # that appear under a pointer that never moved: open the launcher
@@ -519,6 +606,7 @@ jobs:
           ./tests/run-launcher-hover-test.sh
 
       - name: The Dashboard Home's cards follow the date and stay quiet when hidden
+        background: true
         run: |
           # The calendar read an Item's `window`, which does not exist: every
           # open threw a ReferenceError, so its re-sync never ran and "today"
@@ -531,6 +619,7 @@ jobs:
           ./tests/run-home-cards-test.sh
 
       - name: The bell, the battery and the clock do what they show
+        background: true
         run: |
           # The bell marks unread notifications, the battery icon opens a pane
           # with the level, the time left and the way to the charge limit, and
@@ -540,6 +629,7 @@ jobs:
           ./tests/run-rough-edges-test.sh
 
       - name: Nothing on the Dashboard's Home is elided or cut
+        background: true
         run: |
           # The real Dashboard open on Home at 1366x768 and 1920x1080: no Text
           # elided, none cut through by its card, no quick-settings tile cut
@@ -548,24 +638,34 @@ jobs:
           # without one.
           ./tests/run-home-fit-test.sh
 
-      - name: Declutter shell trims Home, the tabs and Settings, and puts them back
+      - name: Home, the tabs and the settings list are laid out as they should be
+        background: true
         run: |
-          # The setting on the real Dashboard and settings host at 1366x768
-          # and 1920x1080: eight tiles and a More row, one panel height, More
-          # in the tab bar, the folded Advanced group, deep links into it, and
-          # everything back in its own order when it goes off. Skips cleanly
+          # The real Dashboard and settings host at 1366x768 and 1920x1080:
+          # eight tiles and a More row, one panel height, More in the tab bar,
+          # the folded Advanced group and deep links into it. Skips cleanly
           # without a compositor.
-          ./tests/run-declutter-test.sh
+          ./tests/run-layout-test.sh
 
-      - name: Declutter shell toggles over IPC, persists, and quiets the frame
+      - name: A click on a quick settings tile switches it
+        background: true
         run: |
-          # The whole shell: the declutter IPC target, settings.json across a
-          # restart, the frame's three click zones opening nothing while the
-          # keybinds' targets still work, and the shortcut sheet. Skips
-          # cleanly without a compositor.
-          ./tests/run-declutter-shell-test.sh
+          # The whole shell and a real pointer: Do Not Disturb by its tile, the
+          # frame's strips opening nothing while the keybinds' targets work,
+          # and the shortcut sheet. Skips cleanly without a compositor.
+          ./tests/run-layout-shell-test.sh
+
+      - name: A fullscreen window keeps its screen, and a notification is whole over it
+        background: true
+        run: |
+          # Two outputs: a fullscreen window on one, the focus moved to the
+          # other. The bar must stay off the first, and a notification over it
+          # must have no hole where the bar's notch would be. Skips cleanly
+          # without a compositor.
+          ./tests/run-fullscreen-test.sh
 
       - name: AgentService runs rime only once the agent runtime has started
+        background: true
         run: |
           # The runtime is opt-in, and the shell ran `rime agent list` and
           # `rime request pending` every fifteen seconds on machines where it
@@ -574,7 +674,17 @@ jobs:
           # and starts again. Needs a compositor and skips cleanly without one.
           ./tests/run-agent-service-idle-test.sh
 
+      - name: Agent features are off until they are turned on
+        background: true
+        run: |
+          # One setting, off by default: no Agents tab, page, search result or
+          # shortcut row, IPC targets that answer that it is off, and no timer
+          # or rime command; then on and off again in the same shell, and read
+          # back at a start. Needs a compositor and skips cleanly without one.
+          ./tests/run-agents-off-test.sh
+
       - name: Assert telemetry services stay lazy and refcounted
+        background: true
         run: |
           # These invariants are the whole reason the shell no longer forks at
           # idle, and all of them are one careless edit away from regressing
@@ -682,6 +792,7 @@ jobs:
           echo "✓ telemetry services are lazy, refcounted and window-gated"
 
       - name: Assert compositor guards are positive, not "not niri"
+        background: true
         run: |
           # `Connections { target: Hyprland; enabled: !Compositor.isNiri }` is
           # wrong twice over on a third compositor: !isNiri is TRUE on labwc, so
@@ -717,6 +828,7 @@ jobs:
           echo "✓ compositor guards are positive and targets are conditional"
 
       - name: Compositor adapter invariants
+        background: true
         run: |
           # Static half of the §17 adapter coverage: capability parity across all
           # four backends, the facade agreeing with them, backends selected by
@@ -735,6 +847,7 @@ jobs:
           ./tests/check-compositor-backends.sh
 
       - name: What Settings is allowed to call the compositor
+        background: true
         run: |
           # BASE-013 criterion 3: compositor names stay implementation details
           # for normal users. Settings is a normal-user surface and its
@@ -758,6 +871,7 @@ jobs:
           ./tests/check-compositor-naming.sh
 
       - name: Screenshot dispatch, on every compositor
+        background: true
         run: |
           # P1-038. Screenshots were dead on labwc and niri for months and
           # nothing said so: the script called grimblast unconditionally,
@@ -777,6 +891,7 @@ jobs:
           ./tests/check-screenshot-dispatch.sh
 
       - name: Display transaction invariants
+        background: true
         run: |
           # P0-018. The user pressed Apply, the fifteen-second confirmation
           # never appeared, and the layout they wanted was reverted from under
@@ -795,6 +910,7 @@ jobs:
           ./tests/check-display-transaction.sh
 
       - name: Blueprint editor invariants
+        background: true
         run: |
           # The properties that make §10's editor safe are properties of the
           # SOURCE, not of a running session: it never authors TOML, never
@@ -809,6 +925,7 @@ jobs:
           ./tests/check-blueprint-editor.sh
 
       - name: Gaming settings discipline (no invented daemon, no escalation)
+        background: true
         run: |
           # P1-049 asks for a master "optimise games automatically" control, and
           # `rime mode set --auto` is documented one-shot: "Rime ships nothing
@@ -826,6 +943,7 @@ jobs:
           ./tests/check-gaming-settings.sh
 
       - name: Whether the power menu may offer Gaming Mode
+        background: true
         run: |
           # BASE-009. gamescope and Steam are ON-DEMAND packages in Rime, so
           # rime-gaming.desktop ships on every machine while /usr/bin/gamescope
@@ -848,6 +966,7 @@ jobs:
           ./tests/check-gaming-mode-gate.sh
 
       - name: niri keybind generation
+        background: true
         run: |
           # niri rejects a bad include WHOLESALE — one unknown action verb and
           # the user loses every binding in the file, not just that line. So the
@@ -873,6 +992,7 @@ jobs:
           ./tests/run-shell-ipc-test.sh
 
       - name: Compositor facade behavioural test
+        background: true
         run: |
           # Needs a compositor; the harness skips cleanly without one so this
           # documents the entry point rather than silently not existing. Run it
@@ -885,6 +1005,7 @@ jobs:
           ./tests/run-compositor-facade-test.sh
 
       - name: Every suite is reachable from CI, and the Nexus surface opens
+        background: true
         run: |
           # Two things, both about a suite nobody runs.
           #
@@ -908,6 +1029,7 @@ jobs:
           ./tests/run-shell-migrate-test.sh
 
       - name: Floating/labwc behavioural matrix
+        background: true
         run: |
           # P1-038, roadmap §21. Every labwc defect this shell has shipped had
           # the same shape: it draws perfectly and ignores every click. A popup
@@ -936,6 +1058,7 @@ jobs:
           ./tests/run-labwc-matrix-test.sh
 
       - name: Hyprland follows the shell's motion settings, live
+        background: true
         run: |
           # The real shell in a Hyprland nested in a headless labwc: a slower
           # shell makes a slower compositor, a shell restart does not scale its
@@ -947,6 +1070,7 @@ jobs:
           ./tests/run-hypr-motion-sync-test.sh
 
       - name: Display transaction behavioural test
+        background: true
         run: |
           # Needs labwc, wlr-randr and the installed display engine, and skips
           # cleanly without them — so this documents the entry point rather
@@ -962,6 +1086,7 @@ jobs:
           ./tests/run-display-transaction-test.sh
 
       - name: Input settings behavioural test
+        background: true
         run: |
           # UI-003 / P0-019. Needs labwc, quickshell and the input generator,
           # and skips cleanly without them — so this documents the entry point
@@ -978,6 +1103,7 @@ jobs:
           ./tests/run-input-settings-test.sh
 
       - name: Display recovery against real hotplug
+        background: true
         run: |
           # The scenarios the labwc harness above cannot reach, because labwc
           # cannot add or remove an output while it is running. sway's headless
@@ -993,6 +1119,7 @@ jobs:
           ./tests/run-display-unplug-test.sh
 
       - name: Plugin platform decision logic
+        background: true
         run: |
           # Roadmap §16. Manifest validation, the apiVersion compatibility
           # policy, the source scan, the network host allowlist, and the row
@@ -1020,6 +1147,7 @@ jobs:
           node tests/plugin-manifest-test.js
 
       - name: Plugin platform invariants
+        background: true
         run: |
           # The wiring half of §16: that those decisions are connected to
           # something, that nothing re-implements URL parsing or names its own
@@ -1049,6 +1177,7 @@ jobs:
           ./tests/check-plugin-platform.sh
 
       - name: Plugin host behavioural test
+        background: true
         run: |
           # Needs a compositor; the harness skips cleanly without one so this
           # documents the entry point rather than silently not existing. Run it
@@ -1070,6 +1199,7 @@ jobs:
           ./tests/run-plugin-host-test.sh
 
       - name: Rime Search invariants
+        background: true
         run: |
           # The node suite proves what search.js DECIDES. This proves the QML
           # cannot go around it: exactly one function starts a provider
@@ -1090,6 +1220,7 @@ jobs:
           ./tests/check-unified-search.sh
 
       - name: Rime Search spawns one process, not one per keystroke
+        background: true
         run: |
           # §15's hard constraint, measured with REAL processes: a shim `rime`
           # and a shim `ls` go first on PATH, the same reducer the shell drives
@@ -1106,6 +1237,7 @@ jobs:
           # suites it does not skip here.
           ./tests/measure-search-spawns.sh
       - name: Caffeine idle-inhibit invariants
+        background: true
         run: |
           # Caffeine must keep working on every compositor Rime ships. Whether
           # it ACTUALLY suppresses idle needs a live compositor and a live idle
@@ -1123,6 +1255,7 @@ jobs:
           ./tests/check-idle-inhibit.sh
 
       - name: Popup input regions must not sit outside their surface
+        background: true
         run: |
           # A PopupWindow's `mask` is its INPUT region. The sizer inside each
           # popup is verticalCenter-anchored, so its true top is
@@ -1143,6 +1276,7 @@ jobs:
           echo "✓ popup input regions align with their content"
 
       - name: Lazily built popups must receive the open state that built them
+        background: true
         run: |
           # A LazyPopup is instantiated BY the flag flipping true, so a popup
           # that only reacts to `onXOpenChanged` misses the transition that
@@ -1171,7 +1305,7 @@ jobs:
             && grep -qE 'open: +root\.rightWanted !== "" && root\.rightHostReady' src/windows/TopBar.qml \
             || { echo "✗ the right panel's clock no longer waits for the panel it drives"; fail=1; }
           grep -q 'function applyOpenState() { toast.applyOpenState() }' src/popups/RightPanel.qml \
-            && grep -q 'function applyOpenState' src/popups/NotificationToast.qml \
+            && grep -q 'function applyOpenState' src/popups/ToastQueue.qml \
             || { echo "✗ the toast pane cannot claim the notification that built its panel"; fail=1; }
 
           # The toast's own flag is written ONLY by the toast, so gating its
@@ -1184,6 +1318,7 @@ jobs:
           echo "✓ lazily built popups receive their first open"
 
       - name: Volume and brightness binds must repeat while held
+        background: true
         run: |
           # Hyprland's plain `bind` fires once per press. A volume or brightness
           # key that does not repeat is technically bound and practically
@@ -1202,6 +1337,7 @@ jobs:
           echo "✓ held volume and brightness keys repeat"
 
       - name: The Hyprland keybind generator writes Lua, not hyprlang
+        background: true
         run: |
           # Hyprland 0.55 deprecated hyprlang and 0.56.2 loads hyprland.lua in
           # preference to a hyprland.conf beside it — without saying it ignored
@@ -1266,6 +1402,7 @@ jobs:
           echo "✓ the Hyprland keybind generator writes Lua and the live writes use eval"
 
       - name: The generator does not eat a keybind it did not write
+        background: true
         run: |
           # rime/shell-keybinds.lua has two writers: this generator, which
           # rewrites it whole on every shell start, and rime-hypr-migrate, which
@@ -1279,6 +1416,7 @@ jobs:
           ./tests/check-keybind-lua.sh
 
       - name: hyprctl configerrors against a nested Hyprland
+        background: true
         run: |
           # The acceptance criterion is "hyprctl reload and hyprctl configerrors
           # are clean after any generated change", and configerrors needs a
@@ -1296,6 +1434,7 @@ jobs:
           ./tests/run-hypr-configerrors-test.sh
 
       - name: the ALT+Tab switcher, driven by real ALT and TAB keys
+        background: true
         run: |
           # Every keystroke reaching the switcher, on a headless labwc with the
           # same four bindings shape the image ships, pressed by wtype. Eleven
@@ -1311,6 +1450,7 @@ jobs:
           ./tests/run-window-switcher-test.sh
 
       - name: the switcher's commit, measured against a real compositor
+        background: true
         run: |
           # The other half. A headless labwc accepts a foreign-toplevel
           # activate() and changes nothing — measured, with and without a
@@ -1324,6 +1464,7 @@ jobs:
           ./tests/run-switcher-activate-test.sh
 
       - name: labwc session support is wired up
+        background: true
         run: |
           fail=0
           grep -q 'isLabwc' src/state/Compositor.qml \
@@ -1366,6 +1507,7 @@ jobs:
           echo "✓ labwc support present"
 
       - name: Input and Display page invariants
+        background: true
         run: |
           fail=0
 
@@ -1485,9 +1627,11 @@ jobs:
       # naming a command from being able to run one, and it lives in a script
       # so its own ability to fail can be proved.
       - name: Agent Center invariants
+        background: true
         run: ./tests/check-agent-center-invariants.sh
 
       - name: Agent lifecycle types
+        background: true
         run: |
           # P1-029 / ROADMAP.md §19. Which KIND of agent a row is, as opposed
           # to what state it is in, against the file the shell loads.
@@ -1502,6 +1646,7 @@ jobs:
           node tests/agent-lifecycle-test.js
 
       - name: Remote agent status logic
+        background: true
         run: |
           # §20's parsing and status decisions, against the file the shell
           # loads. Runs headless and needs nothing installed, which is the
@@ -1511,6 +1656,7 @@ jobs:
           node tests/remote-agents-test.js
 
       - name: The QR encoder, against an independent implementation
+        background: true
         run: |
           # P1-051's pairing code. `rime remote pair` refuses to draw a QR in
           # the terminal and says why in its own source: "a wrong QR is worse
@@ -1529,6 +1675,7 @@ jobs:
           node tests/qr-test.js
 
       - name: Rime Remote pairing logic
+        background: true
         run: |
           # P1-051's parsing and presentation decisions, against the file the
           # shell loads. Runs headless and needs nothing installed, which is
@@ -1547,6 +1694,7 @@ jobs:
           node tests/remote-pairing-test.js
 
       - name: Phone page parsing (Messages, Calls, Photos)
+        background: true
         run: |
           # What the Dashboard's Phone page reads out of `rime remote messages|
           # calls|photos --json`, in the shapes rimed/rime/src/remote.rs
@@ -1559,6 +1707,7 @@ jobs:
           node tests/phone-test.js
 
       - name: Your other computers, decision layer
+        background: true
         run: |
           # What the Phone page's Computers section and Settings → Paired
           # devices read out of `rime remote computers list --json` (the
@@ -1572,6 +1721,7 @@ jobs:
           node tests/computers-test.js
 
       - name: Agent sessions on your other computers, decision layer
+        background: true
         run: |
           # What the Agent Center's "Your computers" section reads out of
           # `rime remote computers agents|peek --json` (the shapes
@@ -1584,6 +1734,7 @@ jobs:
           node tests/peer-agents-test.js
 
       - name: Push-to-talk decision layer
+        background: true
         run: |
           # §8.2's push-to-talk, at the layer where its edge cases are: when
           # the microphone opens, whose session the words go to, and what
@@ -1612,6 +1763,7 @@ jobs:
           node tests/push-to-talk-test.js
 
       - name: Push-to-talk wiring
+        background: true
         run: |
           # The other half of P1-023, and the half the node suite structurally
           # cannot see: whether the reducer above is REACHABLE. A perfect state
@@ -1685,6 +1837,7 @@ jobs:
       # reintroduced fs() must be caught, and a comment naming the pattern must
       # not cause a false failure.
       - name: Scale-token discipline (geometry px, text fs)
+        background: true
         run: ./tests/check-scale-tokens.sh
 
       # The breakpoint arithmetic itself. tests/scaling-test.js exists BECAUSE
@@ -1702,12 +1855,15 @@ jobs:
       # on a desk whose outputs disagree, and once with the compositor scales
       # that bring them into agreement, because those are different verdicts.
       - name: Shell scaling arithmetic (P1-040)
+        background: true
         run: node tests/scaling-test.js
 
       - name: Keyboard layout chip arithmetic
+        background: true
         run: node tests/kblayout-test.js
 
       - name: Shell scaling, live on two outputs (P1-040)
+        background: true
         run: |
           ./tests/run-scaling-test.sh
           SCALING_SCALES="2 1" ./tests/run-scaling-test.sh
@@ -1731,6 +1887,7 @@ jobs:
       # string-aware scanner, so prose can neither satisfy nor trip it, and that
       # is self-tested in both directions.
       - name: Colour-token discipline (theme tokens, allowlisted exceptions)
+        background: true
         run: ./tests/check-color-tokens.sh
 
       # Twelve runners in tests/ started quickshell, a compositor, or the whole
@@ -1752,6 +1909,7 @@ jobs:
       # Source-level, so it needs no compositor. Four mutants and a control run
       # every time, one per rule.
       - name: Headless discipline (no suite opens a window on the live session)
+        background: true
         run: ./tests/check-headless-runners.sh
 
       # UI-004: "Scrolling over sliders changes values." Every settings page is
@@ -1769,19 +1927,21 @@ jobs:
       # Sites are found with a comment- and string-aware scanner, self-tested in
       # both directions.
       - name: Wheel discipline (the wheel scrolls, it never sets a value)
+        background: true
         run: ./tests/check-wheel-value.sh
 
       - name: Slider wheel behaviour (real events, offscreen)
+        background: true
         run: |
           # The runtime half. qmltestrunner posts a real QWheelEvent at a real
           # CfgSlider inside a real CfgScroll and asserts the value holds while
           # the page moves, plus that click, drag and the arrow keys still work.
           # Offscreen, so it needs no compositor — unlike every other QML suite
           # here, this one can actually run on a CI box.
-          pacman -S --needed --noconfirm qt6-declarative qt6-base
           ./tests/run-slider-wheel-test.sh
 
       - name: Settings vocabulary (P0-023)
+        background: true
         run: |
           # The words a settings page may use, and the pages that have to speak
           # them. Ten surfaces had grown three mental models and no shared
@@ -1804,6 +1964,7 @@ jobs:
           node tests/settings-semantics-test.js
 
       - name: Settings controls (real clicks, offscreen)
+        background: true
         run: |
           # The runtime half of the vocabulary, on the shared controls. Same
           # recipe as the slider wheel suite above — qmltestrunner on the
@@ -1815,7 +1976,6 @@ jobs:
           # write that replaces the hint WITHOUT touching the count, because a
           # page that clears its draft and then reports a failure has told the
           # user about work it already destroyed.
-          pacman -S --needed --noconfirm qt6-declarative qt6-base
           ./tests/run-settings-controls-test.sh
 
       # What a screen reader and a keyboard-only user get from the shared
@@ -1836,6 +1996,7 @@ jobs:
       # the signal the pages listen to. -platform offscreen, so it opens
       # nothing.
       - name: Accessibility of the shared settings controls
+        background: true
         run: |
           ./tests/run-a11y-controls-test.sh
 
@@ -1853,22 +2014,26 @@ jobs:
       # fewer means the constant should be tightened to lock it in; a moving
       # total means the scanner itself changed.
       - name: How far Reduce Motion reaches
+        background: true
         run: ./tests/check-reduce-motion.sh
 
       # The wallpaper transition runs at the fastest output's refresh rate
       # (60 when unknown): WallpaperService's real lines against a fake
       # wlr-randr, with three mutants that must be caught.
       - name: The wallpaper transition follows the display's refresh rate
+        background: true
         run: ./tests/check-wallpaper-fps.sh
 
       # Every button big enough to hit (Phase 21): the design system's
       # hitMin (32 px) outside the bar, hitBar (24 px) the floor anywhere,
       # counting hitMargin. Under 24 fails; the count under 32 is ratcheted.
       - name: Every button is big enough to hit
+        background: true
         run: ./tests/check-hit-targets.sh
 
       # The Dashboard calendar's "today" follows the wall clock across suspend.
       - name: Calendar today follows the clock
+        background: true
         run: ./tests/check-calendar-today.sh
 
       # The motion table and its policy, in node: exits shorter than entrances,
@@ -1880,30 +2045,22 @@ jobs:
       # arrives and stays, overshoots by exactly the theory's amount, lands the
       # same at any frame rate, and keeps its velocity through a reversal.
       - name: The motion system
+        background: true
         run: |
           node tests/motion-test.js
           node tests/spring-test.js
 
       # The phone's own app icons: each app's sign has its picture and colour.
       - name: The phone's app icons
+        background: true
         run: node tests/app-icons-test.js
-
-      # The transient-surface state machine (Phase 6): a surface stays mapped
-      # until its close has actually finished, reverses from wherever it is,
-      # survives open/close spam, and opens by itself when a LazyPopup builds it
-      # already open. The real component under qmltestrunner -platform
-      # offscreen; skips here without qt6-declarative's test runner.
-      # Also: a kept window parks between opens, a released liquid channel
-      # starts at the instant of the crossing, and a FluidShape builds its
-      # path once a moved frame; five mutants must be caught.
-      - name: The surface lifecycle
-        run: ./tests/run-surface-lifecycle-test.sh
 
       # A value on the closed-form spring, stepped per frame (tab pills, the
       # Nexus highlight, switch knobs, page widths, notch widths): born on its
       # target, lands exactly, keeps its velocity through a retarget, jumps when
       # not live. Replaced Qt's SpringAnimation, which steps at a fixed 16 ms.
       - name: The spring follower
+        background: true
         run: ./tests/run-spring-follower-test.sh
 
       # The Nexus drip (Fluid F9) is a signed-distance field drawn by a shader
@@ -1914,6 +2071,7 @@ jobs:
       # compositor and skips here when there is none (offscreen is the software
       # scene graph, where ShaderEffect draws nothing).
       - name: The Nexus drip's shader against its field
+        background: true
         run: ./tests/run-fluid-drop-test.sh
 
       # RimePressable & co. (UI/UX roadmap Phase 3): the press dip and its
@@ -1921,6 +2079,7 @@ jobs:
       # and none for a pointer's, a disabled control that does nothing, and a
       # hit target larger than the glyph.
       - name: The shared press, hover and focus primitives
+        background: true
         run: ./tests/run-controls-primitives-test.sh
 
       # The shared tab list on the keyboard (Phase 21): the tab bar of the
@@ -1929,12 +2088,14 @@ jobs:
       # mirrored row), jumps on Home/End, rings only for keyboard focus, and
       # a pointer click chooses without taking focus.
       - name: The tab lists answer the keyboard
+        background: true
         run: ./tests/run-keyboard-nav-test.sh
 
       # A level slider opened after a key changed its value behind it shows the
       # new level on its first frame (the fill's follower snaps while its
       # window is hidden), and on screen still follows instead of cutting.
       - name: A slider opens at its level
+        background: true
         run: ./tests/run-slider-open-test.sh
 
       # An application's tray menu on the keyboard: the real TrayMenu on a
@@ -1942,6 +2103,7 @@ jobs:
       # separator and chosen from, with the application told the right row.
       # Needs labwc and python3-gobject; skips cleanly without them.
       - name: A tray menu answers the keyboard
+        background: true
         run: ./tests/run-traymenu-keys-test.sh
 
       # The Wi-Fi pane on the keyboard, against tests/lib/fake-nmcli (canned
@@ -1950,6 +2112,7 @@ jobs:
       # Forget, the Forget question answers the keyboard, and nothing else
       # was asked of NetworkManager. Skips cleanly without labwc and wtype.
       - name: The Wi-Fi pane answers the keyboard
+        background: true
         run: ./tests/run-wifi-keys-test.sh
 
       # The VPN, Bluetooth and hotspot panes on the same template, against
@@ -1957,12 +2120,14 @@ jobs:
       # device disconnected and connected, the hotspot saved — and nothing else
       # asked of NetworkManager or BlueZ. Skips cleanly without labwc/wtype.
       - name: The VPN, Bluetooth and hotspot panes answer the keyboard
+        background: true
         run: ./tests/run-netpanes-keys-test.sh
 
       # Sony earbuds in the same panel, against stand-ins for rime-buds and
       # `rime remote earbuds`: where they are, "Use here", noise control, and
       # nothing asked while it is closed. Skips cleanly without labwc/wtype.
       - name: The earbuds in the Bluetooth panel
+        background: true
         run: ./tests/run-earbuds-desktop-test.sh
 
       # The notification centre and the clipboard history on the keyboard, on
@@ -1971,6 +2136,7 @@ jobs:
       # gdbus monitor; a history entry removed and another copied back,
       # against fake-cliphist. Skips cleanly without labwc/wtype/gdbus.
       - name: The notification centre and clipboard history answer the keyboard
+        background: true
         run: ./tests/run-lists-keys-test.sh
 
       # Answering a notification from the desktop (the freedesktop inline-reply
@@ -1982,6 +2148,7 @@ jobs:
       # keys an empty field must keep from the list (BackSpace would dismiss).
       # Both on private buses; they SKIP without quickshell (labwc/wtype).
       - name: A notification can be answered from the desktop
+        background: true
         run: |
           ./tests/run-inline-reply-test.sh
           ./tests/run-inline-reply-keys-test.sh
@@ -1995,11 +2162,13 @@ jobs:
       # else asked of the player, the backlight, NetworkManager or BlueZ.
       # Needs labwc, wtype and python3-gobject; skips cleanly without them.
       - name: The Dashboard's Home and Tasks tabs answer the keyboard
+        background: true
         run: ./tests/run-dashboard-keys-test.sh
 
       # The same keys under Reduce Motion, where panels snap shut instead of
       # collapsing over a few frames.
       - name: The Dashboard's Home and Tasks tabs answer the keyboard (Reduce Motion)
+        background: true
         run: REDUCE_MOTION=true ./tests/run-dashboard-keys-test.sh
 
       # A surface keeps its window between opens: the Dashboard and the right
@@ -2008,6 +2177,7 @@ jobs:
       # two mutated trees must fail. Needs labwc, grim and Pillow; skips
       # cleanly without them.
       - name: Surfaces keep their windows between opens
+        background: true
         run: ./tests/run-kept-window-test.sh
 
       # Alt+Space's launcher takes the keys on every open: the first of the
@@ -2016,15 +2186,18 @@ jobs:
       # round types an app's name and Return; the app's own log is the proof.
       # Needs labwc and wtype; skips cleanly without them.
       - name: The launcher takes the keys on every open
+        background: true
         run: ./tests/run-launcher-focus-test.sh
 
       - name: The launcher takes the keys on every open (Reduce Motion)
+        background: true
         run: REDUCE_MOTION=true ./tests/run-launcher-focus-test.sh
 
       # Every bar control's open pill sits on its glyph's drawn ink, at every
       # scale factor, measured from the pixels. Needs labwc and PIL; skips
       # cleanly without quickshell.
       - name: Bar open pills are centred on their glyphs
+        background: true
         run: ./tests/run-open-pill-centre-test.sh
 
       # The Rime Drift mark as drawn: the brand masters' corners, both plates
@@ -2033,14 +2206,15 @@ jobs:
       # moves; the bar's and About's marks bound to Theme. Four mutants.
       # Needs labwc and PIL; skips cleanly without quickshell.
       - name: The Rime mark is drawn as the brand says
+        background: true
         run: ./tests/run-rime-mark-test.sh
 
       # Settings → Default terminal end to end, with the real
       # xdg-terminal-exec: the page's choice is written and read back, and a
       # desktop-specific list that outranks it is reported, not hidden.
       - name: Settings → Default terminal does what it shows
+        background: true
         run: |
-          pacman -S --needed --noconfirm xdg-terminal-exec || echo "xdg-terminal-exec unavailable: the suite will SKIP"
           ./tests/run-terminal-settings-test.sh
 
       # The Agents and Config tabs on the keyboard: the agents guide opens on
@@ -2048,6 +2222,7 @@ jobs:
       # the keys back; a wallpaper applied from the Appearance strip, read off
       # a logging awww/swww and ~/.curr_wall. Needs labwc, wtype and PIL.
       - name: The Agents and Config tabs answer the keyboard
+        background: true
         run: ./tests/run-config-agents-keys-test.sh
 
       # The fluid surface geometry (Phases 4-5): every family swept over
@@ -2056,6 +2231,7 @@ jobs:
       # throughout, progress 0 equal to the bar's notch and 1 to the finished
       # surface, and a content clip that never leaves the body.
       - name: The fluid surface geometry
+        background: true
         run: node tests/fluid-geometry-test.js
 
       # The workspace overview (SUPER+Tab): its grid arithmetic — the group of
@@ -2065,6 +2241,7 @@ jobs:
       # keep it the notch's surface, capturing only while it is up, keyed by
       # window handle, on Lua dispatch names Hyprland 0.56.2 has.
       - name: The workspace overview
+        background: true
         run: |
           node tests/overview-test.js
           ./tests/check-overview.sh
@@ -2077,6 +2254,7 @@ jobs:
       # notify-send and the browser opener stubbed. The last SKIPS without
       # labwc and quickshell, as the other headless suites do here.
       - name: What's new after an update
+        background: true
         run: |
           node tests/release-test.js
           ./tests/check-release-service.sh
@@ -2088,6 +2266,7 @@ jobs:
       # flip the pick back. Real service and panel, `rime` and `busctl`
       # stubbed. SKIPS without labwc and quickshell, as the others do here.
       - name: Power profile switch
+        background: true
         run: ./tests/run-power-profile-test.sh
 
       # Settings → Updates and the `shell` IPC target the OS's live update
@@ -2102,6 +2281,7 @@ jobs:
       # real right notches from files written the way the OS writes them, with
       # and without Reduce Motion. The runners SKIP without labwc and quickshell.
       - name: Updates page and the shell's live-update IPC
+        background: true
         run: |
           node tests/liveupdate-test.js
           ./tests/check-updates-page.sh --self-test
@@ -2116,6 +2296,7 @@ jobs:
       # its app's icon from the desktop-entry hint or its app name. SKIPS
       # without quickshell.
       - name: Installed apps never show a broken icon
+        background: true
         run: ./tests/run-app-icons-test.sh
 
       # The audio visualisers (the notch/dashboard bars and the recording
@@ -2124,6 +2305,7 @@ jobs:
       # back on AC. Fake UPower + MPRIS on private buses, a stub cava. SKIPS
       # without quickshell.
       - name: The audio visualisers stay off on battery
+        background: true
         run: ./tests/run-visualiser-battery-test.sh
 
       # Do Not Disturb follows your phone: off by default; when on, a phone's
@@ -2131,6 +2313,7 @@ jobs:
       # started), and only the person's own toggles run `rime remote focus`.
       # Private HOME and runtime dir, a stub rime. SKIPS without quickshell.
       - name: Do Not Disturb follows your phone
+        background: true
         run: ./tests/run-phone-focus-test.sh
 
       # Send my clipboard to my phone: off by default and nothing watches the
@@ -2139,6 +2322,7 @@ jobs:
       # one over 64 KiB, at most one per 500 ms. A stub wl-paste plays the
       # clipboard, a stub rime records; no Wayland. SKIPS without quickshell.
       - name: Send my clipboard to my phone
+        background: true
         run: ./tests/run-phone-clipboard-test.sh
 
       # Rime Settings, the app for GNOME, KDE Plasma and COSMIC: one window
@@ -2146,6 +2330,7 @@ jobs:
       # Shell-only page and no hyprctl call; inside a Rime session the
       # launcher opens Nexus. SKIPS without quickshell or labwc.
       - name: Rime Settings is one app window without the Shell's pages
+        background: true
         run: ./tests/run-settings-app-test.sh
 
       # The Shell's power control against a fake rimed on a private bus:
@@ -2154,6 +2339,7 @@ jobs:
       # force again), falls back to Rimed1 Tier when the name has no owner.
       # SKIPS without quickshell.
       - name: The power control follows rimed's power-profiles API
+        background: true
         run: ./tests/run-power-profile-service-test.sh
 
       # The notepad (SUPER+SHIFT+N). notepad-test.js drives src/services/
@@ -2177,8 +2363,8 @@ jobs:
       # unwritable state, and a SIGKILL. This job has no quickshell, so it
       # SKIPS here; the NixOS job runs it and fails on a skip.
       - name: The notepad keeps its note, pictures and files
+        background: true
         run: |
-          pacman -S --needed --noconfirm strace
           node tests/notepad-test.js
           node tests/notepad-helper-test.js > helper.log || { cat helper.log; exit 1; }
           cat helper.log
@@ -2189,13 +2375,31 @@ jobs:
       # dashboard ever built, and a press while the gaps settle queued rather
       # than dropped. SKIPS without quickshell.
       - name: Focus Mode works before the dashboard opens and queues a fast press
+        background: true
         run: ./tests/run-focus-mode-test.sh
 
       # The surface and text roles (src/theme/roles.js) against every palette
       # the shell ships — six wallpapers, both matugen schemes — with the
       # fallback rule applied and the fallbacks that fire pinned.
       - name: Colour roles hold their contrast on every shipped palette
+        background: true
         run: node tests/color-roles-test.js
+
+      # The new top bar's plates: the group stays centred on the output on
+      # every frame, at three refresh rates, for all three shapes.
+      - name: The new bar's plates stay centred
+        background: true
+        run: node tests/bar-plates-test.js
+
+      # Black or white on the wallpaper, on the seven that ship, and the icons.
+      - name: The new bar's ink reads on every shipped wallpaper
+        background: true
+        run: node tests/bar-ink-test.js
+
+      # Where a panel's black starts, rests and goes back to, and its outline.
+      - name: The new bar's panels pour out of their icon
+        background: true
+        run: node tests/bar-body-test.js
 
       # The compositor on the shell's Motion (UI/UX roadmap v3 Phase 21): the
       # base read back from Hyprland, every declared class scaled by the
@@ -2203,6 +2407,7 @@ jobs:
       # a restart that must not scale its own push again. The live half is
       # tests/run-hypr-motion-sync-test.sh, which needs a nested Hyprland.
       - name: Hyprland follows the shell's motion settings
+        background: true
         run: node tests/hypr-motion-test.js
 
       # The lock screen's (and login screen's) password shapes: one geometric
@@ -2214,6 +2419,7 @@ jobs:
       # for the shapes, and a refused attempt clears the field before the error
       # is set — each rule proved able to fail by a mutant.
       - name: Password shapes cannot see the password
+        background: true
         run: ./tests/check-password-shapes.sh
 
       # Who may lock the session and who may unlock it. A correct password now
@@ -2223,6 +2429,7 @@ jobs:
       # checks it was not cancelled, and the IPC unlock stays a no-op — each
       # rule proved able to fail by a mutant.
       - name: A lock asked for during an unlock holds
+        background: true
         run: ./tests/check-lock-writes.sh
 
       # The notification centre's cards arrive and leave (STACK_REFLOW). Four
@@ -2232,6 +2439,7 @@ jobs:
       # plus a polish-time height; each avoiding construct is asserted and
       # mutated to prove it can fail.
       - name: Notification cards can arrive and leave
+        background: true
         run: ./tests/check-notification-stack.sh
 
       # The behavioural half under qmltestrunner -platform offscreen: one shape
@@ -2239,6 +2447,7 @@ jobs:
       # neighbours, a cleared field gone as one gesture, and Reduce Motion as a
       # fade at full size.
       - name: Password shapes behave
+        background: true
         run: ./tests/run-password-shapes-test.sh
 
       # A lock waiting for the arrival's picture (LockCapture): at most ~120 ms,
@@ -2246,6 +2455,7 @@ jobs:
       # unlock release and with no capture; a late or stale picture ignored.
       # The real LockState.qml under qmltestrunner -platform offscreen.
       - name: A lock waiting for its picture always locks
+        background: true
         run: ./tests/run-lock-capture-test.sh
 
       # The LOCK screen, for a user who cannot see it (P2-003).
@@ -2276,14 +2486,11 @@ jobs:
       # counts skips separately on its totals line, so read the totals and not
       # the ticks.
       - name: Lock screen accessibility
+        background: true
         if: ${{ !cancelled() }}
         run: |
-          # python3 for the extractor, and a qml runner for the announce probe.
-          # Installed here rather than relied on from an earlier step: a job
-          # stops at its first failing step, and this suite must not silently
-          # degrade to a SKIP because somebody else's install line moved.
-          pacman -S --needed --noconfirm python qt6-declarative qt6-base \
-            || echo "note: Qt/python unavailable; the announce probe will SKIP or the suite will FATAL"
+          # python3 for the extractor, and a qml runner for the announce probe:
+          # both are in the job's package list, and must stay there.
           ./tests/check-lockscreen-a11y.sh
 
       # …and that the suite above can go red, and does not go red at prose.
@@ -2311,6 +2518,7 @@ jobs:
       # dozen mutants on top of each other and printed two dozen confident
       # verdicts about a tree nobody put back.
       - name: Lock screen accessibility — mutation pair
+        background: true
         if: ${{ !cancelled() }}
         run: ./tests/mutate-lockscreen-a11y.sh
 
@@ -2335,11 +2543,9 @@ jobs:
       #
       # Read the totals line, never the tick: this suite exits 0 on a skip.
       - name: Lock screen accessibility — AT-SPI read-back
+        background: true
         if: ${{ !cancelled() }}
         run: |
-          pacman -S --needed --noconfirm at-spi2-core dbus python-gobject \
-            qt6-declarative qt6-base labwc \
-            || echo "note: part of the a11y stack is unavailable; the suite will SKIP and say so"
           ./tests/run-lockscreen-atspi.sh
 
       # The CAUSE of what the suite above measures, and the only step in this
@@ -2367,10 +2573,9 @@ jobs:
       # only reason this would SKIP is a genuinely absent toolchain — and it
       # names which piece is missing rather than printing one vague line.
       - name: Quickshell accessibility — the named cause, reproduced
+        background: true
         if: ${{ !cancelled() }}
         run: |
-          pacman -S --needed --noconfirm qt6-declarative qt6-base pkgconf \
-            || echo "note: Qt 6 development files are unavailable; the suite will SKIP and say so"
           ./tests/check-quickshell-a11y-cause.sh
 
       # …and that the suite above can go red, in both directions. Eleven red
@@ -2389,6 +2594,7 @@ jobs:
       # anything when the baseline made too few assertions to be a baseline,
       # and exits 0 saying so. Read the totals line.
       - name: Quickshell accessibility — cause mutation pair
+        background: true
         if: ${{ !cancelled() }}
         run: ./tests/mutate-quickshell-a11y-cause.sh
 
@@ -2409,11 +2615,9 @@ jobs:
       # step exists anyway because the day quickshell is available it starts
       # measuring without anyone remembering to add it. Read the totals line.
       - name: Lock screen accessibility — read-back with the factory restored
+        background: true
         if: ${{ !cancelled() }}
         run: |
-          pacman -S --needed --noconfirm at-spi2-core dbus python-gobject \
-            qt6-declarative qt6-base labwc pkgconf \
-            || echo "note: part of the a11y stack is unavailable; the suite will SKIP and say so"
           ./tests/run-lockscreen-atspi-shim.sh
 
       # …and that the suite above can go red. Four mutants break the SHIPPED
@@ -2427,6 +2631,7 @@ jobs:
       # It refuses to score anything when the baseline made too few assertions
       # to be a baseline, and exits 0 saying which pieces were missing.
       - name: Lock screen accessibility — read-back mutation pair
+        background: true
         if: ${{ !cancelled() }}
         run: ./tests/mutate-lockscreen-atspi-shim.sh
 
@@ -2447,6 +2652,7 @@ jobs:
       # never ran. That is a could-not-run with status 0, like every other suite
       # here — read the output, not the tick.
       - name: Lock screen accessibility — AT-SPI mutation pair
+        background: true
         if: ${{ !cancelled() }}
         run: ./tests/mutate-lockscreen-atspi.sh
 
@@ -2465,6 +2671,7 @@ jobs:
       # The suite skips rather than fails where lupdate/lrelease are absent, so
       # install them — a skip on every run measures nothing.
       - name: Internationalisation baseline
+        background: true
         # A job stops at its first failing step, so anything red above this one
         # switches the measurement off and reports itself instead. That is not
         # hypothetical here: the shellcheck step two above ran without -x, went
@@ -2474,20 +2681,8 @@ jobs:
         # put on four accessibility steps in rime-os for the same reason.
         if: ${{ !cancelled() }}
         run: |
-          # pacman, not apt-get: this job runs in an archlinux:latest
-          # container. `sudo apt-get update` was the only apt call in this
-          # workflow -- every other install here uses pacman -- and it failed
-          # the step before run-i18n-test.sh ever started, so an entire suite
-          # had never run on a second machine. The `|| echo` was on the install
-          # line, not the update line, so it caught nothing.
-          pacman -S --needed --noconfirm qt6-tools qt6-declarative qt6-base \
-            || echo "note: Qt translation tools unavailable; the suite will SKIP those sections"
-          # The fonts section 5 measures, in a SEPARATE call on purpose: pacman
-          # installs a list as one transaction, so a font name that is not in
-          # the repos would take the Qt tools down with it and the suite would
-          # skip the translation pipeline too, reporting a note either way.
-          pacman -S --needed --noconfirm ttf-jetbrains-mono noto-fonts-cjk \
-            || echo "note: fonts unavailable; the non-Latin rendering section will SKIP"
+          # The Qt translation tools, and the fonts section 5 measures, are in
+          # the job's package list.
           ./tests/run-i18n-test.sh
 
       # The HOST half of P2-004, and the row the ledger has been blocked on
@@ -2510,23 +2705,10 @@ jobs:
       # and Fedora -- the suite asks qmake6 -query QT_HOST_LIBEXECS rather than
       # hardcoding either.
       - name: Internationalisation — the host change, built and measured
+        background: true
         if: ${{ !cancelled() }}
         run: |
-          pacman -S --needed --noconfirm qt6-declarative qt6-base qt6-tools pkgconf \
-            || echo "note: Qt 6 development files are unavailable; the suite will SKIP and say so"
           ./tests/run-i18n-host-test.sh
-
-      # ...and that the suite above can go red, in both directions. The mutant
-      # that matters is M1: it takes qmlRegisterModule() out of the plugin's
-      # registerTypes(), which is the exact trap that cost this round an
-      # afternoon -- the .so is still dlopen()ed and the qmldir is still read,
-      # and the import fails with "module is not installed" while every symptom
-      # says the plugin is fine. Like every mutation harness in this repository
-      # it refuses to score anything when the baseline made too few assertions
-      # to be a baseline, and exits 0 saying so.
-      - name: Internationalisation — the host change, mutation pair
-        if: ${{ !cancelled() }}
-        run: ./tests/mutate-i18n-host.sh
 
       # Right-to-left layout (P2-004). The ledger carried "RTL: the image
       # cannot render it" for nineteen rounds on an argument nobody ran; round
@@ -2546,6 +2728,7 @@ jobs:
       # them mirrored yet -- in both directions, so the remaining half of the
       # row is a number that moves rather than a sentence somebody forgets.
       - name: Right-to-left layout baseline
+        background: true
         if: ${{ !cancelled() }}
         run: |
           # RED ON THIS RUNNER FROM THE DAY IT LANDED UNTIL ROUND 32, on
@@ -2585,11 +2768,10 @@ jobs:
           #     exactly: 19/3/3 unchanged, 30 passed / 0 failed / 1 skipped /
           #     3 could-not-run after.
           #
-          # ki18n is on its OWN pacman line and NOT under a `|| echo`. If it
-          # fails to install, the supplied-loader route could-not-runs, section
-          # 2's right-to-left half goes unmeasured, and this step would still
-          # tick green — which is the failure mode the rest of this file exists
-          # to prevent. Let it fail the job instead.
+          # ki18n is in the job's package list, which fails the job when a name
+          # is gone. Without it the supplied-loader route could-not-runs,
+          # section 2's right-to-left half goes unmeasured, and this step would
+          # still tick green.
           #
           # DO NOT "fix" a future red here by making section 1 SKIP. Its whole
           # job is to require a scrubbed run and an ar_EG run to DISAGREE; a
@@ -2598,12 +2780,10 @@ jobs:
           # suite finds the library itself and can therefore report WHICH route
           # supplied the direction, where a step-level preload would leak into
           # every probe in section 1 and break the if-and-only-if.
-          pacman -S --needed --noconfirm qt6ct qt6-translations qt6-declarative qt6-base \
-            || echo "note: qt6ct/qt6-translations unavailable; section 1 certainly cannot produce an RTL direction here"
-          pacman -S --needed --noconfirm ki18n
           ./tests/run-rtl-test.sh
 
       - name: Remote agent status invariants
+        background: true
         run: |
           # Static half. Also SELF-TESTS its own checks: it mutates copies of
           # the files and asserts each mutant goes red, asserts an unmutated
@@ -2620,6 +2800,7 @@ jobs:
           ./tests/check-remote-agents.sh
 
       - name: Recovery surface logic
+        background: true
         run: |
           # §19's recovery panel, and §25's "recovery and rollback are normal
           # UX, not expert documentation". Drives src/services/recovery.js —
@@ -2636,6 +2817,7 @@ jobs:
           node tests/recovery-test.js
 
       - name: Recovery surface invariants
+        background: true
         run: |
           # Static half, and the part the node suite cannot see: that nothing
           # on a timer can reach a verb that changes the machine, that no argv
@@ -2671,10 +2853,9 @@ jobs:
       # read-back needs quickshell, which is an AUR package and is not on this
       # runner, so it prints a named SKIP — read the totals line, not the tick.
       - name: Recovery screen accessibility
+        background: true
         if: ${{ !cancelled() }}
         run: |
-          pacman -S --needed --noconfirm python \
-            || echo "note: python unavailable; the suite will FATAL rather than pretend"
           ./tests/check-recovery-a11y.sh
 
       # …and that the suite above can go red, on the NAMED assertion, and does
@@ -2700,6 +2881,7 @@ jobs:
       # never `git checkout --`: the Checkout step in this job runs BEFORE git
       # is installed, so the workspace has no .git at all.
       - name: Recovery screen accessibility — mutation pair
+        background: true
         if: ${{ !cancelled() }}
         run: ./tests/mutate-recovery-a11y.sh
 
@@ -2723,11 +2905,9 @@ jobs:
       # Like every shell-half step in this job it will SKIP here for want of
       # quickshell, and say so. Read the totals line, not the tick.
       - name: Recovery screen accessibility — read-back and drive over AT-SPI
+        background: true
         if: ${{ !cancelled() }}
         run: |
-          pacman -S --needed --noconfirm at-spi2-core dbus python-gobject \
-            qt6-declarative qt6-base labwc pkgconf \
-            || echo "note: part of the a11y stack is unavailable; the suite will SKIP and say so"
           ./tests/run-recovery-atspi-shim.sh
 
       # …and that the suite above can go red, on the named assertion.
@@ -2753,10 +2933,12 @@ jobs:
       # It refuses to score anything when the baseline made too few assertions
       # to be a baseline, and exits 0 saying which pieces were missing.
       - name: Recovery screen accessibility — read-back mutation pair
+        background: true
         if: ${{ !cancelled() }}
         run: ./tests/mutate-recovery-atspi-shim.sh
 
       - name: Privacy & Permissions logic
+        background: true
         run: |
           # P1-061. Drives src/services/permissions.js — the file the shell
           # loads — against a payload CAPTURED from `rime permissions show
@@ -2772,6 +2954,7 @@ jobs:
           node tests/permissions-test.js
 
       - name: Privacy & Permissions surface invariants
+        background: true
         run: |
           # Static half, and the part node cannot see: that nothing on a timer
           # can reach `rime permissions revoke`, that no row renders an answer
@@ -2786,6 +2969,7 @@ jobs:
           ./tests/check-privacy-ui.sh
 
       - name: Privacy & Permissions page, built and drawn
+        background: true
         run: |
           # P1-061 criterion 3. The item landed with three kinds of
           # verification and none of them was a running page: qmllint parsed
@@ -2811,6 +2995,7 @@ jobs:
           ./tests/run-privacy-page-test.sh
 
       - name: Closing the Lid logic
+        background: true
         run: |
           # P1-063, the item Andre asked for in his own words: "if i close my
           # laptop lid without shutting down ... all agents and whatever theyre
@@ -2830,6 +3015,7 @@ jobs:
           node tests/lid-test.js
 
       - name: Closing the Lid page, built and drawn
+        background: true
         run: |
           # The same argument as the privacy page above, one page later. Five
           # phases through PageRegistry inside a FloatingWindow on its own
@@ -2854,6 +3040,7 @@ jobs:
           ./tests/run-lid-page-test.sh
 
       - name: Agents & Workspaces help invariants
+        background: true
         run: |
           # §43's guide. A help page is the one surface where a plausible
           # sentence is worse than a crash: a user who types a flag this page
@@ -2874,6 +3061,7 @@ jobs:
           ./tests/check-agent-help.sh
 
       - name: Agent sandbox default logic
+        background: true
         run: |
           # §42.1's Always Unrestricted toggle, at the layer where its edge
           # cases are. Drives src/services/agentpolicy.js — the file the shell
@@ -2891,6 +3079,7 @@ jobs:
           node tests/agent-policy-test.js
 
       - name: Agent sandbox default invariants
+        background: true
         run: |
           # Static half, and the part the node suite cannot see: that the
           # password is asked for on the way IN and never on the way out, at a
@@ -2909,6 +3098,7 @@ jobs:
           ./tests/check-agent-settings.sh
 
       - name: Agent sandbox default, driven for real
+        background: true
         run: |
           # The three things neither of the two above can answer, because only
           # Qt can: that the page LOADS (every type this feature adds is
@@ -2930,6 +3120,7 @@ jobs:
           ./tests/run-agent-settings-test.sh
 
       - name: The lock screen tells logind, driven for real
+        background: true
         run: |
           # P0-015 (ROADMAP.md §7). Rime Shell locks the session with
           # ext-session-lock and told logind nothing about it, so
@@ -2973,6 +3164,7 @@ jobs:
           ./tests/run-locked-hint-test.sh
 
       - name: The lock screen tells rime-remoted, driven for real
+        background: true
         run: |
           # LockFileService writes $XDG_RUNTIME_DIR/rime-remote/lock.json,
           # the file rime-remoted reads before letting a phone used as a
@@ -2997,6 +3189,7 @@ jobs:
       # autoPaddingEnabled: false, at least one is found, and a copy with the
       # line removed, or commented out, is caught.
       - name: The lock screen's blur keeps its edges (autoPaddingEnabled)
+        background: true
         run: ./tests/check-lockscreen-blur-padding.sh
 
       # The same defect read off the pixels: the whole shell locked over IPC on
@@ -3007,9 +3200,11 @@ jobs:
       # and raises a warning annotation rather than passing silently. The
       # pixels are measured in CI by rime-os's NixOS VM check greet-lock-edges.
       - name: The lock screen has no light frame at its edges, driven for real (NOT RUN without quickshell)
+        background: true
         run: ./tests/run-lockscreen-edges-test.sh
 
       - name: The idle dim comes back even when hypridle loses its on-resume, driven for real
+        background: true
         run: |
           # hypridle 0.1.8 recreates its idle notifications when an inhibitor
           # is taken and released while the session is idle, so a listener
@@ -3032,6 +3227,7 @@ jobs:
           ./tests/run-idle-dim-test.sh
 
       - name: A phone used as a touchpad shows in the notch with a Stop, driven for real
+        background: true
         run: |
           # TouchpadService reads $XDG_RUNTIME_DIR/rime-remote/input.json,
           # which rime-remoted writes while a phone is this computer's
@@ -3051,6 +3247,7 @@ jobs:
           ./tests/run-touchpad-notice-test.sh
 
       - name: A reload or a restart while locked never unlocks, driven for real
+        background: true
         run: |
           # On Quickshell 0.3.2 a configuration reload while the screen was
           # locked handed the lock to a new generation that released it: the
@@ -3071,6 +3268,7 @@ jobs:
           ./tests/run-reload-lock-test.sh
 
       - name: A correct password gives the desktop its keys at once, driven for real
+        background: true
         run: |
           # Until 2026-12 the lock screen played its exit on the lock surface
           # and held every key and click for 640 ms after a correct password.
@@ -3095,6 +3293,7 @@ jobs:
           ./tests/run-unlock-release-test.sh
 
       - name: Every settings page, built and asked what it is
+        background: true
         run: |
           # Criterion 1 of the settings regression harness: every page, not a
           # sample. The model is PageRegistry itself, so a page added tomorrow
@@ -3117,7 +3316,16 @@ jobs:
           # Skips cleanly without quickshell or a compositor.
           ./tests/run-settings-pages-test.sh
 
+      - name: The new look of Settings, opened and worked from the keyboard
+        background: true
+        run: |
+          # The real window with a black bar's setting on: sidebar, search,
+          # Escape, switching looks while it is open, every row the search
+          # lists, and nothing left running once it is closed.
+          ./tests/run-settings-look-test.sh
+
       - name: Config → Desktops installs a second desktop, built and driven
+        background: true
         run: |
           # The page through PageRegistry with GNOME installed: KDE Plasma is not
           # refused, its figures are those of the system with both, the Install
@@ -3127,6 +3335,7 @@ jobs:
           ./tests/run-desktops-page-test.sh
 
       - name: The two Rime Remote pages, built and driven
+        background: true
         run: |
           # P1-051's criteria 1, 3 and 5, at the only layer that can answer
           # them: the pages built by the real engine out of PageRegistry.
@@ -3153,6 +3362,7 @@ jobs:
           ./tests/run-remote-pairing-page-test.sh
 
       - name: The Phone page against a stub rime
+        background: true
         run: |
           # The Dashboard's Phone tab in a real Quickshell, against a stub
           # `rime` that records every argv and every byte of standard input.
@@ -3170,6 +3380,7 @@ jobs:
           ./tests/run-phone-page-test.sh
 
       - name: Your other computers against a stub rime
+        background: true
         run: |
           # The Computers section of the Phone page and the Computers block of
           # Settings → Paired devices in a real Quickshell, against a stub
@@ -3185,6 +3396,7 @@ jobs:
           ./tests/run-computers-page-test.sh
 
       - name: Agent sessions on your other computers against a stub rime
+        background: true
         run: |
           # The Agent Center's "Your computers" section and the agents rows of
           # Settings → Paired devices in a real Quickshell, against a stub
@@ -3201,6 +3413,7 @@ jobs:
           ./tests/run-peer-agents-test.sh
 
       - name: A staged settings edit, and what it survives
+        background: true
         run: |
           # Criteria 3, 4 and 6 of P0-023, none of which a grep can answer,
           # because all three are about object lifetime and exit codes.
@@ -3234,10 +3447,12 @@ jobs:
       # Private HOME and stubs, so the Apply it presses writes nowhere real.
       # SKIPS without labwc and quickshell.
       - name: Settings apply bar
+        background: true
         run: |
           ./tests/run-apply-bar-test.sh
 
       - name: Remote agent status smoke test
+        background: true
         run: |
           # Needs a compositor AND the rime-os runtime built; the harness skips
           # cleanly without either, so this documents the entry point rather
@@ -3249,6 +3464,7 @@ jobs:
           ./tests/run-remote-agent-smoke.sh
 
       - name: Agent Center smoke test
+        background: true
         run: |
           # Needs a compositor AND the rime-os runtime built; the harness skips
           # cleanly without either, so this documents the entry point rather
@@ -3257,6 +3473,7 @@ jobs:
           ./tests/run-agent-center-smoke.sh
 
       - name: Notification deduplication
+        background: true
         run: |
           # P1-022. Replays a fleet of agents through src/services/notifybus.js
           # — the file the shell loads — and counts what a person would have
@@ -3271,6 +3488,7 @@ jobs:
           node tests/notifybus-test.js
 
       - name: The agent/subagent graph
+        background: true
         run: |
           # P1-020. Replays the records rime agent list --json emits through
           # src/services/agentgraph.js — the file the shell loads — and checks
@@ -3287,6 +3505,7 @@ jobs:
           node tests/agentgraph-test.js
 
       - name: Status-line telemetry
+        background: true
         run: |
           # P1-021. Replays a six-agent fleet through
           # src/services/agenttelemetry.js — the file the shell loads — and
@@ -3300,6 +3519,7 @@ jobs:
           node tests/agenttelemetry-test.js
 
       - name: The graph rows, as Qt builds them
+        background: true
         run: |
           # The half the node suite cannot see: that SubagentRow resolves as a
           # type at all (a component missing from src/services/qmldir fails the
@@ -3312,6 +3532,7 @@ jobs:
           ./tests/run-agent-graph-render-test.sh
 
       - name: One Process carries one notification
+        background: true
         run: |
           # The measured half of P1-022, and the reason the fix exists. A
           # Quickshell Process holds one pending command and a new assignment
@@ -3325,6 +3546,7 @@ jobs:
           ./tests/run-notify-spawn-test.sh
 
       - name: Validate QML files exist and are non-empty
+        background: true
         run: |
           FAILED=()
           while IFS= read -r -d '' f; do
@@ -3341,11 +3563,22 @@ jobs:
           fi
 
       - name: Validate qmldir files
+        background: true
         run: |
           for f in $(find src -name "qmldir"); do
             echo "✓ Found qmldir: $f"
             cat "$f"
           done
+
+      - name: Every step finished
+        wait-all:
+
+      # What each took, and a second look at the count: a step of this job that
+      # left no exit status is a failure, whatever the line above made of it.
+      - name: Every step reported, and what each took
+        if: ${{ always() }}
+        shell: sh -e {0}
+        run: python3 tests/ci-steps-report.py arch-validate
 
   # ─────────────────────────────────────────────
   #  NixOS — flake check
@@ -3353,12 +3586,21 @@ jobs:
   nix-validate:
     name: NixOS — Flake & Package Check
     runs-on: ubuntu-latest
-    # The shell has no flake of its own: rime-os's flake builds it (nix/pkgs/rime-shell.nix), with this checkout
-    # standing in for its rime-shell input. That build runs the package's install check: the Rime.I18n plugin
-    # loads in the package's Qt and every catalogue installs, and the tree carries no Fedora path left unrewritten.
+    # rime-os's flake builds the shell from this checkout (tests/ci-build-shell.sh). That build runs the package's
+    # install check: the Rime.I18n plugin loads in the package's Qt and every catalogue installs, and the tree
+    # carries no Fedora path left unrewritten.
     env:
       # rime-os main: the NixOS port landed there (feat/nixos was merged and deleted 2026-11-06).
+      # The first step narrows this to the commit it found there, for the rest of the job.
       RIME_OS_FLAKE: github:AndreNijman/rime-os/main
+      CI_SLOTS: 2
+    # The suites run in the background, CI_SLOTS at a time, each in a copy of the checkout of its own
+    # (tests/ci-step.sh). Not more than two: each draws in software, the runner's four processors are
+    # two cores, and a finger that arrives late is another gesture. With three, a run now and then took a flick for a
+    # tap. The suites of Camera, the notepad, Clock and Health are in structure-check for the same reason.
+    defaults:
+      run:
+        shell: bash tests/ci-step.sh bash -e {0}
 
     steps:
       - name: Checkout
@@ -3370,58 +3612,19 @@ jobs:
           extra_nix_config: |
             experimental-features = nix-command flakes
 
-      - name: Build rime-shell through rime-os's flake
+      - name: Which rime-os this runs against
+        shell: bash -e {0}
         run: |
-          nix build "$RIME_OS_FLAKE#rime-shell" \
-            --override-input rime-shell "path:$GITHUB_WORKSPACE" \
-            -L --print-out-paths
+          rev=$(nix flake metadata "$RIME_OS_FLAKE" --json | jq -re .revision)
+          echo "RIME_OS_FLAKE=github:AndreNijman/rime-os/$rev" | tee -a "$GITHUB_ENV"
 
-      - name: Check the built tree
-        run: |
-          out=$(readlink -f result)
-          test -f "$out/share/rime-shell/shell.qml"
-          test -x "$out/bin/rime-shell"
-          test -f "$out/lib/qt-6/qml/Rime/I18n/qmldir"
-          grep -Ex ' *lock_cmd = qs -c /run/current-system/sw/share/rime-shell ipc call lockscreen lock' \
-            "$out/share/rime-shell/src/config/hypridle.conf"
-          echo "rime-shell built: $out"
-
-      # The notepad's headless suite against the real shell, on the Qt and
-      # Quickshell of the same nixpkgs pin, with the Rime.I18n plugin this job
-      # just built. The Arch job has no quickshell and SKIPs it; here a SKIP
-      # or any failure fails the job.
-      - name: The notepad, driven headless (labwc, nixpkgs quickshell)
-        timeout-minutes: 25
-        run: |
-          set -o pipefail
-          out=$(readlink -f result)
-          pkgs="quickshell labwc wlr-randr wtype wl-clipboard grim foot nodejs dbus gawk coreutils findutils python3 mesa"
-          args=(); for p in $pkgs; do args+=("nixpkgs#$p"); done
-          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
-          pil=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#python3Packages.pillow)
-          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
-            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
-            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
-            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
-            PYTHONPATH="$(echo "$pil"/lib/python3*/site-packages)" \
-            ./tests/run-notepad-test.sh 2>&1 | tee notepad.log
-          grep -Eq '^run-notepad-test: passed=[0-9]+ failed=0$' notepad.log
-          # A check that skipped (no foot, grim, Pillow or virtual pointer) is
-          # not a pass here.
-          if grep -E '^ *SKIP' notepad.log; then exit 1; fi
-          # Nor is a suite that quietly runs fewer checks: 93 passed when this
-          # was pinned. Raise it with the suite; never lower it to go green.
-          passed=$(sed -n 's/^run-notepad-test: passed=\([0-9]*\) failed=0$/\1/p' notepad.log)
-          [ "${passed:-0}" -ge 93 ] || { echo "only ${passed:-0} headless checks passed; at least 93 must"; exit 1; }
-
-      # The phone shell (shell-mobile.qml) at 1080x2400, driven by touch alone.
       # The touchscreen is a small library loaded into labwc, so it is built
       # against the wlroots that this nixpkgs' labwc uses.
-      - name: The phone shell, driven by touch (labwc, nixpkgs quickshell)
-        timeout-minutes: 25
+      - name: The touchscreen, the clock and Rime.Frames, built for the suites
+        id: shims
+        background: true
         run: |
           set -o pipefail
-          out=$(readlink -f result)
           # shellcheck disable=SC2016  # $CC and pkg-config are the inner shell's
           nix develop --inputs-from "$RIME_OS_FLAKE" nixpkgs#labwc -c sh -ec '
             wl=$(pkg-config --list-all | sed -n "s/^\(wlroots-0[^ ]*\).*/\1/p" | head -n 1)
@@ -3432,6 +3635,32 @@ jobs:
           # shellcheck disable=SC2016  # the inner shell's
           nix develop --inputs-from "$RIME_OS_FLAKE" nixpkgs#quickshell -c sh -ec '
             src/native/build-frames.sh "$RUNNER_TEMP/frames" "$(pkg-config --variable=libexecdir Qt6Core)/moc"'
+
+      - name: Build rime-shell through rime-os's flake
+        shell: bash -e {0}
+        run: ./tests/ci-build-shell.sh
+
+      - name: Check the built tree
+        shell: bash -e {0}
+        run: |
+          out=$(readlink -f result)
+          test -f "$out/share/rime-shell/shell.qml"
+          test -x "$out/bin/rime-shell"
+          test -f "$out/lib/qt-6/qml/Rime/I18n/qmldir"
+          grep -Ex ' *lock_cmd = qs -c /run/current-system/sw/share/rime-shell ipc call lockscreen lock' \
+            "$out/share/rime-shell/src/config/hypridle.conf"
+          echo "rime-shell built: $out"
+
+      - name: The touchscreen is built
+        wait: shims
+
+      # The phone shell (shell-mobile.qml) at 1080x2400, driven by touch alone.
+      - name: The phone shell, driven by touch (labwc, nixpkgs quickshell)
+        background: true
+        timeout-minutes: 25
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
           pkgs="quickshell labwc wlr-randr grim nodejs dbus glib gawk coreutils findutils python3 mesa wtype"
           args=(); for p in $pkgs; do args+=("nixpkgs#$p"); done
           mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
@@ -3444,124 +3673,118 @@ jobs:
             LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
             RIME_FRAMES_IMPORTS="$RUNNER_TEMP/frames" RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" RIME_CLOCK_SHIM="$RUNNER_TEMP/clock-shim.so" SHOTS="$RUNNER_TEMP/mobile" RIME_CAPTURE_BUS=private \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
-            sh -c './tests/run-mobile-shell-test.sh 2>&1 | tee mobile.log; ./tests/run-mobile-settings-test.sh 2>&1 | tee mobile-settings.log; ./tests/run-computers-app-test.sh 2>&1 | tee computers.log; ./tests/run-store-app-test.sh 2>&1 | tee store.log; ./tests/run-calendar-app-test.sh 2>&1 | tee calendar.log; ./tests/run-frames-test.sh 2>&1 | tee frames.log'
-          grep -qx 'run-frames-test: passed=5 failed=0' frames.log
+            ./tests/run-mobile-shell-test.sh 2>&1 | tee mobile.log
           grep -Eq '^run-mobile-shell-test: passed=[0-9]+ failed=0$' mobile.log
           if grep -E '^ *SKIP' mobile.log; then exit 1; fi
           # 295 passed when this was pinned. Raise it with the suite.
           passed=$(sed -n 's/^run-mobile-shell-test: passed=\([0-9]*\) failed=0$/\1/p' mobile.log)
           [ "${passed:-0}" -ge 292 ] || { echo "only ${passed:-0} touch checks passed; at least 292 must"; exit 1; }
-          grep -Eq '^run-computers-app-test: passed=[0-9]+ failed=0$' computers.log
-          if grep -E '^ *SKIP' computers.log; then exit 1; fi
-          # 107 passed when this was pinned. Raise it with the suite.
-          passed=$(sed -n 's/^run-computers-app-test: passed=\([0-9]*\) failed=0$/\1/p' computers.log)
-          [ "${passed:-0}" -ge 107 ] || { echo "only ${passed:-0} Rime Computers checks passed; at least 107 must"; exit 1; }
+
+      - name: Rime Apps, driven by touch
+        background: true
+        timeout-minutes: 25
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          pkgs="quickshell labwc wlr-randr grim nodejs dbus glib gawk coreutils findutils python3 mesa wtype"
+          args=(); for p in $pkgs; do args+=("nixpkgs#$p"); done
+          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
+          # A notification needs a session bus, and nixpkgs' dbus-daemon looks for
+          # its configuration in /etc, where this runner has none.
+          dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            QML_IMPORT_PATH="$RUNNER_TEMP/frames:$out/lib/qt-6/qml" \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+            RIME_FRAMES_IMPORTS="$RUNNER_TEMP/frames" RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" RIME_CLOCK_SHIM="$RUNNER_TEMP/clock-shim.so" SHOTS="$RUNNER_TEMP/store" RIME_CAPTURE_BUS=private \
+            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
+            ./tests/run-store-app-test.sh 2>&1 | tee store.log
           # The same for Rime Apps, the phone's app store: 116 when pinned.
           grep -Eq '^run-store-app-test: passed=[0-9]+ failed=0$' store.log
           if grep -E '^ *SKIP' store.log; then exit 1; fi
           passed=$(sed -n 's/^run-store-app-test: passed=\([0-9]*\) failed=0$/\1/p' store.log)
           [ "${passed:-0}" -ge 116 ] || { echo "only ${passed:-0} Rime Apps checks passed; at least 116 must"; exit 1; }
+
+      - name: Rime Calendar, driven by touch
+        background: true
+        timeout-minutes: 25
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          pkgs="quickshell labwc wlr-randr grim nodejs dbus glib gawk coreutils findutils python3 mesa wtype"
+          args=(); for p in $pkgs; do args+=("nixpkgs#$p"); done
+          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
+          # A notification needs a session bus, and nixpkgs' dbus-daemon looks for
+          # its configuration in /etc, where this runner has none.
+          dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            QML_IMPORT_PATH="$RUNNER_TEMP/frames:$out/lib/qt-6/qml" \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+            RIME_FRAMES_IMPORTS="$RUNNER_TEMP/frames" RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" RIME_CLOCK_SHIM="$RUNNER_TEMP/clock-shim.so" SHOTS="$RUNNER_TEMP/calendar" RIME_CAPTURE_BUS=private \
+            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
+            ./tests/run-calendar-app-test.sh 2>&1 | tee calendar.log
           # The same for Rime Calendar: 98 when pinned.
           grep -Eq '^run-calendar-app-test: passed=[0-9]+ failed=0$' calendar.log
           if grep -E '^ *SKIP' calendar.log; then exit 1; fi
           passed=$(sed -n 's/^run-calendar-app-test: passed=\([0-9]*\) failed=0$/\1/p' calendar.log)
           [ "${passed:-0}" -ge 95 ] || { echo "only ${passed:-0} Rime Calendar checks passed; at least 95 must"; exit 1; }
+
+      - name: The phone's Settings, driven by touch
+        background: true
+        timeout-minutes: 25
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          pkgs="quickshell labwc wlr-randr grim nodejs dbus glib gawk coreutils findutils python3 mesa wtype"
+          args=(); for p in $pkgs; do args+=("nixpkgs#$p"); done
+          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
+          # A notification needs a session bus, and nixpkgs' dbus-daemon looks for
+          # its configuration in /etc, where this runner has none.
+          dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            QML_IMPORT_PATH="$RUNNER_TEMP/frames:$out/lib/qt-6/qml" \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+            RIME_FRAMES_IMPORTS="$RUNNER_TEMP/frames" RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" RIME_CLOCK_SHIM="$RUNNER_TEMP/clock-shim.so" SHOTS="$RUNNER_TEMP/mobile-settings" RIME_CAPTURE_BUS=private \
+            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
+            ./tests/run-mobile-settings-test.sh 2>&1 | tee mobile-settings.log
           # The same for Rime Settings on the phone: 105 when pinned.
           grep -Eq '^run-mobile-settings-test: passed=[0-9]+ failed=0$' mobile-settings.log
           if grep -E '^ *SKIP' mobile-settings.log; then exit 1; fi
           passed=$(sed -n 's/^run-mobile-settings-test: passed=\([0-9]*\) failed=0$/\1/p' mobile-settings.log)
           [ "${passed:-0}" -ge 105 ] || { echo "only ${passed:-0} settings checks passed; at least 105 must"; exit 1; }
 
-      # The phone's Clock app and the card shown while an alarm rings, on the
-      # same rig, with a stand-in for rime-clock. A SKIP fails.
-      - name: The phone's Clock app, driven by touch
-        timeout-minutes: 15
-        run: |
-          set -o pipefail
-          out=$(readlink -f result)
-          args=(); for p in quickshell labwc wlr-randr grim nodejs dbus glib gawk coreutils findutils python3 mesa wtype libnotify; do args+=("nixpkgs#$p"); done
-          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
-          dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
-          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
-            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
-            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
-            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
-            RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/clock" RIME_CAPTURE_BUS=private \
-            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
-            ./tests/run-clock-app-test.sh 2>&1 | tee clock.log
-          grep -qx 'run-clock-app-test: passed=37 failed=0' clock.log
-
-      # The phone's Health app, on the same rig, over made-up readings. A SKIP fails.
-      - name: The phone's Health app, driven by touch
-        timeout-minutes: 15
-        run: |
-          set -o pipefail
-          out=$(readlink -f result)
-          args=(); for p in quickshell labwc wlr-randr grim nodejs dbus glib gawk coreutils findutils python3 mesa wtype; do args+=("nixpkgs#$p"); done
-          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
-          dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
-          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
-            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
-            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
-            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
-            RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/health" RIME_CAPTURE_BUS=private \
-            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
-            ./tests/run-health-app-test.sh 2>&1 | tee health.log
-          grep -qx 'run-health-app-test: passed=16 failed=0' health.log
-
-      # The Camera app with its real plugin on made-up cameras: photos are
-      # developed, films encoded, and left and right are recorded from a made-up
-      # pair of earbuds. A SKIP fails.
-      - name: The phone's Camera app, driven by touch
+      - name: Rime Computers, driven by touch
+        background: true
         timeout-minutes: 25
         run: |
           set -o pipefail
-          # With what HEIC, AVIF and JPEG XL need: a photo in each is checked.
-          # shellcheck disable=SC2016  # the inner shell's
-          nix develop --impure --expr "let p = (builtins.getFlake \"$RIME_OS_FLAKE\").inputs.nixpkgs.legacyPackages.\${builtins.currentSystem}; in p.mkShell { inputsFrom = [ p.quickshell ]; packages = with p; [ libjpeg_turbo libheif libjxl ffmpeg-headless python3 ]; }" -c sh -ec '
-            lib=$(pkg-config --variable=libexecdir Qt6Core)
-            src/native/camera/build-camera.sh "$RUNNER_TEMP/camera" "$lib/moc" "$lib/rcc" "$(command -v qsb)"
-            src/native/camera/build-photo.sh "$RUNNER_TEMP/rime-photo"
-            ./tests/run-camera-test.sh' 2>&1 | tee camera-parts.log
-          grep -qx 'run-camera-test: passed=20 failed=0' camera-parts.log
-          if grep -E '^ *SKIP' camera-parts.log; then exit 1; fi
           out=$(readlink -f result)
-          args=(); for p in quickshell labwc wlr-randr grim nodejs dbus glib gawk coreutils findutils python3 mesa wtype ffmpeg-headless pipewire wireplumber; do args+=("nixpkgs#$p"); done
+          pkgs="quickshell labwc wlr-randr grim nodejs dbus glib gawk coreutils findutils python3 mesa wtype"
+          args=(); for p in $pkgs; do args+=("nixpkgs#$p"); done
           mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
+          # A notification needs a session bus, and nixpkgs' dbus-daemon looks for
+          # its configuration in /etc, where this runner has none.
           dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
           nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
-            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
+            QML_IMPORT_PATH="$RUNNER_TEMP/frames:$out/lib/qt-6/qml" \
             __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
             LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
-            RIME_CAMERA_IMPORTS="$RUNNER_TEMP/camera" RIME_PHOTO="$RUNNER_TEMP/rime-photo" \
-            RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/camera-shots" RIME_CAPTURE_BUS=private \
+            RIME_FRAMES_IMPORTS="$RUNNER_TEMP/frames" RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" RIME_CLOCK_SHIM="$RUNNER_TEMP/clock-shim.so" SHOTS="$RUNNER_TEMP/computers" RIME_CAPTURE_BUS=private \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
-            ./tests/run-camera-app-test.sh 2>&1 | tee camera.log
-          grep -qx 'run-camera-app-test: passed=71 failed=0' camera.log
-          if grep -E '^ *SKIP' camera.log; then exit 1; fi
-
-      # Both apps again as windows on a desktop, with a mouse and a keyboard. A SKIP fails.
-      - name: Clock and Health on a desktop
-        timeout-minutes: 15
-        run: |
-          set -o pipefail
-          out=$(readlink -f result)
-          args=(); for p in quickshell labwc wlr-randr grim dbus glib gawk coreutils findutils python3 mesa wtype; do args+=("nixpkgs#$p"); done
-          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
-          dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
-          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
-            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
-            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
-            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
-            SHOTS="$RUNNER_TEMP/desk" RIME_CAPTURE_BUS=private \
-            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
-            ./tests/run-desk-apps-test.sh 2>&1 | tee desk.log
-          grep -qx 'run-desk-apps-test: passed=23 failed=0' desk.log
+            ./tests/run-computers-app-test.sh 2>&1 | tee computers.log
+          grep -Eq '^run-computers-app-test: passed=[0-9]+ failed=0$' computers.log
+          if grep -E '^ *SKIP' computers.log; then exit 1; fi
+          # 107 passed when this was pinned. Raise it with the suite.
+          passed=$(sed -n 's/^run-computers-app-test: passed=\([0-9]*\) failed=0$/\1/p' computers.log)
+          [ "${passed:-0}" -ge 107 ] || { echo "only ${passed:-0} Rime Computers checks passed; at least 107 must"; exit 1; }
 
       # A watch joined to a phone running Rime (WatchService, WatchNotes),
       # against a stand-in for rime-watch's socket. The Arch job has no
       # quickshell, so it runs here, and a SKIP fails.
       - name: A watch and the phone shell
+        background: true
         timeout-minutes: 10
         run: |
           set -o pipefail
@@ -3571,12 +3794,50 @@ jobs:
             ./tests/run-watch-test.sh 2>&1 | tee watch.log
           grep -qx 'RESULT: watch: passed=33 failed=0' watch.log
 
+      - name: A window under a finger is drawn in time (Rime.Frames)
+        background: true
+        timeout-minutes: 25
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          pkgs="quickshell labwc wlr-randr grim nodejs dbus glib gawk coreutils findutils python3 mesa wtype"
+          args=(); for p in $pkgs; do args+=("nixpkgs#$p"); done
+          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
+          # A notification needs a session bus, and nixpkgs' dbus-daemon looks for
+          # its configuration in /etc, where this runner has none.
+          dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            QML_IMPORT_PATH="$RUNNER_TEMP/frames:$out/lib/qt-6/qml" \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+            RIME_FRAMES_IMPORTS="$RUNNER_TEMP/frames" RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" RIME_CLOCK_SHIM="$RUNNER_TEMP/clock-shim.so" SHOTS="$RUNNER_TEMP/frames" RIME_CAPTURE_BUS=private \
+            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
+            ./tests/run-frames-test.sh 2>&1 | tee frames.log
+          grep -qx 'run-frames-test: passed=5 failed=0' frames.log
+
+      - name: Every step finished
+        wait-all:
+
+      # What each took, and a second look at the count: a step of this job that
+      # left no exit status is a failure, whatever the line above made of it.
+      - name: Every step reported, and what each took
+        if: ${{ always() }}
+        shell: sh -e {0}
+        run: python3 tests/ci-steps-report.py nix-validate
+
   # ─────────────────────────────────────────────
   #  Structure Sanity Check (both runners agree)
   # ─────────────────────────────────────────────
   structure-check:
     name: Repo Structure Sanity
     runs-on: ubuntu-latest
+    # Two halves: the structure of the tree, a few seconds, and then the suites nix-validate has no room for: the
+    # Camera app's, the notepad's, which mostly waits, and Clock's and Health's, one at a time. They run here, and
+    # not in a job of their own, because a branch may be merged once the three checks that have these names are
+    # green, and a fourth would not be among them.
+    env:
+      CI_SLOTS: 2
+      RIME_OS_FLAKE: github:AndreNijman/rime-os/main
 
     steps:
       - name: Checkout
@@ -3690,6 +3951,9 @@ jobs:
             "tests/run-rtl-test.sh"
             "tests/rtl-test.qml"
             "translations/rime-shell_de.ts"
+            "tests/settings-look-test.qml"
+            "tests/settings-look-test.js"
+            "tests/run-settings-look-test.sh"
             "tests/settings-pages-test.qml"
             "tests/run-settings-pages-test.sh"
             "tests/settings-staged-test.qml"
@@ -3733,6 +3997,8 @@ jobs:
             "tests/peer-agents-test.js"
             "tests/peer-agents-test.qml"
             "tests/run-peer-agents-test.sh"
+            "tests/agents-off-test.qml"
+            "tests/run-agents-off-test.sh"
             "tests/fixtures/qr-vectors.json"
             "tests/fixtures/gen-qr-vectors.py"
             "src/services/notifybus.js"
@@ -3785,3 +4051,372 @@ jobs:
         run: |
           head -1 install.sh | grep -q "^#!/" && echo "✓ shebang OK" || (echo "✗ Missing shebang in install.sh" && exit 1)
           head -1 dots-extra/install-arch.sh | grep -q "^#!/" && echo "✓ shebang OK (arch)" || (echo "✗ Missing shebang in install-arch.sh" && exit 1)
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@ba0dd844c9180cbf77aa72a116d6fbc515d0e87b # v27
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Which rime-os this runs against
+        run: |
+          rev=$(nix flake metadata "$RIME_OS_FLAKE" --json | jq -re .revision)
+          echo "RIME_OS_FLAKE=github:AndreNijman/rime-os/$rev" | tee -a "$GITHUB_ENV"
+
+      # The Camera app's parts, then the app with its real plugin on made-up cameras: photos are
+      # developed, films encoded, and left and right are recorded from a made-up
+      # pair of earbuds. A SKIP fails.
+      - name: The camera's own parts, light, film and files
+        id: camera-parts
+        background: true
+        shell: bash tests/ci-step.sh bash -e {0}
+        timeout-minutes: 25
+        run: |
+          set -o pipefail
+          # With what HEIC, AVIF and JPEG XL need: a photo in each is checked.
+          # shellcheck disable=SC2016  # the inner shell's
+          nix develop --impure --expr "let p = (builtins.getFlake \"$RIME_OS_FLAKE\").inputs.nixpkgs.legacyPackages.\${builtins.currentSystem}; in p.mkShell { inputsFrom = [ p.quickshell ]; packages = with p; [ libjpeg_turbo libheif libjxl ffmpeg-headless python3 ]; }" -c sh -ec '
+            lib=$(pkg-config --variable=libexecdir Qt6Core)
+            src/native/camera/build-camera.sh "$RUNNER_TEMP/camera" "$lib/moc" "$lib/rcc" "$(command -v qsb)"
+            src/native/camera/build-photo.sh "$RUNNER_TEMP/rime-photo"
+            ./tests/run-camera-test.sh' 2>&1 | tee camera-parts.log
+          grep -qx 'run-camera-test: passed=20 failed=0' camera-parts.log
+          if grep -E '^ *SKIP' camera-parts.log; then exit 1; fi
+
+      - name: Build rime-shell through rime-os's flake
+        run: ./tests/ci-build-shell.sh
+
+      # The notepad's headless suite against the real shell, on the Qt and
+      # Quickshell of the same nixpkgs pin, with the Rime.I18n plugin this job
+      # just built. The Arch job has no quickshell and SKIPs it; here a SKIP
+      # or any failure fails the job.
+      - name: The notepad, driven headless (labwc, nixpkgs quickshell)
+        background: true
+        shell: bash tests/ci-step.sh bash -e {0}
+        timeout-minutes: 25
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          pkgs="quickshell labwc wlr-randr wtype wl-clipboard grim foot nodejs dbus gawk coreutils findutils python3 mesa"
+          args=(); for p in $pkgs; do args+=("nixpkgs#$p"); done
+          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
+          pil=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#python3Packages.pillow)
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+            PYTHONPATH="$(echo "$pil"/lib/python3*/site-packages)" \
+            ./tests/run-notepad-test.sh 2>&1 | tee notepad.log
+          grep -Eq '^run-notepad-test: passed=[0-9]+ failed=0$' notepad.log
+          # A check that skipped (no foot, grim, Pillow or virtual pointer) is
+          # not a pass here.
+          if grep -E '^ *SKIP' notepad.log; then exit 1; fi
+          # Nor is a suite that quietly runs fewer checks: 93 passed when this
+          # was pinned. Raise it with the suite; never lower it to go green.
+          passed=$(sed -n 's/^run-notepad-test: passed=\([0-9]*\) failed=0$/\1/p' notepad.log)
+          [ "${passed:-0}" -ge 93 ] || { echo "only ${passed:-0} headless checks passed; at least 93 must"; exit 1; }
+
+      # The agent features' switch on the real shell: off by default, on, and
+      # off again, and the services behind it. The Arch job has no quickshell
+      # and SKIPs these; here a SKIP or a failure fails. layout-test.sh is not
+      # among them: the Display page has no rows without a real output backend.
+      - name: Agent features off, on and off again (labwc, nixpkgs quickshell)
+        background: true
+        shell: bash tests/ci-step.sh bash -e {0}
+        timeout-minutes: 25
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          pkgs="quickshell labwc wlr-randr wtype wl-clipboard grim dbus gawk coreutils findutils python3 mesa"
+          args=(); for p in $pkgs; do args+=("nixpkgs#$p"); done
+          built() { nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" "nixpkgs#$1" | head -n 1; }
+          mesa=$(built mesa); dbus=$(built dbus.out)
+          for suite in agents-off agent-service-idle peer-agents; do
+            nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+              QML_IMPORT_PATH="$out/lib/qt-6/qml" \
+              __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+              LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+              RIME_CAPTURE_BUS=private \
+              dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
+              "./tests/run-$suite-test.sh" 2>&1 | tee "$suite.log"
+            # agent-service-idle's second pass needs user namespaces, which this
+            # runner refuses; it says so and is the one skip allowed.
+            if grep -E '^ *SKIP' "$suite.log" | grep -v 'no user and mount namespace'; then exit 1; fi
+          done
+          grep -Eq '^RESULT: passed=47 failed=0$' agents-off.log
+
+      - name: The touchscreen, built for the suite
+        run: |
+          # shellcheck disable=SC2016  # $CC and pkg-config are the inner shell's
+          nix develop --inputs-from "$RIME_OS_FLAKE" nixpkgs#labwc -c sh -ec '
+            wl=$(pkg-config --list-all | sed -n "s/^\(wlroots-0[^ ]*\).*/\1/p" | head -n 1)
+            $CC -shared -fPIC -O1 -DWLR_USE_UNSTABLE -o "$RUNNER_TEMP/touch-shim.so" \
+              tests/mobile-touch-shim.c $(pkg-config --cflags --libs "$wl" wayland-server pixman-1) -ldl'
+
+      - name: The Camera app is built and its parts work
+        wait: camera-parts
+
+      # The phone's Clock app and the card shown while an alarm rings, on the
+      # same rig, with a stand-in for rime-clock. A SKIP fails.
+      - name: The phone's Clock app, driven by touch
+        background: true
+        shell: bash tests/ci-step.sh bash -e {0}
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          args=(); for p in quickshell labwc wlr-randr grim nodejs dbus glib gawk coreutils findutils python3 mesa wtype libnotify; do args+=("nixpkgs#$p"); done
+          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
+          dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+            RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/clock" RIME_CAPTURE_BUS=private \
+            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
+            ./tests/run-clock-app-test.sh 2>&1 | tee clock.log
+          grep -qx 'run-clock-app-test: passed=37 failed=0' clock.log
+
+      # The phone's Health app, on the same rig, over made-up readings. A SKIP fails.
+      - name: The phone's Health app, driven by touch
+        background: true
+        shell: bash tests/ci-step.sh bash -e {0}
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          args=(); for p in quickshell labwc wlr-randr grim nodejs dbus glib gawk coreutils findutils python3 mesa wtype; do args+=("nixpkgs#$p"); done
+          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
+          dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+            RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/health" RIME_CAPTURE_BUS=private \
+            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
+            ./tests/run-health-app-test.sh 2>&1 | tee health.log
+          grep -qx 'run-health-app-test: passed=16 failed=0' health.log
+
+      # Both apps again as windows on a desktop, with a mouse and a keyboard. A SKIP fails.
+      - name: Clock and Health on a desktop
+        background: true
+        shell: bash tests/ci-step.sh bash -e {0}
+        timeout-minutes: 15
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          args=(); for p in quickshell labwc wlr-randr grim dbus glib gawk coreutils findutils python3 mesa wtype; do args+=("nixpkgs#$p"); done
+          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
+          dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+            SHOTS="$RUNNER_TEMP/desk" RIME_CAPTURE_BUS=private \
+            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
+            ./tests/run-desk-apps-test.sh 2>&1 | tee desk.log
+          grep -qx 'run-desk-apps-test: passed=23 failed=0' desk.log
+
+      - name: The phone's Camera app, driven by touch
+        timeout-minutes: 25
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          args=(); for p in quickshell labwc wlr-randr grim nodejs dbus glib gawk coreutils findutils python3 mesa wtype ffmpeg-headless pipewire wireplumber; do args+=("nixpkgs#$p"); done
+          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
+          dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+            RIME_CAMERA_IMPORTS="$RUNNER_TEMP/camera" RIME_PHOTO="$RUNNER_TEMP/rime-photo" \
+            RIME_TOUCH_SHIM="$RUNNER_TEMP/touch-shim.so" SHOTS="$RUNNER_TEMP/camera-shots" RIME_CAPTURE_BUS=private \
+            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
+            ./tests/run-camera-app-test.sh 2>&1 | tee camera.log
+          grep -qx 'run-camera-app-test: passed=71 failed=0' camera.log
+          if grep -E '^ *SKIP' camera.log; then exit 1; fi
+
+      - name: Every step finished
+        wait-all:
+
+      - name: Every step reported, and what each took
+        if: ${{ always() }}
+        run: python3 tests/ci-steps-report.py structure-check
+
+  # ─────────────────────────────────────────────
+  #  New Top Bar & Panels (dedicated runner so the
+  #  7 bar/panel mutant suites do not queue behind
+  #  Repo Structure Sanity's own suites)
+  # ─────────────────────────────────────────────
+  bar-check:
+    name: New Top Bar & Panels
+    runs-on: ubuntu-latest
+    env:
+      CI_SLOTS: 3
+      RIME_OS_FLAKE: github:AndreNijman/rime-os/main
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@ba0dd844c9180cbf77aa72a116d6fbc515d0e87b # v27
+        with:
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+
+      - name: Which rime-os this runs against
+        run: |
+          rev=$(nix flake metadata "$RIME_OS_FLAKE" --json | jq -re .revision)
+          echo "RIME_OS_FLAKE=github:AndreNijman/rime-os/$rev" | tee -a "$GITHUB_ENV"
+
+      - name: Build rime-shell through rime-os's flake
+        run: ./tests/ci-build-shell.sh
+
+      # The four top bars, swapped in one running Shell, and nine mutants. A SKIP fails.
+      - name: The top bar's styles, live
+        background: true
+        shell: bash tests/ci-step.sh bash -e {0}
+        timeout-minutes: 35
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          args=(); for p in quickshell labwc wlr-randr dbus glib gawk coreutils findutils python3 mesa; do args+=("nixpkgs#$p"); done
+          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
+          dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
+            ./tests/run-bar-style-test.sh 2>&1 | tee bar-style.log
+          grep -Eq '^RESULT: bar-style: passed=[0-9]+ failed=0, 9 mutants caught$' bar-style.log
+
+      - name: The new top bar's panels, and its workspace numbers
+        background: true
+        shell: bash tests/ci-step.sh bash -e {0}
+        timeout-minutes: 35
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          args=(); for p in quickshell labwc wlr-randr dbus glib gawk coreutils findutils python3 mesa wtype; do args+=("nixpkgs#$p"); done
+          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
+          dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" RIME_CAPTURE_BUS=private \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
+            bash -c './tests/run-bar-panel-test.sh && ./tests/run-bar-workspaces-test.sh' 2>&1 | tee bar-panel.log
+          grep -Eq '^RESULT: bar-panel: passed=[0-9]+ failed=0, 12 mutants caught$' bar-panel.log
+          grep -Eq '^RESULT: bar-workspaces: passed=[0-9]+ failed=0, 2 mutants caught$' bar-panel.log
+
+      - name: The new top bar's activities and notifications
+        background: true
+        shell: bash tests/ci-step.sh bash -e {0}
+        timeout-minutes: 35
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          args=(); for p in quickshell labwc wlr-randr dbus glib gawk coreutils findutils python3 mesa wtype; do args+=("nixpkgs#$p"); done
+          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
+          dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" RIME_CAPTURE_BUS=private \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
+            ./tests/run-bar-activity-test.sh 2>&1 | tee bar-activity.log
+          grep -Eq '^RESULT: bar-activity: passed=[0-9]+ failed=0, 17 mutants caught$' bar-activity.log
+
+      - name: The new top bar's panels on the right
+        background: true
+        shell: bash tests/ci-step.sh bash -e {0}
+        timeout-minutes: 35
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          args=(); for p in quickshell labwc wlr-randr dbus glib gawk coreutils findutils procps systemd mesa python3 wtype pipewire wireplumber; do args+=("nixpkgs#$p"); done
+          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
+          dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
+          # The pretend UPower and rimed are Python on D-Bus.
+          py=""; for p in pygobject3 dbus-python; do py="$py:$(echo "$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" "nixpkgs#python3Packages.$p" | head -n 1)"/lib/python3*/site-packages)"; done
+          gi=""; for p in glib.out gobject-introspection; do gi="$gi:$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" "nixpkgs#$p" | head -n 1)/lib/girepository-1.0"; done
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" RP_NEED_SOUND=1 RIME_CAPTURE_BUS=private PYTHONPATH="${py#:}" GI_TYPELIB_PATH="${gi#:}" \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
+            bash -c './tests/run-network-panel-test.sh && ./tests/run-right-panels-test.sh' 2>&1 | tee right-panels.log
+          grep -Eq '^RESULT: network-panel: passed=[0-9]+ failed=0, 8 mutants caught$' right-panels.log
+          grep -Eq '^RESULT: right-panels: passed=[0-9]+ failed=0, 5 mutants caught$' right-panels.log
+
+      # The left side's panels, the tray's, update and keyboard. Power commands
+      # are written down, never run; the tray's apps are real items on a
+      # private bus (python3 with gi).
+      - name: The new top bar's left panels and tray menus
+        background: true
+        shell: bash tests/ci-step.sh bash -e {0}
+        timeout-minutes: 35
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          args=(); for p in quickshell labwc wlr-randr dbus glib gawk coreutils findutils mesa wtype; do args+=("nixpkgs#$p"); done
+          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
+          dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
+          glib=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#glib.out)
+          py=$(nix build --no-link --print-out-paths --impure --expr "(builtins.getFlake \"$RIME_OS_FLAKE\").inputs.nixpkgs.legacyPackages.\${builtins.currentSystem}.python3.withPackages (q: [ q.pygobject3 ])")
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            LEFT_PY="$py/bin" GI_TYPELIB_PATH="$glib/lib/girepository-1.0" \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" RIME_CAPTURE_BUS=private \
+            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
+            bash -c 'export PATH="$LEFT_PY:$PATH"; ./tests/run-left-panel-test.sh && ./tests/run-tray-panel-test.sh' 2>&1 | tee left-panel.log
+          grep -Eq '^RESULT: left-panel: passed=[0-9]+ failed=0, 5 mutants caught$' left-panel.log
+          grep -Eq '^RESULT: tray-panel: passed=[0-9]+ failed=0, 4 mutants caught$' left-panel.log
+
+      - name: The new top bar's dashboard, clipboard, wallpapers and recording
+        background: true
+        shell: bash tests/ci-step.sh bash -e {0}
+        timeout-minutes: 35
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          args=(); for p in quickshell labwc wlr-randr dbus glib gawk coreutils findutils python3 mesa wtype; do args+=("nixpkgs#$p"); done
+          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
+          dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
+            bash -c './tests/run-dash-panel-test.sh && ./tests/run-sheets-panel-test.sh' 2>&1 | tee centre-panels.log
+          grep -Eq '^RESULT: dash-panel: passed=[0-9]+ failed=0, 9 mutants caught$' centre-panels.log
+          grep -Eq '^RESULT: sheets-panel: passed=[0-9]+ failed=0, 5 mutants caught$' centre-panels.log
+
+      - name: The new top bar's cards, with windows dragged between workspaces
+        background: true
+        shell: bash tests/ci-step.sh bash -e {0}
+        timeout-minutes: 35
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          args=(); for p in quickshell labwc wlr-randr dbus glib gawk coreutils findutils python3 mesa wtype; do args+=("nixpkgs#$p"); done
+          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | head -n 1)
+          dbus=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#dbus.out)
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+            dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
+            bash -c './tests/run-cards-drag-test.sh && ./tests/run-cards-panel-test.sh' 2>&1 | tee bar-cards.log
+          grep -Eq '^RESULT: cards-drag: passed=[0-9]+ failed=0, 5 mutants caught$' bar-cards.log
+          grep -Eq '^RESULT: cards-panel: passed=[0-9]+ failed=0, 5 mutants caught$' bar-cards.log
+
+      - name: Every step finished
+        wait-all:
+
+      - name: Every step reported, and what each took
+        if: ${{ always() }}
+        run: python3 tests/ci-steps-report.py bar-check
