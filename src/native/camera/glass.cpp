@@ -74,6 +74,7 @@ std::string Glass::begin()
     polish = program("polish", started(shader("polish")), wrong);
     hisses = program("hiss", started(shader("hiss")), wrong);
     quiet = program("quiet", started(shader("quiet")), wrong);
+    rest = program("rest", started(shader("rest")), wrong);
     out = program("glass", started(shader("glass")), wrong);
     if (!wrong.empty()) return wrong;
     glGenVertexArrays(1, &vertices);
@@ -156,14 +157,19 @@ void Glass::picture(const Input &in, float strength, int most)
     draw(small, q, { now.texture }, { 1 });
     draw(small, t, { q.texture }, { 1 });
     if (have) {
-        draw(motion, coarse, { t.texture, t0.texture }, { 1, 0, 0, 0, 4, 0 });
-        draw(motion, fine, { q.texture, q0.texture, coarse.texture, exact[flip ^ 1].texture }, { 1, 0, 0, 0, 2, 1 });
-        draw(polish, exact[flip], { now.texture, s0.texture, fine.texture }, {});
+        draw(motion, coarse, { t.texture, t0.texture }, { 1, 0, 0, 0, 4, 0, 1 });
+        draw(motion, fine, { q.texture, q0.texture, coarse.texture, exact[flip ^ 1].texture }, { 1, 0, 0, 0, 2, 1, 1, 0, in.hand[0], in.hand[1], in.hand[2], 0 });
+        draw(polish, exact[flip], { now.texture, s0.texture, fine.texture }, { 1, 0, 0, 0, 1 });
         measure();
     }
-    std::vector<float> n{ 1, 0, 0, 0, float(most), strength, have && measured ? 1.f : 0.f, 0 };
+    std::vector<float> n{ 1, 0, 0, 0, float(most), strength, have && measured ? 1.f : 0.f, 1 };
     for (float v : hiss) n.push_back(std::max(v, 2e-7f));
+    n.push_back(float(in.apart));
     draw(quiet, s, { now.texture, s0.texture, exact[flip].texture }, n);
+    size(clean, in.w, in.h, GL_RGB10_A2, GL_LINEAR);
+    std::vector<float> r{ 1, 0, 0, 0, strength, 0, 0, 0 };
+    r.insert(r.end(), n.begin() + 8, n.begin() + 16);
+    draw(rest, clean, { s.texture }, r);
     have++;
 }
 
@@ -244,7 +250,7 @@ void Glass::show(const Show &s) const
     if (!now.texture) return;
     glViewport(s.x, s.y, s.w, s.h);
     glUseProgram(out); glUniform1f(0, s.flip ? -1.f : 1.f);
-    glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, calmed ? still[flip].texture : now.texture);
+    glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, calmed ? clean.texture : now.texture);
     glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_3D, table);
     // The card turned back to how the picture lies.
     float a = 1, b = 0, c = 0, d = 0, e = 1, f = 0;

@@ -34,6 +34,13 @@ static QString cacheDir() { return QStandardPaths::writableLocation(QStandardPat
 static QString looksDir() { return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/rime-camera/looks"); }
 // A microphone is known outside by this: its name in PipeWire has the address of a Bluetooth device in it, which is nobody else's business.
 static QString micId(const std::string &name) { return QString::fromLatin1(QCryptographicHash::hash(QByteArray::fromStdString(name), QCryptographicHash::Sha256).toHex().first(16)); }
+// The phone's own encoder where there is one. RIME_CAMERA_ENCODER names one of ffmpeg's instead, or "processor".
+static QString encoder()
+{
+    const QString asked = qEnvironmentVariable("RIME_CAMERA_ENCODER");
+    if (asked == QLatin1String("processor")) return {};
+    return asked.isEmpty() && Encoder::there() ? QStringLiteral("phone") : asked;
+}
 static bool about(double a, double b, double by) { return std::fabs(a / b - 1) < by; }
 
 RimeCamera::RimeCamera(QObject *parent) : QObject(parent), m_builtin(builtinLooks())
@@ -42,7 +49,7 @@ RimeCamera::RimeCamera(QObject *parent) : QObject(parent), m_builtin(builtinLook
     m_tilesSoon.setSingleShot(true); m_tilesSoon.setInterval(0);
     connect(&m_tilesSoon, &QTimer::timeout, this, &RimeCamera::readTiles);
     readLooks();
-    if (qEnvironmentVariable("RIME_CAMERA_ENCODER") == QLatin1String("phone") && Encoder::there()) m_finest = 2160, m_quickest = 120;      // the processor is too slow for these
+    if (encoder() == QLatin1String("phone") && Encoder::there()) m_finest = 2160, m_quickest = 120;      // the processor is too slow for these
     if (qEnvironmentVariable("RIME_CAMERA_FAKE_FPS").toDouble() >= 120) m_quickest = 120;
     // A list of a folder that isn't there is a list of wherever the app was started.
     QDir().mkpath(folder());
@@ -841,7 +848,7 @@ bool RimeCamera::startFilm()
     if (!fine && isSlow(m_want, m_quickest)) { s.fps = 30; s.slow = 4; }
     if (m_sound && s.every == 1 && s.slow == 1) s.channels = std::clamp(m_sound->channels(), 0, 2);
     s.ffmpeg = qEnvironmentVariable("RIME_FFMPEG", QStringLiteral("ffmpeg")).toStdString();
-    s.encoder = qEnvironmentVariable("RIME_CAMERA_ENCODER").toStdString();
+    s.encoder = encoder().toStdString();
     try {
         auto f = std::make_shared<Film>(s);
         auto h = std::make_shared<Hearing>();

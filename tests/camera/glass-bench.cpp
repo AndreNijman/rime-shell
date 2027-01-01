@@ -1,5 +1,6 @@
 // How much noise glass.cpp takes out, and what of the picture with it: a photo seen by a hand that shakes, with a piece of
 // another moving across it, and noise that is known. Without a phone: OpenGL ES on whatever there is, or computed.
+// BENCH_MOSAIC=1: as a sensor sees it, one colour a pixel, the others filled in, in square roots.
 //     glass-bench <w> <h> <background.rgb> <bw> <bh> <mover.rgb> <mw> <mh> [noise] [frames] [soft] [strength] [out.rgb]
 #include "glass.h"
 #include <EGL/egl.h>
@@ -43,6 +44,8 @@ int main(int n, char **v)
     for (GLuint i : t) { glBindTexture(GL_TEXTURE_2D, i); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); }
     GLuint f; glGenFramebuffers(1, &f); glBindTexture(GL_TEXTURE_2D, t[1]); glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA16F, w, h);
     glBindFramebuffer(GL_FRAMEBUFFER, f); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t[1], 0);
+    const bool mosaic = std::getenv("BENCH_MOSAIC") != nullptr;
+    const float bonus = std::getenv("BONUS") ? float(std::atof(std::getenv("BONUS"))) : 0.06f;
     std::mt19937 r(7); std::normal_distribution<float> one;
     float shakeX = 0, shakeY = 0, vx = 0, vy = 0;
     const int mw = w / 4, mh = h / 2;
@@ -69,11 +72,24 @@ int main(int n, char **v)
                 clean[o] = q; dirty[o] = std::clamp(q + noise * (0.5f + std::sqrt(q)) * hiss[o], 0.f, 1.f);
             }
         } });
+        if (mosaic) {
+            std::vector<float> one(size_t(w) * size_t(h));
+            const auto at = [&](int x, int y) { return one[size_t((std::clamp(y, 0, h - 1) ^ ((y < 0 || y >= h) ? 1 : 0)) * w + (std::clamp(x, 0, w - 1) ^ ((x < 0 || x >= w) ? 1 : 0)))]; };
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { const size_t i = size_t(y * w + x); const float q = clean[i * 3 + size_t((x & 1) + (y & 1))]; one[i] = q * q + 2 * q * noise * hiss[i * 3]; }
+            parallel(h, [&](int from, int to) { for (int y = from; y < to; y++) for (int x = 0; x < w; x++) {
+                const float c = at(x, y), n = at(x, y - 1), s = at(x, y + 1), a = at(x - 1, y), e = at(x + 1, y), ns = at(x, y - 2) + at(x, y + 2), ew = at(x - 2, y) + at(x + 2, y), far = ns + ew;
+                const float d = at(x - 1, y - 1) + at(x + 1, y - 1) + at(x - 1, y + 1) + at(x + 1, y + 1); const bool kx = x & 1, ky = y & 1; float o[3];
+                if (kx == ky) { const float g = (4 * c + 2 * (n + s + a + e) - far) / 8, z = (6 * c + 2 * d - 1.5f * far) / 8; o[0] = kx ? z : c; o[1] = g; o[2] = kx ? c : z; }
+                else { const float across = (5 * c + 4 * (a + e) - d - ew + 0.5f * ns) / 8, down = (5 * c + 4 * (n + s) - d - ns + 0.5f * ew) / 8; o[0] = ky ? down : across; o[1] = c; o[2] = ky ? across : down; }
+                for (int k = 0; k < 3; k++) dirty[size_t(y * w + x) * 3 + size_t(k)] = std::sqrt(std::clamp(o[k], 0.f, 1.f));
+            } });
+        }
         std::vector<uint8_t> eight(size_t(w) * size_t(h) * 4, 255);
         for (size_t p = 0; p < size_t(w) * size_t(h); p++) for (size_t k = 0; k < 3; k++) eight[p * 4 + k] = uint8_t(std::lround(dirty[p * 3 + k] * 255));
         glBindTexture(GL_TEXTURE_2D, t[0]); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, eight.data());
         glFinish(); const auto start = std::chrono::steady_clock::now();
-        Glass::Input in; in.texture = t[0]; in.w = w; in.h = h;
+        Glass::Input in; in.texture = t[0]; in.w = w; in.h = h; in.apart = mosaic ? 2 : 1;
+        if (mosaic) in.hand = { (wasX - shakeX) * -1 / float(w), (wasY - shakeY) * -1 / float(h), noise * bonus };
         g.picture(in, strength);
         glFinish(); const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
         int fw = 0, fh = 0; std::vector<float> off[2]; const auto way = g.followed(fw, fh);

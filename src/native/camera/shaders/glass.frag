@@ -6,7 +6,7 @@ layout(std140, binding = 0) uniform Block {
     vec4 flip;
     vec4 across, down;                // a place on the card to a place on the picture
     vec4 card;                        // its size in pixels, its corners, the look's strength
-    vec4 round;                       // the colour round it; w: 1 marks what is too bright, 2 what is sharp, 3 both
+    vec4 beside;                      // the colour round it; w: 1 marks what is too bright, 2 what is sharp, 3 both
     vec4 low, high;                   // the look's range; low.w: its steps, or 0; high.w: how bright all of it is
 } u;
 layout(binding = 1) uniform highp sampler2D picture;
@@ -33,9 +33,9 @@ void main()
         vec3 l = (1.0 - s.x) * texelFetch(look, i, 0).rgb + (s.x - s.y) * texelFetch(look, i + a, 0).rgb + (s.y - s.z) * texelFetch(look, i + b, 0).rgb + s.z * texelFetch(look, i + 1, 0).rgb;
         c = mix(c, l, u.card.w);
     }
-    if (u.round.w > 0.5) {
-        if (mod(u.round.w, 2.0) > 0.5 && max(max(was.r, was.g), was.b) > 0.985 && mod(floor((gl_FragCoord.x + gl_FragCoord.y) / 8.0), 2.0) < 0.5) c = vec3(0.05);
-        if (u.round.w > 1.5) {
+    if (u.beside.w > 0.5) {
+        if (mod(u.beside.w, 2.0) > 0.5 && max(max(was.r, was.g), was.b) > 0.985 && mod(floor((gl_FragCoord.x + gl_FragCoord.y) / 8.0), 2.0) < 0.5) c = vec3(0.05);
+        if (u.beside.w > 1.5) {
             highp vec2 o = 1.0 / vec2(textureSize(picture, 0));
             vec3 dx = texture(picture, p + vec2(o.x, 0.0)).rgb - texture(picture, p - vec2(o.x, 0.0)).rgb, dy = texture(picture, p + vec2(0.0, o.y)).rgb - texture(picture, p - vec2(0.0, o.y)).rgb;
             c = mix(c, vec3(1.0, 0.706, 0.561), smoothstep(0.20, 0.30, length(vec2(dx.g, dy.g)) / (was.g + 0.1)));
@@ -46,7 +46,7 @@ void main()
     c += (hashed(gl_FragCoord.xy) - 0.5) / 255.0 * 0.9 * u.flip.w;
     if (u.card.z > 0.0) {
         vec2 d = abs(at - 0.5) * u.card.xy - u.card.xy * 0.5 + u.card.z;
-        c = mix(c, u.round.rgb, clamp(length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - u.card.z + 0.5, 0.0, 1.0));
+        c = mix(c, u.beside.rgb, clamp(length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - u.card.z + 0.5, 0.0, 1.0));
     }
     colour = vec4(c, 1.0);
 }

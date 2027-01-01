@@ -23,6 +23,7 @@ import org.junit.Before
 import org.junit.FixMethodOrder
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 import org.junit.runners.MethodSorters
 import java.io.File
@@ -35,6 +36,7 @@ import kotlin.math.sin
 @RunWith(AndroidJUnit4::class)
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class CameraTest {
+    @get:Rule val limit: Timeout = Timeout.seconds(240)
     @get:Rule val may: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
     private val instrument = InstrumentationRegistry.getInstrumentation()
     private val app = instrument.targetContext.applicationContext as App

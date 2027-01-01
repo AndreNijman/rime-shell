@@ -6,8 +6,9 @@ layout(location = 0) in vec2 at;
 layout(location = 0) out vec4 colour;
 layout(std140, binding = 0) uniform Block {
     vec4 flip;
-    vec4 how;                         // at most so many pictures, how strongly, whether there is one before
+    vec4 how;                         // at most so many pictures, how strongly, whether there is one before, what brings its brightness to this one's
     vec4 hiss0, hiss1;                // noise's variance at eight brightnesses from dark to light
+    vec4 from;                        // neighbours so many pixels apart: where colours were filled in, those beside a pixel share its noise; 1: noise goes by each colour's brightness, not by all three's
 } u;
 layout(binding = 1) uniform highp sampler2D now;
 layout(binding = 2) uniform highp sampler2D before;       // alpha: how many pictures it is made of, in sixty-fourths
@@ -35,18 +36,19 @@ void main()
 {
     ivec2 whole = textureSize(now, 0), p = clamp(ivec2(at * vec2(whole)), ivec2(0), whole - 1), last = whole - 1;
     highp vec2 size = vec2(whole), one = 1.0 / size;
+    int apart = int(u.from.x);
     vec3 c = texelFetch(now, p, 0).rgb, mean = c, nine[9];
-    for (int i = 0; i < 9; i++) nine[i] = texelFetch(now, clamp(p + ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), last), 0).rgb;
+    for (int i = 0; i < 9; i++) nine[i] = texelFetch(now, clamp(p + apart * ivec2(i % 3 - 1, i / 3 - 1), ivec2(0), last), 0).rgb;
     for (int i = 0; i < 9; i++) if (i != 4) mean += nine[i];
     mean /= 9.0;
-    float var = hiss(dot(mean, kLight)) * u.how.y;
+    float var = (u.from.y < 0.5 ? hiss(dot(mean, kLight)) : (hiss(mean.r) + hiss(mean.g) + hiss(mean.b)) / 3.0) * u.how.y;
     // One picture alone: the neighbours' mean, and back towards the pixel by as much as they differ more than noise does.
     vec3 sum = c, square = c * c;
     float weight = 1.0;
     for (int i = 0; i < 16; i++) {
         ivec2 o = i < 9 ? ivec2(i % 3 - 1, i / 3 - 1) : i < 13 ? ivec2(i == 9 ? -2 : i == 10 ? 2 : 0, i == 11 ? -2 : i == 12 ? 2 : 0) : ivec2(0);
         if (o == ivec2(0)) continue;
-        vec3 v = i < 9 ? nine[i] : texelFetch(now, clamp(p + o, ivec2(0), last), 0).rgb, d = v - c;
+        vec3 v = i < 9 ? nine[i] : texelFetch(now, clamp(p + apart * o, ivec2(0), last), 0).rgb, d = v - c;
         float w = exp(-max(dot(d, d) / (6.0 * var + 1e-9) - 1.0, 0.0));
         sum += w * v; square += w * v * v; weight += w;
     }
@@ -67,21 +69,22 @@ void main()
         highp vec2 t = at + (i == 0 ? v0 : i == 1 ? v1 : v2);
         if (i > 0 && all(lessThan(abs(t - q) * size, vec2(0.25)))) continue;
         vec3 o = vec3(0.0);
-        for (int k = 0; k < 4; k++) o += 0.25 * texture(before, t + one * vec2(k % 2 == 0 ? -0.75 : 0.75, k < 2 ? -0.75 : 0.75)).rgb;
+        for (int k = 0; k < 4; k++) o += 0.25 * texture(before, t + u.from.x * one * vec2(k % 2 == 0 ? -0.75 : 0.75, k < 2 ? -0.75 : 0.75)).rgb;
+        o *= u.how.w;
         vec3 d = o - mean;
         highp float e = dot(d, d);
         if (e < best) { best = e; q = t; olds = o; }
     }
     if (u.how.z < 0.5 || any(lessThan(q, vec2(0.0))) || any(greaterThan(q, vec2(1.0)))) { colour = vec4(near, 1.0 / 64.0); return; }
-    vec4 old = sharp(q, size);
+    vec3 old = sharp(q, size).rgb * u.how.w;
     // Not beyond what is there: the sharp curve swings past an edge.
     float n0 = texture(before, q).a * 64.0;
     // How far the old picture is off beyond what noise explains: by the nine pixels' mean, which shows a changed light, and
     // pixel by pixel, which shows detail that isn't where it was. That and the noise still in it say what it is worth.
-    highp float left = 1.0 / max(n0, 1.0), apart = 0.0;
-    for (int i = 0; i < 9; i++) { vec3 d = nine[i] - texture(before, q + vec2(i % 3 - 1, i / 3 - 1) * one).rgb; apart += dot(d, d); }
-    highp float off = max(best / 3.0 - var * (1.0 / 9.0 + 0.35 * left) * 2.0, apart / 27.0 - var * 1.2 * (1.0 + 0.6 * left));
+    highp float left = 1.0 / max(n0, 1.0), each = 0.0;
+    for (int i = 0; i < 9; i++) { vec3 d = nine[i] - texture(before, q + u.from.x * vec2(i % 3 - 1, i / 3 - 1) * one).rgb * u.how.w; each += dot(d, d); }
+    highp float off = max(best / 3.0 - var * (1.0 / 9.0 + 0.35 * left) * 2.0, each / 27.0 - var * 1.2 * (1.0 + 0.6 * left));
     float n = min(var / (var * left + max(off, 0.0) * 1.3 + 1e-9), u.how.x);
     vec3 fresh = mix(near, c, clamp(n / 4.0, 0.0, 1.0));
-    colour = vec4(clamp(mix(old.rgb, fresh, 1.0 / (1.0 + n)), 0.0, 1.0), (n + 1.0) / 64.0);
+    colour = vec4(clamp(mix(old, fresh, 1.0 / (1.0 + n)), 0.0, 1.0), (n + 1.0) / 64.0);
 }

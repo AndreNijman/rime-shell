@@ -6,7 +6,8 @@ layout(location = 0) in vec2 at;
 layout(location = 0) out vec4 colour;
 layout(std140, binding = 0) uniform Block {
     vec4 flip;
-    vec4 how;                         // steps looked at each way; 1 with an answer to start from
+    vec4 how;                         // steps looked at each way; 1 with an answer to start from; what brings the old brightness to the new
+    vec4 hand;                        // how all of it moved, where that is known, and by how much less another way must fit
 } u;
 layout(binding = 1) uniform highp sampler2D now;
 layout(binding = 2) uniform highp sampler2D before;
@@ -20,7 +21,7 @@ highp float fit(vec2 by)
     highp float sum = 0.0;
     for (int y = -kSide; y < kSide; y++) for (int x = -kSide; x < kSide; x++) {
         vec2 p = at + (vec2(x, y) + 0.5) * one;
-        sum += abs(textureLod(now, p, 0.0).r - textureLod(before, p + by, 0.0).r);
+        sum += abs(textureLod(now, p, 0.0).r - textureLod(before, p + by, 0.0).r * u.how.z);
     }
     return sum / float(4 * kSide * kSide);
 }
@@ -52,8 +53,11 @@ void main()
                 if (d < least) { least = d; from[k] = v; }
             }
         }
+        // What doesn't move by itself went the way the hand did, and in flat parts noise alone must not say otherwise.
+        highp float whole = u.hand.z > 0.0 ? fit(u.hand.xy) : 1e9;
         about(from[0], r, 0.00004);
         if (any(greaterThan(abs(from[1] - from[0]), 0.7 * one))) about(from[1], r, 0.00004);
+        if (whole < best + u.hand.z) { colour = vec4(u.hand.xy, whole, 0.0); return; }
         // Between the steps: where a V through the neighbours has its lowest point.
         highp vec2 s = 0.5 * one;
         for (int i = 0; i < 2; i++) {

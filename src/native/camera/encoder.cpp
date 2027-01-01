@@ -89,8 +89,8 @@ bool Encoder::start(int w, int h, int fps, bool h264)
     if (f.fmt.pix_mp.pixelformat != V4L2_PIX_FMT_NV12 || int(f.fmt.pix_mp.width) != w || int(f.fmt.pix_mp.height) != h || stride < w || size < chroma * 3 / 2) return false;
     v4l2_streamparm parm{}; parm.type = kIn; parm.parm.output.timeperframe = { 1, uint32_t(fps) };
     if (call(device, VIDIOC_S_PARM, &parm) < 0) return false;
-    // HEVC's are the most its main tier allows at these levels.
-    const int rate = 1000000 * (h264 ? (big ? 45 : 16) * (fast ? 3 : 2) / 2 : big ? 40 : fast ? 20 : 12);
+    // HEVC's are what its main tier allows at the levels given below: 25 at 5, 40 at 5.1.
+    const int rate = 1000000 * (h264 ? (big ? 45 : 16) * (fast ? 3 : 2) / 2 : big || fast ? 40 : 25);
     set(device, V4L2_CID_MPEG_VIDEO_FRAME_RC_ENABLE, 1); set(device, V4L2_CID_MPEG_VIDEO_BITRATE, rate); set(device, V4L2_CID_MPEG_VIDEO_GOP_SIZE, fps);
     // Pieces must come in the pictures' order: that is how they get their times back.
     set(device, V4L2_CID_MPEG_VIDEO_B_FRAMES, 0);
@@ -101,7 +101,7 @@ bool Encoder::start(int w, int h, int fps, bool h264)
         set(device, V4L2_CID_MPEG_VIDEO_H264_8X8_TRANSFORM, 1);
         set(device, V4L2_CID_MPEG_VIDEO_H264_LEVEL, big ? (fast ? V4L2_MPEG_VIDEO_H264_LEVEL_5_2 : V4L2_MPEG_VIDEO_H264_LEVEL_5_1) : fast ? V4L2_MPEG_VIDEO_H264_LEVEL_4_2 : V4L2_MPEG_VIDEO_H264_LEVEL_4_0);
     } else {
-        set(device, V4L2_CID_MPEG_VIDEO_HEVC_LEVEL, big ? V4L2_MPEG_VIDEO_HEVC_LEVEL_5_1 : fast ? V4L2_MPEG_VIDEO_HEVC_LEVEL_4_1 : V4L2_MPEG_VIDEO_HEVC_LEVEL_4);
+        set(device, V4L2_CID_MPEG_VIDEO_HEVC_LEVEL, big || fast ? V4L2_MPEG_VIDEO_HEVC_LEVEL_5_1 : V4L2_MPEG_VIDEO_HEVC_LEVEL_5);
         set(device, V4L2_CID_MPEG_VIDEO_HEVC_LOOP_FILTER_MODE, V4L2_MPEG_VIDEO_HEVC_LOOP_FILTER_MODE_ENABLED);
     }
     v4l2_requestbuffers r{}; r.count = kPieces; r.type = kOut; r.memory = V4L2_MEMORY_MMAP;

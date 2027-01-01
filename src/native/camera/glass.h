@@ -15,7 +15,10 @@ public:
     std::string begin();
     // A new picture of w x h. `external`: a camera's own kind of texture. `place`: where its corners lie, as SurfaceTexture
     // says it, column by column.
-    struct Input { GLuint texture = 0; bool external = false; std::array<float, 16> place{ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 }; int w = 0, h = 0; };
+    struct Input { GLuint texture = 0; bool external = false; std::array<float, 16> place{ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 }; int w = 0, h = 0;
+        int apart = 1;                                   // 2 where each pixel's colours were filled in from its neighbours'
+        std::array<float, 3> hand{ 0, 0, 0 };      // how all of it moved since the last one, in parts of it, and what noise makes of a fit; 0: not known
+    };
     // strength 0: as it is. Otherwise how much is taken for noise, 1 being what is measured.
     void picture(const Input &in, float strength, int most = 24);
     void forget() { have = 0; }       // the next picture has nothing to do with the last
@@ -43,8 +46,8 @@ private:
     void draw(GLuint p, const Target &into, std::initializer_list<GLuint> textures, const std::vector<float> &block);
     void block(const std::vector<float> &v) const;
     void measure();
-    GLuint fromCamera = 0, fromPicture = 0, small = 0, motion = 0, polish = 0, hisses = 0, quiet = 0, out = 0, vertices = 0, uniforms = 0, table = 0;
-    Target now, last, still[2], quarter[2], tiny[2], coarse, fine, exact[2], found, little;
+    GLuint fromCamera = 0, fromPicture = 0, small = 0, motion = 0, polish = 0, hisses = 0, quiet = 0, rest = 0, out = 0, vertices = 0, uniforms = 0, table = 0;
+    Target now, last, still[2], quarter[2], tiny[2], coarse, fine, exact[2], found, little, clean;
     GLuint reader = 0; bool asked = false;
     int have = 0, flip = 0, size_ = 0; bool calmed = false;
     std::array<float, 3> low{ 0, 0, 0 }, high{ 1, 1, 1 };
