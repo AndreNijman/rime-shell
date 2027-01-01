@@ -10,6 +10,7 @@ Singleton {
     // For tests only: a stand-in for /sys/class/leds.
     readonly property string _dir: Quickshell.env("RIME_LEDS_DIR") || "/sys/class/leds"
     property var _leds: []
+    readonly property var leds: root._leds
     readonly property bool available: root._leds.length > 0
     property bool on: false
     function toggle() { if (root.available && !_write.running) { _write.wanted = !root.on; _write.running = true } }

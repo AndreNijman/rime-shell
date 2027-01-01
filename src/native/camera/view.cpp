@@ -62,7 +62,7 @@ class Renderer final : public QQuickRhiItemRenderer
     };
     int slot = 0;                     // which of the frames being drawn this is
 
-    QRhi *rhi_ = nullptr;
+    QRhi *rhi_ = nullptr; bool thorough = true;
     std::unique_ptr<QRhiSampler> linear, nearest;
     std::unique_ptr<QRhiTexture> raw, around, look;
     Target light, luma, chroma;
@@ -89,8 +89,8 @@ class Renderer final : public QQuickRhiItemRenderer
     std::shared_ptr<Film> recorder;
     std::shared_ptr<CameraView::Times> counter;
     int64_t drawnAt = 0;
-    // An upload may read a frame's memory until the GPU has it.
-    std::shared_ptr<const Shown> keep[3 * kMost]; int turn = 0;
+    // An upload may read a frame's memory until the GPU has it, and no longer: the camera has room for twelve.
+    std::array<std::vector<std::shared_ptr<const Shown>>, 4> keep;
     std::deque<std::shared_ptr<const Shown>> undrawn;
 
     void prepare(Pass &p, const char *frag, QRhiRenderTarget *to, const QList<QRhiTexture *> &textures, bool exact, bool numbers = true, unsigned alsoExact = 0)
@@ -138,8 +138,8 @@ class Renderer final : public QQuickRhiItemRenderer
         for (Target &t : calm) t.make(rhi_, QRhiTexture::RGBA16F, size);
         const double bright = now->raw.taken.light();
         const float gain = known ? float(std::sqrt(bright / brightness)) : 1;
-        // Its cost has not been measured on a phone yet: 1440p at 30 yet, and neither 1080p at 60 nor 4K.
-        if (recorder && double(size.width()) * size.height() * recorder->settings().fps < 1e8) {
+        // What follows movement too. Up to 1440p at 30, and not on a phone's graphics (see initialize()).
+        if (thorough && recorder && double(size.width()) * size.height() * recorder->settings().fps < 1e8) {
             track(cb, up, size, to, known, gain);
             latest = to; place = now->place; brightness = bright;
             return;
@@ -314,6 +314,10 @@ class Renderer final : public QQuickRhiItemRenderer
     {
         if (rhi_ == rhi()) return;
         rhi_ = rhi();
+        // Films' thorough denoising, measured on the Pixel 7a's Mali at 572 MHz: 75 ms a picture in 1080p and 103 in 1440p, where
+        // 33 are to be had. The quick one takes 8 and 11.
+        const QByteArray wish = qgetenv("RIME_CAMERA_DENOISE");
+        thorough = wish == "thorough" || (wish != "quick" && !rhi_->driverInfo().deviceName.contains("Mali"));
         unshare(); sharedWith.reset();
         linear.reset(rhi_->newSampler(QRhiSampler::Linear, QRhiSampler::Linear, QRhiSampler::None, QRhiSampler::ClampToEdge, QRhiSampler::ClampToEdge));
         nearest.reset(rhi_->newSampler(QRhiSampler::Nearest, QRhiSampler::Nearest, QRhiSampler::None, QRhiSampler::ClampToEdge, QRhiSampler::ClampToEdge));
@@ -326,6 +330,7 @@ class Renderer final : public QQuickRhiItemRenderer
         auto *item = static_cast<CameraView *>(i);
         const QPointer<RimeCamera> camera = item->camera();
         counter = item->counter();
+        counter->thorough = thorough;
         zebra = item->zebra(); peaking = item->peaking();
         now = camera ? camera->shown() : nullptr;
         recorder = camera ? camera->film() : nullptr;
@@ -336,6 +341,7 @@ class Renderer final : public QQuickRhiItemRenderer
     {
         // A slow film has more frames than the screen: those in between are only filmed.
         slot = 0;
+        keep[size_t(rhi_->currentFrameSlot()) % keep.size()].clear();      // what was drawn with these is done
         if (const std::shared_ptr<const Shown> newest = now; newest) {
             for (const auto &s : undrawn) if (s != newest && slot < kMost - 1) { now = s; draw(cb, false); slot++; }
             now = newest;
@@ -363,7 +369,7 @@ class Renderer final : public QQuickRhiItemRenderer
         if (fresh || wasWhole != all) {
             const QSize packed(v.stride, v.height);
             if (!raw || raw->pixelSize() != packed) { raw.reset(rhi_->newTexture(QRhiTexture::R8, packed)); raw->create(); }
-            keep[turn] = now; turn = (turn + 1) % int(std::size(keep));
+            keep[size_t(rhi_->currentFrameSlot()) % keep.size()].push_back(now);
             QRhiTextureSubresourceUploadDescription d(QByteArray::fromRawData(reinterpret_cast<const char *>(v.data), qsizetype(v.stride) * v.height));
             d.setDataStride(quint32(v.stride));
             up->uploadTexture(raw.get(), QRhiTextureUploadEntry(0, 0, d));
@@ -456,7 +462,7 @@ class Renderer final : public QQuickRhiItemRenderer
 QVariantMap CameraView::times()
 {
     m_times->counted = 0;
-    return { { QStringLiteral("late"), double(m_times->late.exchange(0)) }, { QStringLiteral("gap"), double(m_times->gap.exchange(0)) }, { QStringLiteral("look"), double(m_times->look.load()) }, { QStringLiteral("broken"), m_times->broken.load() } };
+    return { { QStringLiteral("late"), double(m_times->late.exchange(0)) }, { QStringLiteral("gap"), double(m_times->gap.exchange(0)) }, { QStringLiteral("look"), double(m_times->look.load()) }, { QStringLiteral("thorough"), m_times->thorough.load() }, { QStringLiteral("broken"), m_times->broken.load() } };
 }
 
 CameraView::CameraView(QQuickItem *parent) : QQuickRhiItem(parent)

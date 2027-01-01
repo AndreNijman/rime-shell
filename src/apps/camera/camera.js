@@ -9,6 +9,7 @@ const MODES = [
     { id: "pro", name: "Pro" }
 ]
 const TIMERS = [0, 3, 10]
+const FLASHES = ["off", "auto", "on"]
 // Long side to short side. "Full" is a phone's whole screen, "Wide" what cinemas show.
 const PHOTO_SHAPES = [{ value: "4:3", name: "4:3" }, { value: "3:2", name: "3:2" }, { value: "16:9", name: "16:9" }, { value: "20:9", name: "Full" }, { value: "5:4", name: "4:5" }, { value: "1:1", name: "1:1" }]
 const FILM_SHAPES = [{ value: "16:9", name: "16:9" }, { value: "20:9", name: "Full" }, { value: "2.39:1", name: "Wide" }, { value: "5:4", name: "4:5" }, { value: "1:1", name: "1:1" }]

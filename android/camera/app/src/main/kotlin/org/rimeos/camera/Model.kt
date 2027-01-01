@@ -102,6 +102,12 @@ class Model(private val app: App) {
     var lapse by mutableIntStateOf(1)
     var trails by mutableStateOf(false)
     var torch by mutableStateOf(false); private set
+    private val lamp_ = words("flash", "off")
+    val lamp by lamp_
+    fun chooseLamp(v: String) { lamp_.value = v; keep("flash", v) }
+    /** Where a flash helps: not where many long frames are taken on purpose. */
+    val flashes: Boolean get() = (mode == Mode.Photo || mode == Mode.Pro) && (flash() || front)
+    var glow by mutableStateOf(false); private set
     private var spotAt = 0
     var turn by mutableIntStateOf(0); private set                            // how the phone is held, clockwise
     val film get() = mode == Mode.Video
@@ -130,25 +136,32 @@ class Model(private val app: App) {
 
     fun say(w: String) { notice = w; noticeAt++ }
 
+    // Found out once for each version of the phone's system, whose graphics driver may have become quicker.
+    private val heavy = "heavy.${android.os.Build.DISPLAY}"
+    private val fast = Fast(kept)
     private val finder = Finder(object : Finder.Told {
         override fun small(picture: Bitmap) { seen(picture) }
         override fun failed(why: String) { main.post { error = why } }
+        override fun tooBig(points: Int) { kept.edit { putInt(heavy, points) } }
         override fun sees() { main.post { error = "" } }
     })
-    private val sensor = Sensor(app, finder, object : Sensor.Told {
+    init { finder.tooBig = kept.getInt(heavy, Int.MAX_VALUE) }
+    internal val sensor = Sensor(app, finder, fast, object : Sensor.Told {
+        override fun notFast() { main.post { say("This phone doesn't give other apps 4K at 60. It films at 30 now."); chooseRate(30) } }
         override fun now(n: Now) { main.post { this@Model.now = n; if (n.ready) error = "" } }
         override fun failed(why: String) { Trouble.note(why); main.post { if (this@Model.now.ready) say(why) else error = why } }
         override fun progress(p: Float) { main.post { if (p == 0f) { blinks++ }; progress = p } }
+        override fun glow(on: Boolean) { main.post { glow = on } }
         override fun taken(name: String) { main.post { count(); Maker.start(app) } }
         override fun finished(name: String, jpeg: ByteArray, wish: Wish) { aside.execute { val r = runCatching { Maker.dress(app, name, jpeg, wish) }; main.post { r.onSuccess { done(it) }.onFailure { Trouble.note("no photo", it); say("The photo couldn't be saved.") } } } }
     })
     val lenses get() = sensor.lenses
-    fun report() = Trouble.report(app, lenses, "$mode, $now, ${"%.1f".format(java.util.Locale.ROOT, finder.took)} ms a picture, noise out ${finder.calming}, ${shownError()}")
+    fun report() = Trouble.report(app, lenses, "$mode, $now, ${"%.1f".format(java.util.Locale.ROOT, finder.took)} ms a picture, ${"%.1f".format(java.util.Locale.ROOT, finder.rate)} a second, noise out ${finder.calming}${finder.cost}, ${shownError()}" + fast.report().joinToString("") { "\n$it" })
     private fun shownError() = if (error == "") "no error shown" else "shows \"$error\""
     val lens get() = lenses.of(zoom, front)
     val stops = stops(lenses.back.map { it.zoom }).filter { it <= lenses.most }
     val fine: Boolean get() = lens?.films(2160, 30) == true
-    val fineFast: Boolean get() = lens?.films(2160, 60) == true
+    val fineFast: Boolean get() = lens?.let { it.mightFast() && fast.way(it.open) != Fast.NONE } == true
     val quick: Boolean get() = lens?.quick != null
     val slow get() = film && rate >= 120 && quick && lapse == 1
     var onScreen = false; private set
@@ -239,7 +252,7 @@ class Model(private val app: App) {
     fun shoot() {
         if (!now.ready || progress >= 0) return
         if (film) { startFilm(); return }
-        sensor.shoot(Wish(mode, shape, zoom, turn, look, strength, raw, ev, seconds, trails, shutter > 0 || iso > 0))
+        sensor.shoot(Wish(mode, shape, zoom, turn, look, strength, raw, ev, seconds, trails, shutter > 0 || iso > 0), if (flashes) lamp else "off")
     }
 
     // ── Films ───────────────────────────────────────────────────────────────

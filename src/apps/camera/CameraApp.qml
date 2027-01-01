@@ -50,13 +50,13 @@ FocusScope {
     function press() {
         if (cam.filming) { Haptics.play("click"); return cam.stopFilm() }
         if (app.count > 0) { app.count = 0; return }
-        if (!cam.ready || viewer.open || cam.progress >= 0) return
+        if (!cam.ready || viewer.open || cam.progress >= 0 || lamp.busy) return
         options.close()
         if (app.tray === "shape") app.tray = "usual"
         if (keep.timer > 0) { app.count = keep.timer; return }
         app.take()
     }
-    function take() { Haptics.play("click"); if (app.film) cam.startFilm(); else cam.shoot() }
+    function take() { Haptics.play("click"); if (app.film) cam.startFilm(); else lamp.shoot() }
     // Opened with a file of looks.
     Component.onCompleted: if (Quickshell.env("RIME_CAMERA_LOOKS")) cam.addLooks(Quickshell.env("RIME_CAMERA_LOOKS"))
     Timer { interval: 1000; repeat: true; running: app.count > 0; onTriggered: { app.count--; if (app.count === 0) app.take(); else Haptics.play("tick") } }
@@ -81,6 +81,8 @@ FocusScope {
     }
     // Kept from one day to the next. What is set by hand for one picture is not.
     Settings { id: keep; camera: cam }
+    Lamp { id: lamp; camera: cam; film: app.film; flash: keep.flash }
+    readonly property alias lamp: lamp
     FolderListModel {
         id: files
         folder: "file://" + cam.folder; nameFilters: Cam.PICTURES; showDirs: false; sortField: FolderListModel.Name; sortReversed: true
@@ -105,7 +107,13 @@ FocusScope {
             id: top
             z: 1
             width: parent.width; height: app.theme.px(56)
-            Round { x: app.theme.px(PhoneLook.edge) - app.theme.px(6); anchors.verticalCenter: parent.verticalCenter; visible: !cam.filming; height: app.theme.px(48); turn: cam.turn; plain: true; glyph: "timer"; name: "Timer, " + (keep.timer > 0 ? keep.timer + " seconds" : "off"); label: keep.timer > 0 ? keep.timer : ""; width: implicitWidth
+            Round {
+                x: timer.x + timer.width + app.theme.px(2); anchors.verticalCenter: parent.verticalCenter; visible: lamp.helps && !cam.filming; height: app.theme.px(48); width: Math.max(height, implicitWidth); turn: cam.turn
+                plain: !on_; on_: app.film ? lamp.light : keep.flash === "on"; glyph: "bolt"; label: app.film || keep.flash === "off" ? "" : keep.flash === "on" ? "On" : "Auto"
+                name: app.film ? lamp.light ? "Light off" : "Light on" : "Flash, " + keep.flash
+                onTapped: { Haptics.play("tick"); if (app.film) lamp.light = !lamp.light; else keep.flash = Cam.next(Cam.FLASHES, keep.flash) }
+            }
+            Round { id: timer; x: app.theme.px(PhoneLook.edge) - app.theme.px(6); anchors.verticalCenter: parent.verticalCenter; visible: !cam.filming; height: app.theme.px(48); turn: cam.turn; plain: true; glyph: "timer"; name: "Timer, " + (keep.timer > 0 ? keep.timer + " seconds" : "off"); label: keep.timer > 0 ? keep.timer : ""; width: implicitWidth
                     onTapped: { Haptics.play("tick"); keep.timer = Cam.next(Cam.TIMERS, keep.timer) } }
             Round { anchors { right: parent.right; rightMargin: app.theme.px(PhoneLook.edge); verticalCenter: parent.verticalCenter } visible: !cam.filming; plain: true; turn: cam.turn; glyph: "sliders"; name: "Settings"; width: implicitWidth; onTapped: options.about = "all" }
             Round {
@@ -265,4 +273,6 @@ FocusScope {
     }
     Viewer { id: viewer; anchors.fill: parent; files: files; posters: posters; onSay: w => app.say(w) }
     Options { id: options; anchors.fill: parent; camera: cam; keep: keep }
+    // The flash of the camera in front: warm rather than blue, as skin is.
+    Rectangle { anchors.fill: parent; visible: lamp.glow; color: "#fff4e6" }
 }

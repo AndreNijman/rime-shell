@@ -8,13 +8,14 @@ QtObject {
     id: root
     property var camera: null
     property int timer: 0
+    property string flash: "off"
     property bool grid: false
     property bool counts: false
     property bool zebra: false
     property bool peaking: false
     property var liked: []              // looks, by id
 
-    readonly property var _own: ["timer", "grid", "counts", "zebra", "peaking", "liked"]
+    readonly property var _own: ["timer", "flash", "grid", "counts", "zebra", "peaking", "liked"]
     readonly property var _cams: ["aspect", "filmAspect", "look", "strength", "raw", "format", "steady", "rate", "lines", "mic", "micShift", "matching", "lates", "trails", "seconds"]
     property bool _read: false
     property string _was: ""
@@ -29,6 +30,7 @@ QtObject {
     }
     function later() { if (root._read) _soon.restart() }
     onTimerChanged: root.later()
+    onFlashChanged: root.later()
     onGridChanged: root.later()
     onCountsChanged: root.later()
     onZebraChanged: root.later()

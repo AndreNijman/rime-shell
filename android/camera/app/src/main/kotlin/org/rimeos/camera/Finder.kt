@@ -29,6 +29,8 @@ class Finder(private val told: Told) {
         /** A small picture as it is without a look, a few times a second while somebody wants it. */
         fun small(picture: Bitmap)
         fun failed(why: String)
+        /** Taking the noise out of pictures with this many points was too much for the graphics chip. */
+        fun tooBig(points: Int)
         /** The first picture since the camera changed. */
         fun sees()
     }
@@ -67,6 +69,10 @@ class Finder(private val told: Told) {
     private var busy = 0f
     private var every = 33f
     @Volatile var calming = 1f; private set
+    // Pictures of this size were too much for it. The next film doesn't begin by finding that out again.
+    @Volatile var tooBig = Int.MAX_VALUE
+    @Volatile var cost = ""; private set        // what it took, where it was too much
+    val rate: Float get() = 1000 / every
     @Volatile var took = 0f; private set       // milliseconds for one, smoothed
 
     @Volatile var mixes = false; private set
@@ -77,7 +83,7 @@ class Finder(private val told: Told) {
     fun surface(s: Size, got: (Surface) -> Unit) {
         handler.post {
             val t = source ?: return@post
-            size = s; fresh = true; busy = 0f; calming = 1f
+            size = s; fresh = true; busy = 0f; calming = if (s.width * s.height >= tooBig) 0f else 1f
             t.setDefaultBufferSize(s.width, s.height)
             if (glass != 0L) Native.forget(glass)
             got(Surface(t))
@@ -182,14 +188,20 @@ class Finder(private val told: Told) {
             told.small(little[which])
         }
         // The chip's own time, now and then: waiting for it costs some.
-        if (frames++ % 8 == 0) { GLES30.glFinish(); measured((SystemClock.elapsedRealtimeNanos() - start) / 1e6f) }
+        if (frames++ % 8 == 4) { GLES30.glFinish(); measured((SystemClock.elapsedRealtimeNanos() - start) / 1e6f) }
         if (first) { Log.i("RimeCamera", "pictures: $size, turned by ${place.slice(listOf(0, 4, 12, 1, 5, 13))}"); told.sees() }
     }
     private var frames = 0
     private fun measured(ms: Float) {
-        took += 0.3f * (ms - took)
+        took = if (took == 0f) ms else took + 0.3f * (ms - took)
         busy = if (ms > every * 20) 4f else if (ms > every * 4) busy + 2 else if (ms > every * 0.9f) busy + 1 else maxOf(0f, busy - 0.5f)
-        if (busy >= 4 && calming > 0) { calming = 0f; busy = 0f; Log.i("RimeCamera", "no denoising: %.1f ms a picture, one every %.1f".format(ms, every)) }
+        if (busy >= 4 && calming > 0) {
+            calming = 0f; busy = 0f
+            // Slow motion has less time for each, which says nothing about the ordinary rate.
+            if (every > 25) { tooBig = minOf(tooBig, size.width * size.height); told.tooBig(tooBig) }
+            cost = ", with it %.1f ms at $size".format(java.util.Locale.ROOT, took); took = 0f
+            Log.i("RimeCamera", "no denoising: %.1f ms a picture, one every %.1f".format(ms, every))
+        }
     }
 
     /** The middle of a picture, as much of it as a card of this shape has. */

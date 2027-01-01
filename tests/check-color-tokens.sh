@@ -95,6 +95,7 @@ src/mobile/MobileLock.qml|black|the phone's screen while it is off: a panel that
 src/nexus/Nexus.qml|black|desktop dim behind the settings window; the opacity does the work, the colour must not move
 src/popups/Overview.qml|black|desktop dim behind the workspace overview, the Nexus's own scrim; the opacity does the work, the colour must not move
 src/windows/CheatSheet.qml|black|desktop dim behind the keyboard shortcut sheet, the Nexus's own scrim; the opacity does the work, the colour must not move
+src/apps/camera/CameraApp.qml|#fff4e6|the phone's screen as a flash: it lights a face, so it is the same warm white in any theme
 src/components/RimeMark.qml|#91c2dc|the brand's Rime Blue: the Drift mark's colour for a caller with no palette (rime-greet); the shell passes Theme.active
 src/components/RimeMark.qml|#212224|the brand's charcoal: the default surface for the same caller, so the separation rule has something to measure against; the shell passes Theme.background
 src/components/RimeMark.qml|#fafafa|the brand's off-white ink: the mark's colour for the same caller when the accent would vanish into the surface; the shell passes Theme.text
@@ -113,7 +114,7 @@ src/components/RimeMark.qml|#fafafa|the brand's off-white ink: the mark's colour
 ALLOW_FRAC_RAW="
 "
 
-EXPECT_TOTAL=16  # 9 → 10: the workspace overview dims the desk as the Nexus does (2026-09-29); 10 → 12: the ridge mark's brand defaults (2026-11-02); 12 → 13: the Origin mark's ink default (2026-11-14); 13 → 14: the shortcut sheet dims the desk as the Nexus does; 14 → 15: the dGPU gauge's series colour; 15 → 16: the phone's screen while it is off
+EXPECT_TOTAL=17  # 9 → 10: the workspace overview dims the desk as the Nexus does (2026-09-29); 10 → 12: the ridge mark's brand defaults (2026-11-02); 12 → 13: the Origin mark's ink default (2026-11-14); 13 → 14: the shortcut sheet dims the desk as the Nexus does; 14 → 15: the dGPU gauge's series colour; 15 → 16: the phone's screen while it is off; 16 → 17: the phone's screen as a flash
 #                  10 → 9 earlier: the PowerMenu row tint is a tint of Theme.danger (UI/UX Phase 17)
 EXPECT_FRAC=0   # 2 → 0: TimeInput's digits are the palette's text (UI/UX Phase 21)
 
