@@ -49,6 +49,8 @@ fits() { python3 -c 'import sys
 w, h = map(int, sys.argv[1].split("x")); sys.exit(0 if abs(h / w - eval(sys.argv[2])) < 0.02 else 1)' "$(size "$1")" "$2"; }
 
 phone_app_start
+# What keeps the phone awake, for as long as it does.
+printf '#!/bin/sh\n[ "$1 $2" = "--what=sleep --mode=block" ] || exit 1\nshift 4; touch "%s/held"; "$@"; rm -f "%s/held"\n' "$W" "$W" > "$W/bin/systemd-inhibit"; chmod +x "$W/bin/systemd-inhibit"
 # A pair of earbuds that sends left and right by themselves, and a phone's one
 # microphone: a different tone in each ear.
 sound=""
@@ -105,8 +107,10 @@ press Looks
 want "the camera is ready for it" "s['ready']"; sleep 0.4; shot video-looks
 wtype -s 200 -k Escape; want "back closes the looks" "s['tray'] == 'usual'"; shot video
 press "Start filming"; want "it films" "s['filming'] and s['filmed'] > 1.5"; shot filming
+[ -e "$W/held" ] && ok "and the phone is kept awake for it" || bad "nothing keeps the phone awake"
 press "Stop filming"
 if until_ 10 whole 1; then ok "and the film is saved"; else bad "no film came"; fi
+until_ 5 test ! -e "$W/held" && ok "and the phone may sleep again" || bad "the phone is still kept awake"
 f="$(newest mp4)"; [ "$(size "$f")" = 1080x1920 ] && ok "upright, 1080 by 1920" || bad "the film is $(size "$f")"
 ffmpeg -v error -i "$folder/$f" -f null - 2>"$W/bad" && [ ! -s "$W/bad" ] && ok "every picture of it can be read" || bad "the film is broken: $(head -3 "$W/bad")"
 press Settings; press 60; press Done; press "Start filming"; until_ 8 is "s['filming'] and s['filmed'] > 0.7"; press "Stop filming"; until_ 10 whole 2

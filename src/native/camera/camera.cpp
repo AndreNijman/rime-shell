@@ -66,6 +66,8 @@ RimeCamera::RimeCamera(QObject *parent) : QObject(parent), m_builtin(builtinLook
     m_eye = std::thread([this] { ::pthread_setname_np(::pthread_self(), "camera-eye"); run(); });
     m_writer = std::thread([this] { ::pthread_setname_np(::pthread_self(), "camera-writer"); write(); });
     QTimer::singleShot(1500, this, &RimeCamera::leftovers);
+    connect(this, &RimeCamera::developed, this, &RimeCamera::hold);
+    connect(this, &RimeCamera::filmed, this, &RimeCamera::hold);
 }
 
 RimeCamera::~RimeCamera()
@@ -780,6 +782,21 @@ void RimeCamera::develop()
     p->start(qEnvironmentVariable("RIME_PHOTO", QStringLiteral("rime-photo")), QStringList{ QStringLiteral("develop"), d.dir, QStringLiteral("--remove") } + d.args);
 }
 
+// While something is filmed, taken or saved the phone doesn't fall asleep, and the app isn't closed for its memory. The lock
+// goes when its helper's input ends, which it does with this app too, however that ends.
+void RimeCamera::hold()
+{
+    const bool busy = m_film || m_unsaved > 0 || !m_jobs.isEmpty();
+    if (busy == bool(m_hold)) return;
+    if (!busy) { QProcess *p = m_hold; m_hold.clear(); p->closeWriteChannel(); return; }
+    auto *p = new QProcess(this);
+    m_hold = p;
+    p->setStandardOutputFile(QProcess::nullDevice());
+    connect(p, &QProcess::finished, p, &QObject::deleteLater);
+    connect(p, &QProcess::errorOccurred, p, [p](QProcess::ProcessError e) { if (e == QProcess::FailedToStart) p->deleteLater(); });
+    p->start(QStringLiteral("systemd-inhibit"), { QStringLiteral("--what=sleep"), QStringLiteral("--mode=block"), QStringLiteral("--who=Camera"), QStringLiteral("--why=A film or photo is being saved"), QStringLiteral("cat") });
+}
+
 // Photos that were not finished when the app was closed. One that was tried already broke the maker, and is let go.
 void RimeCamera::leftovers()
 {
@@ -848,6 +865,7 @@ void RimeCamera::stopFilm()
     { const std::lock_guard held(m_lock); f = std::exchange(m_film, nullptr); h = std::exchange(m_hearing, nullptr); if (f) m_ended = h; }
     if (!f) return;
     if (h) m_sound->beside(false);
+    m_unsaved++;
     m_closing.emplace_back([this, f, h] {
         if (h) {
             const auto settle = [&] { const std::lock_guard held(h->lock); f->late(h->wrong()); };
@@ -861,7 +879,7 @@ void RimeCamera::stopFilm()
         }
         const std::string wrong = f->finish();
         const QString path = QString::fromStdString(f->settings().path), why = QString::fromStdString(wrong);
-        QMetaObject::invokeMethod(this, [this, path, why] { if (why.isEmpty()) emit saved(path, QStringLiteral("film")); else { qWarning("film: %s", qPrintable(why)); emit failed(QStringLiteral("The film couldn't be saved.")); } }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(this, [this, path, why] { m_unsaved--; hold(); if (why.isEmpty()) emit saved(path, QStringLiteral("film")); else { qWarning("film: %s", qPrintable(why)); emit failed(QStringLiteral("The film couldn't be saved.")); } }, Qt::QueuedConnection);
     });
     emit filmed(); emit told();
     after();
