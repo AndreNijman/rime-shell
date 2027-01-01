@@ -57,7 +57,11 @@ class CameraTest {
     private fun main(f: () -> Unit) = instrument.runOnMainSync(f)
     private fun until(ms: Long, f: () -> Boolean): Boolean { val end = System.currentTimeMillis() + ms; while (System.currentTimeMillis() < end) { if (f()) return true; Thread.sleep(50) }; return f() }
     private fun shot(name: String) { Thread.sleep(700); d.takeScreenshot(File(pictures, "$name.png")) }
-    private fun named(name: String): UiObject2 = d.wait(Until.findObject(By.desc(name)), 8000) ?: run { shot("missing-${name.filter(Char::isLetter)}"); throw AssertionError("there is no \"$name\" on the screen") }
+    /** On a machine this slow the copy of the screen's names that is kept for tests can stay an old one. */
+    private fun named(name: String): UiObject2 = d.wait(Until.findObject(By.desc(name)), 8000) ?: run {
+        if (android.os.Build.VERSION.SDK_INT >= 34) instrument.uiAutomation.clearCache()
+        d.wait(Until.findObject(By.desc(name)), 8000)
+    } ?: run { shot("missing-${name.filter(Char::isLetter)}"); throw AssertionError("there is no \"$name\" on the screen") }
     private fun tap(name: String) { named(name).click(); Thread.sleep(300) }
     private fun sees(text: String) = assertNotNull("\"$text\" is on the screen", d.wait(Until.findObject(By.text(text)), 8000))
 
@@ -181,7 +185,7 @@ class CameraTest {
     private fun theScreenIsItsFlash() {
         tap("Flash, off"); named("Flash, auto"); tap("Flash, auto"); named("Flash, on"); shot("13-flash")
         val before = m.taken.size
-        d.findObject(By.desc("Take a photo")).click()
+        named("Take a photo").click()
         assertTrue("the screen lights up", until(8000) { m.glow })
         assertTrue("a photo is there", until(60_000) { m.taken.size > before })
         assertTrue("and the screen is itself again", until(8000) { !m.glow && m.now.ready })
