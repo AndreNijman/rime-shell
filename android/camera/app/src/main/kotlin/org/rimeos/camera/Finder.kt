@@ -187,7 +187,7 @@ class Finder(private val told: Told) {
     private var frames = 0
     private fun measured(ms: Float) {
         took += 0.3f * (ms - took)
-        busy = if (ms > every * 4) 4f else if (ms > every * 0.9f) busy + 1 else maxOf(0f, busy - 0.5f)
+        busy = if (ms > every * 20) 4f else if (ms > every * 4) busy + 2 else if (ms > every * 0.9f) busy + 1 else maxOf(0f, busy - 0.5f)
         if (busy >= 4 && calming > 0) { calming = 0f; busy = 0f; Log.i("RimeCamera", "no denoising: %.1f ms a picture, one every %.1f".format(ms, every)) }
     }
 

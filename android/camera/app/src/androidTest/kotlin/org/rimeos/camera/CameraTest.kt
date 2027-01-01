@@ -99,11 +99,13 @@ class CameraTest {
             assertEquals(90, v(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)); assertTrue(v(MediaMetadataRetriever.METADATA_KEY_DURATION) > 3500); // Without a graphics chip a virtual phone draws one or two a second.
             assertTrue(v(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT) >= 4)
         }
+        val pictures = MediaMetadataRetriever().use { r -> r.setDataSource(app, t.uri); r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)!!.toInt() }
         val x = MediaExtractor(); x.setDataSource(app, t.uri, null)
         val kinds = (0 until x.trackCount).map { x.getTrackFormat(it) }
         assertEquals(setOf("video", "audio"), kinds.map { it.getString(MediaFormat.KEY_MIME)!!.substringBefore('/') }.toSet())
         // Sound and pictures end together.
-        val ends = kinds.map { it.getLong(MediaFormat.KEY_DURATION) / 1e6 }; assertEquals("$ends", ends[0], ends[1], 0.25); x.release()
+        // (the last picture lasts as long as one does: long, in a virtual phone).
+        val ends = kinds.map { it.getLong(MediaFormat.KEY_DURATION) / 1e6 }; assertEquals("$ends", ends[0], ends[1], maxOf(0.25, 2.0 * ends.max() / pictures)); x.release()
         val text = app.contentResolver.openInputStream(t.uri)!!.use { String(it.readBytes(), Charsets.ISO_8859_1) }
         assertTrue("its notes are in it", text.contains("com.rime.noise") && text.contains("\"live\""))
     }

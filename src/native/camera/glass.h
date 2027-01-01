@@ -40,6 +40,7 @@ public:
     std::vector<float> followed(int &w, int &h) const;
 private:
     struct Target { GLuint texture = 0, buffer = 0; int w = 0, h = 0; };
+    GLint upside = -1;
     GLuint program(const char *name, const std::string &body, std::string &wrong, const char *more = "");
     void size(Target &t, int w, int h, GLenum format, GLenum filter);
     void drop(Target &t);

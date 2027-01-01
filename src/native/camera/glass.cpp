@@ -21,12 +21,11 @@ std::string started(std::string body, const char *more)
 }
 const char *const kVertex = R"(#version 300 es
 out highp vec2 at;
+uniform highp float flip;
 void main()
 {
-    // Corners 0 to 2, and 3 to 5 for the same upside down.
-    int i = gl_VertexID % 3;
-    vec2 p = vec2(float(i & 1), float(i >> 1)) * 2.0;
-    at = gl_VertexID > 2 ? vec2(p.x, 1.0 - p.y) : p;
+    vec2 p = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0;
+    at = flip > 0.5 ? vec2(p.x, 1.0 - p.y) : p;
     gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }
 )";
@@ -86,6 +85,7 @@ std::string Glass::begin()
     rest = program("rest", shader("rest"), wrong);
     out = program("glass", shader("glass"), wrong);
     if (!wrong.empty()) return wrong;
+    upside = glGetUniformLocation(out, "flip");
     glGenVertexArrays(1, &vertices);
     glGenBuffers(1, &uniforms); glBindBuffer(GL_UNIFORM_BUFFER, uniforms); glBufferData(GL_UNIFORM_BUFFER, kBlock, nullptr, GL_STREAM_DRAW);
     glGenBuffers(1, &reader); glBindBuffer(GL_PIXEL_PACK_BUFFER, reader); glBufferData(GL_PIXEL_PACK_BUFFER, kAcross * kDown * 4, nullptr, GL_STREAM_READ);
@@ -258,7 +258,7 @@ void Glass::show(const Show &s) const
 {
     if (!now.texture) return;
     glViewport(s.x, s.y, s.w, s.h);
-    glUseProgram(out);
+    glUseProgram(out); glUniform1f(upside, s.flip ? 1.f : 0.f);
     glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, calmed ? clean.texture : now.texture);
     glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_3D, table);
     // The card turned back to how the picture lies.
@@ -272,7 +272,7 @@ void Glass::show(const Show &s) const
             float(s.w), float(s.h), s.corner, s.strength, s.round[0], s.round[1], s.round[2], (s.zebra ? 1.f : 0.f) + (s.peaking ? 2.f : 0.f),
             low[0], low[1], low[2], table ? float(size_) : 0.f, high[0], high[1], high[2], s.dim });
     glBindVertexArray(vertices);
-    glDrawArrays(GL_TRIANGLES, s.flip ? 3 : 0, 3);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
 }
 
 void Glass::read(Show s, int w, int h, uint8_t *to)
