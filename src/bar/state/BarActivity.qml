@@ -27,9 +27,11 @@ Singleton {
         const out = []
         if (ScreenRecService.recording) out.push("record")
         if (root.updating) out.push("update")
+        if (LiveActivityService.installing) out.push("install")
         if (root.agentAttention) out.push("agent")
         if (ClockState.timerStarted) out.push("timer")
         if (ClockState.swStarted) out.push("stopwatch")
+        if (LiveActivityService.downloading) out.push("download")
         if (root.agentLive && !root.agentAttention) out.push("agent")
         if (PushToTalkService.indicatorLabel !== "") out.push("voice")
         if (TouchpadService.live) out.push("touchpad")

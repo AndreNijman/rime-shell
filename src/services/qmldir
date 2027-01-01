@@ -161,3 +161,4 @@ singleton KeyboardLayoutService 1.0 KeyboardLayoutService.qml
 LauncherSearch LauncherSearch.qml
 # A picture out of the clipboard's history, for the two clipboard panels.
 ClipImage ClipImage.qml
+singleton LiveActivityService 1.0 LiveActivityService.qml

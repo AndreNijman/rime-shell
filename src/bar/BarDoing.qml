@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import "../"
 import "../services"
 import "../components/controls"
@@ -19,6 +20,8 @@ BarButton {
     function _text(id) {
         return ({
             record: ScreenRecService.elapsedDisplay, update: "Updating",
+            install: LiveActivityService.installLabel,
+            download: LiveActivityService.downloadLabel,
             timer: ClockState.timerDisplay, stopwatch: ClockState.swDisplay,
             agent: AgentService.attentionCount > 0
                 ? AgentService.attentionCount + " waiting"
@@ -55,6 +58,8 @@ BarButton {
     label: ({
         record: "Recording the screen" + (BarState.panels.record ? ". Open the recorder" : ". Stop"),
         update: "Rime is being updated",
+        install: LiveActivityService.installLabel + ". Open settings",
+        download: LiveActivityService.downloadLabel + ". Open Downloads",
         timer: "Timer" + (root.paused ? ", paused" : ""),
         stopwatch: "Stopwatch" + (root.paused ? ", paused" : ""),
         agent: root.text + ". Open agents",
@@ -68,6 +73,8 @@ BarButton {
         else if (root.what === "touchpad") TouchpadService.stop()
         else if (root.what === "record" && !BarState.panels.record) ScreenRecService.stopRecording()
         else if (root.what === "record") { const up = Popups.barPanel === "record"; Popups.closeAll(); BarState.asked = root.screenName; if (!up) Popups.barPanel = "record" }
+        else if (root.what === "install") { Popups.closeAll(); Quickshell.execDetached(["rime-settings", LiveActivityService.installVerb === "update" ? "updates" : "desktops"]) }
+        else if (root.what === "download") LiveActivityService.openDownloads()
         else if (root.what === "agent") { Popups.dashboardPage = "agents"; root.dashboard() }
         else root.dashboard()
     }
@@ -84,7 +91,7 @@ BarButton {
         visible: root.what !== "record"
         anchors.verticalCenter: parent.verticalCenter
         size: root.theme.px(17)
-        name: ({ update: "update", timer: "timer", stopwatch: "stopwatch", agent: "agent", voice: "mic", touchpad: "phone" })[root.what] || ""
+        name: ({ update: "update", install: "download", download: "download", timer: "timer", stopwatch: "stopwatch", agent: "agent", voice: "mic", touchpad: "phone" })[root.what] || ""
         color: root.hot && root.plain ? Theme.danger
              : root.agentAttention && root.plain ? Theme.attention
              : root.what === "agent" && root.plain ? Theme.info
