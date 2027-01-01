@@ -2,6 +2,7 @@ package org.rimeos.camera
 
 import android.Manifest
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -69,15 +70,28 @@ class CameraTest {
 
     @Test fun b_aPhotoIsTakenAndSeen() {
         val before = m.taken.size
-        main { m.chooseLook(m.looks.first { it.id != "" }.id) }; Thread.sleep(1200); shot("05-look")
+        main { m.chooseLook(m.looks.first { it.id != "" }.id) }; named("Take a photo"); Thread.sleep(3000); shot("05-look")
         tap("Take a photo")
         assertTrue("a photo is there", until(60_000) { m.taken.size > before })
         val t = m.taken.first(); val bytes = app.contentResolver.openInputStream(t.uri)!!.use { it.readBytes() }
         File(pictures, "06-photo.jpg").writeBytes(bytes)
         val b = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
         assertTrue("it stands: ${b.width} x ${b.height}", b.height > b.width); assertEquals(4 / 3f, b.height / b.width.toFloat(), 0.01f)
+        // The live picture is the way the photo is, and not its mirror image.
+        val seen = m.card.let { r -> Bitmap.createBitmap(BitmapFactory.decodeFile(File(pictures, "05-look.png").path), r.left.toInt(), r.top.toInt(), r.width().toInt(), r.height().toInt()) }
+        val as0 = alike(seen, b) { x, y -> x to y }; val others = listOf(alike(seen, b) { x, y -> x to 31 - y }, alike(seen, b) { x, y -> 23 - x to y }, alike(seen, b) { x, y -> 23 - x to 31 - y })
+        assertTrue("the live picture is the right way up: $as0, turned over $others", as0 > 0.5 && others.all { it < as0 - 0.2 })
         tap("The last picture"); sees("Edit"); shot("06-viewer"); d.pressBack()
         assertTrue(until(20_000) { m.now.ready })
+    }
+
+    /** How much two pictures have in common, 1 being all, once the second is turned over as said. */
+    private fun alike(a: Bitmap, b: Bitmap, at: (Int, Int) -> Pair<Int, Int>): Double {
+        fun greys(p: Bitmap) = Bitmap.createScaledBitmap(p, 24, 32, true).let { s -> Array(32) { y -> DoubleArray(24) { x -> s.getPixel(x, y).let { c -> ((c shr 16 and 255) + 2 * (c shr 8 and 255) + (c and 255)) / 4.0 } } } }
+        val p = greys(a); val q = greys(b); val u = mutableListOf<Double>(); val v = mutableListOf<Double>()
+        for (y in 2 until 30) for (x in 2 until 22) { u += p[y][x]; val (i, j) = at(x, y); v += q[j][i] }
+        val mu = u.average(); val mv = v.average()
+        return u.indices.sumOf { (u[it] - mu) * (v[it] - mv) } / kotlin.math.sqrt(u.sumOf { (it - mu) * (it - mu) } * v.sumOf { (it - mv) * (it - mv) })
     }
 
     @Test fun c_aSquareIsSquare() {

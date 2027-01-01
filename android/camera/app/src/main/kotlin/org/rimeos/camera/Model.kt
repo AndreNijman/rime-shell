@@ -198,6 +198,7 @@ class Model(private val app: App) {
     fun cover(v: Boolean) { if (hidden != v) { hidden = v; changed() } }
 
     fun screen(by: Any, s: android.view.Surface?) { if (s == null && pane !== by) return; pane = if (s == null) null else by; finder.screen(s) }
+    val card get() = finder.shown.card
     fun card(r: android.graphics.RectF, corner: Float) { finder.shown = finder.shown.copy(card = r, corner = corner); finder.again() }
 
     private fun changed() {
