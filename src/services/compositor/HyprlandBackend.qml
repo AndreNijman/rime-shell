@@ -829,7 +829,7 @@ QtObject {
             `hl.config({ general = { gaps_in = ${i}, gaps_out = ${o} } })`])
     }
 
-    Connections {
+    property Connections _spacingConn: Connections {
         target: SettingsService
         function onSpacingChanged() {
             const o = Math.round(SettingsService.spacing)
