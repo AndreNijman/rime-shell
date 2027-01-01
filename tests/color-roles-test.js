@@ -149,8 +149,8 @@ check(`the fallbacks that fire are the known ${EXPECT_FALLBACKS}`, fallbacks.red
           over.every(c => R.contrast(r.textPrimary, c) >= 7 && R.contrast(r.textSecondary, c) >= 4.5 && R.contrast(r.accentText, c) >= 3));
     check("black: a control on a selected surface still shows", R.contrast(r.surfaceOnSelected, r.surfaceSelected) >= T.onSelectedStep);
     const colors = require("fs").readFileSync(path.join(__dirname, "..", "src", "theme", "Colors.qml"), "utf8").replace(/\/\/.*$/gm, "");
-    check("Colors.qml picks the palette in one place, by the bar",
-          /_p:\s*SettingsService\.newBar \? Roles\.BLACK : internalLoader/.test(colors)
+    check("Colors.qml follows internalLoader for both classic and new bars",
+          /_p:\s*internalLoader\b/.test(colors)
           && ["background", "active", "text", "subtext", "border", "iconFont"].every(k => new RegExp("property color " + k + ":\\s*root\\._p\\." + k + "\\b").test(colors)));
 }
 

@@ -71,6 +71,8 @@ Column {
             CfgButton { art: "link"; label: "Read"; onClicked: if (root.notes) ReleaseService.openUrl(root.notes.url) }
         }
         CfgRow {
+            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("openReleaseNotes")
+            onResetClicked: SettingsService.reset("openReleaseNotes")
             label: "Read the notes after each update"
             description: "Opens the page of the new release once."
             CfgSwitch {

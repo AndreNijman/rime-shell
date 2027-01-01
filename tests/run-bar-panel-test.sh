@@ -21,7 +21,7 @@ mutant "the old popup comes up as well" src/popups/PopupLayer.qml "elsewhere: Po
 mutant "the body stays open" src/bar/BarSlot.qml "            body.open = false
             return" "            return"
 mutant "the white icons are off by a pixel" src/bar/BarSlot.qml "x: root.bar.rightX" "x: root.bar.rightX + 1"
-mutant "the keyboard stays outside" src/bar/BarSlot.qml "if (root.def.keys !== false) (next.focusItem || next).forceActiveFocus()" ""
+mutant "the keyboard stays outside" src/bar/BarSlot.qml "function _focusPanel(p) { if (p && root.def && root.def.keys !== false) (p.focusItem || p).forceActiveFocus() }" "function _focusPanel(p) {}"
 mutant "it opens in one jump" src/bar/BarBody.qml "p.response > 0 ?" "p.response > 9 ?"
 mutant "the parts' clock never stops" src/bar/BarSlot.qml "c > 0.9 ? 100 : c" "Math.min(c, 1)"
 mutant "a layer stays on at rest" src/bar/BarSlot.qml "cut: body.alive && (body.moving || !root.ready)" "cut: body.alive"

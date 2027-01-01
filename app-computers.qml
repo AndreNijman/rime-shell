@@ -22,6 +22,7 @@ ShellRoot {
         title: "Computers"
         implicitWidth: Phone.width; implicitHeight: Phone.height
         color: PhoneLook.page
+        onVisibleChanged: if (!visible) Qt.quit()
 
         ComputersApp {
             id: app

@@ -15,7 +15,7 @@ import "../../services"
 BarPanel {
     id: root
     title: "Dashboard, " + (root.tabs.find(t => t.key === root.page) || root.tabs[0]).label
-    panelWidth: Math.min(root.theme.px(900), Math.max(root.theme.px(280), (root.bar ? root.bar.width : Screen.width) - root.theme.px(40)))
+    panelWidth: Math.min(root.theme.dashboardWidth, Math.max(root.theme.px(280), (root.bar ? root.bar.width : Screen.width) - root.theme.px(40)))
     gap: root.theme.px(12)
     focusItem: pages.page && pages.page.field ? pages.page.field : null
 
@@ -28,6 +28,7 @@ BarPanel {
         { key: "launcher", label: "Apps",   file: "DashAppsPage.qml" }
     ].filter(t => t.key !== "agents" || SettingsService.agentsEnabled === true)
     readonly property string page: root.tabs.some(t => t.key === Popups.dashboardPage) ? Popups.dashboardPage : "home"
+    onPageChanged: if (root.shown && root.page === "launcher" && pages.page && pages.page.field) Qt.callLater(() => { if (pages.page && pages.page.field) pages.page.field.forceActiveFocus() })
 
     // The clock, and on Home the cover and the title, are the bar's own: they
     // travel here and back (DashFlyer.qml). 0 at the bar, 1 in place. The rest

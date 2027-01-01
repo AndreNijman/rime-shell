@@ -11,16 +11,16 @@ QtObject {
     // Use a unique ID to avoid namespace collision with the 'Colors' singleton
     property var _loader: ColorLoader { id: internalLoader }
 
-    // The new top bar brings its own palette (roles.js, BLACK), and this is the
-    // one place that chooses: every role below, and so every surface, follows.
-    readonly property var _p: SettingsService.newBar ? Roles.BLACK : internalLoader
+    // Every role below, and so every surface, follows matugen's live palette
+    // (Colour scheme and Light/Dark mode) in both the classic and new bars.
+    readonly property var _p: internalLoader
 
     // ── Colors — bound to loader, update automatically when matugen runs ──────
     property color background: root._p.background
     property color active:     root._p.active
     property color text:       root._p.text
     property color subtext:    root._p.subtext
-    property color icon:       SettingsService.newBar ? Roles.BLACK.text : internalLoader.icon
+    property color icon:       internalLoader.icon
     property color border:     root._p.border
     property color iconFont:   root._p.iconFont
 

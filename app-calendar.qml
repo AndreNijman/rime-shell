@@ -23,6 +23,7 @@ ShellRoot {
         title: "Calendar"
         implicitWidth: Phone.width; implicitHeight: Phone.height
         color: PhoneLook.page
+        onVisibleChanged: if (!visible) Qt.quit()
         CalendarApp {
             id: app
             anchors.fill: parent

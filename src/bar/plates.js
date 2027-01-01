@@ -194,7 +194,9 @@ function roles(kind, edge, on) {
 }
 function gone(kind, b, plate, k) {
     if (kind === "card")  return b.y < plate.y + 4 * k && b.h < 40 * k;
-    if (kind === "sheet") return b.h < plate.h + 0.8;
+    if (kind === "sheet") return b.h < plate.h + 0.8
+        && Math.abs(b.l - plate.l) < 1.2 && Math.abs(b.r - plate.r) < 1.2
+        && Math.abs(b.y - plate.y) < 1.2;
     return b.h < 0.8;
 }
 

@@ -130,6 +130,8 @@ CfgScroll {
                     title: "Agents"
 
                     CfgRow {
+                        resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("agentsEnabled")
+                        onResetClicked: SettingsService.reset("agentsEnabled")
                         label:       "Agent features"
                         description: "Show the Agents page and the coding agent settings here"
                         CfgSwitch {

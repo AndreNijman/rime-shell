@@ -13,7 +13,7 @@ RimePressable {
     implicitWidth: words.implicitWidth + 2 * root.theme.px(11)
     implicitHeight: root.theme.px(28)
     width: implicitWidth; height: implicitHeight
-    radius: root.theme.px(9)
+    radius: Math.max(0, Math.round(root.theme.cornerRadius * 0.53))
     hitMargin: root.theme.px(2)
     pressedScale: Motion.reduced ? 1 : 0.955
     Accessible.name: root.label

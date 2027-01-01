@@ -43,13 +43,13 @@ for d in src/bar src/bar/panels src/bar/state; do
     done
 done
 bar_shipped 48
-mutant "the palette ignores the setting" src/theme/Colors.qml "SettingsService.newBar ? Roles.BLACK : internalLoader" "internalLoader"
+mutant "the palette drops internalLoader" src/theme/Colors.qml "readonly property var _p: internalLoader" "readonly property var _p: Roles.BLACK"
 mutant "the frame stays" src/windows/Border.qml " && !SettingsService.newBar" ""
 mutant "the bar is not swapped" src/windows/BarHost.qml "NotificationService.lastToast = null; root._pick() }" "NotificationService.lastToast = null }"
 mutant "the group hangs from the left" src/bar/BarPlates.qml "root.width / 2, root._clock.value" "300 + root._clock.value / 2, root._clock.value"
 mutant "one ink for both sides" src/bar/BarWindow.qml "root._ink(ink.inkRight)" "root._ink(ink.inkLeft)"
 mutant "the right panel stays with the first bar" src/popups/RightPanel.qml "onAnchorWindowChanged: root._meet()" ""
-mutant "focus mode keeps the room" src/bar/BarWindow.qml "root.shown ? root.barHeight : 0" "root.barHeight"
+mutant "focus mode keeps the room" src/bar/BarWindow.qml "root.shown ? Math.max(root.barHeight, root.theme.exclusionGap) : 0" "root.barHeight"
 mutant "the line slides without stretching" src/bar/BarWorkspaces.qml 'id: lineR; role: root._onwards ? "markerLead"' 'id: lineR; role: root._onwards ? "markerTrail"'
 mutant "small targets" src/bar/BarButton.qml "root.theme.px(32)" "root.theme.px(20)"
 bar_end

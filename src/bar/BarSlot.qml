@@ -49,7 +49,9 @@ Item {
         restoreMode: Binding.RestoreValue
     }
 
+    function _focusPanel(p) { if (p && root.def && root.def.keys !== false) (p.focusItem || p).forceActiveFocus() }
     onKeyChanged: root._turn()
+    onReadyChanged: if (root.ready && root.key !== "") root._focusPanel(root.panel)
     Component.onCompleted: root._turn()
     function _turn() {
         if (root.key === "") {
@@ -84,7 +86,7 @@ Item {
         }
         next.shown = true
         body.open = true
-        if (root.def.keys !== false) (next.focusItem || next).forceActiveFocus()
+        root._focusPanel(next)
     }
     // Which way the parts slide between two panels of one side.
     function _order(last) {
@@ -258,14 +260,14 @@ Item {
                 visible: root.kind === "right"
                 x: root.bar.rightX
                 screenName: root.bar.screenName
-                ink: Theme.textPrimary; onLight: false
+                ink: Theme.textPrimary; onLight: !Theme.darkSurface
             }
             BarLeft {
                 id: left
                 visible: root.kind === "left"
                 x: root.bar.leftX
                 screenName: root.bar.screenName
-                ink: Theme.textPrimary; onLight: false
+                ink: Theme.textPrimary; onLight: !Theme.darkSurface
                 room: root.bar.leftRoom
             }
         }

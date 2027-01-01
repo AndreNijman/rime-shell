@@ -164,7 +164,7 @@ Row {
         Glyph { art: Icons.volume(sound.level > 0.5 ? 2 : sound.level > 0 ? 1 : 0, sound.muted) }
         BarText {
             k: root.theme.scale
-            visible: SettingsService.showVolumePercent && sound.ready
+            visible: (SettingsService.showVolumePercent || sound.hovered) && sound.ready
             text: Math.round(sound.level * 100); color: root.ink
         }
     }
@@ -192,7 +192,12 @@ Row {
                 : power.pct <= 10 ? Theme.statusOn("danger", root.onLight)
                 : power.pct <= 30 ? Theme.statusOn("warning", root.onLight) : root.ink
         }
-        BarText { k: root.theme.scale; anchors.verticalCenter: parent.verticalCenter; text: power.pct; color: root.ink }
+        BarText {
+            k: root.theme.scale
+            anchors.verticalCenter: parent.verticalCenter
+            visible: SettingsService.showBatteryPercent || power.hovered
+            text: power.pct; color: root.ink
+        }
     }
 
     BarButton {
@@ -210,7 +215,7 @@ Row {
                 anchors.right: parent.right; anchors.top: parent.top
                 width: root.theme.px(6); height: width; radius: width / 2
                 // Rime Blue has 1.9 : 1 on a white wall: there the dot is ink.
-                color: root.onLight ? root.ink : Theme.active
+                color: root.onLight ? root.ink : (Theme.darkSurface ? Theme.active : root.ink)
             }
         }
     }

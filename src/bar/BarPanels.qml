@@ -20,7 +20,7 @@ PanelWindow {
     // One that takes no keyboard (`keys: false`) leaves it to the app under it,
     // and takes no click beside itself.
     readonly property bool quiet: root.open && BarState.panels[BarState.key].keys === false
-    readonly property bool grabbing: root.open && !root.quiet || BarState.aiming
+    readonly property bool grabbing: root.open && !root.quiet || root.here && BarState.aiming
     readonly property bool closing: root.alive && !root.open
     readonly property var  slots: [card, sheet, left, right, point]
     readonly property bool alive: right.alive || left.alive || card.alive || sheet.alive || point.alive
@@ -61,10 +61,16 @@ PanelWindow {
         Keys.onEscapePressed: Popups.closeAll()
         Keys.onPressed: function (event) { InputModality.key(event); event.accepted = false }
 
+        Shortcut {
+            sequence: "Meta+Q"
+            enabled: root.grabbing
+            onActivated: Popups.closeAll()
+        }
+
         // Under a card the rest stands back.
         Rectangle {
             anchors.fill: parent
-            color: Theme.background
+            color: Theme.fixedBlack
             opacity: card.body.open ? 0.47 : 0
             visible: opacity > 0
             Behavior on opacity { MotionFade {} }

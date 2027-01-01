@@ -94,6 +94,10 @@ Item {
     property string statusTone: root.statusWarns ? "warn" : ""
     property Component lead:    null
     property real   glowPast:   0      // how much further right the search's light reaches
+    // Optional per-row "Reset to default" button, shown when `resettable` is
+    // true. Kept pure (no service import) so standalone control tests compile.
+    property bool   resettable: false
+    signal resetClicked()
 
     property bool _ready: false
     property real _amount: root.shown ? 1 : 0
@@ -326,7 +330,7 @@ Item {
             height: SettingsLook.on ? theme.px(19) : labelText.height
             Text {
                 id: labelText
-                width:          parent.width
+                width:          resetBtn.visible ? parent.width - resetBtn.width - theme.px(6) : parent.width
                 text:           root.label
                 textFormat:     root.plainText ? Text.PlainText : Text.AutoText
                 font.pixelSize: SettingsLook.on ? theme.fs(13.5) : theme.typeBody
@@ -335,6 +339,37 @@ Item {
                 elide:          Text.ElideRight
                 lineHeightMode: SettingsLook.on ? Text.FixedHeight : Text.ProportionalHeight
                 lineHeight:     SettingsLook.on ? theme.px(19) : 1
+            }
+            Rectangle {
+                id: resetBtn
+                visible: opacity > 0
+                opacity: root.resettable && !root.unavailable ? 1 : 0
+                width:  theme.px(20)
+                height: width
+                radius: width / 2
+                anchors.left: labelText.left
+                anchors.leftMargin: Math.min(labelText.implicitWidth, labelText.width) + theme.px(6)
+                anchors.verticalCenter: labelText.verticalCenter
+                color: resetArea.containsMouse ? SettingsLook.buttonHover : "transparent"
+                Behavior on opacity { MotionFade { role: "hover" } }
+                Behavior on color { MotionColor { role: "hover" } }
+                Text {
+                    anchors.centerIn: parent
+                    text: "↺"
+                    font.pixelSize: theme.fs(12)
+                    font.weight: Font.DemiBold
+                    color: resetArea.containsMouse ? Theme.textPrimary : Theme.textSecondary
+                    Accessible.ignored: true
+                }
+                MouseArea {
+                    id: resetArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.resetClicked()
+                }
+                Accessible.role: Accessible.Button
+                Accessible.name: "Reset " + root.label + " to default"
             }
         }
         Item {

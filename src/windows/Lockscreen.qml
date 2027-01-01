@@ -637,8 +637,8 @@ WlSessionLock {
                 id: clockBlock
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom:           card.top
-                anchors.bottomMargin:     56
-                spacing: 4
+                anchors.bottomMargin:     theme.px(56)
+                spacing: theme.px(4)
                 opacity: surface._clock
                 transform: Translate {
                     y: (1 - surface._clock) * -Motion.travel(theme.px(28))
@@ -649,28 +649,31 @@ WlSessionLock {
                     spacing: theme.px(10)
                     Text {
                         id: bigTime
-                        text:           surface.timeText
-                        color:          Theme.text
-                        font.family:    "JetBrainsMono Nerd Font"
-                        font.pixelSize: theme.fs(120)
-                        font.bold:      true
+                        text:               surface.timeText
+                        color:              Theme.text
+                        font.family:        Theme.fontUi
+                        font.features:      ({ "tnum": 1 })
+                        font.pixelSize:     theme.fs(118)
+                        font.weight:        Font.Bold
+                        font.letterSpacing: theme.px(-2)
                     }
                     Text {
                         visible:        Time.meridiem !== ""
                         text:           Time.meridiem
                         color:          Theme.subtext
-                        font.family:    "JetBrainsMono Nerd Font"
-                        font.pixelSize: theme.fs(28)
-                        font.bold:      true
+                        font.family:    Theme.fontUi
+                        font.pixelSize: theme.fs(26)
+                        font.weight:    Font.DemiBold
                         anchors.baseline: bigTime.baseline
                     }
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text:           surface.dateText
-                    color:          Theme.subtext
-                    font.family:    "JetBrainsMono Nerd Font"
-                    font.pixelSize: theme.fs(22)
+                    color:          Theme.textSecondary
+                    font.family:    Theme.fontUi
+                    font.pixelSize: theme.fs(20)
+                    font.weight:    Font.Medium
                 }
             }
 
@@ -678,8 +681,8 @@ WlSessionLock {
             Column {
                 id: card
                 anchors.centerIn: parent
-                anchors.verticalCenterOffset: 90
-                spacing: 14
+                anchors.verticalCenterOffset: theme.px(90)
+                spacing: theme.px(16)
                 opacity: surface._card
                 scale: Motion.reduced ? 1 : 0.97 + 0.03 * surface._card
                 transform: Translate {
@@ -687,37 +690,59 @@ WlSessionLock {
                     y: (1 - surface._card) * Motion.travel(theme.px(28))
                 }
 
-                // Username
-                Text {
+                // User badge
+                Row {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text:           surface.username !== "" ? surface.username : "Locked"
-                    color:          Theme.text
-                    font.family:    "JetBrainsMono Nerd Font"
-                    font.pixelSize: theme.fs(20)
-                    font.bold:      true
+                    spacing: theme.px(10)
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width:  theme.px(32)
+                        height: width
+                        radius: width / 2
+                        color:  Qt.rgba(Theme.surfaceSelected.r, Theme.surfaceSelected.g, Theme.surfaceSelected.b, 0.85)
+                        border.width: 1
+                        border.color: Theme.outlineSoft
+                        Text {
+                            anchors.centerIn: parent
+                            text: (surface.username !== "" ? surface.username[0] : "L").toUpperCase()
+                            color: Theme.text
+                            font.family: Theme.fontUi
+                            font.pixelSize: theme.fs(14)
+                            font.weight: Font.Bold
+                            Accessible.ignored: true
+                        }
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text:           surface.username !== "" ? surface.username : "Locked"
+                        color:          Theme.text
+                        font.family:    Theme.fontUi
+                        font.pixelSize: theme.fs(19)
+                        font.weight:    Font.DemiBold
+                    }
                 }
 
                 // Password field
                 Rectangle {
                     id: field
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width:  340
-                    height: 52
+                    width:  theme.px(360)
+                    height: theme.px(54)
                     radius: height / 2
-                    color:  Qt.rgba(Theme.background.r, Theme.background.g, Theme.background.b, 0.55)
-                    border.width: 2
+                    color:  Qt.rgba(Theme.surfaceRaised.r, Theme.surfaceRaised.g, Theme.surfaceRaised.b, 0.72)
+                    border.width: surface.hasError || passwordInput.activeFocus ? 2 : 1
                     border.color: surface.hasError
                                       ? Theme.danger
-                                      : (passwordInput.activeFocus ? Theme.active : Theme.border)
+                                      : (passwordInput.activeFocus ? Theme.active : Theme.outlineSoft)
                     Behavior on border.color { MotionColor { role: "state" } }
 
                     // Lock glyph
                     Text {
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.left:           parent.left
-                        anchors.leftMargin:     18
+                        anchors.leftMargin:     theme.px(20)
                         text:  "󰌾"
-                        color: Theme.subtext
+                        color: passwordInput.activeFocus ? Theme.text : Theme.subtext
                         font.family:    "JetBrainsMono Nerd Font"
                         font.pixelSize: theme.fs(18)
 
@@ -733,8 +758,8 @@ WlSessionLock {
                     TextInput {
                         id: passwordInput
                         anchors.fill:            parent
-                        anchors.leftMargin:      46
-                        anchors.rightMargin:     52
+                        anchors.leftMargin:      theme.px(50)
+                        anchors.rightMargin:     theme.px(54)
                         verticalAlignment:       TextInput.AlignVCenter
                         clip:                    true
                         enabled:                 !surface.checking
@@ -869,7 +894,38 @@ WlSessionLock {
                         speed:               SettingsService.motionSpeed
                         motionScale:         SettingsService.motionScale
                         reduced:             SettingsService.reduceMotion
-                        size:                18
+                        size:                theme.px(18)
+                    }
+
+                    // Submit button (shown when text is entered and idle).
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.right:          parent.right
+                        anchors.rightMargin:    theme.px(10)
+                        width:  theme.px(34)
+                        height: width
+                        radius: width / 2
+                        visible: !surface.checking && passwordInput.length > 0
+                        color: submitArea.containsMouse ? Theme.active : Theme.surfaceSelected
+                        Behavior on color { MotionColor { role: "hover" } }
+                        Text {
+                            anchors.centerIn: parent
+                            text: "→"
+                            color: submitArea.containsMouse ? Theme.onAccent : Theme.text
+                            font.family: Theme.fontUi
+                            font.pixelSize: theme.fs(16)
+                            font.weight: Font.Bold
+                            Accessible.ignored: true
+                        }
+                        MouseArea {
+                            id: submitArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: surface.tryAuth()
+                        }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Unlock"
                     }
 
                     // Spinner (shown while PAM is checking).
@@ -877,20 +933,20 @@ WlSessionLock {
                         id: spinner
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.right:          parent.right
-                        anchors.rightMargin:    16
-                        width:  22
-                        height: 22
+                        anchors.rightMargin:    theme.px(16)
+                        width:  theme.px(22)
+                        height: width
                         visible: surface.checking
 
                         Rectangle {
                             anchors.fill: parent
                             radius: width / 2
                             color: "transparent"
-                            border.width: 3
+                            border.width: Math.max(2, theme.px(3))
                             border.color: Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.25)
                         }
                         Rectangle {
-                            width: 6; height: 6; radius: 3
+                            width: theme.px(6); height: width; radius: width / 2
                             color: Theme.active
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: -1
@@ -910,7 +966,7 @@ WlSessionLock {
                 // Status line — error message or caps-lock warning.
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    height:  18
+                    height:  theme.px(22)
                     text: surface.hasError ? surface.errorText
                         : (surface.capsOn ? "󰪛  Caps Lock is on" : "")
                     color: surface.hasError ? Theme.danger : Theme.subtext

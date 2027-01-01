@@ -10,7 +10,7 @@ import "../../services"
 // (services/notifications/NotificationList.qml).
 BarPanel {
     id: root
-    panelWidth: root.theme.px(400)
+    panelWidth: root.theme.notificationsWidth
     readonly property int count: NotificationService.count
 
     property real now: Date.now()

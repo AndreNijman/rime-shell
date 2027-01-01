@@ -46,7 +46,7 @@ BarPart {
         id: all
         anchors.fill: parent
         Rectangle {
-            anchors.fill: parent; radius: root.theme.px(13)
+            anchors.fill: parent; radius: Math.max(0, root.theme.cornerRadius - root.theme.px(4))
             color: Theme.surfaceRaised
             opacity: root.on || root.open || over.hovered && root.act ? 1 : 0
             Behavior on opacity { MotionFade { role: "hover" } }
@@ -56,7 +56,7 @@ BarPart {
             objectName: "row:" + root.label
             width: tail.visible ? tail.x - root.theme.px(4) : parent.width
             height: root.line
-            radius: root.theme.px(13)
+            radius: Math.max(0, root.theme.cornerRadius - root.theme.px(4))
             interactive: root.act
             opacity: 1
             pressedScale: Motion.reduced ? 1 : 0.985

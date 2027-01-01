@@ -9,7 +9,7 @@ BarPart {
     property alias gap: inner.spacing
     implicitHeight: inner.implicitHeight + 2 * root.pad
     height: implicitHeight
-    Rectangle { anchors.fill: parent; radius: root.theme.px(14); color: Theme.surfaceRaised }
+    Rectangle { anchors.fill: parent; radius: Math.max(0, root.theme.cornerRadius - root.theme.px(3)); color: Theme.surfaceRaised }
     Column {
         id: inner
         x: root.pad; y: root.pad

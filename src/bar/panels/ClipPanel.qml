@@ -35,7 +35,7 @@ BarPanel {
         if (!list.activeFocus) return list.focusBack(dx, dy)
         if (dx || root.rows.length === 0) return false
         const n = root.rows.length, i = root.at < 0 ? (dy > 0 ? 0 : n - 1) : root.at + dy
-        if (i < 0) { clear.forceActiveFocus(Qt.TabFocusReason); return true }
+        if (i < 0) { if (clear.visible) { clear.forceActiveFocus(Qt.TabFocusReason); return true } return false }
         root.chosen = root.rows[Math.min(n - 1, i)].key
         list.positionViewAtIndex(root.at, ListView.Contain)
         return true

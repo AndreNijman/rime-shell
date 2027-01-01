@@ -829,6 +829,15 @@ QtObject {
             `hl.config({ general = { gaps_in = ${i}, gaps_out = ${o} } })`])
     }
 
+    Connections {
+        target: SettingsService
+        function onSpacingChanged() {
+            const o = Math.round(SettingsService.spacing)
+            const i = Math.round(o / 2)
+            root.setGaps(i, o)
+        }
+    }
+
     // Both gaps in one call. This used to be two chained Processes in
     // QuickSettings, each with its own python one-liner, sequenced by
     // onRunningChanged — three subprocesses to read two integers, and no way to

@@ -20,7 +20,7 @@ BarPart {
     height: implicitHeight
 
     Rectangle {
-        anchors.fill: parent; radius: root.theme.px(13)
+        anchors.fill: parent; radius: Math.max(0, root.theme.cornerRadius - root.theme.px(4))
         color: hover.hovered ? Theme.surfaceOverlay : Theme.surfaceRaised
         Behavior on color { MotionColor { role: "hover" } }
     }
@@ -30,7 +30,7 @@ BarPart {
         id: main
         objectName: "tile:" + root.label
         anchors { fill: parent; rightMargin: root.more ? root.theme.px(38) : 0 }
-        radius: root.theme.px(13)
+        radius: Math.max(0, root.theme.cornerRadius - root.theme.px(4))
         pressedScale: Motion.reduced ? 1 : 0.97
         Accessible.name: root.label + (root.sub !== "" ? ", " + root.sub : "")
         Accessible.checkable: true

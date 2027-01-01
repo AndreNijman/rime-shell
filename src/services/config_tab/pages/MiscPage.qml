@@ -240,6 +240,8 @@ CfgScroll {
                     title: "Agents"
 
                     CfgRow {
+                        resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("agentsEnabled")
+                        onResetClicked: SettingsService.reset("agentsEnabled")
                         label:       "Agent features"
                         description: "Show coding agents in the Dashboard, Settings, search and notifications"
                         CfgSwitch {
@@ -404,6 +406,8 @@ CfgScroll {
                     // rimeos.com spec §7.4. ReleaseService opens the page once, when it
                     // is published; off, a notification offers it instead.
                     CfgRow {
+                        resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("openReleaseNotes")
+                        onResetClicked: SettingsService.reset("openReleaseNotes")
                         label:       "Open what's new after an update"
                         description: "After Rime updates, open that release's page on rimeos.com once"
                         CfgSwitch {

@@ -161,6 +161,8 @@ CfgScroll {
                     // default). ScreenRecService.saveDir is what will actually be used, so
                     // the description says so when a typed value is not a usable path.
                     CfgRow {
+                        resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("recordingDir")
+                        onResetClicked: SettingsService.reset("recordingDir")
                         label:       "Recordings folder"
                         description: {
                             const home = Quickshell.env("HOME") || ""
@@ -193,6 +195,8 @@ CfgScroll {
                         }
                     }
                     CfgRow {
+                        resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("recordingDir")
+                        onResetClicked: SettingsService.reset("recordingDir")
                         label:       "Recordings folder"
                         description: "Return to the shipped default: ~/Videos/screen_recordings"
                         CfgButton {

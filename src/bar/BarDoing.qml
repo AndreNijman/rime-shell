@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import "../"
 import "../services"
 import "../components/controls"
@@ -19,7 +20,12 @@ BarButton {
     function _text(id) {
         return ({
             record: ScreenRecService.elapsedDisplay, update: "Updating",
+            install: LiveActivityService.installLabel,
+            download: LiveActivityService.downloadLabel,
             timer: ClockState.timerDisplay, stopwatch: ClockState.swDisplay,
+            agent: AgentService.attentionCount > 0
+                ? AgentService.attentionCount + " waiting"
+                : AgentService.liveCount + (AgentService.liveCount === 1 ? " agent" : " agents"),
             voice: PushToTalkService.indicatorLabel, touchpad: TouchpadService.name
         })[id] || ""
     }
@@ -42,6 +48,7 @@ BarButton {
     onUpChanged: if (root.changing && root.up < 0.02) { root._put(); settled.restart() }
     Timer { id: settled; interval: 40; onTriggered: root.changing = false }     // the row has its new width by then
     readonly property bool bold: ["record", "timer", "stopwatch"].includes(root.what)
+    readonly property bool agentAttention: root.what === "agent" && AgentService.attentionCount > 0
     readonly property bool hot: root.what === "record" || root.what === "voice" && PushToTalkService.micOpen
                                 || root.what === "timer" && BarActivity.timerUrgent
     readonly property bool paused: root.what === "timer" && !ClockState.timerRunning || root.what === "stopwatch" && !ClockState.swRunning
@@ -49,10 +56,13 @@ BarButton {
     gap: root.theme.px(9)
     pad: 0
     label: ({
-        record: "Recording the screen, " + root.text + (BarState.panels.record ? ". Open the recorder" : ". Stop"),
+        record: "Recording the screen" + (BarState.panels.record ? ". Open the recorder" : ". Stop"),
         update: "Rime is being updated",
-        timer: "Timer, " + root.text + (root.paused ? ", paused" : ""),
-        stopwatch: "Stopwatch, " + root.text + (root.paused ? ", paused" : ""),
+        install: LiveActivityService.installLabel + ". Open settings",
+        download: LiveActivityService.downloadLabel + ". Open Downloads",
+        timer: "Timer" + (root.paused ? ", paused" : ""),
+        stopwatch: "Stopwatch" + (root.paused ? ", paused" : ""),
+        agent: root.text + ". Open agents",
         voice: root.text + ". Stop",
         touchpad: "The phone " + root.text + " is this computer's touchpad. Stop"
     })[root.what] || ""
@@ -63,6 +73,9 @@ BarButton {
         else if (root.what === "touchpad") TouchpadService.stop()
         else if (root.what === "record" && !BarState.panels.record) ScreenRecService.stopRecording()
         else if (root.what === "record") { const up = Popups.barPanel === "record"; Popups.closeAll(); BarState.asked = root.screenName; if (!up) Popups.barPanel = "record" }
+        else if (root.what === "install") { Popups.closeAll(); Quickshell.execDetached(["rime-settings", LiveActivityService.installVerb === "update" ? "updates" : "desktops"]) }
+        else if (root.what === "download") LiveActivityService.openDownloads()
+        else if (root.what === "agent") { Popups.dashboardPage = "agents"; root.dashboard() }
         else root.dashboard()
     }
     property string screenName: ""
@@ -78,8 +91,11 @@ BarButton {
         visible: root.what !== "record"
         anchors.verticalCenter: parent.verticalCenter
         size: root.theme.px(17)
-        name: ({ update: "update", timer: "timer", stopwatch: "stopwatch", voice: "mic", touchpad: "phone" })[root.what] || ""
-        color: root.hot && root.plain ? Theme.danger : root.paused ? Theme.textSecondary : root.ink
+        name: ({ update: "update", install: "download", download: "download", timer: "timer", stopwatch: "stopwatch", agent: "agent", voice: "mic", touchpad: "phone" })[root.what] || ""
+        color: root.hot && root.plain ? Theme.danger
+             : root.agentAttention && root.plain ? Theme.attention
+             : root.what === "agent" && root.plain ? Theme.info
+             : root.paused ? Theme.textSecondary : root.ink
     }
     BarText {
         k: root.theme.scale
@@ -87,8 +103,11 @@ BarButton {
         width: Math.min(implicitWidth, root.theme.px(170))
         elide: Text.ElideRight
         text: root.text
+        font.family: root.bold ? Theme.fontMono : Theme.fontUi
         font.weight: root.bold ? Font.DemiBold : Font.Medium
-        color: root.hot && root.plain && root.what !== "record" ? Theme.danger : root.paused && root.plain ? Theme.textSecondary : root.ink
+        color: root.hot && root.plain && root.what !== "record" ? Theme.danger
+             : root.agentAttention && root.plain ? Theme.attention
+             : root.paused && root.plain ? Theme.textSecondary : root.ink
     }
     Row {
         visible: root.dots > 0
