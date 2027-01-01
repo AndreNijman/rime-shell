@@ -104,13 +104,14 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
     // ── 4K at 60, see Fast.kt ───────────────────────────────────────────────
     private class Count(val s: Setup) { var seen = 0; var from = 0L; var ended = false }
     private var counting: Count? = null
-    private var trying = 0
+    private val trying = mutableMapOf<String, Int>()      // by camera: the way that comes next
+    private val unsure = mutableSetOf<String>()             // one of its ways came to no figure
     private val plain = mutableSetOf<String>()      // cameras that do it with the steadying off; what they do with it isn't known
     private var asked = false
     private val last60 = Fast.WAYS.size - 1
     private fun wayOf(l: Lens): Int {
         val known = fast.way(l.open)
-        val w = if (!want.steady) last60 else if (known != Fast.UNKNOWN) known else trying
+        val w = if (!want.steady) last60 else if (known != Fast.UNKNOWN) known else trying[l.open] ?: 0
         // One that this phone doesn't name at all is passed over.
         return (w..last60).firstOrNull { l.whole[CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES]?.contains(Fast.WAYS[it].first) == true } ?: last60
     }
@@ -119,15 +120,16 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
         val it = Count(s); counting = it
         now = Now(); told.now(now)      // nothing is filmed meanwhile
         // One that hangs is no good either.
-        handler.postDelayed({ if (counting === it && !it.ended) counted(it, "only ${it.seen} pictures in 6 seconds", false) }, 6000)
+        handler.postDelayed({ if (counting === it && !it.ended) unsure += s.open; counted(it, "only ${it.seen} pictures in 6 seconds", false) }, 6000)
     }
     private fun counted(k: Count, what: String, good: Boolean) {
         k.ended = true; counting = null
         fast.tell(k.s.open, "${Fast.WAYS[k.s.way].second}: $what")
         if (good) { if (want.steady) fast.keep(k.s.open, k.s.way) else plain += k.s.open; return }
-        if (k.s.way < last60) { trying = k.s.way + 1; settle(want); return }
-        trying = 0
-        fast.keep(k.s.open, Fast.NONE)
+        if (k.s.way < last60) { trying[k.s.open] = k.s.way + 1; settle(want); return }
+        trying -= k.s.open
+        // For good only if each way was really counted. A camera slow to start gets another go the next time the app does.
+        fast.keep(k.s.open, Fast.NONE, want.steady && k.s.open !in unsure)
         told.notFast()
     }
     /** Whether this picture was only for counting. The first ones come as they like. */
@@ -333,7 +335,7 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
             val auto = r[CaptureResult.CONTROL_AE_MODE] != CONTROL_AE_MODE_OFF
             if (auto) autoLight = us * iso
             val t = android.os.SystemClock.elapsedRealtime()
-            if (then != null && t - litFrom > 600 && r[CaptureResult.CONTROL_AE_STATE].let { it == CONTROL_AE_STATE_CONVERGED || it == CONTROL_AE_STATE_FLASH_REQUIRED }) { handler.removeCallbacks(settled); settled.run(); return }
+            if (then != null && t - litFrom > 600 && r[CaptureResult.CONTROL_AF_STATE].let { it != CONTROL_AF_STATE_PASSIVE_SCAN && it != CONTROL_AF_STATE_ACTIVE_SCAN } && r[CaptureResult.CONTROL_AE_STATE].let { it == CONTROL_AE_STATE_CONVERGED || it == CONTROL_AE_STATE_FLASH_REQUIRED }) { handler.removeCallbacks(settled); settled.run(); return }
             if (now.ready && t - toldAt < 200) return
             toldAt = t
             val g = r[CaptureResult.COLOR_CORRECTION_GAINS]

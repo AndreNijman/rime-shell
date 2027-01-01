@@ -26,7 +26,7 @@ class Fast(private val kept: SharedPreferences) {
     private val tried = mutableMapOf<String, String>()
     private fun name(open: String) = "fast.$open.${Build.DISPLAY}"
     fun way(open: String): Int = synchronized(found) { found.getOrPut(open) { kept.getInt(name(open), UNKNOWN) } }
-    fun keep(open: String, way: Int) { synchronized(found) { found[open] = way }; kept.edit { putInt(name(open), way) } }
+    fun keep(open: String, way: Int, good: Boolean = true) { synchronized(found) { found[open] = way }; if (good) kept.edit { putInt(name(open), way) } }
     fun tell(open: String, s: String) { synchronized(found) { tried[open] = (tried[open]?.let { "$it, " } ?: "") + s } }
     fun report(): List<String> = synchronized(found) { found.keys.map { o -> "4K at 60, camera $o: ${when (val w = way(o)) { UNKNOWN -> "not tried"; NONE -> "not to be had"; else -> "works, steadied: ${WAYS[w].second}" }}" + (tried[o]?.let { ". Tried: $it" } ?: "") } }
 

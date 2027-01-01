@@ -99,6 +99,9 @@ fun Screen(m: Model, open: Open, ask: (String) -> Unit) {
             if (quiet > 0) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = foot).fillMaxWidth().alpha(quiet), Alignment.Center) { Words(Mode.entries.map { Choice(it, it.title) }, m.mode) { turnTo(m, open, it); if (it == Mode.Video) ask("sound") } }
             Foot(m, open, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(foot), press)
         }
+        Viewer(m, open)
+        Sheet(m, open)
+        Notice(m)
         // The flash of the camera in front. Warm rather than blue, as skin is.
         if (m.glow) {
             val window = androidx.activity.compose.LocalActivity.current?.window
@@ -108,9 +111,6 @@ fun Screen(m: Model, open: Open, ask: (String) -> Unit) {
             }
             Box(Modifier.fillMaxSize().background(Color(0xfffff4e6)))
         }
-        Viewer(m, open)
-        Sheet(m, open)
-        Notice(m)
     }
 }
 
