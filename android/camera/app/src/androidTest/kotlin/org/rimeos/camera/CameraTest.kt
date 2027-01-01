@@ -167,6 +167,12 @@ class CameraTest {
         main { m.removeLook(m.looks.first { it.own }.id) }; assertTrue(until(10_000) { m.looks.none { it.own } })
     }
 
+    @Test fun f_looksFromDarkroomAreThere() {
+        // StandIn answers for Darkroom, behind the permission only apps with the same key have.
+        assertTrue("they come by themselves: ${m.looks.map { it.name }}", until(20_000) { listOf("Mine Rain", "Dusk").all { n -> m.looks.any { it.name == n } } })
+        main { m.chooseLook(m.looks.first { it.name == "Mine Rain" }.id) }; Thread.sleep(2000); shot("10-darkroom-look"); main { m.chooseLook("") }
+    }
+
     @Test fun g_theOtherSideAndTheZoom() {
         if (m.lenses.front != null) { tap("Use the front camera"); assertTrue(until(20_000) { m.front && m.now.ready }); Thread.sleep(3000); shot("11-front"); tap("Use the back camera"); assertTrue(until(20_000) { m.now.ready }) }
         if (m.stops.contains(2f)) { tap("Zoom 2"); Thread.sleep(1500); assertEquals(2f, m.zoom, 0.01f); shot("12-zoom") } else Log.i("CameraTest", "no zoom here: ${m.stops}, ${m.lenses.most}")

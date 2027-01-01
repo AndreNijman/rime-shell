@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Hands out looks the way Darkroom does, behind the same permission. -->
+        <provider android:name="org.rimeos.camera.test.StandIn" android:authorities="org.rimeos.darkroom.looks" android:exported="true" android:readPermission="org.rimeos.permission.LOOKS" />
+    </application>
+</manifest>
