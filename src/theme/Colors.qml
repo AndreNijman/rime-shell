@@ -199,6 +199,13 @@ QtObject {
     // The readable foreground on the accent itself (the existing best-of-two).
     readonly property color onAccent:          onStatus(root.active)
 
+    // Custom per-role palette overrides (persisted by ColorLoader).
+    readonly property var customPalette: internalLoader.custom
+    readonly property bool hasCustomPalette: Object.keys(internalLoader.custom || {}).length > 0
+    function setCustomColor(key, hex) { internalLoader.setCustom(key, hex) }
+    function resetCustomColor(key)    { internalLoader.resetCustom(key) }
+    function clearCustomPalette()     { internalLoader.clearCustom() }
+
     // The two state layers, over whatever surface a control is on.
     function surfaceHover(c)   { return _c(Roles.hover(c, root.text)) }
     function surfacePressed(c) { return _c(Roles.pressed(c, root.text)) }

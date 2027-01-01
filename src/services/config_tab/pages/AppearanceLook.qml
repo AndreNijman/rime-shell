@@ -186,25 +186,156 @@ Column {
             }
         }
         CfgRow {
+            id: paletteRow
             label: "Palette"
-            description: "The colours in use now."
+            description: Colors.hasCustomPalette ? "Custom colours active. Click any swatch to edit." : "Click any swatch to pick a custom colour."
+            resettable: Colors.hasCustomPalette
+            onResetClicked: { Colors.clearCustomPalette(); paletteRow.editing = "" }
             wide: true
-            Row {
-                id: strip
+            property string editing: ""
+            readonly property var swatches: [
+                { k: "background", c: Theme.background, n: "Background", edit: true },
+                { k: "active",     c: Theme.active,     n: "Accent",     edit: true },
+                { k: "text",       c: Theme.text,       n: "Text",       edit: true },
+                { k: "subtext",    c: Theme.subtext,    n: "Dim text",   edit: true },
+                { k: "icon",       c: Theme.icon,       n: "Icons",      edit: true },
+                { k: "border",     c: Theme.border,     n: "Borders",    edit: true },
+                { k: "onAccent",   c: Theme.onAccent,   n: "On accent",  edit: false }
+            ]
+            function toHex(col) {
+                const h = v => Math.max(0, Math.min(255, Math.round(v * 255))).toString(16).padStart(2, "0")
+                return "#" + h(col.r) + h(col.g) + h(col.b)
+            }
+            readonly property var activeSwatch: swatches.find(s => s.k === editing) || null
+            Column {
+                id: paletteCol
+                width: parent.width
+                spacing: theme.px(12)
                 readonly property real naturalWidth: theme.px(700)
-                spacing: theme.px(10)
-                Repeater {
-                    model: [
-                        { c: Theme.background, n: "Background" }, { c: Theme.active, n: "Accent" },
-                        { c: Theme.text, n: "Text" }, { c: Theme.subtext, n: "Dim text" },
-                        { c: Theme.icon, n: "Icons" }, { c: Theme.border, n: "Borders" },
-                        { c: Theme.iconFont, n: "On accent" }
-                    ]
-                    delegate: CfgSwatch {
-                        required property var modelData
-                        width: (strip.width - 6 * strip.spacing) / 7
-                        swatchColor: modelData.c
-                        label: modelData.n
+                Row {
+                    id: strip
+                    width: parent.width
+                    spacing: theme.px(10)
+                    Repeater {
+                        model: paletteRow.swatches
+                        delegate: Item {
+                            required property var modelData
+                            width: (strip.width - 6 * strip.spacing) / 7
+                            height: sw.implicitHeight
+                            CfgSwatch {
+                                id: sw
+                                width: parent.width
+                                swatchColor: modelData.c
+                                label: modelData.n
+                            }
+                            Rectangle {
+                                visible: modelData.edit && (paletteRow.editing === modelData.k || swArea.containsMouse)
+                                width: parent.width; height: theme.px(36); radius: theme.px(9)
+                                color: "transparent"
+                                border.width: 2
+                                border.color: paletteRow.editing === modelData.k ? Theme.active : Theme.textSecondary
+                            }
+                            Rectangle {
+                                visible: modelData.edit && Colors.customPalette && Colors.customPalette[modelData.k] !== undefined
+                                width: theme.px(6); height: width; radius: width / 2
+                                anchors.right: parent.right; anchors.top: parent.top
+                                anchors.margins: theme.px(4)
+                                color: Theme.active
+                            }
+                            MouseArea {
+                                id: swArea
+                                anchors.fill: parent
+                                enabled: modelData.edit
+                                hoverEnabled: modelData.edit
+                                cursorShape: modelData.edit ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                onClicked: paletteRow.editing = paletteRow.editing === modelData.k ? "" : modelData.k
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    visible: paletteRow.activeSwatch !== null
+                    width: parent.width
+                    height: editorCol.implicitHeight + theme.px(20)
+                    radius: theme.px(11)
+                    color: Theme.surfaceRaised
+                    border.width: 1; border.color: Theme.outlineSoft
+                    Column {
+                        id: editorCol
+                        anchors.left: parent.left; anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.margins: theme.px(12)
+                        spacing: theme.px(8)
+                        readonly property color cur: paletteRow.activeSwatch ? paletteRow.activeSwatch.c : Theme.active
+                        Row {
+                            width: parent.width
+                            spacing: theme.px(10)
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: theme.px(26); height: width; radius: theme.px(7)
+                                color: editorCol.cur
+                                border.width: 1; border.color: Theme.outlineSoft
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: paletteRow.activeSwatch ? paletteRow.activeSwatch.n : ""
+                                color: Theme.textPrimary
+                                font.pixelSize: theme.fs(13)
+                                font.weight: Font.DemiBold
+                            }
+                            CfgTextField {
+                                width: theme.px(120)
+                                placeholder: "#rrggbb"
+                                text: paletteRow.activeSwatch ? paletteRow.toHex(editorCol.cur) : ""
+                                onAccepted: function (t) {
+                                    const s = t.trim()
+                                    const hx = s.startsWith("#") ? s : ("#" + s)
+                                    if (paletteRow.activeSwatch && /^#[0-9a-fA-F]{6}$/.test(hx))
+                                        Colors.setCustomColor(paletteRow.activeSwatch.k, hx)
+                                }
+                            }
+                            CfgButton {
+                                visible: paletteRow.activeSwatch !== null && Colors.customPalette && Colors.customPalette[paletteRow.activeSwatch.k] !== undefined
+                                label: "Reset colour"
+                                onClicked: if (paletteRow.activeSwatch) Colors.resetCustomColor(paletteRow.activeSwatch.k)
+                            }
+                        }
+                        Row {
+                            width: parent.width
+                            spacing: theme.px(10)
+                            Repeater {
+                                model: [
+                                    { ch: "r", label: "R" },
+                                    { ch: "g", label: "G" },
+                                    { ch: "b", label: "B" }
+                                ]
+                                delegate: Row {
+                                    required property var modelData
+                                    width: (parent.width - 2 * parent.spacing) / 3
+                                    spacing: theme.px(6)
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: modelData.label
+                                        color: Theme.textSecondary
+                                        font.pixelSize: theme.fs(11)
+                                        font.weight: Font.Bold
+                                    }
+                                    CfgSlider {
+                                        width: parent.width - theme.px(16)
+                                        from: 0; to: 255; step: 1; suffix: ""
+                                        value: Math.round(editorCol.cur[modelData.ch] * 255)
+                                        onMoved: function (v) {
+                                            if (!paletteRow.activeSwatch) return
+                                            const r = modelData.ch === "r" ? v / 255 : editorCol.cur.r
+                                            const g = modelData.ch === "g" ? v / 255 : editorCol.cur.g
+                                            const b = modelData.ch === "b" ? v / 255 : editorCol.cur.b
+                                            const h = x => Math.max(0, Math.min(255, Math.round(x * 255))).toString(16).padStart(2, "0")
+                                            Colors.setCustomColor(paletteRow.activeSwatch.k, "#" + h(r) + h(g) + h(b))
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
