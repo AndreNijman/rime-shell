@@ -1,5 +1,5 @@
-// The camera's picture maker: raw frames in, one photo out. No Qt here except to
-// read the burst's description (burst.cpp), so all of it can be tried on files.
+// The camera's picture maker: raw frames in, one photo out. Without Qt and without
+// Linux's own, so that Android uses the same one. Only pack.cpp needs Qt.
 //
 // Values are linear light, 0 at the sensor's black and 1 where it is full, until
 // finish() turns them into a picture.
@@ -63,7 +63,7 @@ enum class Mode { Photo, Silk, Trails };
 
 struct Burst {
     std::string dir;
-    int width = 0, height = 0, stride = 0;
+    int width = 0, height = 0, stride = 0; bool wide = false;      // wide: 16 bit a pixel, not packed 10
     std::array<int, 4> cfa{ 0, 1, 1, 2 };      // colour at (0,0) (1,0) (0,1) (1,1)
     std::array<float, 4> black{ 64, 64, 64, 64 };
     float white = 1023;
@@ -86,6 +86,8 @@ struct Burst {
 
 // Throws std::runtime_error with words for a person.
 Burst readBurst(const std::string &dir);
+// `develop` of rime-photo, its words in `args`. What came of it, as JSON.
+std::string develop(const std::vector<std::string> &args);
 void readFrame(const Burst &b, Frame &f);
 
 struct Flow { int step = 16; Image x, y; };      // in raw pixels, one every `step` raw pixels
@@ -137,6 +139,9 @@ struct Look {
 };
 Cube readCube(std::string_view text);
 Cube openCube(const std::string &path);
+// Ready for finished pictures (log: it was made for a camera's flat ones), and no finer than makes a difference.
+Cube tidy(const Cube &in, bool log);
+std::string written(const Cube &c);      // as a .cube file
 std::vector<Look> builtinLooks();      // without their tables: findLook works one out
 // A built-in look's id, a path to a .cube file, or "" for none.
 Look findLook(const std::string &which);
@@ -174,6 +179,7 @@ void writeWhole(const std::string &path, const std::vector<uint8_t> &bytes);
 Picture readPhoto(const std::string &path);       // one of the kinds above that is no JPEG
 // "jpg", and those of the others this was built with.
 std::vector<std::string> formats();
+std::string inJson(const std::string &s);      // as JSON
 // All the light of the burst, before any tone or look, as a DNG other programs open.
 // packLight() before finish(), which works on that light itself.
 struct Packed { int w = 0, h = 0; float room = 1, used = 1; std::vector<std::vector<uint8_t>> tiles; };

@@ -434,6 +434,7 @@ void writeDng(const std::string &path, const Burst &b, const Packed &p, const Ex
 
 void writeSensorDng(const std::string &path, const Burst &b, const Frame &f, const Exif &e, const Picture &small)
 {
+    const int deep = std::max(10, 32 - __builtin_clz(unsigned(b.white)));      // bits
     const int w = b.width & ~1, h = b.height & ~1, across = (w + kSide - 1) / kSide, down = (h + kSide - 1) / kSide;
     std::vector<std::vector<uint8_t>> tiles(size_t(across * down));
     parallel(across * down, [&](int from, int to) {
@@ -447,12 +448,12 @@ void writeSensorDng(const std::string &path, const Burst &b, const Frame &f, con
                 v[size_t(y) * kSide + size_t(x)] = f.raw.at(sx, sy);
             }
             // Two and two, so that a colour is guessed from its own kind.
-            tiles[size_t(t)] = lossless(v, kSide / 2, kSide, 2, 10);
+            tiles[size_t(t)] = lossless(v, kSide / 2, kSide, 2, deep);
         }
     }, 1);
     Tiff r;
     r.longs(0x00fe, { 0 }); r.longs(0x0100, { uint32_t(w) }); r.longs(0x0101, { uint32_t(h) });
-    r.shorts(0x0102, { 10 }); r.shorts(0x0103, { 7 }); r.shorts(0x0106, { 32803 }); r.shorts(0x0115, { 1 }); r.shorts(0x011c, { 1 });
+    r.shorts(0x0102, { uint32_t(deep) }); r.shorts(0x0103, { 7 }); r.shorts(0x0106, { 32803 }); r.shorts(0x0115, { 1 }); r.shorts(0x011c, { 1 });
     r.shorts(0x828d, { 2, 2 }); r.bytes(0x828e, 1, { uint8_t(b.cfa[0]), uint8_t(b.cfa[1]), uint8_t(b.cfa[2]), uint8_t(b.cfa[3]) });
     r.bytes(0xc616, 1, { 0, 1, 2 }); r.shorts(0xc617, { 1 });
     r.shorts(0xc619, { 2, 2 }); r.ratio(0xc61a, { double(b.black[0]), double(b.black[1]), double(b.black[2]), double(b.black[3]) }); r.longs(0xc61d, { uint32_t(b.white) });

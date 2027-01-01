@@ -10,7 +10,6 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <private/qzipreader_p.h>
-#include <cstdio>
 #include <stdexcept>
 #include <sys/resource.h>
 
@@ -18,7 +17,6 @@ namespace rime {
 namespace {
 constexpr qint64 kLargest = 64ll << 20;       // one .cube, as text
 constexpr int kMost = 3000;                   // looks in one go
-constexpr int kSize = 33;                     // as fine as a look has to be, where that shows no difference
 
 struct Found { QString place, name; Cube cube; bool log = false; };
 struct Bag { std::vector<Found> looks; int bad = 0, presets = 0, others = 0; std::string why; };
@@ -28,51 +26,6 @@ bool forLog(const QString &words)
 {
     static const QRegularExpression r(QStringLiteral("(^|[^a-z])((s|v|c|d|f|n|j|canon|blackmagic)[- _]?)?log(c|[0-9]*)([^a-z]|$)"), QRegularExpression::CaseInsensitiveOption);
     return r.match(words).hasMatch();
-}
-
-// A finished picture's colour as a camera's flat log picture would have it: the
-// lights a screen can't show are opened up again, then S-Gamut3.Cine and S-Log3,
-// whose curve the other makers' are close to.
-void toLog(float &r, float &g, float &b)
-{
-    float c[3] = { r, g, b };
-    for (float &v : c) {
-        const float l = v <= 0.04045f ? v / 12.92f : std::pow((v + 0.055f) / 1.055f, 2.4f);
-        v = l / (1 - 0.75f * l);
-    }
-    const float s[3] = { 0.6457f * c[0] + 0.2592f * c[1] + 0.0951f * c[2], 0.0875f * c[0] + 0.7596f * c[1] + 0.1529f * c[2], 0.0370f * c[0] + 0.1293f * c[1] + 0.8337f * c[2] };
-    const auto curve = [](float x) { return x >= 0.01125f ? (420 + std::log10((x + 0.01f) / 0.19f) * 261.5f) / 1023 : (x * (171.2102946929f - 95) / 0.01125f + 95) / 1023; };
-    r = curve(s[0]); g = curve(s[1]); b = curve(s[2]);
-}
-
-Cube baked(const Cube &in, int n, bool log)
-{
-    Cube out;
-    out.n = n; out.rgb.reserve(size_t(n) * size_t(n) * size_t(n) * 3);
-    const float top = float(n - 1);
-    for (int b = 0; b < n; b++) for (int g = 0; g < n; g++) for (int r = 0; r < n; r++) {
-        float c[3] = { float(r) / top, float(g) / top, float(b) / top };
-        if (log) toLog(c[0], c[1], c[2]);
-        in.apply(c[0], c[1], c[2]);
-        out.rgb.insert(out.rgb.end(), c, c + 3);
-    }
-    return out;
-}
-
-// Ready for finished pictures, and no finer than makes a difference: a table of 64 steps is 7 MB of text.
-Cube tidy(const Cube &in, bool log)
-{
-    if (log) return baked(in, std::max(kSize, std::min(in.n, 49)), true);
-    if (in.n <= kSize) return in;
-    Cube small = baked(in, kSize, false);
-    float worst = 0;
-    for (int i = 0; i < 4096; i++) {
-        const float x = float(i % 16) / 15, y = float(i / 16 % 16) / 15, z = float(i / 256) / 15;
-        float a[3] = { x, y, z }, b[3] = { x, y, z };
-        in.apply(a[0], a[1], a[2]); small.apply(b[0], b[1], b[2]);
-        for (int k = 0; k < 3; k++) worst = std::max(worst, std::fabs(a[k] - b[k]));
-    }
-    return worst < 0.012f ? small : in;
 }
 
 QString cleaned(QString s)
@@ -151,19 +104,6 @@ void unzip(Bag &bag, QIODevice *from, const QString &under, int deep)
         } else take(bag, place, {});
     }
 }
-
-QByteArray written(const Cube &c)
-{
-    QByteArray out = "LUT_3D_SIZE " + QByteArray::number(c.n) + '\n';
-    out.reserve(qsizetype(c.rgb.size()) * 8 + 200);
-    char line[160];
-    if (c.low != std::array<float, 3>{ 0, 0, 0 } || c.high != std::array<float, 3>{ 1, 1, 1 }) {
-        std::snprintf(line, sizeof line, "DOMAIN_MIN %.6g %.6g %.6g\nDOMAIN_MAX %.6g %.6g %.6g\n", double(c.low[0]), double(c.low[1]), double(c.low[2]), double(c.high[0]), double(c.high[1]), double(c.high[2]));
-        out += line;
-    }
-    for (size_t i = 0; i + 2 < c.rgb.size(); i += 3) { std::snprintf(line, sizeof line, "%.5g %.5g %.5g\n", double(c.rgb[i]), double(c.rgb[i + 1]), double(c.rgb[i + 2])); out += line; }
-    return out;
-}
 }
 
 std::string addLooks(const std::string &file, const std::string &into)
@@ -214,7 +154,7 @@ std::string addLooks(const std::string &file, const std::string &into)
         const QDir to(pack.isEmpty() ? looks.path() : looks.filePath(pack));
         if (!QDir().mkpath(to.path())) throw std::runtime_error("the look couldn't be kept");
         for (Found *f : of) {
-            const QByteArray text = written(f->cube), sum = QCryptographicHash::hash(text, QCryptographicHash::Sha256);
+            const QByteArray text = QByteArray::fromStdString(written(f->cube)), sum = QCryptographicHash::hash(text, QCryptographicHash::Sha256);
             if (known.contains(sum)) { same++; continue; }
             known.insert(sum);
             const QString name = f->name.isEmpty() ? QStringLiteral("Look") : f->name;

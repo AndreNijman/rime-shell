@@ -1,6 +1,8 @@
 // Looks: a table from colour to colour, with the film's own habits beside it.
 #include "photo.h"
 #include <charconv>
+#include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <stdexcept>
 
@@ -57,8 +59,18 @@ Cube readCube(std::string_view text)
             std::string_view w = word();
             if (!w.empty() && w.front() == '+') w.remove_prefix(1);
             float v = 0;
+#if defined(_LIBCPP_VERSION) && _LIBCPP_VERSION < 200000
+            // Android's library can't read such numbers this way yet. Nobody changes the locale there.
+            char copy[64]; char *stop = copy;
+            const size_t n = std::min(w.size(), sizeof copy - 1);
+            std::copy_n(w.data(), n, copy); copy[n] = 0;
+            v = std::strtof(copy, &stop);
+            const bool right = !w.empty() && n == w.size() && stop == copy + n;
+#else
             const auto [stop, wrong] = std::from_chars(w.data(), w.data() + w.size(), v);
-            if (w.empty() || wrong == std::errc::invalid_argument || stop != w.data() + w.size() || !std::isfinite(v) || std::fabs(v) > 1e4f) throw std::runtime_error("the look's file has something in it that is no number");
+            const bool right = !w.empty() && wrong != std::errc::invalid_argument && stop == w.data() + w.size();
+#endif
+            if (!right || !std::isfinite(v) || std::fabs(v) > 1e4f) throw std::runtime_error("the look's file has something in it that is no number");
             return v;
         };
         while (!line.empty() && blank(line.front())) line.remove_prefix(1);
@@ -85,6 +97,68 @@ Cube readCube(std::string_view text)
     if (c.rgb.size() != want) throw std::runtime_error("the look's file is cut short");
     for (size_t i = 0; i < 3; i++) if (!(c.high[i] - c.low[i] > 1e-6f)) throw std::runtime_error("the look's range makes no sense");
     return c;
+}
+
+namespace {
+constexpr int kSize = 33;                     // as fine as a look has to be, where that shows no difference
+
+// A finished picture's colour as a camera's flat log picture would have it: the
+// lights a screen can't show are opened up again, then S-Gamut3.Cine and S-Log3,
+// whose curve the other makers' are close to.
+void toLog(float &r, float &g, float &b)
+{
+    float c[3] = { r, g, b };
+    for (float &v : c) {
+        const float l = v <= 0.04045f ? v / 12.92f : std::pow((v + 0.055f) / 1.055f, 2.4f);
+        v = l / (1 - 0.75f * l);
+    }
+    const float s[3] = { 0.6457f * c[0] + 0.2592f * c[1] + 0.0951f * c[2], 0.0875f * c[0] + 0.7596f * c[1] + 0.1529f * c[2], 0.0370f * c[0] + 0.1293f * c[1] + 0.8337f * c[2] };
+    const auto curve = [](float x) { return x >= 0.01125f ? (420 + std::log10((x + 0.01f) / 0.19f) * 261.5f) / 1023 : (x * (171.2102946929f - 95) / 0.01125f + 95) / 1023; };
+    r = curve(s[0]); g = curve(s[1]); b = curve(s[2]);
+}
+
+Cube baked(const Cube &in, int n, bool log)
+{
+    Cube out;
+    out.n = n; out.rgb.reserve(size_t(n) * size_t(n) * size_t(n) * 3);
+    const float top = float(n - 1);
+    for (int b = 0; b < n; b++) for (int g = 0; g < n; g++) for (int r = 0; r < n; r++) {
+        float c[3] = { float(r) / top, float(g) / top, float(b) / top };
+        if (log) toLog(c[0], c[1], c[2]);
+        in.apply(c[0], c[1], c[2]);
+        out.rgb.insert(out.rgb.end(), c, c + 3);
+    }
+    return out;
+}
+
+}
+
+Cube tidy(const Cube &in, bool log)
+{
+    if (log) return baked(in, std::max(kSize, std::min(in.n, 49)), true);
+    if (in.n <= kSize) return in;
+    Cube small = baked(in, kSize, false);
+    float worst = 0;
+    for (int i = 0; i < 4096; i++) {
+        const float x = float(i % 16) / 15, y = float(i / 16 % 16) / 15, z = float(i / 256) / 15;
+        float a[3] = { x, y, z }, b[3] = { x, y, z };
+        in.apply(a[0], a[1], a[2]); small.apply(b[0], b[1], b[2]);
+        for (int k = 0; k < 3; k++) worst = std::max(worst, std::fabs(a[k] - b[k]));
+    }
+    return worst < 0.012f ? small : in;
+}
+
+std::string written(const Cube &c)
+{
+    std::string out = "LUT_3D_SIZE " + std::to_string(c.n) + '\n';
+    out.reserve(c.rgb.size() * 8 + 200);
+    char line[160];
+    if (c.low != std::array<float, 3>{ 0, 0, 0 } || c.high != std::array<float, 3>{ 1, 1, 1 }) {
+        std::snprintf(line, sizeof line, "DOMAIN_MIN %.6g %.6g %.6g\nDOMAIN_MAX %.6g %.6g %.6g\n", double(c.low[0]), double(c.low[1]), double(c.low[2]), double(c.high[0]), double(c.high[1]), double(c.high[2]));
+        out += line;
+    }
+    for (size_t i = 0; i + 2 < c.rgb.size(); i += 3) { std::snprintf(line, sizeof line, "%.5g %.5g %.5g\n", double(c.rgb[i]), double(c.rgb[i + 1]), double(c.rgb[i + 2])); out += line; }
+    return out;
 }
 
 Cube openCube(const std::string &path)
