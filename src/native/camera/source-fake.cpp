@@ -2,6 +2,7 @@
 // disk, seen through a sensor that needs exposing and a lens that needs focusing,
 // in a hand that shakes. RIME_CAMERA_FAKE chooses it; nothing else does.
 #include "source.h"
+#include <atomic>
 #include <deque>
 #include <ctime>
 #include <filesystem>
@@ -76,6 +77,7 @@ class Fake final : public Source {
     std::vector<float> hiss;
     struct Pending { uint32_t from; Exposure e; int focus; };
     std::deque<Pending> pending;
+    int room = 12; std::shared_ptr<std::atomic<int>> out = std::make_shared<std::atomic<int>>(0);      // frames there is memory for, and those somebody still holds
     int width = 0, height = 0; double step = 0.5;      // step: of a pixel, in the scene's
     bool still = false, moving = false, sharp = false;
     double fps = 30, most = 0;
@@ -155,10 +157,11 @@ public:
         if (i >= scenes.size()) throw std::runtime_error("This camera isn't there.");
         which = i; running = true; pending.clear(); set = { 10000, 1 }; number = 0; due = now();
         width = scenes[i].w * 2 & ~3; height = scenes[i].h * 2 & ~1; step = 0.5;
+        room = across == 1920 ? 20 : 12; out = std::make_shared<std::atomic<int>>(0);      // as many as the real one asks for
         if (across > width) { step = double(scenes[i].w) / across; width = across & ~3; height = across * 9 / 16 & ~1; }
     }
     void stop() override { running = false; }
-    size_t spare() const override { return 8; }
+    size_t spare() const override { return size_t(room) - 5; }
     void expose(const Exposure &e) override { if (std::fabs(e.us - (pending.empty() ? set : pending.back().e).us) > 0.5 || e.gain != (pending.empty() ? set : pending.back().e).gain) pending.push_back({ number + 2, e, -1 }); }
     void pace(double p) override { most = p; }
     void focus(int p) override { pending.push_back({ number + 1, pending.empty() ? set : pending.back().e, p }); }
@@ -166,6 +169,8 @@ public:
     Raw next(int ms) override
     {
         if (!running) return {};
+        // No room, no picture: a receiver has only so much memory, and waits for some of it to come back.
+        if (out->load() >= room) { timespec d{ ms / 1000, ms % 1000 * 1000000L }; ::nanosleep(&d, nullptr); return {}; }
         const int64_t t = now();
         const int64_t each = int64_t(std::max(1e9 / (most > 0 ? std::min(most, fps) : fps), set.us * 1000));
         if (due > t) { const int64_t wait = std::min(due - t, int64_t(ms) * 1000000); timespec d{ wait / 1000000000, wait % 1000000000 }; ::nanosleep(&d, nullptr); if (due > now()) return {}; }
@@ -182,7 +187,8 @@ public:
         const double sec = double(number) / fps;
         const double hx = still ? 0 : 5 * std::sin(sec * 1.7) + 1.3 * std::sin(sec * 9.1), hy = still ? 0 : 4 * std::sin(sec * 1.3 + 1) + 1.1 * std::sin(sec * 8.3);
         const int stride = ((width / 4 * 5) + 63) / 64 * 64;
-        std::shared_ptr<uint8_t> data(new uint8_t[size_t(stride) * size_t(height)], std::default_delete<uint8_t[]>());
+        out->fetch_add(1);
+        std::shared_ptr<uint8_t> data(new uint8_t[size_t(stride) * size_t(height)], [out = out](uint8_t *d) { delete[] d; out->fetch_sub(1); });
         const float k = float(s.light * set.light()), shot = real ? 0 : float(2.2e-4 * set.gain), read = real ? 0 : float(3e-7 * set.gain * set.gain + 1e-7);
         const uint32_t seed = number * 2654435761u;
         parallel(height, [&](int from, int to) {

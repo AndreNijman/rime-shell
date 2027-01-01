@@ -262,6 +262,9 @@ public:
             const std::lock_guard held(pool->lock);
             if (pool->running) { int type = V4L2_BUF_TYPE_VIDEO_CAPTURE; call(pool->video.fd, VIDIOC_STREAMOFF, &type); }
             pool->running = false;
+            // Given back now: a frame that is still mapped would keep the camera taken, for this app as well.
+            v4l2_requestbuffers none{}; none.type = V4L2_BUF_TYPE_VIDEO_CAPTURE; none.memory = V4L2_MEMORY_MMAP;
+            call(pool->video.fd, VIDIOC_REQBUFS, &none);
             pool->video.close();      // the mappings stay for whoever holds a frame
         }
         pool.reset(); sensor.close(); motor.close();

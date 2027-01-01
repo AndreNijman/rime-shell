@@ -184,11 +184,13 @@ class CameraTest {
 
     private fun theScreenIsItsFlash() {
         tap("Flash, off"); named("Flash, auto"); tap("Flash, auto"); named("Flash, on"); shot("13-flash")
+        m.sensor.lampless = true
         val before = m.taken.size
         named("Take a photo").click()
         assertTrue("the screen lights up", until(8000) { m.glow })
         assertTrue("a photo is there", until(60_000) { m.taken.size > before })
         assertTrue("and the screen is itself again", until(8000) { !m.glow && m.now.ready })
+        m.sensor.lampless = false
         tap("Flash, on"); named("Flash, off")
     }
 }

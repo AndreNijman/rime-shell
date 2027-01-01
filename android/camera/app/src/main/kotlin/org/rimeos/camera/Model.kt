@@ -146,7 +146,7 @@ class Model(private val app: App) {
         override fun sees() { main.post { error = "" } }
     })
     init { finder.tooBig = kept.getInt(heavy, Int.MAX_VALUE) }
-    private val sensor = Sensor(app, finder, fast, object : Sensor.Told {
+    internal val sensor = Sensor(app, finder, fast, object : Sensor.Told {
         override fun notFast() { main.post { say("This phone doesn't give other apps 4K at 60. It films at 30 now."); chooseRate(30) } }
         override fun now(n: Now) { main.post { this@Model.now = n; if (n.ready) error = "" } }
         override fun failed(why: String) { Trouble.note(why); main.post { if (this@Model.now.ready) say(why) else error = why } }

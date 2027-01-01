@@ -89,8 +89,8 @@ class Renderer final : public QQuickRhiItemRenderer
     std::shared_ptr<Film> recorder;
     std::shared_ptr<CameraView::Times> counter;
     int64_t drawnAt = 0;
-    // An upload may read a frame's memory until the GPU has it.
-    std::shared_ptr<const Shown> keep[3 * kMost]; int turn = 0;
+    // An upload may read a frame's memory until the GPU has it, and no longer: the camera has room for twelve.
+    std::array<std::vector<std::shared_ptr<const Shown>>, 4> keep;
     std::deque<std::shared_ptr<const Shown>> undrawn;
 
     void prepare(Pass &p, const char *frag, QRhiRenderTarget *to, const QList<QRhiTexture *> &textures, bool exact, bool numbers = true, unsigned alsoExact = 0)
@@ -341,6 +341,7 @@ class Renderer final : public QQuickRhiItemRenderer
     {
         // A slow film has more frames than the screen: those in between are only filmed.
         slot = 0;
+        keep[size_t(rhi_->currentFrameSlot()) % keep.size()].clear();      // what was drawn with these is done
         if (const std::shared_ptr<const Shown> newest = now; newest) {
             for (const auto &s : undrawn) if (s != newest && slot < kMost - 1) { now = s; draw(cb, false); slot++; }
             now = newest;
@@ -368,7 +369,7 @@ class Renderer final : public QQuickRhiItemRenderer
         if (fresh || wasWhole != all) {
             const QSize packed(v.stride, v.height);
             if (!raw || raw->pixelSize() != packed) { raw.reset(rhi_->newTexture(QRhiTexture::R8, packed)); raw->create(); }
-            keep[turn] = now; turn = (turn + 1) % int(std::size(keep));
+            keep[size_t(rhi_->currentFrameSlot()) % keep.size()].push_back(now);
             QRhiTextureSubresourceUploadDescription d(QByteArray::fromRawData(reinterpret_cast<const char *>(v.data), qsizetype(v.stride) * v.height));
             d.setDataStride(quint32(v.stride));
             up->uploadTexture(raw.get(), QRhiTextureUploadEntry(0, 0, d));

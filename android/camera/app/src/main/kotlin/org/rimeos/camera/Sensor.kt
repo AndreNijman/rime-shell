@@ -371,7 +371,9 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
         }
     }
     private val settled = Runnable { then?.let { then = null; now(it); if (!taking) unlit() } }
-    private fun lamp(l: Lens) = l.whole[CameraCharacteristics.FLASH_INFO_AVAILABLE] == true
+    /** For tests: a phone in an emulator has a lamp in front as well, which hides that the screen has to do there. */
+    @Volatile internal var lampless = false
+    private fun lamp(l: Lens) = !lampless && l.whole[CameraCharacteristics.FLASH_INFO_AVAILABLE] == true
     private fun unlit() { handler.removeCallbacks(settled); then = null; if (lit) { lit = false; told.glow(false) } }
     private fun now(wish: Wish) { runCatching { take(wish) }.onFailure { Trouble.note("no photo", it); taking = false; unlit(); told.progress(-1f); told.failed("The photo didn't work.") } }
 
