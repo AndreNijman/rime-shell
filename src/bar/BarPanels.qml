@@ -66,6 +66,11 @@ PanelWindow {
             enabled: root.grabbing
             onActivated: Popups.closeAll()
         }
+        Shortcut {
+            sequence: "Meta+Q"
+            enabled: root.grabbing
+            onActivated: Popups.closeAll()
+        }
 
         // Under a card the rest stands back.
         Rectangle {

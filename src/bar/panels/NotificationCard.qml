@@ -114,7 +114,7 @@ Item {
             transform: Translate { x: root.pushed }
             opacity: 1 - 0.5 * Math.min(1, Math.abs(root.pushed) / Math.max(1, root.width))
             Rectangle {
-                anchors.fill: parent; radius: root.theme.px(14)
+                anchors.fill: parent; radius: Math.max(0, root.theme.cornerRadius - root.theme.px(3))
                 readonly property color base: root.said.urgent ? Qt.tint(Theme.surfaceRaised, Qt.alpha(Theme.danger, 0.14)) : Theme.surfaceRaised
                 color: over.hovered ? Qt.tint(base, Qt.alpha(Theme.textPrimary, 0.04)) : base
                 Behavior on color { MotionColor { role: "hover" } }

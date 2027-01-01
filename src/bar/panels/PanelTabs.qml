@@ -56,6 +56,22 @@ BarPart {
             Accessible.checked: cell.chosen
             Accessible.selected: cell.chosen
             onActivated: if (!cell.chosen) root.picked(modelData.key)
+            Keys.onLeftPressed: function (event) {
+                const i = cell.index - 1
+                if (i >= 0) {
+                    const prev = cells.itemAt(i)
+                    if (prev) { prev.forceActiveFocus(Qt.TabFocusReason); root.picked(root.options[i].key) }
+                    event.accepted = true
+                }
+            }
+            Keys.onRightPressed: function (event) {
+                const i = cell.index + 1
+                if (i < root.options.length) {
+                    const next = cells.itemAt(i)
+                    if (next) { next.forceActiveFocus(Qt.TabFocusReason); root.picked(root.options[i].key) }
+                    event.accepted = true
+                }
+            }
             BarText {
                 anchors.fill: parent
                 horizontalAlignment: Text.AlignHCenter

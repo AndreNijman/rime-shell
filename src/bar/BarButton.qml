@@ -23,7 +23,7 @@ RimePressable {
     implicitWidth:  Math.max(root.minWidth, row.implicitWidth + 2 * root.pad)
     implicitHeight: root.theme.px(36)
     height: implicitHeight
-    radius: root.theme.px(8)
+    radius: Math.max(0, Math.round(root.theme.cornerRadius * 0.47))
     pressedScale: Motion.reduced ? 1 : 0.94
     focusOnPress: false
     Accessible.name: root.label
