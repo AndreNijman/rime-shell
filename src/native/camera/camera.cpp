@@ -789,7 +789,8 @@ void RimeCamera::develop()
     p->start(qEnvironmentVariable("RIME_PHOTO", QStringLiteral("rime-photo")), QStringList{ QStringLiteral("develop"), d.dir, QStringLiteral("--remove") } + d.args);
 }
 
-// While something is filmed, taken or saved the phone doesn't fall asleep, and the app isn't closed for its memory. The lock
+// While something is filmed, taken or saved the phone doesn't fall asleep, its screen doesn't dim or lock (a locked phone
+// stops the film), and the app isn't closed for its memory: rime-memory spares whatever holds off sleep. The lock
 // goes when its helper's input ends, which it does with this app too, however that ends.
 void RimeCamera::hold()
 {
@@ -801,7 +802,7 @@ void RimeCamera::hold()
     p->setStandardOutputFile(QProcess::nullDevice());
     connect(p, &QProcess::finished, p, &QObject::deleteLater);
     connect(p, &QProcess::errorOccurred, p, [p](QProcess::ProcessError e) { if (e == QProcess::FailedToStart) p->deleteLater(); });
-    p->start(QStringLiteral("systemd-inhibit"), { QStringLiteral("--what=sleep"), QStringLiteral("--mode=block"), QStringLiteral("--who=Camera"), QStringLiteral("--why=A film or photo is being saved"), QStringLiteral("cat") });
+    p->start(QStringLiteral("systemd-inhibit"), { QStringLiteral("--what=sleep:idle"), QStringLiteral("--mode=block"), QStringLiteral("--who=Camera"), QStringLiteral("--why=A film or photo is being saved"), QStringLiteral("cat") });
 }
 
 // Photos that were not finished when the app was closed. One that was tried already broke the maker, and is let go.

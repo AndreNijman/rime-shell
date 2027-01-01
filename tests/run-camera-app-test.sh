@@ -50,7 +50,7 @@ w, h = map(int, sys.argv[1].split("x")); sys.exit(0 if abs(h / w - eval(sys.argv
 
 phone_app_start
 # What keeps the phone awake, for as long as it does.
-printf '#!/bin/sh\n[ "$1 $2" = "--what=sleep --mode=block" ] || exit 1\nshift 4; touch "%s/held"; "$@"; rm -f "%s/held"\n' "$W" "$W" > "$W/bin/systemd-inhibit"; chmod +x "$W/bin/systemd-inhibit"
+printf '#!/bin/sh\n[ "$1 $2" = "--what=sleep:idle --mode=block" ] || exit 1\nshift 4; touch "%s/held"; "$@"; rm -f "%s/held"\n' "$W" "$W" > "$W/bin/systemd-inhibit"; chmod +x "$W/bin/systemd-inhibit"
 # A pair of earbuds that sends left and right by themselves, and a phone's one
 # microphone: a different tone in each ear.
 sound=""
