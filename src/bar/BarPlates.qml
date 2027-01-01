@@ -192,7 +192,7 @@ Item {
         readonly property real want: clock.full || !_dateUp.gone ? clock.whole : clock.whole - clock._more
         readonly property real _more: clock.gap + date.implicitWidth
         property bool _dated: clock.full
-        onFullChanged: if (clock.full) clock._dated = true
+        onFullChanged: if (clock.full || Motion.reduced) clock._dated = clock.full
         Connections {
             target: root._clock
             function onRunningChanged() { if (!root._clock.running) clock._dated = clock.full }
@@ -211,6 +211,7 @@ Item {
                 id: date
                 objectName: "barDate"
                 k: root.k
+                x: face.dateRoom - clock._more
                 height: parent.height
                 opacity: root.timeUp * root.dateUp
                 visible: opacity > 0

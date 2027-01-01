@@ -81,7 +81,7 @@ ShellRoot {
             t._lastDoing = doing.what
             t.seen.push({
                 cut: Math.max(t.sliced(t.named("barLeftPlate"), t.named("barMusic")), t.sliced(t.named("barRightPlate"), doing),
-                              date.visible && date.opacity > 0.03 ? date.mapToItem(null, date.width, 0).x - clock.mapToItem(null, 0, 0).x + 9 * k : 0),
+                              date.visible && date.opacity > 0.03 ? g.x1 - date.mapToItem(null, 0, 0).x : 0),
                 thin: thaw ? 0 : Math.max(...g.plates.map(p => 2 * host.bar.style.r * k - (p.r - p.l))),
                 early: l.opacity < 0.03 ? 0 : Math.max(300 * k - c.width, thaw ? 99 * (black.opacity < 0.99) : 0),
                 off: Math.abs((g.x0 + g.x3) / 2 - host.bar.width / 2), wide: g.x3 - g.x0,
