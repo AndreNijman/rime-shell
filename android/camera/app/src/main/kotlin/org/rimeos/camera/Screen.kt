@@ -182,7 +182,16 @@ private fun Picture(m: Model, open: Open, modifier: Modifier, big: Boolean, what
         }
     }) {
         val wide = maxWidth
-        if (!m.now.ready) Box(Modifier.fillMaxSize().background(Paint.raised), Alignment.Center) { if (m.error != "") Line(m.error, Modifier.padding(PAD), 20.sp, align = TextAlign.Center, weight = FontWeight.SemiBold) }
+        if (!m.now.ready) Box(Modifier.fillMaxSize().background(Paint.raised), Alignment.Center) {
+            if (m.error != "") Column(Modifier.padding(PAD), horizontalAlignment = Alignment.CenterHorizontally) {
+                Line(m.error, size = 20.sp, align = TextAlign.Center, weight = FontWeight.SemiBold)
+                val exact = Trouble.last
+                if (exact != "" && exact != m.error) Line(exact, Modifier.padding(top = GAP), 13.sp, Paint.second, align = TextAlign.Center, lines = 9)
+                var copied by remember(m.error) { mutableStateOf(false) }
+                val context = androidx.compose.ui.platform.LocalContext.current
+                Pill(if (copied) "Copied" else "Copy the details", Modifier.padding(top = PAD), lit = !copied) { Trouble.copy(context, m.report()); copied = true }
+            }
+        }
         if (m.grid && m.now.ready) Canvas(Modifier.fillMaxSize()) {
             val c = Color.White.copy(alpha = 0.45f)
             for (i in 1..2) { drawLine(c, Offset(size.width * i / 3, 0f), Offset(size.width * i / 3, size.height), 1.dp.toPx()); drawLine(c, Offset(0f, size.height * i / 3), Offset(size.width, size.height * i / 3), 1.dp.toPx()) }

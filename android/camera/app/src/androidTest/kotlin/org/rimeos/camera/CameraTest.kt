@@ -66,6 +66,8 @@ class CameraTest {
         shot("01-photo"); for (mode in listOf("Night", "Long", "Pro", "Video")) { tap(mode); assertTrue(until(20_000) { m.now.ready }); Thread.sleep(1500); shot("02-${mode.lowercase()}") }
         tap("Photo"); tap("Shape, 4:3"); tap("1:1"); shot("03-shape"); tap("4:3"); tap("Shape, 4:3")
         tap("Settings"); sees("Camera"); shot("04-settings"); tap("Done")
+        val report = m.report(); File(pictures, "report.txt").writeText(report)
+        assertTrue(report, report.contains("Graphics: ") && !report.contains("not started") && report.contains("Lens ") && !report.contains("noise stays in"))
         assertTrue("its pictures take ${m.now}", m.now.ready)
     }
 

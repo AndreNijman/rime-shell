@@ -31,7 +31,7 @@ class Maker : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, id: Int): Int {
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("photos", getString(R.string.photos), NotificationManager.IMPORTANCE_LOW))
         val note = Notification.Builder(this, "photos").setSmallIcon(R.drawable.note).setContentTitle(getString(R.string.making)).setOngoing(true).build()
-        try { if (Build.VERSION.SDK_INT >= 34) startForeground(1, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE) else startForeground(1, note) } catch (e: Exception) { Log.w(TAG, "in the background", e) }
+        try { if (Build.VERSION.SDK_INT >= 34) startForeground(1, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE) else startForeground(1, note) } catch (e: Exception) { Trouble.note("in the background", e) }
         synchronized(this) { again = true; if (!busy) { busy = true; thread(name = "maker") { work() } } }
         return START_NOT_STICKY
     }
@@ -68,7 +68,7 @@ class Maker : Service() {
             dir.deleteRecursively()
             tell(name, uri.toString(), null)
         } catch (e: Exception) {
-            Log.e(TAG, "no photo", e)
+            Trouble.note("no photo", e)
             dir.deleteRecursively()
             tell(name, null, "The photo couldn't be made: " + e.message + ".")
         }
@@ -78,7 +78,7 @@ class Maker : Service() {
     companion object {
         const val MADE = "org.rimeos.camera.MADE"
         private const val TAG = "RimeCamera"
-        fun start(c: Context) { runCatching { c.startForegroundService(Intent(c, Maker::class.java)) }.onFailure { Log.w(TAG, "the maker starts later", it) } }
+        fun start(c: Context) { runCatching { c.startForegroundService(Intent(c, Maker::class.java)) }.onFailure { Trouble.note("the maker starts later", it) } }
 
         /** A photo that the phone's own camera made, where there is no raw: its shape and its look. */
         fun dress(c: Context, name: String, jpeg: ByteArray, w: Wish): android.net.Uri {

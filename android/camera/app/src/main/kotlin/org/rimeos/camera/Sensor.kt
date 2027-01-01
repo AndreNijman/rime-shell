@@ -135,9 +135,9 @@ class Sensor(private val c: Context, private val finder: Finder, private val tol
                     start(camera, to)
                 }
                 override fun onDisconnected(camera: CameraDevice) { camera.close(); lost(camera, "Another app is using the camera.") }
-                override fun onError(camera: CameraDevice, error: Int) { camera.close(); lost(camera, if (error == ERROR_CAMERA_IN_USE) "Another app is using the camera." else "The camera stopped.") }
+                override fun onError(camera: CameraDevice, error: Int) { Trouble.note("the camera stopped, error $error"); camera.close(); lost(camera, if (error == ERROR_CAMERA_IN_USE) "Another app is using the camera." else "The camera stopped.") }
             })
-        } catch (e: Exception) { opening = false; lost(null, "The camera can't be opened.") }
+        } catch (e: Exception) { Trouble.note("the camera can't be opened", e); opening = false; lost(null, "The camera can't be opened.") }
     }
     private fun lost(camera: CameraDevice?, why: String) {
         opening = false
@@ -167,10 +167,10 @@ class Sensor(private val c: Context, private val finder: Finder, private val tol
                     session = x
                     repeat(x)
                 }
-                override fun onConfigureFailed(x: CameraCaptureSession) { refused(l, s) }
+                override fun onConfigureFailed(x: CameraCaptureSession) { Trouble.note("the camera won't do $s"); refused(l, s) }
             })
             if (s.kind != "slow") config.sessionParameters = request(d, s).build()
-            try { d.createCaptureSession(config) } catch (e: Exception) { Log.w("RimeCamera", "the camera refuses $s", e); refused(l, s) }
+            try { d.createCaptureSession(config) } catch (e: Exception) { Trouble.note("the camera refuses $s", e); refused(l, s) }
         } }
     }
     private fun refused(l: Lens, s: Setup) {
@@ -259,7 +259,7 @@ class Sensor(private val c: Context, private val finder: Finder, private val tol
         try {
             val b = request(d, s).apply { addTarget(t) }
             if (x is CameraConstrainedHighSpeedCaptureSession) x.setRepeatingBurst(x.createHighSpeedRequestList(b.build()), watch, handler) else x.setRepeatingRequest(b.build(), watch, handler)
-        } catch (e: Exception) { Log.w("RimeCamera", "the camera doesn't go on", e) }
+        } catch (e: Exception) { Trouble.note("the camera doesn't go on", e) }
     }
     private fun look(x: CameraCaptureSession) {
         val d = device ?: return; val s = setup ?: return; val t = target ?: return
@@ -298,7 +298,7 @@ class Sensor(private val c: Context, private val finder: Finder, private val tol
     }
 
     // ── A photo ─────────────────────────────────────────────────────────────
-    fun shoot(wish: Wish) { handler.post { runCatching { take(wish) }.onFailure { Log.e("RimeCamera", "no photo", it); taking = false; told.progress(-1f); told.failed("The photo didn't work.") } } }
+    fun shoot(wish: Wish) { handler.post { runCatching { take(wish) }.onFailure { Trouble.note("no photo", it); taking = false; told.progress(-1f); told.failed("The photo didn't work.") } } }
 
     private fun take(wish: Wish) {
         val d = device ?: return; val x = session ?: return; val s = setup ?: return; val l = lens ?: return; val reader = stills ?: return; val t = target ?: return
@@ -326,7 +326,7 @@ class Sensor(private val c: Context, private val finder: Finder, private val tol
         reader.setOnImageAvailableListener({ r ->
             val image = runCatching { r.acquireNextImage() }.getOrNull() ?: return@setOnImageAvailableListener
             val wrong = image.use { runCatching { burst.add(it) }.exceptionOrNull() }
-            handler.post { images++; told.progress(images / total.toFloat()); if (wrong != null) { Log.e("RimeCamera", "a frame was lost", wrong); told.failed("There isn't enough room for the photo.") }; end() }
+            handler.post { images++; told.progress(images / total.toFloat()); if (wrong != null) { Trouble.note("a frame was lost", wrong); told.failed("There isn't enough room for the photo.") }; end() }
         }, saving)
         val heard = object : CameraCaptureSession.CaptureCallback() {
             override fun onCaptureCompleted(x: CameraCaptureSession, q: CaptureRequest, r: TotalCaptureResult) { burst.say(own(r)); results++; end() }
@@ -352,7 +352,7 @@ class Sensor(private val c: Context, private val finder: Finder, private val tol
         if (p.everyMs <= 0 || p.everyMs * 1000 <= p.us * 1.3) x.captureBurst(frames, heard, handler)
         else frames.forEachIndexed { i, f -> handler.postDelayed({ runCatching { x.capture(f, heard, handler) }.onFailure { lost++; results++; end() } }, i * p.everyMs) }
         // Something may never come: what there is then is made into the photo.
-        handler.postDelayed({ if (!done) { Log.w("RimeCamera", "$images of $total frames came"); lost = total; results = total; end() } }, (total * max(p.us / 1000, p.everyMs.toDouble()) + 6000).toLong())
+        handler.postDelayed({ if (!done) { Trouble.note("$images of $total frames came"); lost = total; results = total; end() } }, (total * max(p.us / 1000, p.everyMs.toDouble()) + 6000).toLong())
     }
 
     private fun whole(d: CameraDevice, x: CameraCaptureSession, s: Setup, reader: ImageReader, t: Surface, name: String, wish: Wish) {

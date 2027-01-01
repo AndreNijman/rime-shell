@@ -87,7 +87,7 @@ class Film(private val c: Context, private val finder: Finder, private val s: Fi
             while (zero == 0L && !ending) Thread.sleep(5)
             if (ending) { synchronized(lock) { audioTrack = NONE; begin() }; return@thread }
             val monotonic = kotlin.math.abs(System.nanoTime() - zero) < kotlin.math.abs(SystemClock.elapsedRealtimeNanos() - zero)
-            runCatching { listen(want, monotonic) }.onFailure { Log.w("RimeCamera", "no sound", it); wrong = "The film has no sound: " + (it.message ?: "the microphone can't be used") + "."; synchronized(lock) { if (audioTrack < 0) audioTrack = NONE; begin() } }
+            runCatching { listen(want, monotonic) }.onFailure { Trouble.note("no sound", it); wrong = "The film has no sound: " + (it.message ?: "the microphone can't be used") + "."; synchronized(lock) { if (audioTrack < 0) audioTrack = NONE; begin() } }
         }
     }
 
@@ -118,7 +118,7 @@ class Film(private val c: Context, private val finder: Finder, private val s: Fi
                 try { codec.configure(format(mime, d), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); Log.i("RimeCamera", "film by $n${if (d) ", 10 bit" else ""}"); return codec to d } catch (e: Exception) {
                     // Some take no profile, as long as they are not told of one.
                     codec.reset()
-                    try { if (!d) { codec.configure(format(mime, false).apply { removeKey(MediaFormat.KEY_PROFILE); removeKey(MediaFormat.KEY_BITRATE_MODE) }, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); return codec to false } } catch (e: Exception) { Log.w("RimeCamera", "$n can't", e) }
+                    try { if (!d) { codec.configure(format(mime, false).apply { removeKey(MediaFormat.KEY_PROFILE); removeKey(MediaFormat.KEY_BITRATE_MODE) }, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); return codec to false } } catch (e: Exception) { Trouble.note("$n can't", e) }
                     codec.release()
                 }
             }
@@ -148,7 +148,7 @@ class Film(private val c: Context, private val finder: Finder, private val s: Fi
                 video.releaseOutputBuffer(i, false)
                 if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
             }
-        } catch (e: Exception) { Log.e("RimeCamera", "the film stopped", e); wrong = "The film stopped by itself: there may be no room left." }
+        } catch (e: Exception) { Trouble.note("the film stopped", e); wrong = "The film stopped by itself: there may be no room left." }
         drained.countDown()
     }
 
@@ -264,7 +264,7 @@ class Film(private val c: Context, private val finder: Finder, private val s: Fi
                 val good = started && frames > 0
                 runCatching { if (started) muxer.stop() }.onFailure { wrong = "The film couldn't be finished." }
                 runCatching { muxer.release() }; runCatching { video.stop() }; video.release()
-                if (good && wrong?.contains("finished") != true) runCatching { Tags.add(file, "com.rime.noise", notes.toString()) }.onFailure { Log.w("RimeCamera", "the film's notes weren't kept", it) }
+                if (good && wrong?.contains("finished") != true) runCatching { Tags.add(file, "com.rime.noise", notes.toString()) }.onFailure { Trouble.note("the film's notes weren't kept", it) }
                 runCatching { file.close() }
                 if (good) { c.contentResolver.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null); told.ended(uri, wrong) }
                 else { c.contentResolver.delete(uri, null, null); told.ended(null, wrong ?: "Nothing was filmed.") }

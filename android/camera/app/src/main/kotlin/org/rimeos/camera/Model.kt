@@ -132,17 +132,19 @@ class Model(private val app: App) {
 
     private val finder = Finder(object : Finder.Told {
         override fun small(picture: Bitmap) { seen(picture) }
-        override fun failed(why: String) { Log.w("RimeCamera", "the viewfinder: $why"); main.post { error = why } }
+        override fun failed(why: String) { main.post { error = why } }
         override fun sees() { main.post { error = "" } }
     })
     private val sensor = Sensor(app, finder, object : Sensor.Told {
         override fun now(n: Now) { main.post { this@Model.now = n; if (n.ready) error = "" } }
-        override fun failed(why: String) { Log.w("RimeCamera", why); main.post { if (this@Model.now.ready) say(why) else error = why } }
+        override fun failed(why: String) { Trouble.note(why); main.post { if (this@Model.now.ready) say(why) else error = why } }
         override fun progress(p: Float) { main.post { if (p == 0f) { blinks++ }; progress = p } }
         override fun taken(name: String) { main.post { count(); Maker.start(app) } }
-        override fun finished(name: String, jpeg: ByteArray, wish: Wish) { aside.execute { val r = runCatching { Maker.dress(app, name, jpeg, wish) }; main.post { r.onSuccess { done(it) }.onFailure { Log.e("RimeCamera", "no photo", it); say("The photo couldn't be saved.") } } } }
+        override fun finished(name: String, jpeg: ByteArray, wish: Wish) { aside.execute { val r = runCatching { Maker.dress(app, name, jpeg, wish) }; main.post { r.onSuccess { done(it) }.onFailure { Trouble.note("no photo", it); say("The photo couldn't be saved.") } } } }
     })
     val lenses get() = sensor.lenses
+    fun report() = Trouble.report(app, lenses, "$mode, $now, ${"%.1f".format(java.util.Locale.ROOT, finder.took)} ms a picture, noise out ${finder.calming}, ${shownError()}")
+    private fun shownError() = if (error == "") "no error shown" else "shows \"$error\""
     val lens get() = lenses.of(zoom, front)
     val stops = stops(lenses.back.map { it.zoom }).filter { it <= lenses.most }
     val fine: Boolean get() = lens?.films(2160, 30) == true
@@ -262,7 +264,7 @@ class Model(private val app: App) {
                     override fun ended(uri: Uri?, why: String?) { main.post { filming = false; loud = emptyList(); why?.let(::say); done(uri) } }
                 })
             }
-            main.post { r.onSuccess { f -> making = f; tick.run(); if (!onScreen) stopFilm() }.onFailure { Log.e("RimeCamera", "no film", it); filming = false; say("The film didn't start: " + (it.message ?: "the phone refused") + ".") } }
+            main.post { r.onSuccess { f -> making = f; tick.run(); if (!onScreen) stopFilm() }.onFailure { Trouble.note("no film", it); filming = false; say("The film didn't start: " + (it.message ?: "the phone refused") + ".") } }
         }
     }
     fun stopFilm() {

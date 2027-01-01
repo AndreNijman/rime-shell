@@ -75,6 +75,10 @@ private fun Everything(m: Model, open: Open) {
         SwitchRow("Colour what is in focus", m.peaking) { m.choosePeaking(it) }
     }
     if (!m.film) films()
+    Section("If something is wrong")
+    var copied by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    Group { Row2(if (copied) "Copied" else "Copy the details", "This phone's lenses and graphics, and what went wrong. No photos and nothing about you.", glyph = if (copied) "check" else "share") { Trouble.copy(context, m.report()); copied = true } }
 }
 
 @Composable

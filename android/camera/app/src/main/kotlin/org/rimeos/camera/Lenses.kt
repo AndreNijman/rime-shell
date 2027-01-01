@@ -43,6 +43,8 @@ class Lens(val open: String, val physical: String?, val zoom: Float, val about: 
     val quick: Range<Int>? = whole[SCALER_STREAM_CONFIGURATION_MAP]?.let { m ->
         if (QUICK in m.highSpeedVideoSizes) m.getHighSpeedVideoFpsRangesFor(QUICK).filter { it.lower == it.upper && it.upper >= 120 }.maxByOrNull { it.upper } else null
     }
+    override fun toString() = "Lens $open/${physical ?: "-"}${if (front) " front" else ""}: ${"%.2f".format(java.util.Locale.ROOT, zoom)}x, ${focal35.toInt()} mm f/$fnumber, level ${whole[INFO_SUPPORTED_HARDWARE_LEVEL]}, RAW ${raw ?: "none"}, by hand $manual, colours $colours, finder ${finder()}, " +
+        "films ${listOf(1080 to 30, 1080 to 60, 2160 to 30, 2160 to 60).filter { (a, b) -> films(a, b) }.joinToString("+") { (a, b) -> "$a/$b" }}, slow ${quick?.upper ?: "none"}"
     companion object { val QUICK = Size(1920, 1080) }
 }
 

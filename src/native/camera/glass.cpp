@@ -41,7 +41,7 @@ void main() { colour = vec4(texture(picture, vec2(dot(u.m0.xyz, vec3(at, 1.0)), 
 Glass::~Glass()
 {
     for (Target *t : { &now, &last, &still[0], &still[1], &quarter[0], &quarter[1], &tiny[0], &tiny[1], &coarse, &fine, &exact[0], &exact[1], &found, &little }) drop(*t);
-    for (GLuint p : { fromCamera, fromPicture, small, motion, polish, hisses, quiet, out }) if (p) glDeleteProgram(p);
+    for (GLuint p : { fromCamera, fromPicture, small, motion, polish, hisses, quiet, rest, out }) if (p) glDeleteProgram(p);
     if (table) glDeleteTextures(1, &table);
     for (GLuint b : { uniforms, reader }) if (b) glDeleteBuffers(1, &b);
     if (vertices) glDeleteVertexArrays(1, &vertices);
@@ -68,7 +68,7 @@ GLuint Glass::program(const char *name, const std::string &body, std::string &wr
     return p;
 }
 
-std::string Glass::begin()
+std::string Glass::begin(bool phone)
 {
     std::string wrong;
     const std::string in = std::string("\n") + kIn;
@@ -76,13 +76,8 @@ std::string Glass::begin()
     const char *const extensions = reinterpret_cast<const char *>(glGetString(GL_EXTENSIONS));
     if (extensions && std::strstr(extensions, "GL_OES_EGL_image_external_essl3"))
         fromCamera = program("camera", kind("samplerExternalOES"), wrong, "#extension GL_OES_EGL_image_external_essl3 : require\n");
-    fromPicture = program("picture", kind("sampler2D"), wrong);
-    small = program("small", shader("small"), wrong);
-    motion = program("motion", shader("motion"), wrong);
-    polish = program("polish", shader("polish"), wrong);
-    hisses = program("hiss", shader("hiss"), wrong);
-    quiet = program("quiet", shader("quiet"), wrong);
-    rest = program("rest", shader("rest"), wrong);
+    else wrong = "this graphics chip can't read a camera's pictures (GL_OES_EGL_image_external_essl3)";
+    if (!phone) { wrong.clear(); fromPicture = program("picture", kind("sampler2D"), wrong); }
     out = program("glass", shader("glass"), wrong);
     if (!wrong.empty()) return wrong;
     upside = glGetUniformLocation(out, "flip");
@@ -90,12 +85,20 @@ std::string Glass::begin()
     glGenBuffers(1, &uniforms); glBindBuffer(GL_UNIFORM_BUFFER, uniforms); glBufferData(GL_UNIFORM_BUFFER, kBlock, nullptr, GL_STREAM_DRAW);
     glGenBuffers(1, &reader); glBindBuffer(GL_PIXEL_PACK_BUFFER, reader); glBufferData(GL_PIXEL_PACK_BUFFER, kAcross * kDown * 4, nullptr, GL_STREAM_READ);
     glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    // A chip that can't take the noise out can still show the picture.
+    small = program("small", shader("small"), lacks_);
+    motion = program("motion", shader("motion"), lacks_);
+    polish = program("polish", shader("polish"), lacks_);
+    hisses = program("hiss", shader("hiss"), lacks_);
+    quiet = program("quiet", shader("quiet"), lacks_);
+    rest = program("rest", shader("rest"), lacks_);
     // Half floats can be drawn into on every phone with ES 3.2, and on most before it.
     Target probe; size(probe, 8, 8, GL_RGBA16F, GL_NEAREST);
     glBindFramebuffer(GL_FRAMEBUFFER, probe.buffer);
-    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) wrong = "this graphics chip can't keep pictures finely enough";
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE && lacks_.empty()) lacks_ = "this graphics chip can't keep pictures finely enough";
     drop(probe);
-    return wrong;
+    while (glGetError() != GL_NO_ERROR) { }
+    return {};
 }
 
 void Glass::drop(Target &t)
@@ -152,7 +155,7 @@ void Glass::picture(const Input &in, float strength, int most)
     const std::vector<float> place{ 1, 0, 0, 0, m[0], m[4], m[12], 0, m[1], m[5], m[13], 0 };
     if (in.external) { glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, 0); glBindTexture(GL_TEXTURE_EXTERNAL_OES, in.texture); draw(fromCamera, now, {}, place); glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_EXTERNAL_OES, 0); }
     else draw(fromPicture, now, { in.texture }, place);
-    calmed = strength > 0;
+    calmed = strength > 0 && lacks_.empty();
     if (!calmed) { have = 0; return; }
 
     flip ^= 1;

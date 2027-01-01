@@ -11,7 +11,9 @@ object Native {
     external fun tidy(text: ByteArray, log: Boolean): ByteArray
     external fun dress(bitmap: Bitmap, look: String, strength: Float)
 
+    external fun context(display: Long, surface: Long): Boolean
     external fun glass(): Long
+    external fun lacks(glass: Long): String
     external fun glassEnd(glass: Long)
     external fun forget(glass: Long)
     external fun picture(glass: Long, texture: Int, place: FloatArray, w: Int, h: Int, strength: Float)

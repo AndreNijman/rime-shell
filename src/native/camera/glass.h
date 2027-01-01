@@ -1,5 +1,5 @@
 // Films and the live picture where the system gives finished pictures, as Android does: noise taken out along the movement,
-// then the look, the marks and the card it is shown on. OpenGL ES 3.1, on whichever context is current. Nothing of Android in
+// then the look, the marks and the card it is shown on. OpenGL ES 3.0, on whichever context is current. Nothing of Android in
 // it, so that a PC can measure it (tests/camera/glass-bench.cpp).
 #pragma once
 #include "photo.h"
@@ -11,8 +11,10 @@ namespace rime {
 class Glass {
 public:
     ~Glass();
-    // All of it on the GL thread. "" or what went wrong.
-    std::string begin();
+    // All of it on the GL thread. "" or what went wrong. `phone`: pictures come from a camera, and it has to be able to read those.
+    std::string begin(bool phone = false);
+    // Why the noise can't be taken out with this chip, or "".
+    const std::string &lacks() const { return lacks_; }
     // A new picture of w x h. `external`: a camera's own kind of texture. `place`: where its corners lie, as SurfaceTexture
     // says it, column by column.
     struct Input { GLuint texture = 0; bool external = false; std::array<float, 16> place{ 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1 }; int w = 0, h = 0;
@@ -50,6 +52,7 @@ private:
     GLuint fromCamera = 0, fromPicture = 0, small = 0, motion = 0, polish = 0, hisses = 0, quiet = 0, rest = 0, out = 0, vertices = 0, uniforms = 0, table = 0;
     Target now, last, still[2], quarter[2], tiny[2], coarse, fine, exact[2], found, little, clean;
     GLuint reader = 0; bool asked = false;
+    std::string lacks_;
     int have = 0, flip = 0, size_ = 0; bool calmed = false;
     std::array<float, 3> low{ 0, 0, 0 }, high{ 1, 1, 1 };
     std::array<float, 8> hiss{}; bool measured = false;

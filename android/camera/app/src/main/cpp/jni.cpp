@@ -1,7 +1,10 @@
 // What the app asks of the code it shares with Rime's own Camera app.
 #include "glass.h"
 #include "match.h"
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
 #include <android/bitmap.h>
+#include <cstring>
 #include <jni.h>
 #include <list>
 #include <memory>
@@ -109,14 +112,29 @@ NATIVE(void, dress)(JNIEnv *env, jobject, jobject bitmap, jstring look, jfloat s
 }
 
 // ── The live picture and films: all on the thread that has the GL context ───
+// A context that goes with surfaces of any kind, current on `surface` if this is true. Java's own eglCreateContext throws
+// when it is given no configuration, which is how one asks for that.
+NATIVE(jboolean, context)(JNIEnv *, jobject, jlong display, jlong surface)
+{
+    const auto d = reinterpret_cast<EGLDisplay>(display); const auto s = reinterpret_cast<EGLSurface>(surface);
+    const char *can = eglQueryString(d, EGL_EXTENSIONS);
+    if (!can || !std::strstr(can, "EGL_KHR_no_config_context")) return JNI_FALSE;
+    const EGLint want[] = { EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE };
+    const EGLContext c = eglCreateContext(d, EGLConfig(nullptr), EGL_NO_CONTEXT, want);
+    if (c != EGL_NO_CONTEXT && eglMakeCurrent(d, s, s, c)) return JNI_TRUE;
+    if (c != EGL_NO_CONTEXT) eglDestroyContext(d, c);
+    eglGetError();
+    return JNI_FALSE;
+}
 NATIVE(jlong, glass)(JNIEnv *env, jobject)
 {
     return guarded(env, [&]() -> jlong {
         auto g = std::make_unique<Glass>();
-        if (const std::string wrong = g->begin(); !wrong.empty()) throw std::runtime_error(wrong);
+        if (const std::string wrong = g->begin(true); !wrong.empty()) throw std::runtime_error(wrong);
         return reinterpret_cast<jlong>(g.release());
     });
 }
+NATIVE(jstring, lacks)(JNIEnv *env, jobject, jlong p) { return env->NewStringUTF(glass(p)->lacks().c_str()); }
 NATIVE(void, glassEnd)(JNIEnv *, jobject, jlong p) { delete glass(p); }
 NATIVE(void, forget)(JNIEnv *, jobject, jlong p) { glass(p)->forget(); }
 NATIVE(void, picture)(JNIEnv *env, jobject, jlong p, jint texture, jfloatArray place, jint w, jint h, jfloat strength)

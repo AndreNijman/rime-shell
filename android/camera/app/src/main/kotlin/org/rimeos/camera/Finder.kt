@@ -71,7 +71,7 @@ class Finder(private val told: Told) {
 
     @Volatile var mixes = false; private set
 
-    init { handler.post { runCatching { begin() }.onFailure { Log.e("RimeCamera", "no graphics: ${EGL14.eglQueryString(display, EGL14.EGL_VERSION)}, error ${EGL14.eglGetError()}", it); told.failed("This phone's graphics can't show the camera.") } } }
+    init { handler.post { runCatching { begin() }.onFailure { Trouble.note("no graphics, ${runCatching { EGL14.eglQueryString(display, EGL14.EGL_VERSION) }.getOrNull()}, EGL error ${EGL14.eglGetError()}, GL error ${if (context != EGL14.EGL_NO_CONTEXT) GLES30.glGetError() else 0}", it); told.failed("This phone's graphics can't show the camera.") } } }
 
     /** The surface the camera draws into, for pictures of this size. */
     fun surface(s: Size, got: (Surface) -> Unit) {
@@ -90,7 +90,7 @@ class Finder(private val told: Told) {
             if (screen != EGL14.EGL_NO_SURFACE) { use(nothing); EGL14.eglDestroySurface(display, screen); screen = EGL14.EGL_NO_SURFACE }
             if (surface != null && surface.isValid && usual != null) {
                 screen = EGL14.eglCreateWindowSurface(display, usual, surface, intArrayOf(EGL14.EGL_NONE), 0)
-                if (screen != EGL14.EGL_NO_SURFACE) { use(screen); EGL14.eglSwapInterval(display, 0); draw() }
+                if (screen != EGL14.EGL_NO_SURFACE) { use(screen); EGL14.eglSwapInterval(display, 0); draw() } else { Trouble.note("the screen can't be drawn on, EGL error ${EGL14.eglGetError()}"); told.failed("This phone's graphics can't show the camera.") }
             }
             done.countDown()
         }
@@ -105,7 +105,7 @@ class Finder(private val told: Told) {
             if (to != null) {
                 val c = config(to.deep) ?: usual
                 film = EGL14.eglCreateWindowSurface(display, c, to.surface, intArrayOf(EGL14.EGL_NONE), 0)
-                if (film == EGL14.EGL_NO_SURFACE) { EGL14.eglGetError(); told.failed("The film can't be drawn.") } else into = to
+                if (film == EGL14.EGL_NO_SURFACE) { Trouble.note("the film can't be drawn, EGL error ${EGL14.eglGetError()}"); told.failed("The film can't be drawn.") } else into = to
             }
             done()
         }
@@ -134,21 +134,22 @@ class Finder(private val told: Told) {
         display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
         check(EGL14.eglInitialize(display, IntArray(1), 0, IntArray(1), 0)) { "the graphics chip can't be used" }
         usual = checkNotNull(config(false)) { "the graphics chip has no way of drawing films" }
-        // One that goes with surfaces of any kind: a film may have ten bits where the screen has eight.
-        val any = EGL14.eglQueryString(display, EGL14.EGL_EXTENSIONS).orEmpty().contains("EGL_KHR_no_config_context")
-        mixes = any
-        context = EGL14.eglCreateContext(display, if (any) null else usual, EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0)
-        if (context == EGL14.EGL_NO_CONTEXT) { mixes = false; EGL14.eglGetError(); context = EGL14.eglCreateContext(display, usual, EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0) }
-        check(context != EGL14.EGL_NO_CONTEXT) { "the graphics chip is too old for this camera" }
         nothing = EGL14.eglCreatePbufferSurface(display, usual, intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
-        use(nothing)
+        check(nothing != EGL14.EGL_NO_SURFACE) { "the graphics chip gives no surface" }
+        // One that goes with surfaces of any kind: a film may have ten bits where the screen has eight.
+        mixes = Native.context(display.nativeHandle, nothing.nativeHandle)
+        context = if (mixes) EGL14.eglGetCurrentContext() else EGL14.eglCreateContext(display, usual, EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0)
+        check(context != EGL14.EGL_NO_CONTEXT) { "the graphics chip is too old for this camera" }
+        check(use(nothing)) { "the graphics chip can't draw" }
+        Trouble.graphics = "${GLES30.glGetString(GLES30.GL_RENDERER)}, ${GLES30.glGetString(GLES30.GL_VERSION)}, ${if (mixes) "any depth" else "one depth"}, ten bits ${config(true) != null}"
         glass = Native.glass()
+        Native.lacks(glass).let { if (it != "") { Trouble.graphics += ", noise stays in"; Trouble.note("the noise can't be taken out: $it") } }
         val t = IntArray(1); GLES30.glGenTextures(1, t, 0); texture = t[0]
         GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, texture)
         for (p in intArrayOf(GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_TEXTURE_MAG_FILTER)) GLES30.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, p, GLES30.GL_LINEAR)
         for (p in intArrayOf(GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_TEXTURE_WRAP_T)) GLES30.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, p, GLES30.GL_CLAMP_TO_EDGE)
-        source = SurfaceTexture(texture).apply { setOnFrameAvailableListener({ runCatching { came() }.onFailure { e -> Log.e("RimeCamera", "a picture was lost", e) } }, handler) }
-        Log.i("RimeCamera", "graphics: ${GLES30.glGetString(GLES30.GL_RENDERER)}, ${GLES30.glGetString(GLES30.GL_VERSION)}")
+        source = SurfaceTexture(texture).apply { setOnFrameAvailableListener({ runCatching { came() }.onFailure { e -> Trouble.note("a picture was lost", e) } }, handler) }
+        Log.i("RimeCamera", "graphics: ${Trouble.graphics}")
     }
 
     private fun came() {
@@ -164,14 +165,14 @@ class Finder(private val told: Told) {
         val turned = abs(place[0]) < 0.5f
         val w = if (turned) size.height else size.width; val h = if (turned) size.width else size.height
         Native.picture(glass, texture, place, w, h, shown.calm * calming)
-        if (shown.look != look) { look = shown.look; runCatching { Native.look(glass, look) }.onFailure { told.failed("This look can't be read.") } }
+        if (shown.look != look) { look = shown.look; runCatching { Native.look(glass, look) }.onFailure { Trouble.note("a look can't be read", it); told.failed("This look can't be read.") } }
         val first = fresh; fresh = false
         into?.let { f ->
             val at = f.time(now)
             if (at >= 0 && use(film)) {
                 Native.show(glass, 0, how(0, 0, f.w, f.h, part(w, h, f.w.toFloat() / f.h), turn = 270, mirror = f.mirror))
                 EGLExt.eglPresentationTimeANDROID(display, film, at)
-                if (!EGL14.eglSwapBuffers(display, film)) Log.w("RimeCamera", "a film's picture was lost")
+                if (!EGL14.eglSwapBuffers(display, film)) Trouble.note("a film's picture was lost")
             }
         }
         draw()

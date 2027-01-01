@@ -39,7 +39,7 @@ int main(int n, char **v)
     const EGLContext c = eglCreateContext(d, EGL_NO_CONFIG_KHR, EGL_NO_CONTEXT, wants);
     if (!eglMakeCurrent(d, EGL_NO_SURFACE, EGL_NO_SURFACE, c)) { std::fprintf(stderr, "no OpenGL ES\n"); return 1; }
     Glass g;
-    if (const std::string e = g.begin(); !e.empty()) { std::fprintf(stderr, "%s\n", e.c_str()); return 1; }
+    if (const std::string e = g.begin() + g.lacks(); !e.empty()) { std::fprintf(stderr, "%s\n", e.c_str()); return 1; }
     GLuint t[3]; glGenTextures(3, t);
     for (GLuint i : t) { glBindTexture(GL_TEXTURE_2D, i); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); }
     GLuint f; glGenFramebuffers(1, &f); glBindTexture(GL_TEXTURE_2D, t[1]); glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA16F, w, h);
