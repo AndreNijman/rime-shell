@@ -29,7 +29,7 @@ Measured measure(const RawView &v, const Box &focus);
 // same in the bright and in the dark. Movement hardly counts, as most of a picture has no edges.
 float noise(const RawView &a, const RawView &b);
 
-struct Range { double minUs = 30, maxUs = 33000, maxGain = 16; };
+struct Range { double minUs = 30, maxUs = 33000, maxGain = 16, minGain = 1; };
 struct Exposure { double us = 10000, gain = 1; double light() const { return us * gain; } };
 // `mains` is the lamps' flicker in microseconds: 10000 where the mains run at 50 Hz.
 Exposure divide(double light, const Range &r, double mains);

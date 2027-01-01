@@ -258,7 +258,7 @@ QImage RimeCamera::tile(const QString &look) const { const std::lock_guard held(
 QVariantMap RimeCamera::now() const
 {
     return { { QStringLiteral("shutter"), m_said.shutter }, { QStringLiteral("iso"), m_said.iso }, { QStringLiteral("kelvin"), m_said.kelvin }, { QStringLiteral("distance"), m_said.distance },
-             { QStringLiteral("settled"), m_said.settled }, { QStringLiteral("focused"), m_said.focused }, { QStringLiteral("focusing"), m_said.focusing }, { QStringLiteral("held"), m_said.held }, { QStringLiteral("dark"), m_said.iso >= 800 } };
+             { QStringLiteral("settled"), m_said.settled }, { QStringLiteral("focused"), m_said.focused }, { QStringLiteral("focusing"), m_said.focusing }, { QStringLiteral("held"), m_said.held }, { QStringLiteral("dark"), m_said.dark } };
 }
 
 // From PipeWire's thread.
@@ -423,20 +423,21 @@ static Box cropOf(const RimeCamera::Want &w, const LensInfo &lens, int width, in
     return { (1 - cw) / 2, (1 - ch) / 2, cw, ch };
 }
 
-void RimeCamera::plan(Take &t, const Want &w, const LensInfo &lens, const Live &live, const Raw &r, qreal toneEv, bool restful)
+void RimeCamera::plan(Take &t, const Want &w, const LensInfo &lens, const Live &live, const Raw &r, double needed, qreal toneEv, bool restful)
 {
-    const double light = r.taken.light(), gain = r.taken.gain;
+    // In the dark the live picture has less light than it should: the photo may take the rest, and counts as that much darker.
+    const double light = r.taken.light(), wanted = w.iso > 0 || w.shutter > 0 ? light : std::max(light, needed), gain = r.taken.gain * wanted / light;
     const double longest = std::min(lens.longestUs, restful ? 250000.0 : 100000.0);
     double scale = 1; QString mode = QStringLiteral("photo");
     const bool small = r.view.width < 3000;
     if (w.mode == QLatin1String("night")) {
-        const double us = w.shutter > 0 ? w.shutter : std::clamp(light / 1.5, r.taken.us, longest);
-        t.with = Exposure{ us, std::clamp(light / us, 1.0, lens.range.maxGain) };
+        const double us = w.shutter > 0 ? w.shutter : std::clamp(wanted / 1.5, r.taken.us, longest);
+        t.with = Exposure{ us, std::clamp(wanted / us, lens.range.minGain, lens.range.maxGain) };
         t.wanted = restful ? 14 : 12; t.slow = us * t.wanted > 500000;
     } else if (w.mode == QLatin1String("long")) {
         mode = w.trails ? QStringLiteral("trails") : QStringLiteral("silk");
-        const double us = std::clamp(light, lens.range.minUs, std::min(lens.longestUs, 250000.0));
-        t.with = Exposure{ us, std::clamp(light / us, 1.0, lens.range.maxGain) };
+        const double us = std::clamp(wanted, lens.range.minUs, std::min(lens.longestUs, 250000.0));
+        t.with = Exposure{ us, std::clamp(wanted / us, lens.range.minGain, lens.range.maxGain) };
         const double all = std::clamp(w.seconds, 1, 60);
         t.wanted = std::clamp(int(all * 1e6 / std::max(us, 33000.0)), 4, 48);
         t.every = all / t.wanted; t.slow = true;
@@ -445,7 +446,7 @@ void RimeCamera::plan(Take &t, const Want &w, const LensInfo &lens, const Live &
         t.wanted = gain < 1.6 ? 6 : gain < 4 ? 8 : gain < 8 ? 10 : 13;
         // A frame or two more for the dark parts, where the sky took all the exposure there was.
         const bool own = w.shutter > 0 || w.iso > 0;
-        if (!own && live.tone.lift > 2.4f && gain < 4) { t.extra = 2; const double more = std::min(4.0, 40000 * lens.range.maxGain / 4 / light); t.longer = divide(light * more, { r.taken.us, std::max(40000.0, r.taken.us), lens.range.maxGain }, 0); }
+        if (!own && live.tone.lift > 2.4f && gain < 4) { t.extra = 2; const double more = std::min(4.0, 40000 * lens.range.maxGain / 4 / light); t.longer = divide(light * more, { r.taken.us, std::max(40000.0, r.taken.us), lens.range.maxGain, lens.range.minGain }, 0); }
         if (small && gain < 6) scale = 1.5;
     }
     if (small && mode == QLatin1String("photo") && w.mode == QLatin1String("night") && gain < 4) scale = 1.5;
@@ -572,8 +573,8 @@ void RimeCamera::run()
             if (!busy) {
                 if (!w.locked || light <= 0) light = meter.next(m, r.taken, spot, float(ev));
                 Exposure e = divide(light, range, 10000);
-                if (w.shutter > 0) { e.us = std::clamp(double(w.shutter), range.minUs, lens.longestUs); e.gain = std::clamp(light / e.us, 1.0, range.maxGain); }
-                if (w.iso > 0) { e.gain = std::clamp(w.iso / lens.lens.baseIso, 1.0, range.maxGain); if (w.shutter <= 0) e.us = std::clamp(light / e.gain, range.minUs, range.maxUs); }
+                if (w.shutter > 0) { e.us = std::clamp(double(w.shutter), range.minUs, lens.longestUs); e.gain = std::clamp(light / e.us, range.minGain, range.maxGain); }
+                if (w.iso > 0) { e.gain = std::clamp(w.iso / lens.lens.baseIso, range.minGain, range.maxGain); if (w.shutter <= 0) e.us = std::clamp(light / e.gain, range.minUs, range.maxUs); }
                 if (!about(e.us, asked.us, 0.001) || !about(e.gain, asked.gain, 0.001)) { asked = e; source->expose(e); }
                 if (w.kelvin > 0) wb = whites.at(float(w.kelvin)); else if (!w.locked) wb = whites.next(m);
                 if (lens.focuses) {
@@ -634,7 +635,7 @@ void RimeCamera::run()
                 const std::shared_ptr<Take> t = takes.front();
                 if (!planned) {
                     planned = true;
-                    plan(*t, w, lens, l, r, toneEv, restless < 0.0015);
+                    plan(*t, w, lens, l, r, light, toneEv, restless < 0.0015);
                     if (t->with) { asked = *t->with; source->expose(asked); }
                     else {
                         // The moment was before the finger came down: frames from then count, if nothing was changing.
@@ -668,7 +669,7 @@ void RimeCamera::run()
                 toldAt = r.ns;
                 Said a;
                 a.ready = true; a.settled = meter.settled(); a.focused = !lens.focuses || focus.found(); a.focusing = lens.focuses && focus.searching() && w.distance < 0; a.held = spot.has_value();
-                a.shutter = r.taken.us; a.iso = r.taken.gain * lens.lens.baseIso; a.kelvin = w.kelvin > 0 ? w.kelvin : double(whites.kelvin());
+                a.shutter = r.taken.us; a.iso = r.taken.gain * lens.lens.baseIso; a.dark = a.iso >= 800 || light > r.taken.light() * 1.6; a.kelvin = w.kelvin > 0 ? w.kelvin : double(whites.kelvin());
                 a.distance = lens.nearest != lens.farthest ? double(r.focus - lens.farthest) / (lens.nearest - lens.farthest) : 0;
                 a.progress = progress;
                 if (w.counting) {

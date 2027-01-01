@@ -82,6 +82,12 @@ int main()
         CHECK(e.us <= 33000.1 && e.gain <= 16.001, "past the limits: %.0f us, %.1f", e.us, e.gain);
     }
 
+    // A sensor that can't go below a gain of 1.29, and can't go far.
+    for (double light = 50; light < 62000; light *= 1.3) {
+        const Exposure e = divide(light, { 30, 33000, 1.88, 1.29 }, 10000);
+        CHECK(std::fabs(e.light() / light - 1) < 0.02 && e.gain > 1.289 && e.gain < 1.881, "%.0f became %.0f at a gain of %.2f", light, e.light(), e.gain);
+    }
+
     // The size a sensor is run in, by the Pixel 7a's lists: never the one it starts in only because it does.
     using Sizes = std::vector<std::pair<int, int>>;
     CHECK(suited(Sizes{ { 4624, 3472 }, { 4624, 2608 }, { 3840, 2160 }, { 2312, 1736 }, { 2312, 1304 }, { 1920, 1080 } }) == 3, "the main camera's size");

@@ -70,7 +70,9 @@ Measured measure(const RawView &v, const Box &focus)
 
 Exposure divide(double light, const Range &r, double mains)
 {
-    light = std::clamp(light, r.minUs, r.maxUs * r.maxGain);
+    // Some sensors can't go down to a gain of one: all in units of the least they have.
+    const double least = std::max(r.minGain, 1e-3), most = r.maxGain / least;
+    light = std::clamp(light / least, r.minUs, r.maxUs * most);
     // Hands shake, so short times first; a little gain is worth less blur; only then longer ones, and gain for the rest.
     const double easy = std::min(8000.0, r.maxUs), dim = std::min(16000.0, r.maxUs);
     double us;
@@ -82,8 +84,8 @@ Exposure divide(double light, const Range &r, double mains)
     if (mains > 0 && light >= mains && us >= mains * 0.5) us = std::max(1.0, std::floor(us / mains + 0.05)) * mains;
     us = std::clamp(us, r.minUs, r.maxUs);
     double gain = std::max(light / us, 1.0);
-    if (gain > r.maxGain) { gain = r.maxGain; us = std::min(light / gain, r.maxUs); }
-    return { us, gain };
+    if (gain > most) { gain = most; us = std::min(light / gain, r.maxUs); }
+    return { us, gain * least };
 }
 
 double Meter::next(const Measured &m, const Exposure &taken, const std::optional<Box> &spot, float ev)

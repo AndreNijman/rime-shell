@@ -102,7 +102,7 @@ class V4l2 final : public Source {
     std::array<int, 4> cfa{ 0, 1, 1, 2 };
     double lineUs = 9, readoutUs = 16000;
     bool first = true;
-    int shortest = 0, blank = 0, longestBlank = 0, topGain = 0, blankNow = -1;
+    int shortest = 0, blank = 0, longestBlank = 0, lowGain = 0, topGain = 0, blankNow = -1;
     double (*gainOf)(int) = sony512;
     std::vector<double> gains;
     // Settings by the frame they hold from.
@@ -226,11 +226,13 @@ public:
         readoutUs = lineUs * height;
         blank = shortest = vblank ? vblank->minimum : 0; longestBlank = vblank ? vblank->maximum : 0; blankNow = -1;
         gainOf = kKnown[c.known].gainOf;
-        topGain = gain ? gain->maximum : 0;
+        lowGain = gain ? gain->minimum : 0; topGain = gain ? gain->maximum : 0;
+        // Whether the main sensor's gain counts to 1024 or to 512 has not been measured: RIME_CAMERA_GAIN=512 is for the phone's test.
+        if (const char *base = std::getenv("RIME_CAMERA_GAIN"); base && std::strcmp(base, "512") == 0) { gainOf = sony512; topGain = std::min(topGain, 480); }
         LensInfo &info = infos[which];
         info.longestUs = std::min(lineUs * (height + std::max(longestBlank, blank) - 16), 500000.0);
         // Thirty a second at the least by itself, however many there can be in good light.
-        info.range = { lineUs * 4, std::min(33000.0, info.longestUs), gainOf(topGain) };
+        info.range = { lineUs * 4, std::min(33000.0, info.longestUs), gainOf(topGain), gainOf(lowGain) };
 
         v4l2_requestbuffers r{}; r.count = across == 1920 ? kQuick : kBuffers; r.type = V4L2_BUF_TYPE_VIDEO_CAPTURE; r.memory = V4L2_MEMORY_MMAP;
         // Memory the processor may keep in its caches, where the driver offers it: these frames are read, and not only shown.
@@ -306,7 +308,7 @@ public:
         if (sensor.fd < 0) return;
         const int lines = std::clamp(int(std::lround(want.us / lineUs)), 4, height + std::max(longestBlank, blank) - 16);
         const int room = std::max(blank, lines + 16 - height);
-        int code = 0;
+        int code = lowGain;
         while (code < topGain && gainOf(code + 1) <= want.gain * 1.0005) code++;
         const Exposure e{ lines * lineUs, gainOf(code) };
         if (!sets.empty() && std::fabs(sets.back().e.us - e.us) < 0.5 && sets.back().e.gain == e.gain) return;

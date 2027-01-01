@@ -12,6 +12,9 @@
 // a photo is finished even when the app has been closed.
 #include "photo.h"
 #include <cstdio>
+#include <cstdlib>
+#include <fstream>
+#include <sched.h>
 #include <stdexcept>
 #include <sys/resource.h>
 
@@ -25,12 +28,33 @@ static void limits()
     setThreads(std::min(threads(), 4));
 }
 
+// A phone's fastest cores add a little speed for most of the heat: a photo is made by the others, where there are enough of them.
+// RIME_PHOTO_CORES=all takes every one.
+static void coolCores()
+{
+    const char *asked = std::getenv("RIME_PHOTO_CORES");
+    if (asked && std::string(asked) == "all") return;
+    cpu_set_t may; CPU_ZERO(&may);
+    if (::sched_getaffinity(0, sizeof may, &may) != 0) return;
+    int size[CPU_SETSIZE] = {}, most = 0;
+    for (int i = 0; i < CPU_SETSIZE; i++) if (CPU_ISSET(i, &may)) {
+        std::ifstream f("/sys/devices/system/cpu/cpu" + std::to_string(i) + "/cpu_capacity");
+        if (!(f >> size[i])) return;
+        most = std::max(most, size[i]);
+    }
+    cpu_set_t cool; CPU_ZERO(&cool);
+    for (int i = 0; i < CPU_SETSIZE; i++) if (CPU_ISSET(i, &may) && size[i] < most) CPU_SET(i, &cool);
+    const int left = CPU_COUNT(&cool);
+    if (left >= 4 && ::sched_setaffinity(0, sizeof cool, &cool) == 0) setThreads(left);
+}
+
 int main(int argc, char **argv)
 {
     try {
         const std::string what = argc > 1 ? argv[1] : "";
         if (what == "develop") {
             ::setpriority(PRIO_PROCESS, 0, 5);      // the live picture comes first
+            coolCores();
             std::printf("%s\n", develop({ argv + 2, argv + argc }).c_str());
             return 0;
         }

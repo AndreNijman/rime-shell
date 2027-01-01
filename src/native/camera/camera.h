@@ -177,14 +177,14 @@ signals:
     void notAdded(const QString &why);
 
 private:
-    struct Said { bool ready = false, settled = false, focused = false, focusing = false, held = false; qreal shutter = 0, iso = 0, kelvin = 0, distance = 0, progress = -1; QVariantList histogram; };
+    struct Said { bool ready = false, settled = false, focused = false, focusing = false, held = false, dark = false; qreal shutter = 0, iso = 0, kelvin = 0, distance = 0, progress = -1; QVariantList histogram; };
     struct Take;
     struct Developing { QString dir, photo; QStringList args; };
     void after();
     void run();
     void say(const QString &error);
     void keep(const std::shared_ptr<Take> &t, const rime::Raw &r, bool last);
-    static void plan(Take &t, const Want &w, const rime::LensInfo &lens, const rime::Live &live, const rime::Raw &r, qreal toneEv, bool restful);
+    static void plan(Take &t, const Want &w, const rime::LensInfo &lens, const rime::Live &live, const rime::Raw &r, double needed, qreal toneEv, bool restful);
     void write();
     void develop();
     void leftovers();
