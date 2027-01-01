@@ -11,6 +11,9 @@ import kotlin.math.roundToInt
 
 // What the app works out by itself, the same as camera.js does for Rime's own Camera app.
 
+/** What a tap on the flash goes through. */
+val FLASHES = listOf(Choice("off", "Off"), Choice("auto", "Auto"), Choice("on", "On"))
+
 enum class Mode(val title: String) { Long("Long"), Night("Night"), Photo("Photo"), Video("Video"), Pro("Pro") }
 
 data class Step(val value: Double, val name: String, val whole: Boolean)

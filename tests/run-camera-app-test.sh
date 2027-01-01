@@ -241,14 +241,16 @@ n="$(count jpg)"; press "Move to the bin"; until_ 5 sh -c "[ \$(find '$folder' -
 swipe 200 300 210 700 150; want "pulled down, the camera is back" "not s['viewer'] and s['ready']"
 
 echo "── left and opened again ──"
-sleep 0.6; kill "$qs"; wait "$qs" 2>/dev/null; cat "$W/qs.log" > "$W/first.log"
+sleep 0.6; times="$("$root/bin/rime-camera-app" ipc call camera times)"
+kill "$qs"; wait "$qs" 2>/dev/null; cat "$W/qs.log" > "$W/first.log"
 # As the Pixel 7a's graphics driver is: desktop OpenGL, and no newer than 3.1.
-MESA_GL_VERSION_OVERRIDE=3.1 MESA_GLSL_VERSION_OVERRIDE=140 "$root/bin/rime-camera-app" > "$W/qs.log" 2>&1 & qs=$!
+force_gl_renderer="Mali-G710 MC7 (Panfrost)" MESA_GL_VERSION_OVERRIDE=3.1 MESA_GLSL_VERSION_OVERRIDE=140 "$root/bin/rime-camera-app" > "$W/qs.log" 2>&1 & qs=$!
 until_ 25 is "s['ready']"; want "look and shape are as they were" "s['look'].endswith('/Red only.cube') and s['aspect'] == '1:1'"
 sleep 1; grim "$W/old.png"
 # The middle of the picture on the screen: a viewfinder that draws nothing is black there.
 bright="$(ffmpeg -v error -i "$W/old.png" -vf "crop=iw/2:iw/2:iw/4:ih*0.25,format=gray,scale=1:1:flags=area" -f rawvideo - | od -An -tu1 | tr -d ' ')"
 [ "${bright:-0}" -gt 6 ] && "$root/bin/rime-camera-app" ipc call camera times | grep -q '"broken":false' && ok "an older OpenGL draws the live picture too" || bad "on an older OpenGL the picture is $bright bright: $("$root/bin/rime-camera-app" ipc call camera times)"
+grep -q '"thorough":true' <<< "$times" && "$root/bin/rime-camera-app" ipc call camera times | grep -q '"thorough":false' && ok "and that phone's films get the quick denoising" || bad "the denoising isn't chosen by the graphics: $times"
 kill "$qs"; wait "$qs" 2>/dev/null
 
 RIME_CAMERA_FAKE=/nonexistent "$root/bin/rime-camera-app" >> "$W/qs.log" 2>&1 & qs=$!

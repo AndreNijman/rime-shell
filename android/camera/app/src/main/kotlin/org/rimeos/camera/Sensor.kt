@@ -43,10 +43,14 @@ data class Now(
 )
 
 /** The camera itself, on a thread of its own. */
-class Sensor(private val c: Context, private val finder: Finder, private val told: Told) {
+class Sensor(private val c: Context, private val finder: Finder, private val fast: Fast, private val told: Told) {
     interface Told {
         fun now(n: Now)
         fun failed(why: String)
+        /** 4K at 60 was tried in every way, and the pictures don't come. */
+        fun notFast()
+        /** The screen lights the face in front of it, or no longer does. */
+        fun glow(on: Boolean)
         /** 0 to 1 while a photo is taken, -1 after it. */
         fun progress(p: Float)
         /** A burst is on the disk. */
@@ -63,7 +67,7 @@ class Sensor(private val c: Context, private val finder: Finder, private val tol
     private val saving = Handler(saver.looper)
     private val executor = Executor { handler.post(it) }
 
-    private data class Setup(val open: String, val size: Size, val kind: String, val still: String?, val rate: Int)
+    private data class Setup(val open: String, val size: Size, val kind: String, val still: String?, val rate: Int, val way: Int = Fast.UNKNOWN)
     private var want = Want()
     private var setup: Setup? = null
     private var lens: Lens? = null
@@ -88,25 +92,66 @@ class Sensor(private val c: Context, private val finder: Finder, private val tol
         val slow = film && want.rate >= 120 && l.quick != null
         val s = when {
             slow -> Setup(l.open, Lens.QUICK, "slow", null, l.quick!!.upper)
-            film -> Setup(l.open, filmSize(l), "film", null, want.rate)
+            film -> filmSize(l).let { Setup(l.open, it, "film", null, want.rate, if (it.height > 1080 && want.rate == 60) wayOf(l) else Fast.UNKNOWN) }
             else -> Setup(l.open, l.finder(), "photo", stillOf(l), 30)
         }
         lens = l
-        if (s != setup) { open(s); return }
+        if (s != setup) { counting = null; if (s.way != Fast.UNKNOWN && fast.way(l.open) == Fast.UNKNOWN && (want.steady || l.open !in plain)) count(l, s); open(s); return }
         val x = session ?: return
         if (want.spotAt != before.spotAt) look(x)
         repeat(x)
     }
+    // ── 4K at 60, see Fast.kt ───────────────────────────────────────────────
+    private class Count(val s: Setup) { var seen = 0; var from = 0L; var ended = false }
+    private var counting: Count? = null
+    private var trying = 0
+    private val plain = mutableSetOf<String>()      // cameras that do it with the steadying off; what they do with it isn't known
+    private var asked = false
+    private val last60 = Fast.WAYS.size - 1
+    private fun wayOf(l: Lens): Int {
+        val known = fast.way(l.open)
+        val w = if (!want.steady) last60 else if (known != Fast.UNKNOWN) known else trying
+        // One that this phone doesn't name at all is passed over.
+        return (w..last60).firstOrNull { l.whole[CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES]?.contains(Fast.WAYS[it].first) == true } ?: last60
+    }
+    private fun count(l: Lens, s: Setup) {
+        if (!asked) { asked = true; fast.ask(manager, l) }
+        val it = Count(s); counting = it
+        now = Now(); told.now(now)      // nothing is filmed meanwhile
+        // One that hangs is no good either.
+        handler.postDelayed({ if (counting === it && !it.ended) counted(it, "only ${it.seen} pictures in 6 seconds", false) }, 6000)
+    }
+    private fun counted(k: Count, what: String, good: Boolean) {
+        k.ended = true; counting = null
+        fast.tell(k.s.open, "${Fast.WAYS[k.s.way].second}: $what")
+        if (good) { if (want.steady) fast.keep(k.s.open, k.s.way) else plain += k.s.open; return }
+        if (k.s.way < last60) { trying = k.s.way + 1; settle(want); return }
+        trying = 0
+        fast.keep(k.s.open, Fast.NONE)
+        told.notFast()
+    }
+    /** Whether this picture was only for counting. The first ones come as they like. */
+    private fun counts(r: TotalCaptureResult): Boolean {
+        val k = counting ?: return false
+        if (k.s != setup) return false
+        val t = r[CaptureResult.SENSOR_TIMESTAMP] ?: return true
+        k.seen++
+        if (k.seen == 20) k.from = t
+        if (k.seen < 80) return true
+        counted(k, "%.1f a second".format(java.util.Locale.ROOT, 60e9 / (t - k.from)), Fast.enough(60, t - k.from))
+        return !now.ready && counting != null
+    }
+
     private fun stillOf(l: Lens) = if (l.raw != null && l.manual && key(l) !in noRaw) "raw:${l.physical}" else "jpeg"
     private fun key(l: Lens) = "${l.open}/${l.physical}"
     private fun filmSize(l: Lens): Size {
-        val lines = if (want.lines > 1080 && l.films(want.lines, if (want.rate > 60) 30 else want.rate)) want.lines else 1080
+        val lines = if (want.lines > 1080 && l.films(want.lines, 30) && (want.rate != 60 || l.mightFast() && fast.way(l.open) != Fast.NONE)) want.lines else 1080
         val s = Size(lines * 16 / 9, lines)
         return if (s in l.sizes()) s else l.sizes().filter { abs(it.width / it.height.toFloat() - 16 / 9f) < 0.02f && it.height <= 1080 }.maxByOrNull { it.height } ?: l.finder()
     }
 
     private fun close() {
-        setup = null; last = null; taking = false
+        setup = null; last = null; taking = false; counting = null; unlit()
         runCatching { session?.close() }; session = null
         runCatching { device?.close() }; device = null
         stills?.close(); stills = null
@@ -175,6 +220,7 @@ class Sensor(private val c: Context, private val finder: Finder, private val tol
     }
     private fun refused(l: Lens, s: Setup) {
         if (setup != s) return
+        counting?.let { if (it.s == s) { counted(it, "refused", false); return } }
         if (s.still?.startsWith("raw") == true) { noRaw += key(l); setup = null; settle(want) } else told.failed("This camera can't be used that way.")
     }
 
@@ -220,7 +266,7 @@ class Sensor(private val c: Context, private val finder: Finder, private val tol
             b[CaptureRequest.SENSOR_FRAME_DURATION] = max((us * 1000).toLong(), 1_000_000_000L / if (film) s.rate else 30)
         } else {
             b[CaptureRequest.CONTROL_AE_MODE] = CONTROL_AE_MODE_ON
-            b[CaptureRequest.CONTROL_AE_LOCK] = w.locked
+            b[CaptureRequest.CONTROL_AE_LOCK] = w.locked && !lit
             val step = l.whole[CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP]?.toDouble() ?: 0.0
             val range = l.whole[CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE] ?: Range(0, 0)
             if (step > 0) b[CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION] = Math.round(w.ev / step).toInt().coerceIn(range.lower, range.upper)
@@ -232,15 +278,18 @@ class Sensor(private val c: Context, private val finder: Finder, private val tol
             b[CaptureRequest.CONTROL_AWB_MODE] = CONTROL_AWB_MODE_OFF
             b[CaptureRequest.COLOR_CORRECTION_MODE] = COLOR_CORRECTION_MODE_TRANSFORM_MATRIX
             b[CaptureRequest.COLOR_CORRECTION_GAINS] = gains(gains.first, gains.second); b[CaptureRequest.COLOR_CORRECTION_TRANSFORM] = matrix
-        } else { b[CaptureRequest.CONTROL_AWB_MODE] = CONTROL_AWB_MODE_AUTO; b[CaptureRequest.CONTROL_AWB_LOCK] = w.locked }
+        } else { b[CaptureRequest.CONTROL_AWB_MODE] = CONTROL_AWB_MODE_AUTO; b[CaptureRequest.CONTROL_AWB_LOCK] = w.locked && !lit }
         // Steadiness
         if (film && s.kind != "slow") {
             val soft = CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION
-            val mode = if (!w.steady) CONTROL_VIDEO_STABILIZATION_MODE_OFF else if (has(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES, soft)) soft else CONTROL_VIDEO_STABILIZATION_MODE_ON
+            val mode = if (s.way != Fast.UNKNOWN) Fast.WAYS[s.way].first else if (!w.steady) CONTROL_VIDEO_STABILIZATION_MODE_OFF else if (has(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES, soft)) soft else CONTROL_VIDEO_STABILIZATION_MODE_ON
             if (has(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES, mode)) b[CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE] = mode
         }
         if (has(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION, LENS_OPTICAL_STABILIZATION_MODE_ON)) b[CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE] = LENS_OPTICAL_STABILIZATION_MODE_ON
-        if (w.torch && l.whole[CameraCharacteristics.FLASH_INFO_AVAILABLE] == true) b[CaptureRequest.FLASH_MODE] = FLASH_MODE_TORCH
+        if ((w.torch || lit) && lamp(l)) {
+            b[CaptureRequest.FLASH_MODE] = FLASH_MODE_TORCH
+            if (lit && android.os.Build.VERSION.SDK_INT >= 35) l.whole[CameraCharacteristics.FLASH_TORCH_STRENGTH_MAX_LEVEL]?.let { if (it > 1) b[CaptureRequest.FLASH_STRENGTH_LEVEL] = it }
+        }
     }
 
     /** A place on the upright picture (0 to 1 over all the camera sees) on the sensor. */
@@ -277,12 +326,14 @@ class Sensor(private val c: Context, private val finder: Finder, private val tol
         override fun onCaptureCompleted(x: CameraCaptureSession, q: CaptureRequest, r: TotalCaptureResult) {
             if (x !== session) return
             last = r
+            if (counts(r)) return
             val l = lens ?: return
             val us = (r[CaptureResult.SENSOR_EXPOSURE_TIME] ?: 0) / 1000.0
             val iso = (r[CaptureResult.SENSOR_SENSITIVITY] ?: 0) * ((r[CaptureResult.CONTROL_POST_RAW_SENSITIVITY_BOOST] ?: 100) / 100.0)
             val auto = r[CaptureResult.CONTROL_AE_MODE] != CONTROL_AE_MODE_OFF
             if (auto) autoLight = us * iso
             val t = android.os.SystemClock.elapsedRealtime()
+            if (then != null && t - litFrom > 600 && r[CaptureResult.CONTROL_AE_STATE].let { it == CONTROL_AE_STATE_CONVERGED || it == CONTROL_AE_STATE_FLASH_REQUIRED }) { handler.removeCallbacks(settled); settled.run(); return }
             if (now.ready && t - toldAt < 200) return
             toldAt = t
             val g = r[CaptureResult.COLOR_CORRECTION_GAINS]
@@ -298,7 +349,29 @@ class Sensor(private val c: Context, private val finder: Finder, private val tol
     }
 
     // ── A photo ─────────────────────────────────────────────────────────────
-    fun shoot(wish: Wish) { handler.post { runCatching { take(wish) }.onFailure { Trouble.note("no photo", it); taking = false; told.progress(-1f); told.failed("The photo didn't work.") } } }
+    /**
+     * The flash: "off", "auto" or "on". A photo is made of several frames, so the lamp, or the screen in front, stays lit for all of
+     * them, and light, colour and focus settle under it first.
+     */
+    private var lit = false
+    private var litFrom = 0L
+    private var then: Wish? = null
+    fun shoot(wish: Wish, flash: String) {
+        handler.post {
+            val l = lens ?: return@post
+            if (taking || lit) return@post
+            val dark = now.us * now.iso > DARK && autoLight > 0
+            if (session == null || !(flash == "on" || flash == "auto" && dark)) return@post now(wish)
+            lit = true; then = wish; litFrom = android.os.SystemClock.elapsedRealtime()
+            if (!lamp(l)) told.glow(true)
+            session?.let { repeat(it) }
+            handler.postDelayed(settled, 1600)
+        }
+    }
+    private val settled = Runnable { then?.let { then = null; now(it); if (!taking) unlit() } }
+    private fun lamp(l: Lens) = l.whole[CameraCharacteristics.FLASH_INFO_AVAILABLE] == true
+    private fun unlit() { handler.removeCallbacks(settled); then = null; if (lit) { lit = false; told.glow(false) } }
+    private fun now(wish: Wish) { runCatching { take(wish) }.onFailure { Trouble.note("no photo", it); taking = false; unlit(); told.progress(-1f); told.failed("The photo didn't work.") } }
 
     private fun take(wish: Wish) {
         val d = device ?: return; val x = session ?: return; val s = setup ?: return; val l = lens ?: return; val reader = stills ?: return; val t = target ?: return
@@ -317,7 +390,7 @@ class Sensor(private val c: Context, private val finder: Finder, private val tol
         var images = 0; var results = 0; var lost = 0; var done = false
         fun end() {
             if (done || images + lost < total || results < total) return
-            done = true; taking = false
+            done = true; taking = false; unlit()
             reader.setOnImageAvailableListener(null, null)
             told.progress(-1f)
             saving.post { if (burst.finish()) told.taken(name) else told.failed("The camera gave no pictures.") }
@@ -357,7 +430,7 @@ class Sensor(private val c: Context, private val finder: Finder, private val tol
 
     private fun whole(d: CameraDevice, x: CameraCaptureSession, s: Setup, reader: ImageReader, t: Surface, name: String, wish: Wish) {
         var done = false
-        fun end() { if (!done) { done = true; taking = false; told.progress(-1f); if (want.active) session?.let { repeat(it) } } }
+        fun end() { if (!done) { done = true; taking = false; unlit(); told.progress(-1f); if (want.active) session?.let { repeat(it) } } }
         reader.setOnImageAvailableListener({ r ->
             r.acquireNextImage()?.use { i -> val b = i.planes[0].buffer; told.finished(name, ByteArray(b.remaining()).also { b.get(it) }, wish) }
             handler.post { end() }
@@ -382,4 +455,6 @@ class Sensor(private val c: Context, private val finder: Finder, private val tol
     }
 
     fun end() { handler.post { want = want.copy(active = false); close(); thread.quitSafely(); saver.quitSafely() } }
+
+    private companion object { const val DARK = 3e7 }      // µs times ISO: a 60th at 1800
 }

@@ -38,6 +38,8 @@ class Lens(val open: String, val physical: String?, val zoom: Float, val about: 
         val s = Size(lines * 16 / 9, lines)
         return s in sizes() && map.getOutputMinFrameDuration(SurfaceTexture::class.java, s) <= 1_000_000_000L / rate + 200_000 && rates().any { it.upper >= rate }
     }
+    /** 4K at 60: some phones do it and don't say so in the list above, a Pixel 10a for one. Only trying tells (Fast.kt). */
+    fun mightFast(): Boolean = films(2160, 30) && rates().any { it.upper == 60 }
     fun rates(): List<Range<Int>> = whole[CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES]?.toList().orEmpty()
     /** The best of its slow motions: 240 a second where there is one. */
     val quick: Range<Int>? = whole[SCALER_STREAM_CONFIGURATION_MAP]?.let { m ->

@@ -99,6 +99,15 @@ fun Screen(m: Model, open: Open, ask: (String) -> Unit) {
             if (quiet > 0) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = foot).fillMaxWidth().alpha(quiet), Alignment.Center) { Words(Mode.entries.map { Choice(it, it.title) }, m.mode) { turnTo(m, open, it); if (it == Mode.Video) ask("sound") } }
             Foot(m, open, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(foot), press)
         }
+        // The flash of the camera in front. Warm rather than blue, as skin is.
+        if (m.glow) {
+            val window = (androidx.compose.ui.platform.LocalContext.current as? android.app.Activity)?.window
+            DisposableEffect(window) {
+                fun bright(v: Float) { window?.let { w -> w.attributes = w.attributes.also { it.screenBrightness = v } } }
+                bright(1f); onDispose { bright(android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE) }
+            }
+            Box(Modifier.fillMaxSize().background(Color(0xfffff4e6)))
+        }
         Viewer(m, open)
         Sheet(m, open)
         Notice(m)
@@ -140,6 +149,14 @@ private fun BoxScope.Top(m: Model, open: Open) = Box(Modifier.align(Alignment.To
             Row(Modifier.height(48.dp).press("Timer, " + if (m.timer > 0) "${m.timer} seconds" else "off") { view.tick(); m.chooseTimer(next(TIMERS, m.timer)) }.padding(horizontal = EDGE), verticalAlignment = Alignment.CenterVertically) {
                 Symbol("timer", modifier = Modifier.rotate(standing(m.turn)))
                 if (m.timer > 0) Line("${m.timer} s", Modifier.padding(start = 6.dp), 15.sp, weight = FontWeight.SemiBold)
+            }
+            if (m.flashes) {
+                val is_ = FLASHES.first { it.value == m.lamp }; val on = m.lamp != "off"
+                Row(Modifier.height(44.dp).press("Flash, ${is_.name.lowercase()}") { view.tick(); m.chooseLamp(next(FLASHES.map { it.value }, m.lamp)) }.clip(CircleShape).background(if (m.lamp == "on") Paint.lit else Color.Transparent).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val ink = if (m.lamp == "on") Paint.litInk else if (on) Paint.ink else Paint.second
+                    Symbol("torch", color = ink, modifier = Modifier.rotate(standing(m.turn)))
+                    if (on) Line(is_.name, Modifier.padding(start = 4.dp), 15.sp, ink, weight = FontWeight.SemiBold, lines = 1)
+                }
             }
             if (m.film && m.flash()) Round("torch", if (m.torch) "Light off" else "Light on", size = 44.dp, fill = if (m.torch) Paint.lit else Color.Transparent, ink = if (m.torch) Paint.litInk else Paint.ink, turn = m.turn) { view.tick(); m.light(!m.torch) }
         }

@@ -174,7 +174,17 @@ class CameraTest {
     }
 
     @Test fun g_theOtherSideAndTheZoom() {
-        if (m.lenses.front != null) { tap("Use the front camera"); assertTrue(until(20_000) { m.front && m.now.ready }); Thread.sleep(3000); shot("11-front"); tap("Use the back camera"); assertTrue(until(20_000) { m.now.ready }) }
+        if (m.lenses.front != null) { tap("Use the front camera"); assertTrue(until(20_000) { m.front && m.now.ready }); Thread.sleep(3000); shot("11-front"); theScreenIsItsFlash(); tap("Use the back camera"); assertTrue(until(20_000) { m.now.ready }) }
         if (m.stops.contains(2f)) { tap("Zoom 2"); Thread.sleep(1500); assertEquals(2f, m.zoom, 0.01f); shot("12-zoom") } else Log.i("CameraTest", "no zoom here: ${m.stops}, ${m.lenses.most}")
+    }
+
+    private fun theScreenIsItsFlash() {
+        tap("Flash, off"); named("Flash, auto"); tap("Flash, auto"); named("Flash, on"); shot("13-flash")
+        val before = m.taken.size
+        d.findObject(By.desc("Take a photo")).click()
+        assertTrue("the screen lights up", until(8000) { m.glow })
+        assertTrue("a photo is there", until(60_000) { m.taken.size > before })
+        assertTrue("and the screen is itself again", until(8000) { !m.glow && m.now.ready })
+        tap("Flash, on"); named("Flash, off")
     }
 }
