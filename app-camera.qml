@@ -41,7 +41,7 @@ ShellRoot {
         // For tests: what is going on, and where a thing with this name is.
         function status(): string {
             const c = app.camera
-            return JSON.stringify({ moving: app.moving, ready: c.ready, error: c.error, active: c.active, mode: c.mode, front: c.front, zoom: c.zoom, aspect: c.aspect, filmAspect: c.filmAspect, raw: c.raw, format: c.format, formats: c.formats, look: c.look, looks: c.looks.length, adding: c.adding, strength: c.strength, ev: c.ev,
+            return JSON.stringify({ moving: app.moving, glow: app.lamp.glow, ready: c.ready, error: c.error, active: c.active, mode: c.mode, front: c.front, zoom: c.zoom, aspect: c.aspect, filmAspect: c.filmAspect, raw: c.raw, format: c.format, formats: c.formats, look: c.look, looks: c.looks.length, adding: c.adding, strength: c.strength, ev: c.ev,
                                     shutter: c.shutter, iso: c.iso, kelvin: c.kelvin, distance: c.distance, locked: c.locked, now: c.now, progress: c.progress, developing: c.developing, filming: c.filming, filmed: c.filmed,
                                     late: c.late, mic: c.mic, mics: c.mics, level: c.level, tray: app.tray, count: app.count, options: app.options.about, viewer: app.viewer.open, folder: c.folder, frames: app.finder.view.frames(), size: [win.width, win.height] })
         }

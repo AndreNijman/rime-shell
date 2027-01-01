@@ -22,6 +22,7 @@ const PATHS = {
     compass: '<circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/>',
     flip: '<path d="M19.6 10.2A8 8 0 0 0 5.6 7.4L4 9.2M4.4 13.8a8 8 0 0 0 14 2.8l1.6-1.8"/><path d="M4 5v4.2h4.2M20 19v-4.2h-4.2"/>',
     timer: '<circle cx="12" cy="13.5" r="7"/><path d="M12 10v3.5l2.3 1.6M10 3.5h4M12 3.5v3"/>',
+    bolt: '<path d="M13.2 3.5 6.5 13.2h5l-.9 7.3 6.9-10h-5.1z"/>',
     sliders: '<path d="M4 8h8.5M17.5 8H20M4 16h2.5M11.5 16H20"/><circle cx="15" cy="8" r="2.4"/><circle cx="9" cy="16" r="2.4"/>',
     looks: '<circle cx="12" cy="8.8" r="4.8"/><circle cx="8.4" cy="15" r="4.8"/><circle cx="15.6" cy="15" r="4.8"/>',
     heart: '<path d="M12 19.5S4 14.9 4 9.3A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.3c0 5.6-8 10.2-8 10.2Z"/>',

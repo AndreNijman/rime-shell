@@ -135,7 +135,9 @@ class V4l2 final : public Source {
                     for (size_t k = 0; k < kKnown.size(); k++) {
                         // Receivers stand 0x10000 apart, and the bus name says which one this is.
                         char at[24]; std::snprintf(at, sizeof at, "%x.csis", 0x1a440000 + kKnown[k].receiver * 0x10000);
-                        if (e.name.rfind(kKnown[k].sensor, 0) == 0 && std::strstr(info.bus_info, at)) c.known = k;
+                        // One driver runs both, and the kernels so far call it by its own name.
+                        const bool ours = e.name.rfind(kKnown[k].sensor, 0) == 0 || e.name.rfind("imx386", 0) == 0;
+                        if (ours && std::strstr(info.bus_info, at)) c.known = k;
                     }
                 } else if (e.type == MEDIA_ENT_T_V4L2_SUBDEV_LENS) c.motor = e.node;
                 else if (e.type == MEDIA_ENT_T_DEVNODE_V4L) c.video = e.node;

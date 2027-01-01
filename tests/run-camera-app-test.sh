@@ -51,6 +51,9 @@ w, h = map(int, sys.argv[1].split("x")); sys.exit(0 if abs(h / w - eval(sys.argv
 phone_app_start
 # What keeps the phone awake, for as long as it does.
 printf '#!/bin/sh\n[ "$1 $2" = "--what=sleep:idle --mode=block" ] || exit 1\nshift 4; touch "%s/held"; "$@"; rm -f "%s/held"\n' "$W" "$W" > "$W/bin/systemd-inhibit"; chmod +x "$W/bin/systemd-inhibit"
+# The torch the kernel lists, and what is asked of it and of the screen's light.
+mkdir -p "$W/leds/white:torch"; echo 0 > "$W/leds/white:torch/brightness"; echo 255 > "$W/leds/white:torch/max_brightness"; export RIME_LEDS_DIR="$W/leds"; : > "$W/light.log"
+printf '#!/bin/sh\n[ "$*" = "-c backlight get" ] && echo 40\necho "$*" >> "%s/light.log"\n' "$W" > "$W/bin/brightnessctl"; chmod +x "$W/bin/brightnessctl"
 # A pair of earbuds that sends left and right by themselves, and a phone's one
 # microphone: a different tone in each ear.
 sound=""
@@ -86,8 +89,11 @@ swipe 216 690 300 690 900; want "a finger on the scale makes it weaker" "0.2 < s
 press "Take a photo"; until_ 20 has jpg 2; b="$(newest jpg)"
 differ() { ffmpeg -v error -i "$folder/$1" -i "$folder/$2" -filter_complex "[0][1]scale2ref[a][b];[a][b]blend=all_mode=difference,scale=64:64,signalstats,metadata=print:key=lavfi.signalstats.SATAVG:file=-" -f null - | sed -n 's/.*SATAVG=//p' | awk '{exit !($1 > 0.5)}'; }
 [ "$a" != "$b" ] && differ "$a" "$b" && ok "the look is in the photo" || bad "the photo has no look on it"
+press "Flash, off"; press "Flash, auto"; shot flash; : > "$W/light.log"
 "$root/bin/rime-camera-app" ipc call camera press; "$root/bin/rime-camera-app" ipc call camera press
 until_ 20 has jpg 3 && sleep 1.5; [ "$(count jpg)" = 3 ] && ok "a key takes one, and a held key no more" || bad "$(count jpg) photos after a key"
+
+lights="$(tr '\n' ' ' < "$W/light.log")"; [ "$lights" = "-q -c leds -d white:torch set 100% -q -c leds -d white:torch set 0 " ] && ok "the flash is lit for it, and goes out" || bad "the flash did: $lights"
 
 echo "── a finger on the picture ──"
 t tap 150 300; want "it looks there" "s['now']['held']"; shot spot
@@ -193,7 +199,10 @@ else echo "  SKIP  this rime-photo has no HEIC"; fi
 press JPEG; press No; press Done; want "and back to a JPEG" "s['format'] == 'jpg' and s['raw'] == '' and s['options'] == ''"
 press "Timer, off"; press "Take a photo"; want "the timer counts" "s['count'] > 0"; shot timer
 press "Stop the timer"; want "and stops" "s['count'] == 0"
-press "Use the front camera"; want "the front camera" "s['front'] and s['ready']"; sleep 0.5; shot front; press "Use the back camera"
+press "Use the front camera"; want "the front camera" "s['front'] and s['ready']"; sleep 0.5; shot front
+: > "$W/light.log"; photos="$(count jpg)"; press "Take a photo"; want "the screen is its flash" "s['glow']"; want "and is itself again" "not s['glow']"; until_ 5 grep -q "set 40" "$W/light.log"
+[ "$(tr '\n' ' ' < "$W/light.log")" = "-c backlight get -q -c backlight set 100% -q -c backlight set 40 " ] && ok "as bright as it gets, and then as before" || bad "the screen's light: $(tr '\n' ' ' < "$W/light.log")"
+until_ 20 has jpg $((photos + 1)); press "Flash, on"; press "Use the back camera"
 
 echo "── a look of one's own ──"
 mkdir -p "$HOME/Downloads"
@@ -208,7 +217,7 @@ for _ in 1 2 3; do swipe 380 640 60 640 150; sleep 0.4; done
 press "Add a look"; press "broken, In Downloads"; want "it is read" "not s['adding']"; sleep 0.4; shot looks
 is "s['options'] == 'looks'" && ok "a file that isn't a look is refused" || bad "it took a broken file"
 press "Red only, In Downloads"; want "a real one is put on" "s['look'].endswith('/Red only.cube') and s['options'] == ''"
-press "Take a photo"; until_ 25 has jpg 7
+press "Take a photo"; until_ 25 has jpg 8
 ffmpeg -v error -i "$folder/$(newest jpg)" -vf scale=1:1 -f rawvideo -pix_fmt rgb24 - | python3 -c 'import sys; r, g, b = sys.stdin.buffer.read(3); sys.exit(0 if r > 30 and g < 12 and b < 12 else 1)' && ok "and the photo is all red" || bad "the photo doesn't have it"
 
 echo "── a whole zip of them ──"
