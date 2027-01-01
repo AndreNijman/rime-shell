@@ -96,6 +96,7 @@ Column {
     CfgSection {
         title: "Agents"
         CfgRow {
+            resetKey: "agentsEnabled"
             label: "Agent features"
             description: "Shows coding agents in the dashboard, Settings, search and notifications."
             CfgSwitch {

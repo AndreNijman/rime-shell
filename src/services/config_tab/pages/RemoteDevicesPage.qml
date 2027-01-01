@@ -676,6 +676,7 @@ CfgScroll {
                     title: "Focus"
 
                     CfgRow {
+                        resetKey: "phoneFocus"
                         label: "Do Not Disturb follows your phone"
                         // Off by default: with it off the Shell reads nothing from the
                         // phone and tells the phone nothing. PhoneFocusService.
@@ -692,6 +693,7 @@ CfgScroll {
                     title: "Clipboard"
 
                     CfgRow {
+                        resetKey: "phoneClipboard"
                         label: "Send my clipboard to my phone"
                         // Off by default: with it off nothing watches the clipboard.
                         // PhoneClipboardService; rime-os contract §2.10.

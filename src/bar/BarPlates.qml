@@ -208,27 +208,28 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             anchors.verticalCenterOffset: root._middle
             BarText {
-                id: time
-                objectName: "barTime"
-                k: root.k
-                height: parent.height
-                opacity: root.timeUp
-                text: Time.clock(SettingsService.clockSeconds)
-                font.pixelSize: root.theme.fs(14)
-                font.weight: 650
-                color: clock.ink
-            }
-            BarText {
                 id: date
                 objectName: "barDate"
                 k: root.k
-                x: time.implicitWidth + clock.gap
+                x: 0
                 height: parent.height
                 opacity: root.timeUp * root.dateUp
                 visible: opacity > 0
                 text: Time.format("ddd d MMM")
                 font.weight: Font.Normal
                 color: root.black ? Theme.textSecondary : clock.ink
+            }
+            BarText {
+                id: time
+                objectName: "barTime"
+                k: root.k
+                x: face.dateRoom
+                height: parent.height
+                opacity: root.timeUp
+                text: Time.clock(SettingsService.clockSeconds)
+                font.pixelSize: root.theme.fs(14)
+                font.weight: 650
+                color: clock.ink
             }
         }
     }

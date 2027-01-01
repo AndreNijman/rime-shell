@@ -287,6 +287,14 @@ QtObject {
             root[key] = _clampInt(key, value)
     }
 
+    function isDefault(key) {
+        return _keys.indexOf(key) < 0 || root[key] === _defaults[key]
+    }
+
+    function reset(key) {
+        if (_keys.indexOf(key) >= 0) root[key] = _defaults[key]
+    }
+
     function resetAll() {
         for (var i = 0; i < _keys.length; i++)
             root[_keys[i]] = _defaults[_keys[i]]

@@ -214,6 +214,7 @@ Column {
     CfgSection {
         title: "Lock screen"
         CfgRow {
+            resetKey: "lockBackground"
             label: "Background"
             plainText: true
             description: SettingsService.lockBackground === "" ? "Same as the wallpaper"
@@ -249,6 +250,7 @@ Column {
     CfgSection {
         title: "Profile picture"
         CfgRow {
+            resetKey: "avatarPath"
             label: "Picture"
             plainText: true
             description: SettingsService.avatarPath === "" ? "Same as the wallpaper"
@@ -333,24 +335,28 @@ Column {
             }
         }
         CfgRow {
+            resetKey: "cornerRadius"
             label: "Corner radius"
             description: "How round panels and cards are."
             CfgSlider { from: 0; to: 40; suffix: " px"; value: SettingsService.cornerRadius
                 onMoved: function (v) { SettingsService.set("cornerRadius", v) } }
         }
         CfgRow {
+            resetKey: "borderWidth"
             label: "Frame thickness"
             description: "The frame around the screen. Classic bar only."
             CfgSlider { from: 0; to: 24; suffix: " px"; value: SettingsService.borderWidth
                 onMoved: function (v) { SettingsService.set("borderWidth", v) } }
         }
         CfgRow {
+            resetKey: "notchRadius"
             label: "Notch radius"
             description: "Classic bar only."
             CfgSlider { from: 0; to: 30; suffix: " px"; value: SettingsService.notchRadius
                 onMoved: function (v) { SettingsService.set("notchRadius", v) } }
         }
         CfgRow {
+            resetKey: "notchHeight"
             label: "Notch height"
             description: "Classic bar only."
             CfgSlider { from: 24; to: 72; suffix: " px"; value: SettingsService.notchHeight

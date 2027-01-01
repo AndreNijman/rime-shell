@@ -286,11 +286,13 @@ Column {
     CfgSection {
         title: "Together with your phone"
         CfgRow {
+            resetKey: "phoneFocus"
             label: "Do not disturb follows your phone"
             description: "Turning it on or off on one does the same on the other. The phone needs Focus turned on in Rime Remote."
             CfgSwitch { checked: SettingsService.phoneFocus; onToggled: function (v) { SettingsService.set("phoneFocus", v) } }
         }
         CfgRow {
+            resetKey: "phoneClipboard"
             label: "Send my clipboard"
             description: "Text you copy goes to your phone and to the computers you chose. Passwords, pictures and text over 64 KB are never sent."
             CfgSwitch { checked: SettingsService.phoneClipboard; onToggled: function (v) { SettingsService.set("phoneClipboard", v) } }

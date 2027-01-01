@@ -115,6 +115,7 @@ CfgScroll {
             title: "Profile picture"
 
             CfgRow {
+                resetKey: "avatarPath"
                 label:       "Picture"
                 description: SettingsService.avatarPath === "" ? "Follows the wallpaper"
                            : avatarPreview.status === Image.Error ? "Can't read that image; the dashboard shows the default"
@@ -176,6 +177,7 @@ CfgScroll {
                 }
             }
             CfgRow {
+                resetKey: "avatarPath"
                 label:       "Profile picture"
                 description: "Return to the shipped default: a still of the wallpaper"
                 CfgButton {
@@ -191,6 +193,7 @@ CfgScroll {
             title: "Lock screen"
 
             CfgRow {
+                resetKey: "lockBackground"
                 label:       "Background"
                 description: SettingsService.lockBackground === ""
                                  ? "Follows the desktop wallpaper"
@@ -209,6 +212,7 @@ CfgScroll {
             // said Reset and the button said Clear, which are two words for one act
             // and neither of them was the one every other page uses.
             CfgRow {
+                resetKey: "lockBackground"
                 label:       "Lock background"
                 description: "Return to the shipped default: the desktop wallpaper"
                 CfgButton {
@@ -471,6 +475,7 @@ CfgScroll {
             title: "Shape"
 
             CfgRow {
+                resetKey: "cornerRadius"
                 label:       "Corner radius"
                 description: "Rounding of the shell's border & cards"
                 CfgSlider {
@@ -480,6 +485,7 @@ CfgScroll {
                 }
             }
             CfgRow {
+                resetKey: "borderWidth"
                 label:       "Border thickness"
                 description: "Width of the screen-edge frame"
                 CfgSlider {
@@ -489,6 +495,7 @@ CfgScroll {
                 }
             }
             CfgRow {
+                resetKey: "notchRadius"
                 label: "Notch radius"
                 CfgSlider {
                     from: 0; to: 30; step: 1; suffix: "px"
@@ -497,6 +504,7 @@ CfgScroll {
                 }
             }
             CfgRow {
+                resetKey: "notchHeight"
                 label: "Notch height"
                 CfgSlider {
                     from: 24; to: 72; step: 1; suffix: "px"

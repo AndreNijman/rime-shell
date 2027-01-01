@@ -26,6 +26,7 @@ CfgScroll {
         first: true
 
         CfgRow {
+            resetKey: "scaleMode"
             label:       SettingsLook.pick("Scaling", "Mode")
             description: SettingsLook.on ? (SettingsService.scaleMode === "auto"
                              ? "Follows the size of the screen. Now " + theme.scale.toFixed(2) + "×." : "You choose the size.")
@@ -43,6 +44,7 @@ CfgScroll {
         }
 
         CfgRow {
+            resetKey: "scaleManual"
             label:       SettingsLook.pick("Size", "Factor")
             description: {
                 const s = Metrics.referenceScreen
@@ -72,6 +74,7 @@ CfgScroll {
         // chosen is WHICH output derives it — the point of this control on a
         // mixed-resolution desk.
         CfgRow {
+            resetKey: "scaleScreen"
             label:       SettingsLook.pick("Measure from", "Scale from")
             description: SettingsLook.on
                 ? (SettingsService.scaleScreen !== "" ? "This screen decides the size."
@@ -101,6 +104,7 @@ CfgScroll {
         // The readouts beside the volume and battery icons. Off, each still
         // slides out while the pointer is over its icon.
         CfgRow {
+            resetKey: "showVolumePercent"
             label:       "Volume percentage"
             description: SettingsService.showVolumePercent ? SettingsLook.pick("Always shown beside the icon.", "Always shown beside the volume icon")
                                                            : SettingsLook.pick("Shown while you point at the icon.", "Shown while you point at the volume icon")
@@ -110,6 +114,7 @@ CfgScroll {
             }
         }
         CfgRow {
+            resetKey: "showBatteryPercent"
             label:       "Battery percentage"
             description: SettingsService.showBatteryPercent ? SettingsLook.pick("Always shown beside the icon.", "Always shown beside the battery icon")
                                                             : SettingsLook.pick("Shown while you point at the icon.", "Shown while you point at the battery icon")
@@ -127,6 +132,7 @@ CfgScroll {
         title: "Clock"
 
         CfgRow {
+            resetKey: "clockFormat"
             label:       "Time format"
             description: "Now " + Time.clock(false)
             CfgSegmented {
@@ -141,6 +147,7 @@ CfgScroll {
         }
         // The bar clock's extras. A click on the bar clock opens the calendar.
         CfgRow {
+            resetKey: "clockSeconds"
             label:       SettingsLook.pick("Show seconds", "Seconds in the bar")
             description: SettingsLook.pick("", "Show seconds on the bar clock")
             CfgSwitch {
@@ -149,6 +156,7 @@ CfgScroll {
             }
         }
         CfgRow {
+            resetKey: "clockShowDate"
             label:       SettingsLook.pick("Show the date", "Date in the bar")
             description: SettingsLook.pick("In front of the time.", "Show the date before the time on the bar clock")
             CfgSwitch {
@@ -163,6 +171,7 @@ CfgScroll {
         title: "Motion"
 
         CfgRow {
+            resetKey: "reduceMotion"
             label:       "Reduce motion"
             description: SettingsLook.on ? "Nothing slides, grows or changes shape. Short fades stay, so you still see what changed."
                        : "Removes movement, morphing and scaling everywhere in the shell. " +
@@ -173,6 +182,7 @@ CfgScroll {
             }
         }
         CfgRow {
+            resetKey: "motionSpeed"
             label:       SettingsLook.pick("Speed", "Motion speed")
             description: SettingsLook.pick("How quickly things open, close and move.", "How quickly surfaces open, close and move")
             CfgSegmented {
@@ -186,6 +196,7 @@ CfgScroll {
             }
         }
         CfgRow {
+            resetKey: "motionScale"
             label:       SettingsLook.pick("Fine-tune the duration", "Duration scale")
             description: SettingsLook.on ? "On top of the speed. 0% turns movement off."
                        : "Advanced. Multiplies every duration on top of the speed " +
@@ -231,6 +242,7 @@ CfgScroll {
         }
 
         CfgRow {
+            resetKey: "spacing"
             label: SettingsLook.pick("Gap between windows", "Element gap")
             CfgSlider {
                 from: 0; to: 40; step: 1; suffix: SettingsLook.pick(" px", "px")
@@ -239,6 +251,7 @@ CfgScroll {
             }
         }
         CfgRow {
+            resetKey: "exclusionGap"
             label:       SettingsLook.pick("Space at the screen edge", "Screen edge gap")
             description: SettingsLook.pick("Kept free for the bar.", "Reserved space at the screen edges")
             CfgSlider {
@@ -254,6 +267,7 @@ CfgScroll {
         title: SettingsLook.pick("Panel sizes", "Dashboard & Popups")
 
         CfgRow {
+            resetKey: "dashboardHeight"
             label: "Dashboard height"
             CfgSlider {
                 from: 360; to: 900; step: 10; suffix: SettingsLook.pick(" px", "px")
@@ -262,6 +276,7 @@ CfgScroll {
             }
         }
         CfgRow {
+            resetKey: "notificationsWidth"
             label: "Notifications width"
             CfgSlider {
                 from: 280; to: 640; step: 10; suffix: SettingsLook.pick(" px", "px")
