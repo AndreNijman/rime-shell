@@ -71,7 +71,7 @@ class Finder(private val told: Told) {
 
     @Volatile var mixes = false; private set
 
-    init { handler.post { runCatching { begin() }.onFailure { Log.e("RimeCamera", "no graphics: ${EGL14.eglQueryString(display, EGL14.EGL_VERSION)}, error ${EGL14.eglGetError()}", it); told.failed(it.message ?: "the graphics chip can't be used") } } }
+    init { handler.post { runCatching { begin() }.onFailure { Log.e("RimeCamera", "no graphics: ${EGL14.eglQueryString(display, EGL14.EGL_VERSION)}, error ${EGL14.eglGetError()}", it); told.failed("This phone's graphics can't show the camera.") } } }
 
     /** The surface the camera draws into, for pictures of this size. */
     fun surface(s: Size, got: (Surface) -> Unit) {

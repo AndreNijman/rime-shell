@@ -2,6 +2,7 @@
 #include "glass-shaders.h"
 #include <GLES2/gl2ext.h>
 #include <cstring>
+#include <regex>
 
 namespace rime {
 namespace {
@@ -9,18 +10,23 @@ constexpr int kAcross = 64, kDown = 36;
 constexpr int kBlock = 128;           // bytes of numbers a shader gets
 
 std::string shader(const char *name) { for (const auto &s : kGlassShaders) if (!std::strcmp(s.name, name)) return s.text; return {}; }
-// The same shaders go through Qt's compiler on Rime, which wants desktop GLSL's first line.
-std::string started(const std::string &body, const char *more = "")
+// The same shaders go through Qt's compiler on Rime, which wants desktop GLSL's first line and the places of everything.
+// ES 3.0 doesn't know those of textures, blocks and what comes from the corners: program() sets them by name.
+std::string started(std::string body, const char *more)
 {
-    return std::string("#version 310 es\n") + more + "precision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp sampler3D;\n" + body.substr(body.find('\n') + 1);
+    body = std::regex_replace(body, std::regex(R"(layout\(binding = \d+\) )"), "");
+    body = std::regex_replace(body, std::regex(R"(std140, binding = \d+)"), "std140");
+    body = std::regex_replace(body, std::regex(R"(layout\(location = \d+\) in )"), "in ");
+    return std::string("#version 300 es\n") + more + "precision highp float;\nprecision highp int;\nprecision highp sampler2D;\nprecision highp sampler3D;\n" + body.substr(body.find('\n') + 1);
 }
-const char *const kVertex = R"(#version 310 es
-layout(location = 0) out highp vec2 at;
-layout(location = 0) uniform highp float flip;
+const char *const kVertex = R"(#version 300 es
+out highp vec2 at;
 void main()
 {
-    vec2 p = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)) * 2.0;
-    at = flip < 0.0 ? vec2(p.x, 1.0 - p.y) : p;
+    // Corners 0 to 2, and 3 to 5 for the same upside down.
+    int i = gl_VertexID % 3;
+    vec2 p = vec2(float(i & 1), float(i >> 1)) * 2.0;
+    at = gl_VertexID > 2 ? vec2(p.x, 1.0 - p.y) : p;
     gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
 }
 )";
@@ -42,11 +48,11 @@ Glass::~Glass()
     if (vertices) glDeleteVertexArrays(1, &vertices);
 }
 
-GLuint Glass::program(const char *name, const std::string &body, std::string &wrong)
+GLuint Glass::program(const char *name, const std::string &body, std::string &wrong, const char *more)
 {
     if (!wrong.empty()) return 0;
     const GLuint p = glCreateProgram();
-    for (const auto &[kind, text] : { std::pair<GLenum, std::string>{ GL_VERTEX_SHADER, kVertex }, { GL_FRAGMENT_SHADER, body } }) {
+    for (const auto &[kind, text] : { std::pair<GLenum, std::string>{ GL_VERTEX_SHADER, kVertex }, { GL_FRAGMENT_SHADER, started(body, more) } }) {
         const GLuint s = glCreateShader(kind);
         const char *t = text.c_str();
         glShaderSource(s, 1, &t, nullptr); glCompileShader(s);
@@ -57,6 +63,9 @@ GLuint Glass::program(const char *name, const std::string &body, std::string &wr
     glLinkProgram(p);
     GLint good = 0; glGetProgramiv(p, GL_LINK_STATUS, &good);
     if (!good && wrong.empty()) { char log[1024] = ""; glGetProgramInfoLog(p, sizeof log, nullptr, log); wrong = std::string(name) + ": " + log; }
+    glUseProgram(p);
+    static const std::regex place(R"(layout\(binding = (\d+)\) uniform [^;]*?(\w+);)");
+    for (std::sregex_iterator i(body.begin(), body.end(), place), end; i != end; ++i) glUniform1i(glGetUniformLocation(p, (*i)[2].str().c_str()), std::stoi((*i)[1]));
     return p;
 }
 
@@ -67,15 +76,15 @@ std::string Glass::begin()
     const auto kind = [&](const char *k) { std::string s = in; s.replace(s.find("KIND"), 4, k); return s; };
     const char *const extensions = reinterpret_cast<const char *>(glGetString(GL_EXTENSIONS));
     if (extensions && std::strstr(extensions, "GL_OES_EGL_image_external_essl3"))
-        fromCamera = program("camera", started(kind("samplerExternalOES"), "#extension GL_OES_EGL_image_external_essl3 : require\n"), wrong);
-    fromPicture = program("picture", started(kind("sampler2D")), wrong);
-    small = program("small", started(shader("small")), wrong);
-    motion = program("motion", started(shader("motion")), wrong);
-    polish = program("polish", started(shader("polish")), wrong);
-    hisses = program("hiss", started(shader("hiss")), wrong);
-    quiet = program("quiet", started(shader("quiet")), wrong);
-    rest = program("rest", started(shader("rest")), wrong);
-    out = program("glass", started(shader("glass")), wrong);
+        fromCamera = program("camera", kind("samplerExternalOES"), wrong, "#extension GL_OES_EGL_image_external_essl3 : require\n");
+    fromPicture = program("picture", kind("sampler2D"), wrong);
+    small = program("small", shader("small"), wrong);
+    motion = program("motion", shader("motion"), wrong);
+    polish = program("polish", shader("polish"), wrong);
+    hisses = program("hiss", shader("hiss"), wrong);
+    quiet = program("quiet", shader("quiet"), wrong);
+    rest = program("rest", shader("rest"), wrong);
+    out = program("glass", shader("glass"), wrong);
     if (!wrong.empty()) return wrong;
     glGenVertexArrays(1, &vertices);
     glGenBuffers(1, &uniforms); glBindBuffer(GL_UNIFORM_BUFFER, uniforms); glBufferData(GL_UNIFORM_BUFFER, kBlock, nullptr, GL_STREAM_DRAW);
@@ -125,7 +134,7 @@ void Glass::draw(GLuint p, const Target &into, std::initializer_list<GLuint> tex
     const GLenum all = GL_COLOR_ATTACHMENT0;
     glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, &all);      // nothing of before is to be loaded
     glViewport(0, 0, into.w, into.h);
-    glUseProgram(p); glUniform1f(0, 1);
+    glUseProgram(p);
     GLenum unit = GL_TEXTURE1;
     for (GLuint t : textures) { glActiveTexture(unit++); glBindTexture(GL_TEXTURE_2D, t); }
     block(numbers);
@@ -249,7 +258,7 @@ void Glass::show(const Show &s) const
 {
     if (!now.texture) return;
     glViewport(s.x, s.y, s.w, s.h);
-    glUseProgram(out); glUniform1f(0, s.flip ? -1.f : 1.f);
+    glUseProgram(out);
     glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, calmed ? clean.texture : now.texture);
     glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_3D, table);
     // The card turned back to how the picture lies.
@@ -263,7 +272,7 @@ void Glass::show(const Show &s) const
             float(s.w), float(s.h), s.corner, s.strength, s.round[0], s.round[1], s.round[2], (s.zebra ? 1.f : 0.f) + (s.peaking ? 2.f : 0.f),
             low[0], low[1], low[2], table ? float(size_) : 0.f, high[0], high[1], high[2], s.dim });
     glBindVertexArray(vertices);
-    glDrawArrays(GL_TRIANGLES, 0, 3);
+    glDrawArrays(GL_TRIANGLES, s.flip ? 3 : 0, 3);
 }
 
 void Glass::read(Show s, int w, int h, uint8_t *to)

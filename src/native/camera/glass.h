@@ -3,7 +3,7 @@
 // it, so that a PC can measure it (tests/camera/glass-bench.cpp).
 #pragma once
 #include "photo.h"
-#include <GLES3/gl31.h>
+#include <GLES3/gl3.h>
 #include <string>
 
 namespace rime {
@@ -40,7 +40,7 @@ public:
     std::vector<float> followed(int &w, int &h) const;
 private:
     struct Target { GLuint texture = 0, buffer = 0; int w = 0, h = 0; };
-    GLuint program(const char *name, const std::string &body, std::string &wrong);
+    GLuint program(const char *name, const std::string &body, std::string &wrong, const char *more = "");
     void size(Target &t, int w, int h, GLenum format, GLenum filter);
     void drop(Target &t);
     void draw(GLuint p, const Target &into, std::initializer_list<GLuint> textures, const std::vector<float> &block);
