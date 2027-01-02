@@ -363,7 +363,8 @@ class Model(private val app: App) {
     fun addLooks(from: Uri) {
         if (adding) return
         adding = true; say("Reading it…")
-        aside.execute {
+        // A large collection takes a while, and the camera goes on meanwhile.
+        sorter.execute {
             val store = Looks(app); val r = runCatching { store.add(from) }; val a = store.all()
             main.post { adding = false; looks = a; r.onSuccess { say(it.words()); if (it.first != "") chooseLook(it.first) }.onFailure { say("Nothing was added: ${it.message}.") } }
         }

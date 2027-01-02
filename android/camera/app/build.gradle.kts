@@ -19,8 +19,8 @@ android {
         applicationId = "org.rimeos.camera"
         minSdk = 31
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.5"
+        versionCode = 6
+        versionName = "0.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // x86_64 is for the emulator only: -Pabi=x86_64
         ndk { abiFilters += (findProperty("abi") as String? ?: "arm64-v8a").split(",") }
