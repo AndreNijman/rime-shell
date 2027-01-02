@@ -103,6 +103,7 @@ PanelWindow {
 
     // ── Action dispatch ───────────────────────────────────────────────────────
     function confirm() {
+        if (LockState.sealed) return   // nobody can see the question
         const action = Popups.confirmAction
         if (action !== "gpu-switch-envy") {
             if (!["shutdown", "reboot", "logout", "lock", "suspend", "gamingmode", "windows"].includes(action)) return

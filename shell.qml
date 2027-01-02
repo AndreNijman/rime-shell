@@ -19,6 +19,7 @@ ShellRoot {
     // that file's header. A missing module leaves the shell in English and
     // says so by name.
     property var _i18n: null
+    GuardLoader { id: guard }
 
     Component.onCompleted: {
         // Before anything else, and outside the gate below: a Shell that is a
@@ -26,6 +27,7 @@ ShellRoot {
         // now, while this generation is being created (services/system/
         // LockKeeper.qml). The lock screen itself is built behind the gate.
         LockKeeper.start();
+        guard.start();
 
         const c = Qt.createComponent("./src/i18n/I18nBootstrap.qml");
         if (c.status === Component.Error) {

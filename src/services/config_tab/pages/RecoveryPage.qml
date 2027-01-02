@@ -1057,7 +1057,7 @@ CfgScroll {
                                             "Runs the factory reset now. This is the last step and it "
                                             + "cannot be undone; everything except caches has been copied "
                                             + "to a backup directory in your home first."
-                                        Accessible.onPressAction: commitBtn.press()
+                                        Accessible.onPressAction: if (!LockState.sealed) commitBtn.press()
 
                                         Keys.onPressed: function (event) {
                                             if (event.key === Qt.Key_Space || event.key === Qt.Key_Return

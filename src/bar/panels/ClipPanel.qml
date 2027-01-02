@@ -138,7 +138,7 @@ BarPanel {
                 anchors.fill: parent
                 Accessible.role: Accessible.Button
                 Accessible.name: "Copy " + entry.says
-                Accessible.onPressAction: root.copy(entry.row, false)
+                Accessible.onPressAction: if (!LockState.sealed) root.copy(entry.row, false)
                 onClicked: root.copy(entry.row, false)
             }
             ClippingRectangle {

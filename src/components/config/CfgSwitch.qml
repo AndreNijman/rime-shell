@@ -28,7 +28,7 @@ RimePressable {
     Accessible.role:      Accessible.CheckBox
     Accessible.checkable: true
     Accessible.checked:   root.checked
-    Accessible.onToggleAction: root.toggle()
+    Accessible.onToggleAction: if (!LockState.sealed) root.toggle()
 
     function toggle() { root.toggled(!root.checked) }
     onActivated: root.toggle()

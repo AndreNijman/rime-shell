@@ -392,6 +392,7 @@ QtObject {
     }
 
     function runAction(row) {
+        if (LockState.sealed) return false
         const argv = row && row.action
                    ? Search.actionArgv(row.action, row.arg, root.api)
                    : null

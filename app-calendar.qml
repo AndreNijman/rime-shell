@@ -18,6 +18,9 @@ import "./src/apps/calendar"
 // closed.
 // ─────────────────────────────────────────────────────────────────────────────
 ShellRoot {
+    // Its account page takes passwords.
+    GuardLoader { id: guard }
+    Component.onCompleted: guard.start()
     FloatingWindow {
         id: win
         title: "Calendar"

@@ -1,0 +1,3 @@
+module Rime.Guard
+plugin rimeguard
+classname RimeGuardPlugin

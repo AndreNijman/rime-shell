@@ -183,7 +183,7 @@ PopupWindow {
         readonly property bool lit: hov.hovered || root.curItem === row
         Accessible.role: Accessible.MenuItem
         Accessible.name: row.hint !== "" ? row.label + ", opens " + row.hint : row.label
-        Accessible.onPressAction: row.activated()
+        Accessible.onPressAction: if (!LockState.sealed) row.activated()
 
         width: parent ? parent.width : 0
         height: root.rowH

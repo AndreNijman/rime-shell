@@ -191,6 +191,7 @@ Singleton {
     }
 
     function runDirect(action) {
+        if (LockState.sealed && action !== "lock") return
         // Lock routes through shared state (engages windows/Lockscreen.qml
         // instantly) rather than spawning hyprlock. No external round-trip.
         if (action === "lock") {
@@ -221,6 +222,7 @@ Singleton {
         command: pendingCmd
     }
     function run(action) {
+        if (LockState.sealed && action !== "lock") return
         proc.pendingCmd = ["bash", Quickshell.shellDir + "/src/scripts/PowerControl.sh", action]
         let ran = false
         const go = function () { if (ran) return; ran = true; proc.running = true }

@@ -233,7 +233,7 @@ ToastQueue {
 						height:  24
 						Accessible.role: Accessible.Button
 						Accessible.name: replyLbl.text
-						Accessible.onPressAction: root.reply()
+						Accessible.onPressAction: if (!LockState.sealed) root.reply()
 						Rectangle {
 							anchors.fill: parent
 							radius:       4
@@ -277,6 +277,7 @@ ToastQueue {
 							HoverHandler { id: actHover }
 							TapHandler {
 								onTapped: {
+									if (LockState.sealed) return
 									modelData?.invoke()
 									root.startDismiss()
 								}

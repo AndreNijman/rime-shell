@@ -237,7 +237,7 @@ Rectangle {
                             Accessible.name: words.text + (row.badge !== "" ? ", " + Badges.words(slot.modelData.id) : "")
                             Accessible.selectable: true
                             Accessible.selected: slot.active
-                            Accessible.onPressAction: root.pageSelected(slot.modelData.id)
+                            Accessible.onPressAction: if (!LockState.sealed) root.pageSelected(slot.modelData.id)
 
                             LookIcon {
                                 id: pic
@@ -326,7 +326,7 @@ Rectangle {
                 Accessible.role: Accessible.ListItem
                 Accessible.name: hitRow.modelData.title + ", " + hitRow.modelData.where
                 Accessible.selected: hitRow.on
-                Accessible.onPressAction: root.choose(hitRow.index)
+                Accessible.onPressAction: if (!LockState.sealed) root.choose(hitRow.index)
                 LookIcon {
                     id: hitPic
                     anchors { left: parent.left; leftMargin: root.theme.px(10); verticalCenter: parent.verticalCenter }

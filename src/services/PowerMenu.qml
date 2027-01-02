@@ -23,6 +23,8 @@ Column {
     Component.onCompleted: PowerActions.wanted = true
 
     function activate(entry) {
+        // Not on another program's word, behind the lock screen.
+        if (LockState.sealed) return
         if (entry.confirm) {
             // Close menu first, then show confirm dialog
             Popups.closeAll()

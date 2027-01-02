@@ -227,7 +227,7 @@ PanelPage {
                         acceptedButtons: Qt.LeftButton | Qt.RightButton
                         Accessible.role: Accessible.Button
                         Accessible.name: cell.row.name + (cell.pinned ? ", pinned" : "")
-                        Accessible.onPressAction: { launcher.selIndex = cell.at; launcher.press("enter", false) }
+                        Accessible.onPressAction: if (!LockState.sealed) { launcher.selIndex = cell.at; launcher.press("enter", false) }
                         onEntered: launcher._pointerAt(press, press.mouseX, press.mouseY, cell.at)
                         onPositionChanged: e => launcher._pointerAt(press, e.x, e.y, cell.at)
                         onClicked: e => {
@@ -327,7 +327,7 @@ PanelPage {
                         anchors.fill: parent; hoverEnabled: true
                         Accessible.role: Accessible.Button
                         Accessible.name: one.row.name + ((one.row.detail ?? "") !== "" ? ", " + one.row.detail : "") + (note.visible ? ", " + note.text : "")
-                        Accessible.onPressAction: { launcher.selIndex = one.at; launcher.press("enter", false) }
+                        Accessible.onPressAction: if (!LockState.sealed) { launcher.selIndex = one.at; launcher.press("enter", false) }
                         onEntered: launcher._pointerAt(hit, hit.mouseX, hit.mouseY, one.at)
                         onPositionChanged: e => launcher._pointerAt(hit, e.x, e.y, one.at)
                         onClicked: { launcher.selIndex = one.at; launcher.press("enter", false) }

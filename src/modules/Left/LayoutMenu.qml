@@ -153,7 +153,7 @@ PopupWindow {
                     Accessible.name: Layouts.name(row.modelData) + ". " + Layouts.detail(row.modelData)
                     Accessible.checkable: true
                     Accessible.checked: row.selected
-                    Accessible.onPressAction: root._choose(row.index)
+                    Accessible.onPressAction: if (!LockState.sealed) root._choose(row.index)
 
                     width: list.width
                     height: Math.max(root.theme.rowHeightTwoLine, words.implicitHeight + root.theme.px(14))

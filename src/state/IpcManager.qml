@@ -40,7 +40,20 @@ QtObject {
         return Quickshell.screens.length > 0 ? Quickshell.screens[0].name : ""
     }
 
+    // ── While the session is locked ──────────────────────────────────────────
+    // Any program of this user can call the handlers below, and a shortcut can
+    // reach them through the lock on some compositors. Until the lock is over
+    // (LockState.sealed) none of them opens, changes or tells anything that is
+    // behind it. What still works is what the lock itself, the idle timers, the
+    // updater and the person at the keyboard need: lockscreen, idle, shell,
+    // keyboard-layout (the password may need the other one), caffeine, every
+    // close and cancel, stopping a recording, the microphone or a phone's
+    // touchpad, and putting a display layout back.
+    // tests/check-ipc-while-locked.js holds the list.
+    readonly property string sealedAnswer: "locked"
+
     function toggleDashboard(page) {
+        if (LockState.sealed) return
         if (Popups.anyOpen && !Popups.dashboardOpen) {
             Popups.closeAll()
             Popups.dashboardScreen = focusedScreenName()
@@ -113,6 +126,7 @@ QtObject {
     property var dashboardAgents: IpcHandler {
         target: "dashboard-agents"
         function toggle(): string {
+            if (LockState.sealed) return root.sealedAnswer
             if (!SettingsService.agentsEnabled) return root.agentsOff
             root.toggleDashboard("agents")
             return ""
@@ -143,6 +157,7 @@ QtObject {
     property var dashboardConfig: IpcHandler {
         target: "dashboard-config"
         function toggle() {
+            if (LockState.sealed) return
             Popups.dashboardOpen = false
             NexusState.toggle("", root.focusedScreenName())
         }
@@ -159,6 +174,7 @@ QtObject {
         target: "nexus"
 
         function open(page: string): string {
+            if (LockState.sealed) return root.sealedAnswer
             if (page !== "" && !PageRegistry.has(page))
                 return "unknown page: " + page + " (try: " + root.nexusPageIds() + ")"
             NexusState.openAt(page, root.focusedScreenName())
@@ -171,6 +187,7 @@ QtObject {
         }
 
         function toggle(page: string): string {
+            if (LockState.sealed) return root.sealedAnswer
             if (page !== "" && !PageRegistry.has(page))
                 return "unknown page: " + page + " (try: " + root.nexusPageIds() + ")"
             NexusState.toggle(page, root.focusedScreenName())
@@ -208,6 +225,7 @@ QtObject {
 
         /// name field value — stage one change, exactly as the page does.
         function set(name: string, field: string, value: string): string {
+            if (LockState.sealed) return root.sealedAnswer
             if (name === "" || field === "")
                 return "usage: display set <output> <field> <value>"
             let v = value
@@ -221,6 +239,7 @@ QtObject {
         }
 
         function apply(): string {
+            if (LockState.sealed) return root.sealedAnswer
             if (DisplayService.pending)
                 return "a display change is already waiting to be confirmed"
             if (!DisplayService.dirty)
@@ -230,6 +249,7 @@ QtObject {
         }
 
         function keep(): string {
+            if (LockState.sealed) return root.sealedAnswer
             if (!DisplayService.pending) return "nothing to keep"
             DisplayService.confirm()
             return "kept"
@@ -242,6 +262,7 @@ QtObject {
 
         /// Everything a person on a TTY needs before deciding, in one line.
         function status(): string {
+            if (LockState.sealed) return root.sealedAnswer
             const bits = []
             bits.push(DisplayService.pending
                 ? "waiting " + DisplayService.confirmSeconds + "s"
@@ -257,6 +278,7 @@ QtObject {
         }
 
         function refresh(): string {
+            if (LockState.sealed) return root.sealedAnswer
             DisplayService.refresh()
             return "re-reading the outputs"
         }
@@ -279,6 +301,7 @@ QtObject {
         target: "agent-help"
 
         function toggle(): string {
+            if (LockState.sealed) return root.sealedAnswer
             if (!SettingsService.agentsEnabled) return root.agentsOff
             if (AgentHelp.panelOpen) {
                 AgentHelp.close()
@@ -288,6 +311,7 @@ QtObject {
         }
 
         function open(section: string): string {
+            if (LockState.sealed) return root.sealedAnswer
             return root.openAgentHelp(section)
         }
 
@@ -299,18 +323,21 @@ QtObject {
 
         // Permanent, and the one call the first-run card's button makes.
         function dismiss(): string {
+            if (LockState.sealed) return root.sealedAnswer
             if (!SettingsService.agentsEnabled) return root.agentsOff
             AgentHelp.dismissOnboarding()
             return "first-run card dismissed"
         }
 
         function reset(): string {
+            if (LockState.sealed) return root.sealedAnswer
             if (!SettingsService.agentsEnabled) return root.agentsOff
             AgentHelp.resetOnboarding()
             return "first-run card restored"
         }
 
         function state(): string {
+            if (LockState.sealed) return root.sealedAnswer
             if (!SettingsService.agentsEnabled) return root.agentsOff
             return (AgentHelp.panelOpen ? "guide open at " + AgentHelp.section : "guide closed")
                  + ", first-run card "
@@ -354,6 +381,7 @@ QtObject {
     property var audioOut: IpcHandler {
         target: "audioOut-toggle"
         function toggle() {
+            if (LockState.sealed) return
             if(Popups.anyOpen && !Popups.audioOpen) {
                 Popups.closeAll()
                 Popups.audioPage = "output"
@@ -372,6 +400,7 @@ QtObject {
     property var audioMix: IpcHandler {
         target: "audioMix-toggle"
         function toggle() {
+            if (LockState.sealed) return
             if(Popups.anyOpen && !Popups.audioOpen) {
                 Popups.closeAll()
                 Popups.audioPage = "mixer"
@@ -390,6 +419,7 @@ QtObject {
     property var audioIn: IpcHandler {
         target: "audioIn-toggle"
         function toggle() {
+            if (LockState.sealed) return
             if(Popups.anyOpen && !Popups.audioOpen) {
                 Popups.closeAll()
                 Popups.audioPage = "input"
@@ -410,6 +440,7 @@ QtObject {
     property var wifiToggle: IpcHandler {
         target: "wifi-toggle"
         function toggle() {
+            if (LockState.sealed) return
             if(Popups.anyOpen && !Popups.networkOpen) {
                 Popups.closeAll()
                 Popups.networkPage = "wifi"
@@ -428,6 +459,7 @@ QtObject {
     property var btToggle: IpcHandler {
         target: "bluetooth-toggle"
         function toggle() {
+            if (LockState.sealed) return
             if(Popups.anyOpen && !Popups.networkOpen) {
                 Popups.closeAll()
                 Popups.networkPage = "bluetooth"
@@ -446,6 +478,7 @@ QtObject {
     property var vpnToggle: IpcHandler {
         target: "vpn-toggle"
         function toggle() {
+            if (LockState.sealed) return
             if(Popups.anyOpen && !Popups.networkOpen) {
                 Popups.closeAll()
                 Popups.networkPage = "vpn"
@@ -464,6 +497,7 @@ QtObject {
     property var hotspotToggle: IpcHandler {
         target: "hotspot-toggle"
         function toggle() {
+            if (LockState.sealed) return
             if(Popups.anyOpen && !Popups.networkOpen) {
                 Popups.closeAll()
                 Popups.networkPage = "hotspot"
@@ -487,6 +521,7 @@ QtObject {
     property var quick: IpcHandler {
         target: "quick-toggle"
         function toggle() {
+            if (LockState.sealed) return
             var next = !Popups.quickOpen
             Popups.closeAll()
             Popups.quickOpen = next
@@ -498,6 +533,7 @@ QtObject {
     property var bar: IpcHandler {
         target: "bar-panel"
         function toggle(name: string): string {
+            if (LockState.sealed) return root.sealedAnswer
             if (!Popups.barPanels[name]) return "no panel " + name + "; there are: " + Object.keys(Popups.barPanels).join(", ")
             const next = Popups.barPanel === name ? "" : name
             Popups.closeAll()
@@ -509,6 +545,7 @@ QtObject {
     property var notification: IpcHandler {
         target: "notification-toggle"
         function toggle() {
+            if (LockState.sealed) return
             var next = !Popups.notificationsOpen
             Popups.closeAll()
             Popups.notificationsOpen = next
@@ -522,6 +559,7 @@ QtObject {
         // the keybind does the same nothing rather than open a pane with no
         // battery to describe.
         function toggle() {
+            if (LockState.sealed) return
             if (!ShellState.hasBattery) { Popups.batteryOpen = false; return }
             var next = !Popups.batteryOpen
             Popups.closeAll()
@@ -535,6 +573,7 @@ QtObject {
     property var contextMenu: IpcHandler {
         target: "context-menu"
         function open() {
+            if (LockState.sealed) return
             if (Popups.contextMenuOpen) {
                 // Force the popup to re-read the pointer position.
                 Popups.contextMenuOpen = false
@@ -545,6 +584,7 @@ QtObject {
             }
         }
         function toggle() {
+            if (LockState.sealed) return
             var next = !Popups.contextMenuOpen
             Popups.closeAll()
             Popups.contextMenuOpen = next
@@ -554,7 +594,7 @@ QtObject {
 
     property var reopen: Timer {
         interval: 1
-        onTriggered: { Popups.closeAll(); Popups.contextMenuOpen = true }
+        onTriggered: { if (LockState.sealed) return; Popups.closeAll(); Popups.contextMenuOpen = true }
     }
 
     // ── ALT+Tab window switcher ──────────────────────────────────────────────
@@ -578,14 +618,17 @@ QtObject {
         target: "window-switcher"
 
         function next(): string {
+            if (LockState.sealed) return root.sealedAnswer
             WindowSwitcherService.next()
             return root._switcherState()
         }
         function prev(): string {
+            if (LockState.sealed) return root.sealedAnswer
             WindowSwitcherService.prev()
             return root._switcherState()
         }
         function commit(): string {
+            if (LockState.sealed) return root.sealedAnswer
             const was = WindowSwitcherService.labelFor(WindowSwitcherService.selected)
             WindowSwitcherService.commit()
             return was === "" ? "closed" : "activated " + was
@@ -606,6 +649,7 @@ QtObject {
     property var clipboard: IpcHandler {
         target: "clipboard-toggle"
         function toggle() {
+            if (LockState.sealed) return
             var next = !Popups.clipboardOpen
             Popups.closeAll()
             Popups.clipboardOpen = next
@@ -618,10 +662,12 @@ QtObject {
     property var notepad: IpcHandler {
         target: "notepad-toggle"
         function toggle() {
+            if (LockState.sealed) return
             if (!NotepadState.open) Popups.closeAll()
             NotepadState.toggle(root.focusedScreenName())
         }
         function open(): string {
+            if (LockState.sealed) return root.sealedAnswer
             Popups.closeAll()
             NotepadState.openAt(root.focusedScreenName())
             return "notepad open on " + NotepadState.effectiveScreen
@@ -631,6 +677,7 @@ QtObject {
             return "notepad closed"
         }
         function state(): string {
+            if (LockState.sealed) return root.sealedAnswer
             return NotepadState.open ? (NotepadState.holding ? "open" : "resting") : "closed"
         }
         // Whether the note is safely on disk: "saved", "unsaved: <why>" (a
@@ -638,6 +685,7 @@ QtObject {
         // note could not be read, so nothing is written), "loading", or ""
         // before the first open.
         function saved(): string {
+            if (LockState.sealed) return root.sealedAnswer
             if (NotepadState.loadState === "error") return "unreadable: " + NotepadState.loadError
             if (NotepadState.loadState === "newer") return "newer: " + NotepadState.loadError
             if (NotepadState.saveError !== "") return "unsaved: " + NotepadState.saveError
@@ -645,13 +693,20 @@ QtObject {
         }
         // Kept copies of notes that could not be read; the pad's Discard does
         // the same as discardKept.
-        function kept(): int { return NotepadState.unreadableCopies }
-        function discardKept(): void { NotepadState.discardKept() }
+        function kept(): int {
+            if (LockState.sealed) return 0
+            return NotepadState.unreadableCopies
+        }
+        function discardKept(): void {
+            if (LockState.sealed) return
+            NotepadState.discardKept()
+        }
     }
 
     property var wallpaper: IpcHandler {
         target: "wallpaper-toggle"
         function toggle() {
+            if (LockState.sealed) return
             var next = !Popups.wallpaperOpen
             Popups.closeAll()
             Popups.wallpaperOpen = next
@@ -661,6 +716,7 @@ QtObject {
     property var archMenu: IpcHandler {
         target: "PowerMenu-toggle"
         function toggle() {
+            if (LockState.sealed) return
             var next = !Popups.archMenuOpen
             Popups.closeAll()
             Popups.archMenuOpen = next
@@ -672,6 +728,8 @@ QtObject {
         function toggle() {
             if (ScreenRecService.recording) {
                  ScreenRecService.stopRecording()
+             } else if (LockState.sealed) {
+                 return
              } else if (ShellState.screenRecord) {
                  ScreenRecService.cancelSetup()
              } else {
@@ -694,6 +752,7 @@ QtObject {
     // too (bar/panels/OverviewPanel.qml).
     readonly property bool _barOverview: Popups.barPanels.overview !== undefined && CompositorService.can.workspaces
     function toggleOverview() {
+        if (LockState.sealed) return
         if (!root.overviewSupported && !root._barOverview) {
             CompositorService.toggleOverview()
             return
@@ -707,6 +766,7 @@ QtObject {
         target: "overview-toggle"
         function toggle() { root.toggleOverview() }
         function open(): string {
+            if (LockState.sealed) return root.sealedAnswer
             if (!Popups.overviewOpen) root.toggleOverview()
             return Popups.overviewOpen ? "open on " + Popups.overviewScreen : "not supported here"
         }
@@ -718,10 +778,12 @@ QtObject {
     property var focusMode: IpcHandler {
         target: "focus-toggle"
         function toggle() {
+            if (LockState.sealed) return
             FocusMode.toggle()
         }
         // "on" / "off", and whether a press is waiting for the gaps to settle.
         function state(): string {
+            if (LockState.sealed) return root.sealedAnswer
             return (ShellState.focusMode ? "on" : "off") + (FocusMode.queued ? " queued" : "")
         }
     }
@@ -748,11 +810,13 @@ QtObject {
     property var voicePtt: IpcHandler {
         target: "voice-ptt"
         function toggle(): string {
+            if (LockState.sealed && !PushToTalkService.micOpen) return root.sealedAnswer
             if (!SettingsService.agentsEnabled) return root.agentsOff
             PushToTalkService.toggle()
             return PushToTalkService.indicatorLabel
         }
         function state(): string {
+            if (LockState.sealed) return root.sealedAnswer
             return SettingsService.agentsEnabled ? PushToTalkService.phase : root.agentsOff
         }
     }
@@ -769,6 +833,7 @@ QtObject {
             return was
         }
         function state(): string {
+            if (LockState.sealed) return ""
             return TouchpadService.live ? TouchpadService.name : ""
         }
     }
@@ -805,6 +870,7 @@ QtObject {
     property var cheatSheet: IpcHandler {
         target: "cheatsheet-toggle"
         function toggle() {
+            if (LockState.sealed) return
             const next = !Popups.cheatSheetOpen
             Popups.closeAll()
             if (next) Popups.cheatSheetScreen = root.focusedScreenName()

@@ -48,6 +48,7 @@ QtObject {
     function _leaveGonePage() { if (root._pageGone) root.page = PageRegistry.firstId }
 
     function openAt(pageId, screen) {
+        if (LockState.sealed) return
         if (pageId && pageId !== "" && PageRegistry.has(pageId))
             root.page = pageId
         if (screen && screen !== "")

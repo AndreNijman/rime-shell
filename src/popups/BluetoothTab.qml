@@ -368,7 +368,7 @@ Item {
                                 anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
                                 verticalAlignment: TextInput.AlignVCenter; color: Theme.text
                                 font.pixelSize: theme.fs(12); font.family: "JetBrains Mono"
-                                inputMethodHints: Qt.ImhDigitsOnly; maximumLength: 8
+                                inputMethodHints: Qt.ImhDigitsOnly | Qt.ImhSensitiveData; maximumLength: 8
                                 selectionColor: Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.35); clip: true
                                 Keys.onReturnPressed: logic.pair(dRow.device.mac, text)
                             }

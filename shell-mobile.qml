@@ -21,6 +21,7 @@ ShellRoot {
     id: shellRoot
 
     property var _i18n: null
+    GuardLoader { id: guard }
     property bool _ready: false
 
     // The same start as shell.qml, for the same reasons (written there): the
@@ -28,6 +29,7 @@ ShellRoot {
     // a home directory from before the rename has been moved.
     Component.onCompleted: {
         LockKeeper.start()
+        guard.start()
         // Out of the pocket it is the power key that wakes it.
         IdleDimService.patience = 4000
         WallpaperService.drawn = true

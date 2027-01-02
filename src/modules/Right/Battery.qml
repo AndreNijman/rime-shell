@@ -19,7 +19,7 @@ Item {
 
     Accessible.role: Accessible.Button
     Accessible.name: "Battery, " + status.pct + "%" + (status.charging ? ", charging" : "")
-    Accessible.onPressAction: root.toggle()
+    Accessible.onPressAction: if (!LockState.sealed) root.toggle()
 
     function toggle() {
         var next = !Popups.batteryOpen

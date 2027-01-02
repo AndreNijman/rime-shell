@@ -253,7 +253,7 @@ Item {
             onActiveFocusChanged: if (activeFocus && grid.plain) { grid.selIndex = cellItem.index; grid.keyboardSel = true }
             Accessible.role: Accessible.Button
             Accessible.name: "Workspace " + grid.nameOf(cellItem.index) + ", " + grid._count(cellItem.ws)
-            Accessible.onPressAction: grid.goTo(cellItem.index)
+            Accessible.onPressAction: if (!LockState.sealed) grid.goTo(cellItem.index)
 
             // The wallpaper, rounded, dimmed toward the surface so the windows
             // read over it; the surface colour alone when it does not load.

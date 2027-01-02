@@ -91,6 +91,19 @@ QtObject {
         if (root._retraces === 0 && !root.locked) root.curtain = false
     }
 
+    // ── What the rest of the Shell may do meanwhile ─────────────────────────
+    // True from the moment a lock is asked for until it is over in every
+    // respect: `locked` alone goes false before the compositor has let go, and
+    // is still false while a lock is waiting for its picture. A value that
+    // cannot be read counts as locked. While it is true nothing outside the
+    // lock screen is published to other programs (services/system/
+    // SessionGuard.qml), and nothing opens or runs on another program's word:
+    // the IPC verbs (IpcManager), and the actions themselves.
+    readonly property bool sealed: root.locked !== false || root.capturing !== false
+                                   || root.unlocking !== false || root.lockSecure !== false
+    // The content item of a lock surface, as soon as there is one.
+    signal surfaceMade(var item)
+
     // ── The ONE way to ask for a lock ───────────────────────────────────────
     // Every lock request (IPC — hypridle's lock_cmd, before_sleep and idle —
     // and the power menu) comes through here, not by writing `locked`. A
