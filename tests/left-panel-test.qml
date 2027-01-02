@@ -213,7 +213,10 @@ ShellRoot {
             },
             () => { t.look(); t.then(200) },
             () => {
-                t.check("Update now runs it in a terminal", t.ran.startsWith("terminal ") && t.ran.includes("sudo rime update") && !Popups.anyOpen, t.ran)
+                t.check("Update now has the system update itself, with no terminal", t.ran === "busctl --system --timeout=600 call org.rimeos.Rimed1 /org/rimeos/Rimed1 org.rimeos.Rimed1.Updates Apply", t.ran)
+                t.check("and Settings shows it", !Popups.anyOpen && NexusState.open && NexusState.page === "updates" && UpdateRunService.active, NexusState.page + " " + UpdateRunService.run.phase)
+                NexusState.close()
+                UpdateRunService._starting = false
                 t.wipe(); t.put("RIME_LIVE_STATUS", Quickshell.env("BAR_PENDING")); t.open("update"); t.then(1200)
             },
             () => {

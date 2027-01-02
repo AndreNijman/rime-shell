@@ -18,8 +18,10 @@ import "../../liveupdate.js" as L
 //
 // Updating needs root, and Rime has one updater: `sudo rime update`. The shell
 // is image-owned, so it has no updater of its own and runs nothing privileged.
-// The buttons open the user's terminal on fixed commands (liveupdate.js), and
-// `sudo` asks for the password there.
+// "Update now" has the system start that updater in the background
+// (UpdateRunService), which also says how far it is; the plan and the
+// explanation are there to be read, so those open the user's terminal on fixed
+// commands (liveupdate.js), and `sudo` asks for the password there.
 //
 // Both files are root's, world-readable, and absent most of the time. They are
 // display data: every string is capped and drawn as plain text, and nothing
@@ -46,7 +48,11 @@ CfgScroll {
 
     readonly property var status: L.parseStatus(root._statusText)
     readonly property var checker: L.parseChecker(root._checkerText)
-    readonly property var heroView: L.hero(root.status, root.checker)
+    readonly property var heroView: L.hero(root.status, root.checker, UpdateRunService.run)
+    readonly property var doing: UpdateRunService.doing
+    readonly property string afterword: L.afterword(UpdateRunService.run)
+    readonly property var _parts: ({ waiting: "Waiting", now: "Now", done: "Done" })
+    function partStatus(state) { return root._parts[state] || "" }
     readonly property var components: root.status.ok ? root.status.components : []
 
     readonly property string bootedRelease: {
@@ -141,11 +147,44 @@ CfgScroll {
 
                         CfgButton {
                             id: updateButton
+                            visible: !root.doing.on && root.heroView.kind !== "asking"
                             variant: "accent"
                             label:   "Update now"
                             icon:    "󰚰"
-                            onClicked: DesktopExec.runInTerminal(L.UPDATE_ARGV)
+                            onClicked: UpdateRunService.start()
                         }
+                    }
+
+                    LookMeter {
+                        visible: root.doing.on
+                        label:   "Download"
+                        detail:  root.doing.amount
+                        value:   Math.max(0, root.doing.percent) / 100
+                        status:  root.doing.fetch === "now" && root.doing.percent >= 0
+                                 ? [root.doing.more, root.doing.percent + "%"].filter(t => t !== "").join(", ")
+                                 : root.partStatus(root.doing.fetch)
+                    }
+                    CfgRow {
+                        plainText: true
+                        hoverable: false
+                        visible:   root.doing.on
+                        label:     "Install"
+                        status:    root.partStatus(root.doing.install)
+                    }
+                    CfgRow {
+                        plainText: true
+                        hoverable: false
+                        visible:   root.doing.on
+                        label:     "Apps and device firmware"
+                        status:    root.partStatus(root.doing.extras)
+                    }
+                    CfgRow {
+                        plainText:        true
+                        hoverable:        false
+                        visible:          root.afterword !== "" && root.afterword !== root.heroView.detail
+                        label:            "The last update"
+                        description:      root.afterword
+                        descriptionLines: 0
                     }
 
                     CfgRow {

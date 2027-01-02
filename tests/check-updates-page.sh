@@ -55,6 +55,8 @@ check_tree() {
     local r="$1"
     local js="$r/src/services/liveupdate.js"
     local page="$r/src/services/config_tab/pages/UpdatesPage.qml"
+    local look="$r/src/services/config_tab/pages/UpdatesLook.qml"
+    local runs="$r/src/services/UpdateRunService.qml"
     local reg="$r/src/nexus/PageRegistry.qml"
     local qmldir="$r/src/services/qmldir"
     local ipc="$r/src/state/IpcManager.qml"
@@ -62,7 +64,7 @@ check_tree() {
     local misc="$r/src/services/config_tab/pages/MiscPage.qml"
 
     local f
-    for f in "$js" "$page" "$reg" "$qmldir" "$ipc" "$exec" "$misc"; do
+    for f in "$js" "$page" "$look" "$runs" "$reg" "$qmldir" "$ipc" "$exec" "$misc"; do
         want "$(basename "$f") exists and is non-empty" test -s "$f"
     done
 
@@ -79,13 +81,23 @@ check_tree() {
         has "$page" '^[[:space:]]+running: root\.onScreen$'
     want "Misc points at the page instead of an updater" has "$misc" 'NexusState\.page = "updates"'
 
-    # ── 2. the page runs nothing but three constants ─────────────────────────
+    # ── 2. nothing is run but the constants ──────────────────────────────────
     want "the page has no Process and no command of its own" \
         lacks "$page" '(Process[[:space:]]*\{|(^|[^a-zA-Z.])command[[:space:]]*[:=]|execDetached|Qt\.openUrlExternally)'
-    want "every terminal the page opens is one of the three constants" \
-        test "$(code "$page" | grep -E 'runInTerminal' | grep -vcE 'DesktopExec\.runInTerminal\(L\.(UPDATE|PLAN|EXPLAIN)_ARGV\)$')" = 0
-    want "and there are exactly three" test "$(count "$page" 'DesktopExec\.runInTerminal\(')" = 3
-    want "Update now opens sudo rime update" \
+    want "every terminal the page opens is one of the constants" \
+        test "$(code "$page" | grep -E 'runInTerminal' | grep -vcE 'DesktopExec\.runInTerminal\(L\.(PLAN|EXPLAIN)_ARGV\)$')" = 0
+    want "and there are exactly two" test "$(count "$page" 'DesktopExec\.runInTerminal\(')" = 2
+    want "Update now updates in the background, in both looks" \
+        test "$(count "$page" 'onClicked: UpdateRunService\.start\(\)$')$(count "$look" 'onClicked: UpdateRunService\.start\(\)$')" = 11
+    want "no button of the shell opens a terminal to update, but the phone's" \
+        test "$(grep -rlE '^[^/]*runInTerminal\((L|Live)\.UPDATE_ARGV\)' "$r/src" | sed "s#^$r/src/##" | sort | tr '\n' ' ')" = "mobile/settings/UpdatePage.qml services/UpdateRunService.qml "
+    want "the background update is the one constant" test "$(count "$runs" 'command:')$(count "$runs" 'command: L\.APPLY_ARGV$')" = 11
+    want "which starts the system's updater through rimed, with no argument" \
+        has "$js" '"org\.rimeos\.Rimed1\.Updates", "Apply"\]$'
+    want "it spawns nothing else" lacks "$runs" 'execDetached|\.command[[:space:]]*=|startDetached|sudo|pkexec'
+    want "Settings steps aside while the password is asked for" has "$r/src/nexus/Nexus.qml" 'live: NexusState\.open && !NexusState\.aside$'
+    want "and comes back whatever the answer" in_fn "$runs" 'function _answered' 'NexusState\.aside = false'
+    want "where there is no such updater it is sudo rime update" \
         has "$js" '^var UPDATE_ARGV  = \["sh", "-c", HOLD, "sh", "sudo", "rime", "update"\]$'
     want "Show plan opens sudo rime update --plan" \
         has "$js" '^var PLAN_ARGV    = \["sh", "-c", HOLD, "sh", "sudo", "rime", "update", "--plan"\]$'
@@ -152,6 +164,10 @@ if [ "${1:-}" = "--self-test" ]; then
 
     mutants=(
       "page|s/running: root\.onScreen/running: true/|the page re-reads files whether or not anyone looks"
+      "page|s/onClicked: UpdateRunService\.start()/onClicked: DesktopExec.runInTerminal(L.UPDATE_ARGV)/|Update now opens a terminal again"
+      "runs|s/command: L\.APPLY_ARGV/command: [\"pkexec\", \"rime\", \"update\"]/|the background update runs something else"
+      "runs|s/        NexusState\.aside = false/        void 0/|Settings never comes back"
+      "nexus|s/ && !NexusState\.aside//|the password window opens under Settings"
       "page|s/DesktopExec\.runInTerminal(L\.PLAN_ARGV)/DesktopExec.runInTerminal([\"sh\", \"-c\", root.status.summary])/|a button runs text from the status file"
       "page|s/onClicked: DesktopExec\.runInTerminal(L\.EXPLAIN_ARGV)/onClicked: Quickshell.execDetached([\"rime\", \"live\", \"explain\"])/|the page spawns on its own"
       "js|s/\"sh\", \"sudo\", \"rime\", \"update\"\]/\"sh\", \"sudo\", \"rime\", \"update\", \"--yes\"]/|Update now passes another argument"
@@ -179,6 +195,8 @@ if [ "${1:-}" = "--self-test" ]; then
         case "$which" in
             js)     target="$tmp/t/src/services/liveupdate.js" ;;
             page)   target="$tmp/t/src/services/config_tab/pages/UpdatesPage.qml" ;;
+            runs)   target="$tmp/t/src/services/UpdateRunService.qml" ;;
+            nexus)  target="$tmp/t/src/nexus/Nexus.qml" ;;
             qmldir) target="$tmp/t/src/services/qmldir" ;;
             reg)    target="$tmp/t/src/nexus/PageRegistry.qml" ;;
             ipc)    target="$tmp/t/src/state/IpcManager.qml" ;;

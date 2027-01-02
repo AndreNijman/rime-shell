@@ -8,7 +8,7 @@
 // shell loads. Nothing here does I/O, nothing knows about Theme, and every
 // function is data → data.
 //
-// ── The two files ───────────────────────────────────────────────────────────
+// ── The files ───────────────────────────────────────────────────────────────
 //
 //   /run/rime-live/status.json   written atomically by root (`sudo rime update`
 //                                and the engine behind it), schema 1
@@ -18,10 +18,12 @@
 //                                running=<the release this machine booted>
 //                                (the last two only from checkers that know
 //                                them; the NixOS one always has)
+//   /run/rime-live/progress.json how far the update running now has got, and how
+//                                the last one ended, schema 1 (NixOS only)
 //
-// Both are absent on most machines most of the time, and both are DISPLAY DATA.
-// The shell never runs anything named in them: the only commands this page can
-// start are the three constants at the bottom of this file. Every string is
+// All are absent on most machines most of the time, and all are DISPLAY DATA.
+// The shell never runs anything named in them: the only commands it can start
+// are the constants at the bottom of this file. Every string is
 // capped and stripped of control characters, unknown fields are dropped, and a
 // document that is not schema 1 is reported as unreadable rather than guessed at.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -157,6 +159,116 @@ function _needsRestart(req) {
     return REQUIREMENTS.indexOf(req) >= RESTART_FROM
 }
 
+// ── How far an update is ────────────────────────────────────────────────────
+
+var RUN_STATES = ["running", "done", "failed"]
+// In the order they run. Apps come twice: Flatpaks before the firmware and
+// catalogue apps after it, so the two are one part of the update to a reader.
+var STEPS = ["checking", "downloading", "installing", "activating", "apps", "firmware"]
+
+function _count(v) {
+    return typeof v === "number" && isFinite(v) && v > 0 ? Math.floor(v) : 0
+}
+
+// parseProgress(text) → { ok, state, step, from, release, bytes, total, rate,
+//                         message, partial, started, updated }
+// Anything but a schema 1 document with a state and a step it knows is not ok.
+function parseProgress(text) {
+    var d = null
+    try { d = JSON.parse(typeof text === "string" ? text : "") } catch (e) {}
+    if (!d || typeof d !== "object" || d.schema !== SCHEMA
+            || oneOf(d.state, RUN_STATES) === "" || oneOf(d.step, STEPS) === "") return { ok: false }
+    var total = _count(d.total)
+    return {
+        ok: true, state: d.state, step: d.step,
+        from: releaseId(d.from), release: releaseId(d.release),
+        bytes: Math.min(_count(d.bytes), total), total: total, rate: _count(d.rate),
+        message: clean(d.message, 300), partial: d.partial === true,
+        started: _count(d.started), updated: _count(d.updated)
+    }
+}
+
+// "1.2 of 2.8 GB", both in the unit of the whole.
+function amount(bytes, total) {
+    var u = total >= 1e9 ? [1e9, "GB", 1] : total >= 1e6 ? [1e6, "MB", 0] : [1e3, "kB", 0]
+    return (bytes / u[0]).toFixed(u[2]) + " of " + (total / u[0]).toFixed(u[2]) + " " + u[1]
+}
+
+function timeLeft(seconds) {
+    if (!isFinite(seconds) || seconds < 0) return ""
+    if (seconds < 60) return "less than a minute left"
+    var min = Math.ceil(seconds / 60)
+    return "about " + (min < 90 ? min + " min" : Math.round(min / 60) + " h") + " left"
+}
+
+// What the updater is doing, for the bar and for Settings. `run` is
+// UpdateRunService.run: { phase, progress, message }, where phase is
+//   ""        nothing to tell
+//   asking    the password is being asked for
+//   starting  the updater was started and has not said anything yet
+//   running   progress says where it is
+//   failed    it ended without installing the system; message says why
+//   done      it ended; message says why nothing was installed, if nothing was
+//
+// doing(run) → { on, title, brief, percent, amount, more, install, extras }
+//   on       an update is under way
+//   percent  of the download, whole, -1 while it is not known. There is none
+//            for the whole update: nobody knows how long the rest takes.
+//   install, extras  waiting | now | done: the parts after the download
+function doing(run) {
+    var out = { on: false, title: "", brief: "", percent: -1, amount: "", more: "",
+                install: "waiting", extras: "waiting", fetch: "waiting" }
+    var phase = run ? run.phase : ""
+    if (phase !== "starting" && phase !== "running") return out
+    out.on = true
+    if (phase === "starting") {
+        out.title = "Starting the update…"; out.brief = "Starting update"
+        return out
+    }
+    var p = run.progress
+    var words = {
+        checking:    ["Checking for the update…",  "Checking for update"],
+        downloading: ["Downloading the update…",   "Downloading"],
+        installing:  ["Installing the update…",    "Installing update"],
+        activating:  ["Starting to use the update…", "Applying update"],
+        apps:        ["Updating apps…",            "Updating apps"],
+        firmware:    ["Updating device firmware…", "Updating firmware"]
+    }[p.step]
+    out.title = words[0]; out.brief = words[1]
+    var at = STEPS.indexOf(p.step)
+    out.fetch = at < 1 ? "waiting" : at === 1 ? "now" : "done"
+    out.install = at < 2 ? "waiting" : at < 4 ? "now" : "done"
+    out.extras = at < 4 ? "waiting" : "now"
+    if (p.total > 0 && at >= 1) {
+        out.percent = at > 1 || p.bytes >= p.total ? 100 : Math.min(99, Math.floor(100 * p.bytes / p.total))
+        out.amount = amount(p.bytes, p.total)
+    }
+    if (p.step === "downloading" && out.percent >= 0) {
+        out.brief += " " + out.percent + "%"
+        if (p.rate > 0) {
+            var left = timeLeft((p.total - p.bytes) / p.rate)
+            out.more = (p.rate >= 1e6 ? (p.rate / 1e6).toFixed(1) + " MB/s" : Math.ceil(p.rate / 1e3) + " kB/s")
+                     + (p.bytes < p.total ? ", " + left : "")
+        }
+    }
+    return out
+}
+
+// The run failed, and no later word on this computer is newer: an update that
+// got as far as changing the running system wrote status.json after it began,
+// and that says more (undone, or waiting for a restart).
+function _runFailed(run, s) {
+    return !!run && run.phase === "failed"
+        && !(s.ok && run.progress && run.progress.ok && s.updated >= run.progress.started)
+}
+
+// What the last run left to say beside the page's answer, or "".
+function afterword(run) {
+    if (!run || run.phase !== "done") return ""
+    return run.message !== "" ? run.message
+         : run.progress && run.progress.partial ? "Some apps or device firmware could not be updated." : ""
+}
+
 // What a requirement still asks of the user, as the end of a sentence.
 function requirementLine(req) {
     switch (req) {
@@ -174,14 +286,27 @@ function requirementLine(req) {
     }
 }
 
-// hero(status, checker) → { kind, title, detail, tone, glyph }
+// hero(status, checker, run) → { kind, title, detail, tone, glyph }
 //   kind  up-to-date | available | unknown | applying | active | deferred |
-//         restart | rolled-back | failed
+//         restart | rolled-back | failed, and from `run` (doing(), optional):
+//         asking | updating | nothing
 //   tone  ok | warn | bad | neutral
-function hero(status, checker) {
+function hero(status, checker, run) {
     var s = status || { present: false, ok: false }
     var c = checker || { present: false, state: "" }
     var summary = s.ok ? s.summary : ""
+    var now = doing(run)
+
+    if (run && run.phase === "asking")
+        return { kind: "asking", title: "Waiting for your password…", tone: "neutral", glyph: "󰌾",
+                 detail: "Updating Rime needs an administrator's password." }
+    if (now.on)
+        return { kind: "updating", title: now.title, tone: "neutral", glyph: "󰑐",
+                 detail: (run.progress && run.progress.release ? "Rime " + run.progress.release + ". " : "")
+                         + "You can keep working, and close this window." }
+    if (_runFailed(run, s))
+        return { kind: "failed", title: "The update did not go in", tone: "bad", glyph: "󰅙",
+                 detail: run.message || "The updater did not say why." }
 
     if (s.ok) {
         switch (s.state) {
@@ -224,12 +349,14 @@ function hero(status, checker) {
                  detail: "A newer Rime release is published. Update now installs it." }
     if (c.state === "none")
         return { kind: "up-to-date", title: "Up to date", tone: "ok", glyph: "󰄬",
-                 detail: "The last check found nothing newer than what is running." }
+                 detail: afterword(run) || "The last check found nothing newer than what is running." }
+    if (run && run.phase === "done" && run.message !== "")
+        return { kind: "nothing", title: "Nothing to install", tone: "ok", glyph: "󰄬", detail: run.message }
     return { kind: "unknown", title: "Not checked yet", tone: "neutral", glyph: "󰋗",
              detail: s.error || "This computer has not looked for an update since it started." }
 }
 
-// indicator(status, checker) → { kind, glyph, tone, tooltip }
+// indicator(status, checker, run) → { kind, glyph, tone, tooltip }
 // The top bar's update icon: shown only when there is something for the user
 // to do or to know, so `kind` is "" (draw nothing, take no width) whenever the
 // machine is up to date, never checked, or in the middle of an update.
@@ -237,9 +364,14 @@ function hero(status, checker) {
 // The glyphs are hero()'s, so the bar and Settings → Updates agree.
 var INDICATOR_NONE = { kind: "", glyph: "", tone: "neutral", tooltip: "" }
 
-function indicator(status, checker) {
+function indicator(status, checker, run) {
     var s = status || { ok: false }
     var c = checker || { state: "", digest: "" }
+
+    // The bar says how far it is in a place of its own.
+    if (doing(run).on) return INDICATOR_NONE
+    if (_runFailed(run, s))
+        return { kind: "failed", glyph: "󰅙", tone: "bad", tooltip: "An update could not be installed" }
 
     if (s.ok) {
         switch (s.state) {
@@ -270,7 +402,7 @@ function indicator(status, checker) {
         case "staged":
         case "activating":
         case "verifying":
-            // `sudo rime update` is running in a terminal that says so.
+            // It is going on.
             return INDICATOR_NONE
         }
     }
@@ -348,8 +480,35 @@ function componentLine(c) {
     return parts.join(" · ")
 }
 
-// ── The only commands this page can start ────────────────────────────────────
-// Constants, never assembled from the files above. Each runs in the user's
+// ── The only commands the shell can start for an update ─────────────────────
+// Constants, never assembled from the files above.
+//
+// APPLY_ARGV asks rimed to start the system's own updater, which runs in the
+// background; polkit asks for the password in a window of its own, so the wait
+// is a person's (busctl alone gives up after 25 s). applied() reads its answer.
+var APPLY_ARGV = ["busctl", "--system", "--timeout=600", "call", "org.rimeos.Rimed1", "/org/rimeos/Rimed1",
+                  "org.rimeos.Rimed1.Updates", "Apply"]
+
+// applied(code, text, ms) → { kind, message }: what became of APPLY_ARGV, `ms`
+// after it was asked.
+//   ok        the updater was started
+//   declined  nobody gave the password
+//   terminal  this system has no updater to start (bootc, an older rimed, no
+//             rimed), or nobody can be asked here (refused too soon for a
+//             person: there is no password window): UPDATE_ARGV instead
+//   failed    anything else, in its own words
+function applied(code, text, ms) {
+    if (code === 0) return { kind: "ok", message: "" }
+    var t = clean(text, 300).replace(/^Call failed: /, "")
+    if (/not authori[sz]ed|access ?denied|permission denied|authentication is required/i.test(t))
+        return { kind: ms < 700 ? "terminal" : "declined", message: "" }
+    if (t === "" || code === 127
+            || /NixOS only|unknown (interface|method|object)|no such (interface|method|object)|not provided by any|not activatable|failed to (connect|set)|unit \S+ not found/i.test(t))
+        return { kind: "terminal", message: "" }
+    return { kind: "failed", message: t }
+}
+
+// The rest run in the user's
 // terminal through DesktopExec.runInTerminal, wrapped so the window stays open
 // until Enter: the plan and the explanation are output to READ, and a terminal
 // that closes the instant the command exits shows neither. The plan needs root:
@@ -366,6 +525,12 @@ if (typeof module !== "undefined" && module.exports)
         clean: clean,
         parseStatus: parseStatus,
         parseChecker: parseChecker,
+        parseProgress: parseProgress,
+        doing: doing,
+        afterword: afterword,
+        timeLeft: timeLeft,
+        applied: applied,
+        APPLY_ARGV: APPLY_ARGV,
         hero: hero,
         indicator: indicator,
         whatsNew: whatsNew,

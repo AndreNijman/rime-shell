@@ -280,7 +280,7 @@ ShellRoot {
     }
     Timer { id: pressPause; interval: 100; property var then: null; onTriggered: then() }
     function presses() {
-        const order = ["Update now", "Show plan", "Explain"]
+        const order = ["Show plan", "Explain"]
         const step = function (i) {
             if (i >= order.length) { root.next(); return }
             const b = root.button(order[i])

@@ -78,7 +78,7 @@ BarCard {
         }
         Column {
             id: busy
-            readonly property string update: BarActivity.updating ? "Updating" : UpdateStateService.indicator.kind === "restart" ? "Restart to finish" : ""
+            readonly property string update: BarActivity.updating ? UpdateRunService.doing.brief || "Updating" : UpdateStateService.indicator.kind === "restart" ? "Restart to finish" : ""
             visible: busy.update !== "" || ScreenRecService.recording
             width: parent.width
             topPadding: root.theme.px(4)

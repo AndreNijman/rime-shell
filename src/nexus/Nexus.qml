@@ -66,7 +66,7 @@ PanelWindow {
     // width is live (a media title can widen it).
     property var topBar: null
 
-    readonly property bool live: NexusState.open
+    readonly property bool live: NexusState.open && !NexusState.aside
                                  && NexusState.effectiveScreen === root.screenName
 
     // A Nexus can be BORN live. shell.qml builds one per entry in

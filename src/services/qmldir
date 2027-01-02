@@ -42,6 +42,8 @@ singleton DesktopMenuService 1.0 DesktopMenuService.qml
 singleton ReleaseService 1.0 ReleaseService.qml
 # What the top bar's update icon shows, read once for every screen's bar.
 singleton UpdateStateService 1.0 UpdateStateService.qml
+# Updates Rime in the background and says how far it is.
+singleton UpdateRunService 1.0 UpdateRunService.qml
 singleton SettingsService 1.0 SettingsService.qml
 KanbanBoard KanbanBoard.qml
 AppLauncher AppLauncher.qml

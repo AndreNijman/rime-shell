@@ -19,12 +19,13 @@ export BAR_WTYPE
 bar_stage() {
     local W="$HEADLESS_W"
     export BAR_RECORD="$W/ran" RIME_UPDATE_STATE="$W/update-state" RIME_LIVE_STATUS="$W/live-status" \
-        RIME_UPDATE_REARM_MS=300 RIME_RELEASE_JSON="$W/none.json" RIME_RELEASE_DELAY_MS=600000 \
+        RIME_UPDATE_PROGRESS="$W/none/progress.json" RIME_UPDATE_REARM_MS=300 RIME_RELEASE_JSON="$W/none.json" RIME_RELEASE_DELAY_MS=600000 \
         RIME_SESSION_HELPER="$W/bin/_stub" RIME_SESSION_DIR="$W/sessions"
     BAR_PENDING="$(cat "$bar_here/fixtures/live-update/pending-reboot.json")"; export BAR_PENDING
     mkdir -p "$RIME_SESSION_DIR"; printf '[Desktop Entry]\nName=Gaming\n' > "$RIME_SESSION_DIR/rime-gaming.desktop"
     : > "$BAR_RECORD"; rm -f "$RIME_UPDATE_STATE" "$RIME_LIVE_STATUS"
     printf '#!/bin/sh\necho "terminal $*" >> "%s"\n' "$BAR_RECORD" > "$W/bin/xdg-terminal-exec"; chmod +x "$W/bin/xdg-terminal-exec"
+    printf '#!/bin/sh\necho "busctl $*" >> "%s"\n' "$BAR_RECORD" > "$W/bin/busctl"; chmod +x "$W/bin/busctl"
     cat > "$1/src/scripts/PowerControl.sh" <<'X'
 #!/bin/sh
 # Writes down what the shell asked for, and does nothing.

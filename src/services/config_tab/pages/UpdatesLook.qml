@@ -5,7 +5,7 @@ import "../../../components/config"
 import "../../liveupdate.js" as L
 
 // Updates in the new look (SettingsLook). `page` is UpdatesPage: it reads the
-// two status files for both looks, and nothing here runs outside a terminal.
+// status files for both looks, and UpdateRunService runs the update.
 Column {
     id: root
     width: parent ? parent.width : 0
@@ -13,12 +13,17 @@ Column {
     readonly property var hero: root.page ? root.page.heroView : ({ kind: "unknown", title: "", detail: "" })
     readonly property string kind: root.hero.kind
     readonly property var parts: root.page ? root.page.components : []
+    readonly property var doing: UpdateRunService.doing
+    readonly property string afterword: root.page ? root.page.afterword : ""
     readonly property var notes: root.page ? root.page.whatsNew : null
     readonly property string advice: root.page && root.page.status.ok ? root.page.status.recommendation : ""
 
     readonly property var _said: ({
-        "available":   { art: "down",    tint: "blue", title: "An update is ready", line: "It installs in a terminal, which asks for your password. You can keep working." },
-        "up-to-date":  { art: "check",   tint: "ok",   title: "Rime is up to date", line: "The last check found nothing newer." },
+        "available":   { art: "down",    tint: "blue", title: "An update is ready", line: "It asks for your password and installs in the background. You can keep working." },
+        "up-to-date":  { art: "check",   tint: "ok",   title: "Rime is up to date", line: root.hero.detail === root.afterword ? "" : "The last check found nothing newer." },
+        "nothing":     { art: "check",   tint: "ok" },
+        "asking":      { art: "lock",    tint: "" },
+        "updating":    { art: root.doing.fetch === "done" ? "up" : "down", tint: "blue" },
         "unknown":     { art: "info",    tint: "",     title: "Not checked yet" },
         "applying":    { art: "up",      tint: "blue", title: "Installing the update…", line: "You can keep working." },
         "active":      { art: "check",   tint: "ok",   title: "The update is in use" },
@@ -39,11 +44,41 @@ Column {
             titleItem.textFormat:  Text.PlainText
             detailItem.textFormat: Text.PlainText
             CfgButton {
-                visible: root.kind !== "applying"
+                visible: !["applying", "updating", "asking"].includes(root.kind)
                 variant: root.kind === "available" ? "accent" : "default"
-                label: "Update now"
-                onClicked: DesktopExec.runInTerminal(L.UPDATE_ARGV)
+                label: root.kind === "failed" ? "Try again" : "Update now"
+                onClicked: UpdateRunService.start()
             }
+        }
+        LookMeter {
+            visible: root.doing.on
+            label:   "Download"
+            detail:  root.doing.amount
+            value:   Math.max(0, root.doing.percent) / 100
+            tone:    root.doing.fetch === "done" ? "ok" : "blue"
+            status:  root.doing.fetch === "now" && root.doing.percent >= 0
+                     ? [root.doing.more, root.doing.percent + "%"].filter(t => t !== "").join(", ")
+                     : root.page ? root.page.partStatus(root.doing.fetch) : ""
+        }
+        CfgRow {
+            shown: root.doing.on
+            label: "Install"
+            plainText: true
+            status: root.page ? root.page.partStatus(root.doing.install) : ""
+            statusTone: root.doing.install === "done" ? "ok" : root.doing.install === "now" ? "" : "dim"
+        }
+        CfgRow {
+            shown: root.doing.on
+            label: "Apps and device firmware"
+            plainText: true
+            status: root.page ? root.page.partStatus(root.doing.extras) : ""
+            statusTone: root.doing.extras === "now" ? "" : "dim"
+        }
+        CfgRow {
+            shown: root.afterword !== "" && root.afterword !== root.hero.detail
+            label: "The last update"
+            plainText: true
+            description: root.afterword
         }
         CfgRow {
             shown: root.advice !== "" && root.advice !== root.hero.detail

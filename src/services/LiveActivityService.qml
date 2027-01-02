@@ -74,7 +74,7 @@ Singleton {
         id: probe
         command: ["sh", "-c",
             "d=\"${XDG_DOWNLOAD_DIR:-$HOME/Downloads}\"; " +
-            "line=$(pgrep -af '(^|/| )rime (install|remove|update)( |$)' 2>/dev/null | grep -v 'pgrep' | head -n 1); " +
+            "line=$(pgrep -af '(^|/| )rime (install|remove|update)( |$)' 2>/dev/null | grep -v -e 'pgrep' -e ' --check' -e ' --plan' | head -n 1); " +
             "[ -n \"$line\" ] && printf 'INST:%s\\n' \"$line\"; " +
             "[ -d \"$d\" ] && find \"$d\" -maxdepth 1 -type f \\( -name '*.crdownload' -o -name '*.part' -o -name '*.download' -o -name '*.opdownload' \\) 2>/dev/null | head -n 5 | sed 's/^/DL:/'"
         ]
