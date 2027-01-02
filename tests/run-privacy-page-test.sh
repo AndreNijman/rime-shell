@@ -75,6 +75,7 @@ cleanup() { rm -f "$staged"; headless_cleanup; }
 trap cleanup EXIT INT TERM
 
 headless_begin
+headless_classic
 
 W="$HEADLESS_W"
 CALLS="$W/rime-calls.log"

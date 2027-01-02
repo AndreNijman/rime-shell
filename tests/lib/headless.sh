@@ -232,6 +232,14 @@ FAKE
     fi
 }
 
+# headless_classic — run what follows in Classic, the legacy look, after
+# headless_begin: for a suite that drives Classic's own panels and settings
+# pages. Drift has suites of its own (bar-*, *-panel, settings-look).
+# lookVersion: without it the Shell moves the home to Drift.
+headless_classic() {
+    printf '{"barStyle":"classic","lookVersion":1}' > "$HOME/.config/rime-shell/src/user_data/settings.json"
+}
+
 # ── The Rime OS default look, for every test and capture ─────────────────────
 # Andre, 2026-09-26: "use the rime default wallpaper in all tests from now on,
 # not the old brain shell wallpaper." The Rime default is rime-os

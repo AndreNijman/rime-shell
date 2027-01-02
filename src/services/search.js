@@ -365,7 +365,7 @@ function requestArgv(id, parsed, ctx) {
 var SETTINGS = [
     { page: "appearance", name: "Wallpaper",            keywords: "wallpaper background image desktop picture" },
     { page: "appearance", name: "Accent colour",        keywords: "accent colour color palette theme material you", jump: "Palette" },
-    { page: "appearance", name: "Lock screen",          keywords: "lock screen lockscreen background hyprlock" },
+    { page: "appearance", name: "Login and lock screens", keywords: "lock screen lockscreen login greeter style background hyprlock" },
     { page: "appearance", name: "Shape and corners",    keywords: "shape corner radius rounding notch", jump: "Shape" },
     { page: "layout",     name: "Interface scaling",    keywords: "scaling scale ui size bigger smaller dpi", jump: "Display scaling" },
     { page: "layout",     name: "Bar",                  keywords: "bar panel top bar exclusion gap", jump: "Bar & Frame" },

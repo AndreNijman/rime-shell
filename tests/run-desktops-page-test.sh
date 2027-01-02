@@ -37,6 +37,7 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 headless_begin
+headless_classic
 W="$HEADLESS_W"
 cp "$here/desktops-page-test.qml" "$staged"
 

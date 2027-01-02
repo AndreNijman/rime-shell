@@ -46,6 +46,7 @@ cleanup() { rm -f "$staged"; headless_cleanup; }
 trap cleanup EXIT INT TERM
 
 headless_begin
+headless_classic
 
 # headless_begin asks the backend for one output. This suite is the reason the
 # count is a variable.

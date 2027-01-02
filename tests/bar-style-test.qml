@@ -118,12 +118,19 @@ ShellRoot {
     Component.onCompleted: {
         t.steps = [
             () => {
+                t.check("nothing chosen: a black background", t.hex(Theme.background) === "#000000", Theme.background)
+                Theme.setCustomColor("background", "#203040")   // one that tells the user's palette from a fixed black one
                 t.wasBg = t.hex(Theme.background)
-                t.check("nothing chosen: the classic bar, its palette and the frame",
-                        SettingsService.barStyle === "classic" && t.classicUp && t.wasBg !== "#000000" && frame.visible, t.wasBg)
+                t.check("nothing chosen: the Drift bar, and no frame",
+                        SettingsService.barStyle === "drift" && t.newUp && !t.classicUp && !frame.visible, SettingsService.barStyle)
+                t.style("classic"); t.then(900)
+            },
+            () => {
+                t.check("the legacy bar: three notches, its palette and the frame",
+                        t.classicUp && !t.newUp && t.wasBg === "#203040" && frame.visible, t.wasBg)
                 t.style("nonsense")
-                t.check("a style that does not exist is refused", SettingsService.barStyle === "classic", SettingsService.barStyle)
-                t.style("drift"); t.then(900)
+                t.check("a style that does not exist is Drift", SettingsService.barStyle === "drift", SettingsService.barStyle)
+                t.then(900)
             },
             () => { t.resting("drift"); t.style("floe"); t.then(900) },
             () => { t.resting("floe"); t.style("thaw"); t.then(900) },
