@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -35,6 +38,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -59,8 +63,10 @@ fun Browser(m: Model, open: Open, across: Dp, down: Dp) {
     val places = remember(m.looks, m.liked, m.recent, m.kinds) { places(m.looks, m.liked, m.recent, m.kinds) }
     val place = places.firstOrNull { it.key == open.place }
     val seen = remember(m.looks, open.typed) { if (open.typed.isBlank()) emptyList() else found(m.looks, open.typed) }
+    // With the keyboard up there is room for either the live picture or what is found.
+    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     val leave = { focus.clearFocus(); open.all = false }
-    Column(Modifier.fillMaxSize().padding(top = high + 6.dp + GAP).background(Paint.page)) {
+    Column(Modifier.fillMaxSize().padding(top = if (typing) 0.dp else high + 6.dp + GAP).background(Paint.page).imePadding()) {
         Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = EDGE), Arrangement.spacedBy(GAP), Alignment.CenterVertically) {
             if (place != null && open.typed.isBlank()) {
                 Round("back", "Back to all looks", size = 44.dp) { open.place = "" }
@@ -80,7 +86,7 @@ fun Browser(m: Model, open: Open, across: Dp, down: Dp) {
             Pill("Done", lit = true) { leave() }
         }
         // What is on, and what can be done with it.
-        m.looks.firstOrNull { it.id == m.look && it.id != "" }?.let { l ->
+        if (!typing) m.looks.firstOrNull { it.id == m.look && it.id != "" }?.let { l ->
             Row(Modifier.fillMaxWidth().height(52.dp).padding(start = INSET, end = EDGE), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                 Line(l.name, Modifier.weight(1f), weight = FontWeight.SemiBold, lines = 1)
                 Pill("${(m.strength * 100).toInt()}%", name = "How strong it is") { open.tray = "strength"; leave() }

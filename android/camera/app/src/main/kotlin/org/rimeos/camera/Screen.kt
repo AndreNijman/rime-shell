@@ -76,7 +76,7 @@ fun Screen(m: Model, open: Open, ask: (String) -> Unit) {
     LaunchedEffect(open.count) { if (open.count > 0) { delay(1000); if (open.count > 0) { open.count--; if (open.count == 0) { view.click(); m.shoot() } else view.tick() } } }
     LaunchedEffect(open.viewer) { m.cover(open.viewer) }
     Box(Modifier.fillMaxSize().background(Paint.page)) {
-        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).widthIn(max = 480.dp).align(Alignment.Center)) {
+        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)).widthIn(max = 480.dp).align(Alignment.Center)) {
             val tall = ratio(m.aspect)
             // Such a picture takes the room of the looks too, and they come over it when they are asked for.
             val big = tall > 1.51f
