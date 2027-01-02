@@ -41,6 +41,10 @@ class WordsTest {
         val hand = plan(wish(Mode.Night), 33000.0, 3200, 50, 3200, 1e6, 0f, false); val table = plan(wish(Mode.Night), 33000.0, 3200, 50, 3200, 1e6, 0f, true)
         assertEquals(100_000.0, hand.us, 1.0); assertEquals(250_000.0, table.us, 1.0); assertTrue(table.iso < hand.iso)
     }
+    @Test fun theScreenIsAShortFlash() {
+        val p = plan(wish(Mode.Photo), 33000.0, 1600, 50, 3200, 1e6, 0.02f, false).brief(); assertTrue("$p", p.frames in 2..6 && p.frames * p.us <= 200_000 && p.extraUs == 0.0)
+        assertEquals(1, plan(wish(Mode.Pro, true), 500_000.0, 50, 50, 3200, 1e6, 0f, false).brief().frames)
+    }
     @Test fun byHandIsByHand() { val p = plan(wish(Mode.Pro, true), 4000.0, 200, 50, 800, 1e6, 0.5f, false); assertEquals(4000.0, p.us, 0.0); assertEquals(200, p.iso) }
     @Test fun longOnesLastAsLongAsAsked() { val p = plan(wish(Mode.Long, seconds = 8), 20000.0, 400, 50, 800, 1e6, 0f, true); assertEquals("silk", p.kind); assertTrue(p.frames * p.everyMs in 7000..8000) }
 
@@ -64,5 +68,19 @@ class WordsTest {
         val once = Tags.with(plain, "com.rime.noise", "{\"live\":1}"); val twice = Tags.with(once, "com.rime.more", "x")
         assertEquals(once.size, ByteBuffer.wrap(once).int); val s = String(twice, Charsets.ISO_8859_1)
         assertTrue(s.contains("com.rime.noise") && s.contains("com.rime.more") && s.contains("{\"live\":1}")); assertEquals(1, Regex("meta").findAll(s).count { s.substring(it.range.last + 5).startsWith("hdlr") })
+    }
+
+    @Test fun looksAreFoundByPlaceAndByName() {
+        fun l(pack: String, name: String) = Look("$pack/$name", name, pack, pack != "")
+        val all = listOf(Look("", "Natural", "", false), l("", "Ember"), l("Grand Film", "One"), l("Grand Film", "Two"), l("Grand Night", "Three"), l("Grand Sea", "Four"), l("Coast Road", "Five"))
+        val p = places(all, setOf("/Ember"), listOf("Grand Film/Two", "gone"), mapOf("Grand Film/One" to 1, "/Ember" to 2, "Coast Road/Five" to 3))
+        assertEquals(listOf("Liked", "Recent", "Black and white", "Warm", "Rime", "Coast Road", "Film", "Night", "Sea"), p.map { it.name })
+        assertEquals(listOf("", "", "Kinds", "Kinds", "Packs", "Packs", "Grand", "Grand", "Grand"), p.map { it.group })
+        assertEquals(listOf("One", "Five"), p[2].looks.map { it.name }); assertEquals(listOf("Two"), p[1].looks.map { it.name })
+        assertEquals(listOf("Three"), found(all, " night THR").map { it.name }); assertEquals(0, found(all, "natural").size)
+    }
+
+    @Test fun namesAreSortedAsPeopleCount() {
+        assertEquals(listOf("Film 1", "film 02", "Film 10", "Night"), listOf("Night", "Film 10", "film 02", "Film 1").sortedBy { counted(it) })
     }
 }

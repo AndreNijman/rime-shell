@@ -149,7 +149,7 @@ public:
     int finest() const { return m_finest; }
     int quickest() const { return m_quickest; }
 
-    Q_INVOKABLE void shoot();
+    Q_INVOKABLE void shoot(bool lit = false);       // lit: by a light that should be out again soon, so only a few frames
     Q_INVOKABLE void lookAt(qreal x, qreal y);      // focus and light by this place on the live picture, 0 to 1
     Q_INVOKABLE void lookAround();                  // by itself again
     Q_INVOKABLE bool startFilm();
@@ -170,6 +170,7 @@ public:
 signals:
     void changed(); void told(); void developed(); void filmed(); void looksChanged(); void micsChanged(); void levelChanged(); void tilesChanged();
     void frame();
+    void caught();                                  // its last frame is there: a light may go out
     void took();                                    // the moment the picture was taken: blink now
     void saved(const QString &path, const QString &kind);      // photo or film
     void failed(const QString &why);

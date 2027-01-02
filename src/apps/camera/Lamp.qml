@@ -3,8 +3,8 @@ import Quickshell
 import Quickshell.Io
 import "../../mobile"
 
-// The flash, and the light for films. Photos are made of several frames, so it
-// stays lit for all of them, and light, colour and focus settle under it first.
+// The flash, and the light for films. A flash comes and goes: light and focus get
+// a moment under it, then a few frames are taken, and it is out with the last.
 // Behind it is the kernel's torch, where there is one; in front the screen.
 Item {
     id: root
@@ -23,15 +23,13 @@ Item {
         if (!root.helps || root.film || root.flash === "off" || (root.flash === "auto" && !root.camera.now.dark)) { root.camera.shoot(); return }
         root._step = "settling"; _least.restart(); _most.restart()
     }
-    function _take() { if (root._step !== "settling") return; _most.stop(); root._step = "taking"; root.camera.shoot(); _end.restart() }
+    function _take() { if (root._step !== "settling") return; _most.stop(); root._step = "taking"; root.camera.shoot(true); _end.restart() }
     onHelpsChanged: { root.light = false; root._step = "" }
     Connections { target: root.camera; function onChanged() { if (root._step === "settling" && !_least.running && root.camera.now.settled) root._take() } }
-    // The last frame has been taken once there is no more progress.
-    readonly property bool _going: root.camera.progress >= 0
-    on_GoingChanged: if (!root._going && root._step === "taking") root._step = ""
-    Timer { id: _least; interval: 700 }
-    Timer { id: _most; interval: 1800; onTriggered: root._take() }
-    Timer { id: _end; interval: 500; onTriggered: if (!root._going) root._step = "" }
+    Connections { target: root.camera; function onCaught() { _end.stop(); if (root._step === "taking") root._step = "" } }
+    Timer { id: _least; interval: 350 }
+    Timer { id: _most; interval: 900; onTriggered: root._take() }
+    Timer { id: _end; interval: 1500 + 3 * root.camera.now.shutter / 1000; onTriggered: root._step = "" }      // no picture came
 
     // A light that is put back when its input ends, which it does with the app too, however that ends. So it is never
     // stopped, which would leave it lit: only its input is closed.

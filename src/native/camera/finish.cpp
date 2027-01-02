@@ -39,6 +39,12 @@ Tone autoTone(const std::array<uint32_t, 256> &histogram, float ev)
 
 static void eachRow(int h, const std::function<void(int)> &row) { parallel(h, [&](int from, int to) { for (int y = from; y < to; y++) row(y); }); }
 
+// to += much * from, for whole pictures.
+static void add(Image &to, const Image &from, float much = 1)
+{
+    eachRow(to.h, [&](int y) { const float *s = from.row(y); float *d = to.row(y); for (int x = 0; x < to.w; x++) d[x] += much * s[x]; });
+}
+
 static Image halved(const Image &in)
 {
     static constexpr float k[5] = { 1 / 16.f, 4 / 16.f, 6 / 16.f, 4 / 16.f, 1 / 16.f };
@@ -118,13 +124,16 @@ static Image fuse(const Image &light, const Tone &t)
             Image p2, up, k2;
             const bool last = l == levels - 1;
             if (!last) { p2 = halved(p); up = doubled(p2, p.w, p.h); k2 = halved(k); }
-            for (size_t j = 0; j < o.v.size(); j++) o.v[j] += k.v[j] * (last ? p.v[j] : p.v[j] - up.v[j]);
+            eachRow(o.h, [&](int y) {
+                float *d = o.row(y); const float *g = k.row(y), *s = p.row(y), *u = last ? nullptr : up.row(y);
+                for (int x = 0; x < o.w; x++) d[x] += g[x] * (u ? s[x] - u[x] : s[x]);
+            });
             p = std::move(p2); k = std::move(k2);
         }
     }
     for (int l = levels - 2; l >= 0; l--) {
         const Image up = doubled(out[size_t(l + 1)], out[size_t(l)].w, out[size_t(l)].h);
-        for (size_t j = 0; j < up.v.size(); j++) out[size_t(l)].v[j] += up.v[j];
+        add(out[size_t(l)], up);
         out[size_t(l + 1)] = {};
     }
     return std::move(out[0]);
@@ -160,13 +169,13 @@ static void quiet(Image &y, Image &cb, Image &cr, const Image &sigma, float colo
         const Image c4was = c4;
         smoothColour(c4, y4, s4, 1, 1.6f);
         smoothColour(c4, y4, s4, 2, 1.2f);
-        Image d4 = c4; for (size_t i = 0; i < d4.v.size(); i++) d4.v[i] -= c4was.v[i];
+        Image d4 = c4; add(d4, c4was, -1);
         const Image u4 = doubled(d4, c2.w, c2.h);
-        for (size_t i = 0; i < c2.v.size(); i++) c2.v[i] += u4.v[i];
+        add(c2, u4);
         smoothColour(c2, y2, s2, 1, 1.8f);
-        Image d2 = c2; for (size_t i = 0; i < d2.v.size(); i++) d2.v[i] -= c2was.v[i];
+        Image d2 = c2; add(d2, c2was, -1);
         const Image u2 = doubled(d2, w, h);
-        for (size_t i = 0; i < c->v.size(); i++) c->v[i] += u2.v[i];
+        add(*c, u2);
         // The finest colour is mostly noise: what is left of it is drawn towards its surroundings.
         smoothColour(*c, y, sigma, 1, 2.2f);
     }
@@ -199,7 +208,7 @@ static void quiet(Image &y, Image &cb, Image &cr, const Image &sigma, float colo
         });
         rest = std::move(soft);
     }
-    for (size_t i = 0; i < sum.v.size(); i++) sum.v[i] += rest.v[i];
+    add(sum, rest);
     y = std::move(sum);
 }
 

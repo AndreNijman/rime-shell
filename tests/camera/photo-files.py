@@ -164,5 +164,25 @@ for kind in kinds[1:]:
     worst = max(abs(a - b) for a, b in zip(*raws))
     check(len(raws[0]) == 192 and worst < 12, f"{kind} shows the same picture")
 
+# What looks are like, by what they do to greys and to colours. rime-photo also keeps and reads each one on the way.
+def table(change):
+    path = f"{folder}/table.cube"
+    with open(path, "w") as f:
+        f.write("LUT_3D_SIZE 9\n")
+        for b in range(9):
+            for g in range(9):
+                for r in range(9): f.write("%.5f %.5f %.5f\n" % tuple(min(max(v, 0), 1) for v in change(r / 8, g / 8, b / 8)))
+    return path
+def kinds(look): return subprocess.run([photo, "kinds", look], check=True, capture_output=True, text=True).stdout.split("\n")[0].split(" ", 1)[1:]
+grey = lambda r, g, b: 0.3 * r + 0.6 * g + 0.1 * b
+for what, change, want in (
+    ("nothing", lambda r, g, b: (r, g, b), []), ("grey", lambda r, g, b: (grey(r, g, b),) * 3, ["mono"]), ("sepia", lambda r, g, b: (grey(r, g, b) * 1.1, grey(r, g, b), grey(r, g, b) * 0.8), ["mono"]),
+    ("warmer", lambda r, g, b: (r * 1.06, g, b * 0.85), ["warm"]), ("colder", lambda r, g, b: (r * 0.88, g, b * 1.08), ["cool"]), ("paler", lambda r, g, b: tuple(0.14 + 0.8 * v for v in (r, g, b)), ["faded"]),
+    ("stronger", lambda r, g, b: tuple(grey(r, g, b) + 1.5 * (v - grey(r, g, b)) for v in (r, g, b)), ["vivid"]), ("weaker", lambda r, g, b: tuple(grey(r, g, b) + 0.4 * (v - grey(r, g, b)) for v in (r, g, b)), ["muted"]),
+):
+    said = kinds(table(change))
+    check(said == want, f"a look that makes things {what} is {want or 'of no kind'}: {said}")
+check(kinds("ink") == ["mono"] and kinds("fjord") == ["cool"], "and the built-in ones")
+
 print(f"photo-files: failed={len(failed)}")
 sys.exit(1 if failed else 0)

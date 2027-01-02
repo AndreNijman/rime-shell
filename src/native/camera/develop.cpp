@@ -53,8 +53,10 @@ std::string develop(const std::vector<std::string> &args)
     const bool plain = end != "heic" && end != "avif" && end != "jxl";
     Tone tone;
     Picture small;
+    double finished = 0;
     {
         const Finished f = finish(b, m, l, !plain, plain);
+        finished = since();
         e.w = f.picture.w; e.h = f.picture.h;
         tone = f.tone;
         e.lift = std::log2(std::max(double(tone.gain), 0.01));
@@ -64,8 +66,8 @@ std::string develop(const std::vector<std::string> &args)
     if (!dng.empty()) writeDng(dng, b, light, e, small);
     if (!raw.empty()) { Frame one = ref; readFrame(b, one); writeSensorDng(raw, b, one, e, small); }
     char said[2048];
-    std::snprintf(said, sizeof said, "{\"jpeg\":%s,\"width\":%d,\"height\":%d,\"frames\":%zu,\"used\":%.2f,\"reference\":%d,\"noise\":[%.3g,%.3g],\"gain\":%.2f,\"lift\":%.2f,\"merge_s\":%.2f,\"total_s\":%.2f}",
-                inJson(jpeg).c_str(), e.w, e.h, b.frames.size(), double(m.used), m.reference, double(m.noise.shot), double(m.noise.read), double(tone.gain), double(tone.lift), merged, since());
+    std::snprintf(said, sizeof said, "{\"jpeg\":%s,\"width\":%d,\"height\":%d,\"frames\":%zu,\"used\":%.2f,\"reference\":%d,\"noise\":[%.3g,%.3g],\"gain\":%.2f,\"lift\":%.2f,\"merge_s\":%.2f,\"finish_s\":%.2f,\"threads\":%d,\"total_s\":%.2f}",
+                inJson(jpeg).c_str(), e.w, e.h, b.frames.size(), double(m.used), m.reference, double(m.noise.shot), double(m.noise.read), double(tone.gain), double(tone.lift), merged, finished - merged, threads(), since());
     if (remove) std::filesystem::remove_all(dir);
     return said;
 }

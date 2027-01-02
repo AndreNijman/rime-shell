@@ -142,6 +142,10 @@ Cube openCube(const std::string &path);
 // Ready for finished pictures (log: it was made for a camera's flat ones), and no finer than makes a difference.
 Cube tidy(const Cube &in, bool log);
 std::string written(const Cube &c);      // as a .cube file
+std::string packed(const Cube &c);       // the same, much smaller and read at once; readCube takes both
+// The kinds looks are sorted by in the apps: a look can be of several, or of none.
+enum Kind : uint32_t { kMono = 1, kWarm = 2, kCool = 4, kFaded = 8, kVividKind = 16, kMuted = 32 };
+uint32_t kindsOf(const Cube &c);
 std::vector<Look> builtinLooks();      // without their tables: findLook works one out
 // A built-in look's id, a path to a .cube file, or "" for none.
 Look findLook(const std::string &which);

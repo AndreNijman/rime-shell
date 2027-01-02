@@ -38,7 +38,9 @@ void main()
         if (u.beside.w > 1.5) {
             highp vec2 o = 1.0 / vec2(textureSize(picture, 0));
             vec3 dx = texture(picture, p + vec2(o.x, 0.0)).rgb - texture(picture, p - vec2(o.x, 0.0)).rgb, dy = texture(picture, p + vec2(0.0, o.y)).rgb - texture(picture, p - vec2(0.0, o.y)).rgb;
-            c = mix(c, vec3(1.0, 0.706, 0.561), smoothstep(0.20, 0.30, length(vec2(dx.g, dy.g)) / (was.g + 0.1)));
+            // Against how bright it is there, and enough of it to be seen at all: in the dark it would be the noise that is marked.
+            float edge = length(vec2(dx.g, dy.g));
+            c = mix(c, vec3(1.0, 0.706, 0.561), smoothstep(0.20, 0.30, edge / (was.g + 0.1)) * smoothstep(0.06, 0.10, edge));
         }
     }
     c *= u.high.w;

@@ -3,6 +3,7 @@
 #include <charconv>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <fstream>
 #include <stdexcept>
 
@@ -37,11 +38,37 @@ void Cube::apply(float &r, float &g, float &b) const
     b = w0 * a[2] + w1 * p[2] + w2 * q[2] + w3 * z[2];
 }
 
+// Our own small way of keeping one: its size, its range, and sixteen bits for each number.
+static constexpr std::string_view kPacked = "RIME LOOK 1\n";
+std::string packed(const Cube &c)
+{
+    std::string out(kPacked);
+    out += char(c.n);
+    for (const auto *v : { &c.low, &c.high }) for (float f : *v) { char b[4]; std::memcpy(b, &f, 4); out.append(b, 4); }
+    for (float f : c.rgb) { const auto v = uint16_t(std::clamp(f, 0.f, 1.f) * 65535 + 0.5f); out += char(v & 255); out += char(v >> 8); }
+    return out;
+}
+static Cube unpacked(std::string_view in)
+{
+    Cube c;
+    if (in.size() < 25) throw std::runtime_error("the look's file is cut short");
+    c.n = static_cast<unsigned char>(in[0]);
+    if (c.n < 2 || c.n > 65) throw std::runtime_error("the look's size is not one between 2 and 65");
+    std::memcpy(c.low.data(), &in[1], 12); std::memcpy(c.high.data(), &in[13], 12);
+    for (size_t i = 0; i < 3; i++) if (!std::isfinite(c.low[i]) || !std::isfinite(c.high[i]) || !(c.high[i] - c.low[i] > 1e-6f)) throw std::runtime_error("the look's range makes no sense");
+    const size_t want = size_t(c.n) * size_t(c.n) * size_t(c.n) * 3;
+    if (in.size() != 25 + want * 2) throw std::runtime_error("the look's file is cut short");
+    c.rgb.resize(want);
+    for (size_t i = 0; i < want; i++) c.rgb[i] = float(static_cast<unsigned char>(in[25 + i * 2]) | static_cast<unsigned char>(in[26 + i * 2]) << 8) / 65535;
+    return c;
+}
+
 // Files come from anywhere, so every number is checked.
 Cube readCube(std::string_view text)
 {
     Cube c;
     size_t want = 0;
+    if (text.substr(0, kPacked.size()) == kPacked) return unpacked(text.substr(kPacked.size()));
     if (text.substr(0, 3) == "\xEF\xBB\xBF") text.remove_prefix(3);
     const auto blank = [](char x) { return x == ' ' || x == '\t' || x == '\r'; };
     while (!text.empty()) {
@@ -253,6 +280,38 @@ std::array<float, 3> light(float y, float a, float b)
     const float l3 = l * l * l, m3 = m * m * m, s3 = s * s * s;
     return { 4.0767416621f * l3 - 3.3077115913f * m3 + 0.2309699292f * s3, -1.2684380046f * l3 + 2.6097574011f * m3 - 0.3413193965f * s3, -0.0041960863f * l3 - 0.7034186147f * m3 + 1.7076147010f * s3 };
 }
+}
+
+// What somebody would call a look, seen from what it does to greys and to the colours of things, and not from its name.
+uint32_t kindsOf(const Cube &c)
+{
+    if (c.n < 2) return 0;
+    const auto through = [&](float l, float a, float b) { auto v = light(l, a, b); for (float &x : v) x = shown(std::clamp(x, 0.f, 1.f)); c.apply(v[0], v[1], v[2]); return lab(v); };
+    // Greys: which way the picture leans.
+    float warm = 0;
+    for (float l : { 0.35f, 0.5f, 0.65f, 0.8f }) { const auto o = through(l, 0, 0); warm += (o[2] + 0.5f * o[1]) / 4; }
+    // Colours as skin, leaves and sky have them, round the circle: what is left of the difference between them.
+    float left = 0; int many = 0;
+    for (float l : { 0.45f, 0.62f, 0.78f }) {
+        std::array<std::array<float, 3>, 12> o; float ma = 0, mb = 0;
+        for (size_t i = 0; i < 12; i++) { const float h = float(i) * 0.5235988f; o[i] = through(l, 0.07f * std::cos(h), 0.07f * std::sin(h)); ma += o[i][1] / 12; mb += o[i][2] / 12; }
+        for (const auto &v : o) { left += std::hypot(v[1] - ma, v[2] - mb) / 0.07f; many++; }
+    }
+    left /= float(many);
+    const auto dark = through(0, 0, 0), bright = through(1, 0, 0);
+    uint32_t k = 0;
+    if (left < 0.12f) k |= kMono;
+    else {
+        if (left > 1.08f) k |= kVividKind;
+        if (left < 0.55f) k |= kMuted;
+        if (warm > 0.012f) k |= kWarm;
+        if (warm < -0.010f) k |= kCool;
+    }
+    if (dark[0] > 0.20f || bright[0] < 0.87f) k |= kFaded;
+    return k;
+}
+
+namespace {
 // What a screen can't show loses colour, not brightness, and slowly at first.
 std::array<float, 3> fitted(float y, float a, float b)
 {

@@ -21,6 +21,7 @@ import androidx.test.uiautomator.Until
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.FixMethodOrder
 import org.junit.Rule
@@ -31,6 +32,8 @@ import org.junit.runners.MethodSorters
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -106,6 +109,17 @@ class CameraTest {
         return u.indices.sumOf { (u[it] - mu) * (v[it] - mv) } / kotlin.math.sqrt(u.sumOf { (it - mu) * (it - mu) } * v.sumOf { (it - mv) * (it - mv) })
     }
 
+    @Test fun b_theLampComesAndGoes() {
+        assumeTrue("there is a lamp", m.flash())
+        tap("Flash, off"); tap("Flash, auto"); named("Flash, on")
+        val before = m.taken.size; tap("Take a photo")
+        assertTrue("a photo is there: ${m.notice}", until(60_000) { m.taken.size > before })
+        val how = m.sensor.flashed; File(pictures, "flash.txt").writeText(how)
+        assertTrue("it was the lamp: $how", how.startsWith("the lamp"))
+        assertTrue("the camera goes on", until(10_000) { m.now.ready })
+        tap("Flash, on"); named("Flash, off")
+    }
+
     @Test fun c_aSquareIsSquare() {
         main { m.chooseShape("1:1") }; val before = m.taken.size; tap("Take a photo")
         assertTrue(until(60_000) { m.taken.size > before }); val t = m.taken.first(); assertEquals(t.w, t.h)
@@ -137,6 +151,46 @@ class CameraTest {
     }
 
     /** What a phone that gives raw does, with a burst worked out here: a lit ball and stripes behind it, a little further each frame. */
+    @Test fun d_aFilmThatGetsNoPicturesStartsAgain() {
+        tap("Video"); assertTrue(until(20_000) { m.now.ready }); Thread.sleep(1500)
+        val before = m.taken.size
+        // As on a phone whose graphics won't draw for one encoder, and whose next one gets nothing.
+        Film.refuse = 2; Film.mute = 3
+        try {
+            tap("Start filming"); Thread.sleep(2000); assertEquals("nothing is kept, so the clock stands still", 0.0, m.filmed, 0.0)
+            assertTrue("it says so: ${m.notice}", until(15_000) { m.notice.startsWith("No pictures came") })
+            assertTrue("and films after all: ${m.notice}", until(30_000) { m.filmed > 2 }); tap("Stop filming")
+            assertTrue("it is saved: ${m.notice}", until(30_000) { m.taken.size > before && !m.filming })
+            MediaMetadataRetriever().use { r -> r.setDataSource(app, m.taken.first().uri); assertTrue(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong() > 1000) }
+            assertEquals("one film, and no empty one", before + 1, m.taken.size)
+            // No way at all: it ends, and says so.
+            Film.mute = Film.WAYS.size
+            tap("Start filming"); assertTrue("it ends: ${m.notice}", until(25_000) { !m.filming && m.notice.startsWith("This phone's encoder") }); assertEquals(before + 1, m.taken.size)
+        } finally { Film.refuse = 0; Film.mute = 0 }
+    }
+
+    @Test fun d_aFilmStraightFromTheCameraGetsItsLook() {
+        tap("Video"); assertTrue(until(20_000) { m.now.ready }); Thread.sleep(1500)
+        val before = m.taken.size
+        main { m.chooseShape("1:1"); m.chooseLook(m.looks.first { it.name == "Ink" }.id) }
+        Film.through = true
+        try {
+            tap("Start filming"); assertTrue("it films: ${m.notice}", until(20_000) { m.filmed > 3 }); tap("Stop filming")
+            assertTrue("it is saved: ${m.notice}", until(30_000) { m.taken.size > before && !m.filming })
+            val first = m.taken.first()
+            assertTrue("the look goes on: ${m.notice}", until(60_000) { m.taken.first().let { it.film && it.uri != first.uri && it.w == it.h } })
+            assertEquals("one film and not two", before + 1, m.taken.size); assertEquals("under its own name", first.name, m.taken.first().name)
+            MediaMetadataRetriever().use { r ->
+                r.setDataSource(app, m.taken.first().uri)
+                assertEquals("90", r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION))
+                val b = r.getFrameAtTime(1_000_000)!!; File(pictures, "09-straight.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                val s = Bitmap.createScaledBitmap(b, 32, 32, true); var colour = 0; var light = 0
+                for (y in 0 until 32) for (x in 0 until 32) { val v = s.getPixel(x, y); val k = intArrayOf(v shr 16 and 255, v shr 8 and 255, v and 255); colour += k.max() - k.min(); light += k[1] }
+                assertTrue("it is black and white: ${colour / 1024}", colour / 1024 < 8); assertTrue("and not all black", light / 1024 > 15)
+            }
+        } finally { Film.through = false; main { m.chooseLook(""); m.chooseShape("16:9") } }
+    }
+
     @Test fun e_rawFramesBecomeAPhoto() {
         val w = 2048; val h = 1536; val name = "test"; val dir = File(Jobs.folder(app), name).apply { mkdirs() }; val rnd = java.util.Random(3)
         for (f in 0 until 6) {
@@ -169,6 +223,35 @@ class CameraTest {
         main { m.addLooks(Uri.fromFile(f)) }
         assertTrue("it is added: ${m.notice}", until(15_000) { m.looks.any { it.name == "Warm Evening" && it.own } }); Thread.sleep(1500); shot("10-own-look")
         main { m.removeLook(m.looks.first { it.own }.id) }; assertTrue(until(10_000) { m.looks.none { it.own } })
+    }
+
+    /** A whole collection in one file, as people buy them: it comes in by its packs, and each look is found in a few taps. */
+    @Test fun f_aCollectionIsBrowsed() {
+        val kinds = mapOf("Warm" to "1.1 1.0 0.7", "Cool" to "0.8 1.0 1.25", "Plain" to "1 1 1"); val f = File(app.cacheDir, "Collection.zip")
+        ZipOutputStream(f.outputStream().buffered()).use { z ->
+            for ((q, pack) in listOf("Grand Film", "Grand Night", "Grand Sea", "Coast").withIndex()) for (i in 1..12) {
+                z.putNextEntry(ZipEntry("$pack/$pack $i.cube")); val k = kinds.values.toList()[i % 3].split(' ').map { it.toFloat() }; val n = 9
+                val t = StringBuilder("LUT_3D_SIZE $n\n"); for (b in 0 until n) for (g in 0 until n) for (r in 0 until n) {
+                    fun v(x: Int, m: Float) = (Math.pow(x / 8.0, 0.7 + i * 0.03 + q * 0.007) * m).coerceIn(0.0, 1.0)
+                    t.append("%.5f %.5f %.5f\n".format(java.util.Locale.ROOT, v(r, k[0]), v(g, k[1]), v(b, k[2])))
+                }
+                z.write(t.toString().toByteArray()); z.closeEntry()
+            }
+        }
+        try {
+            val began = System.currentTimeMillis(); main { m.addLooks(Uri.fromFile(f)) }
+            assertTrue("they are added: ${m.notice}", until(120_000) { m.looks.count { it.own } == 48 }); Log.i("CameraTest", "48 looks added in ${System.currentTimeMillis() - began} ms")
+            assertTrue("and sorted by what they do", until(60_000) { m.kinds.size >= 64 }); Log.i("CameraTest", "and sorted in ${System.currentTimeMillis() - began} ms"); main { m.chooseLook("") }
+            tap("All looks"); named("Search looks"); Thread.sleep(4000); shot("12-catalogue")
+            assertTrue("warm ones are found as warm", places(m.looks, m.liked, m.recent, m.kinds).first { it.name == "Warm" }.looks.any { it.pack == "Coast" })
+            // Further down, as a thumb would.
+            fun up() { d.swipe(500, d.displayHeight - 300, 500, (m.card.bottom + 250).toInt(), 20); Thread.sleep(1500) }
+            up(); shot("12-catalogue-packs"); up()
+            tap("Grand Film, 12 looks"); named("Back to all looks"); Thread.sleep(3000)
+            assertEquals("2 comes before 10", (1..12).map { "Grand Film $it" }, m.looks.filter { it.pack == "Grand Film" }.map { it.name }); tap("Look Grand Film 4"); assertTrue(until(5000) { m.look != "" }); Thread.sleep(1500); shot("12-catalogue-pack")
+            tap("Back to all looks"); named("Search looks"); tap("Search looks"); Thread.sleep(3000); d.executeShellCommand("input text coast%s12"); named("Look Coast 12"); Thread.sleep(3000); shot("12-catalogue-search")
+            tap("Look Coast 12"); tap("Done"); named("Take a photo"); assertTrue(m.looks.first { it.id == m.look }.pack == "Coast"); Thread.sleep(3000); shot("12-row")
+        } finally { main { for (p in listOf("Grand Film", "Grand Night", "Grand Sea", "Coast")) m.removePack(p) }; until(20_000) { m.looks.none { it.own } }; f.delete() }
     }
 
     @Test fun f_looksFromDarkroomAreThere() {

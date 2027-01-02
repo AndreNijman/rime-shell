@@ -26,7 +26,8 @@ class Maker : Service() {
     private var busy = false
     private var again = false
 
-    override fun onBind(intent: Intent?): IBinder? = null
+    // Held by the camera while it is on the screen, which gives this the quick processors as well.
+    override fun onBind(intent: Intent?): IBinder = android.os.Binder()
 
     override fun onStartCommand(intent: Intent?, flags: Int, id: Int): Int {
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("photos", getString(R.string.photos), NotificationManager.IMPORTANCE_LOW))
@@ -39,6 +40,7 @@ class Maker : Service() {
     override fun onTimeout(startId: Int) { stopSelf(); android.os.Process.killProcess(android.os.Process.myPid()) }
 
     private fun work() {
+        runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_FOREGROUND) }      // and its helpers, which take after it
         val awake = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "RimeCamera:making")
         awake.acquire(10 * 60_000L)
         while (true) {
@@ -78,6 +80,18 @@ class Maker : Service() {
     companion object {
         const val MADE = "org.rimeos.camera.MADE"
         private const val TAG = "RimeCamera"
+        private val hold = object : android.content.ServiceConnection {
+            override fun onServiceConnected(n: android.content.ComponentName?, b: IBinder?) = Unit
+            override fun onServiceDisconnected(n: android.content.ComponentName?) = Unit
+        }
+        private var holding = false
+        /** While photos are being made and the camera is on the screen. On the main thread. */
+        fun hurry(c: Context, on: Boolean) {
+            if (on == holding) return
+            holding = on
+            if (on) runCatching { c.bindService(Intent(c, Maker::class.java), hold, Context.BIND_AUTO_CREATE or Context.BIND_IMPORTANT) }.onFailure { Trouble.note("the maker isn't hurried", it) }
+            else runCatching { c.unbindService(hold) }
+        }
         fun start(c: Context) { runCatching { c.startForegroundService(Intent(c, Maker::class.java)) }.onFailure { Trouble.note("the maker starts later", it) } }
 
         /** A photo that the phone's own camera made, where there is no raw: its shape and its look. */

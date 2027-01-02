@@ -64,6 +64,9 @@ fun time(seconds: Double): String {
 }
 fun zoom(z: Float): String { val s = "%.1f".format(java.util.Locale.ROOT, z); return if (z < 0.995f) s.removePrefix("0") else s.removeSuffix(".0") }
 
+/** A name to sort by, in which 2 comes before 10. */
+fun counted(name: String): String = Regex("\\d+").replace(name.lowercase()) { it.value.trimStart('0').padStart(12, '0') }
+
 /** The zooms that have a button: each camera at the back, and what the main one gives without making pixels up. */
 fun stops(zooms: List<Float>): List<Float> = (zooms + listOf(2f, 5f).filter { z -> zooms.isNotEmpty() && zooms.none { abs(it - z) < 0.3f } }).distinct().sorted()
 fun stop(list: List<Float>, z: Float) = max(0, list.indexOfLast { z >= it - 0.01f })
@@ -93,6 +96,25 @@ fun titled(name: String, log: Boolean): String {
     val without = simple(s.replace(Regex("(^|[^\\p{L}\\d])log(?=$|[^\\p{L}\\d])", RegexOption.IGNORE_CASE), "$1").replace(Regex("\\s+-\\s*(?=\\d|$)|^\\s*-\\s*"), " "))
     return if (without.isNotEmpty() && !without[0].isDigit()) without else s
 }
+
+// ── The catalogue ───────────────────────────────────────────────────────────
+/** What looks are like, found from what they do: the bits are those of kindsOf in look.cpp. */
+enum class Kind(val bit: Int, val title: String) { Mono(1, "Black and white"), Warm(2, "Warm"), Cool(4, "Cool"), Faded(8, "Faded"), Vivid(16, "Vivid"), Muted(32, "Muted") }
+data class Place(val key: String, val name: String, val group: String, val looks: List<Look>)
+
+/** Where looks are found: what somebody did with them, what they are like, and the packs they came in. Nothing that is empty. */
+fun places(looks: List<Look>, liked: Set<String>, recent: List<String>, kinds: Map<String, Int>): List<Place> {
+    val real = looks.filter { it.id != "" }; val by = real.associateBy { it.id }
+    val packs = real.map { it.pack }.distinct()
+    // Packs that begin with the same word are one large one in parts.
+    val parts = packs.filter { ' ' in it }.groupBy { it.substringBefore(' ') }.filter { it.value.size > 2 }.keys
+    val out = mutableListOf(Place("liked", "Liked", "", real.filter { it.id in liked }), Place("recent", "Recent", "", recent.mapNotNull { by[it] }))
+    for (k in Kind.entries) out += Place("kind ${k.bit}", k.title, "Kinds", real.filter { (kinds[it.id] ?: 0) and k.bit != 0 })
+    for (p in packs) { val word = p.substringBefore(' '); val part = p != word && word in parts; out += Place("pack $p", if (p == "") "Rime" else if (part) p.substringAfter(' ') else p, if (part) word else "Packs", real.filter { it.pack == p }) }
+    return out.filter { it.looks.isNotEmpty() }.sortedBy { p -> when (p.group) { "" -> 0; "Kinds" -> 1; "Packs" -> 2; else -> 3 } }
+}
+/** Every word that was typed is in its name or its pack's. */
+fun found(looks: List<Look>, typed: String): List<Look> { val words = typed.lowercase().split(' ').filter { it != "" }; return looks.filter { l -> l.id != "" && words.all { it in "${l.pack} ${l.name}".lowercase() } } }
 
 /** "LUT - Teal", "LUT - Rose": what every name in a pack begins with says nothing. */
 fun shortened(names: List<String>): List<String> {

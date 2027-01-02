@@ -79,12 +79,13 @@ NATIVE(jbyteArray, tidy)(JNIEnv *env, jobject, jbyteArray text, jboolean log)
     return guarded(env, [&]() -> jbyteArray {
         std::string in(size_t(env->GetArrayLength(text)), 0);
         env->GetByteArrayRegion(text, 0, jsize(in.size()), reinterpret_cast<jbyte *>(in.data()));
-        const std::string out = written(tidy(readCube(in), log));
+        const std::string out = packed(tidy(readCube(in), log));
         jbyteArray a = env->NewByteArray(jsize(out.size()));
         if (a) env->SetByteArrayRegion(a, 0, jsize(out.size()), reinterpret_cast<const jbyte *>(out.data()));
         return a;
     });
 }
+NATIVE(jint, kinds)(JNIEnv *env, jobject, jstring look) { return guarded(env, [&]() -> jint { return jint(kindsOf(findLook(words(env, look)).cube)); }); }
 // A look onto a picture that is finished already.
 NATIVE(void, dress)(JNIEnv *env, jobject, jobject bitmap, jstring look, jfloat strength)
 {

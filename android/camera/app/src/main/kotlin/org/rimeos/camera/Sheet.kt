@@ -55,7 +55,7 @@ private fun Everything(m: Model, open: Open) {
             SwitchRow("Take the noise out", m.calm, if (m.calm && m.film && m.now.ready) "While filming, and in the live picture" else "While filming, following what moves") { m.chooseCalm(it) }
             SwitchRow("Steady", m.steady, "Takes the shake out, and a little off the edges") { m.chooseSteady(it) }
             if (m.fine) Pick("Size", listOf(Choice(1080, "1080p"), Choice(2160, "4K")), m.lines) { m.chooseLines(it) }
-            val rates = listOf(Choice(30, "30")) + (if (m.lines <= 1080 || m.fineFast) listOf(Choice(60, "60")) else emptyList()) + if (m.quick && m.lines <= 1080) listOf(Choice(120, "Slow", "${m.lens?.quick?.upper ?: 120} pictures a second, played at 30, without sound")) else emptyList()
+            val rates = listOf(Choice(30, "30")) + (if (m.lines <= 1080 || m.fineFast) listOf(Choice(60, "60", if (m.lines > 1080) "In 8 bit at this size, so that none are lost" else "")) else emptyList()) + if (m.quick && m.lines <= 1080) listOf(Choice(120, "Slow", "${m.lens?.quick?.upper ?: 120} pictures a second, played at 30, without sound")) else emptyList()
             Pick("Pictures a second", rates, m.rate) { m.chooseRate(it) }
             Pick("Time lapse", LAPSES.map { Choice(it, if (it == 1) "Off" else "$it×") }, m.lapse) { m.lapse = it; m.chooseRate(m.rate) }
             Row2("Microphone", end = if (m.mic == "off") "Off" else if (m.mic == "") "Usual" else m.mics.firstOrNull { it.key == m.mic }?.title ?: "Not connected") { open.sheet = "mic" }

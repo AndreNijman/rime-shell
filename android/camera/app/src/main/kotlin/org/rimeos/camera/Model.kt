@@ -69,10 +69,16 @@ class Model(private val app: App) {
     val seconds by seconds_
     val strength by strength_
     val liked by liked_
+    private val recent_ = mutableStateOf((kept.getString("recent", "") ?: "").split('\n').filter { it != "" })
+    val recent by recent_
+    private val from_ = words("from", "")
+    /** The place in the catalogue it was chosen from: the row of looks shows the others there. */
+    val from by from_
+    fun chooseFrom(place: String) { from_.value = place; keep("from", place) }
     private fun keep(key: String, v: Any) = kept.edit { when (v) { is String -> putString(key, v); is Boolean -> putBoolean(key, v); is Int -> putInt(key, v); is Float -> putFloat(key, v) } }
     fun chooseShape(v: String) { if (film) { filmShape = v; keep("film_shape", v) } else { shape = v; keep("shape", v) }; changed() }
     fun chooseRaw(v: String) { raw_.value = v; keep("raw", v) }
-    fun chooseLook(v: String) { look_.value = v; strength_.floatValue = 1f; keep("look", v); keep("strength", 1f); changed() }
+    fun chooseLook(v: String) { if (v != "") { recent_.value = (listOf(v) + recent_.value.filter { it != v }).take(18); keep("recent", recent_.value.joinToString("\n")) }; look_.value = v; strength_.floatValue = 1f; keep("look", v); keep("strength", 1f); changed() }
     fun chooseStrength(v: Float) { strength_.floatValue = v; keep("strength", v); changed() }
     fun chooseMic(v: String) { mic_.value = v; keep("mic", v) }
     fun chooseGrid(v: Boolean) { grid_.value = v; keep("grid", v) }
@@ -127,7 +133,13 @@ class Model(private val app: App) {
     val tiles = mutableStateMapOf<String, Bitmap>()
     var tilesWanted: List<String> = emptyList()
     var taken by mutableStateOf(listOf<Taken>()); private set
-    var looks by mutableStateOf(listOf<Look>()); private set
+    private val looks_ = mutableStateOf(listOf<Look>())
+    /** All that can be chosen. Their kinds follow, worked out beside everything else. */
+    var looks: List<Look>
+        get() = looks_.value
+        private set(v) { looks_.value = v; sorter.execute { if (v === looks_.value) Looks(app).kinds(v) { k -> main.post { if (v === looks) kinds = k } }; android.util.Log.i("RimeCamera", "looks: ${v.size} sorted") } }
+    var kinds by mutableStateOf(mapOf<String, Int>()); private set
+    private val sorter = Executors.newSingleThreadExecutor { r -> Thread(r, "kinds").apply { priority = Thread.MIN_PRIORITY } }
     var adding by mutableStateOf(false); private set
     var mics by mutableStateOf(listOf<Mic>()); private set
     val lates = mutableStateMapOf<String, Int>()
@@ -141,7 +153,7 @@ class Model(private val app: App) {
     private val fast = Fast(kept)
     private val finder = Finder(object : Finder.Told {
         override fun small(picture: Bitmap) { seen(picture) }
-        override fun failed(why: String) { main.post { error = why } }
+        override fun failed(why: String) { main.post { if (this@Model.now.ready) say(why) else error = why } }
         override fun tooBig(points: Int) { kept.edit { putInt(heavy, points) } }
         override fun sees() { main.post { error = "" } }
     })
@@ -152,11 +164,11 @@ class Model(private val app: App) {
         override fun failed(why: String) { Trouble.note(why); main.post { if (this@Model.now.ready) say(why) else error = why } }
         override fun progress(p: Float) { main.post { if (p == 0f) { blinks++ }; progress = p } }
         override fun glow(on: Boolean) { main.post { glow = on } }
-        override fun taken(name: String) { main.post { count(); Maker.start(app) } }
+        override fun taken(name: String) { main.post { Maker.hurry(app, onScreen); count(); Maker.start(app) } }
         override fun finished(name: String, jpeg: ByteArray, wish: Wish) { aside.execute { val r = runCatching { Maker.dress(app, name, jpeg, wish) }; main.post { r.onSuccess { done(it) }.onFailure { Trouble.note("no photo", it); say("The photo couldn't be saved.") } } } }
     })
     val lenses get() = sensor.lenses
-    fun report() = Trouble.report(app, lenses, "$mode, $now, ${"%.1f".format(java.util.Locale.ROOT, finder.took)} ms a picture, ${"%.1f".format(java.util.Locale.ROOT, finder.rate)} a second, noise out ${finder.calming}${finder.cost}, ${shownError()}" + fast.report().joinToString("") { "\n$it" })
+    fun report() = Trouble.report(app, lenses, "$mode, $now, ${"%.1f".format(java.util.Locale.ROOT, finder.took)} ms a picture, ${"%.1f".format(java.util.Locale.ROOT, finder.rate)} a second, noise out ${finder.calming}${finder.cost}, the last flash ${sensor.flashed.ifEmpty { "none" }}, ${shownError()}" + fast.report().joinToString("") { "\n$it" })
     private fun shownError() = if (error == "") "no error shown" else "shows \"$error\""
     val lens get() = lenses.of(zoom, front)
     val stops = stops(lenses.back.map { it.zoom }).filter { it <= lenses.most }
@@ -180,7 +192,7 @@ class Model(private val app: App) {
         aside.execute { val l = Looks(app).all(); main.post { looks = l; if (l.none { it.id == look }) chooseLook("") } }
         refresh(); count()
     }
-    private fun count() { aside.execute { val n = Jobs.waiting(app).size; main.post { developing = n } } }
+    private fun count() { aside.execute { val n = Jobs.waiting(app).size; main.post { developing = n; Maker.hurry(app, n > 0 && onScreen) } } }
     private fun done(uri: Uri?) { count(); refresh(); if (uri != null) asked?.invoke(uri) }
     fun refresh() { aside.execute { val a = runCatching { Album.all(app) }.getOrDefault(emptyList()); main.post { taken = a } } }
 
@@ -208,7 +220,7 @@ class Model(private val app: App) {
         if (developing > 0 || Jobs.waiting(app).isNotEmpty()) Maker.start(app)
         aside.execute { val l = Looks(app); if (l.fetch()) { val a = l.all(); main.post { looks = a; if (a.none { it.id == look }) chooseLook("") } } }
     }
-    fun leave(by: Any) { if (window !== by) return; window = null; onScreen = false; stopFilm(); held.disable(); app.getSystemService(SensorManager::class.java).unregisterListener(mover); torch = false; changed() }
+    fun leave(by: Any) { if (window !== by) return; window = null; onScreen = false; Maker.hurry(app, false); stopFilm(); held.disable(); app.getSystemService(SensorManager::class.java).unregisterListener(mover); torch = false; changed() }
     /** Something lies over the camera: it rests. */
     fun cover(v: Boolean) { if (hidden != v) { hidden = v; changed() } }
 
@@ -258,8 +270,15 @@ class Model(private val app: App) {
     // ── Films ───────────────────────────────────────────────────────────────
     private var making: Film? = null
     private val tick = object : Runnable { override fun run() { making?.let { filmed = it.seconds; main.postDelayed(this, 200) } } }
-    fun startFilm() {
+    // The way of filming that works here, for each size, until this app or the phone's system changes.
+    // In 4K at 60 ten bits cost the graphics more than there is between two pictures: 39 of 60 on a Pixel 10a, and 59 with eight.
+    private fun firstWay() = if (lines > 1080 && fine && !slow && rate == 60 && lapse == 1) 1 else 0
+    private fun wayKey() = "film_way.$lines.$rate.${app.packageManager.getPackageInfo(app.packageName, 0).longVersionCode}.${android.os.Build.DISPLAY}"
+    private var unwanted = false                                     // stopped before it had begun
+    private var next = -1                                            // the way to go on with, where one gave no pictures
+    fun startFilm(way: Int = kept.getInt(wayKey(), firstWay())) {
         if (making != null || filming) return
+        unwanted = false; next = -1
         val slower = if (slow) (lens!!.quick!!.upper / 30) else 1
         val long = ratio(filmShape); val fineNow = lines > 1080 && fine && !slow
         // The long side of the picture lies along the encoder's.
@@ -268,34 +287,58 @@ class Model(private val app: App) {
         val sound = mic != "off" && allowed(Manifest.permission.RECORD_AUDIO)
         // Made lying on its side; the player turns it back, and by how the phone is held.
         val hint = if (front) (90 - turn + 360) % 360 else (90 + turn) % 360
-        filming = true; filmed = 0.0
+        filming = true; filmed = 0.0; val key = wayKey()
+        val through = (slow || Film.through) && !front; val l = look; val much = strength; val film169 = kotlin.math.abs(long - 16 / 9f) < 0.01f
         aside.execute {
             val r = runCatching {
-                Film(app, finder, Filming(w, h, if (slow || lapse > 1) 30 else if (fineNow && !fineFast) 30 else rate, hint, front, lapse, slower, sound, m, m?.let { lates[it.key]?.toLong() }, matching, 0, if (calm) 1f else 0f), object : Film.Told {
+                Film(app, finder, Filming(w, h, if (slow || lapse > 1) 30 else if (fineNow && !fineFast) 30 else rate, hint, front, lapse, slower, sound, m, m?.let { lates[it.key]?.toLong() }, matching, 0, if (calm) 1f else 0f, way, if (through) sensor::straight else null), object : Film.Told {
                     override fun loud(v: List<Float>) { main.post { this@Model.loud = v } }
                     override fun late(mic: Mic, ms: Int) { main.post { if (lates[mic.key] != ms) { lates[mic.key] = ms; keep("late.${mic.key}", ms) } } }
-                    override fun ended(uri: Uri?, why: String?) { main.post { filming = false; loud = emptyList(); why?.let(::say); done(uri) } }
+                    override fun ended(uri: Uri?, why: String?, bare: Boolean) { main.post {
+                        filming = false; loud = emptyList(); val on = next; next = -1
+                        if (uri == null && on >= 0 && onScreen && film) { startFilm(on); return@post }
+                        why?.let(::say); done(uri)
+                        if (uri != null && bare && (l != "" || !film169)) again(uri, l, much, 1 / long, hint)
+                    } }
+                    override fun runs(way: Int) { main.post { if (way != kept.getInt(key, 0)) kept.edit { putInt(key, way) } } }
+                    override fun slowed(way: Int) { main.post { kept.edit { putInt(key, way + 1) }; say("Some pictures were lost in 10 bit. The next film of this size is made in 8 bit.") } }
+                    override fun stuck(way: Int) { main.post {
+                        if (making == null) return@post
+                        if (way + 1 < Film.WAYS.size) { next = way + 1; say("No pictures came. Filming starts again in a simpler way.") }
+                        stopFilm()
+                    } }
                 })
             }
-            main.post { r.onSuccess { f -> making = f; tick.run(); if (!onScreen) stopFilm() }.onFailure { Trouble.note("no film", it); filming = false; say("The film didn't start: " + (it.message ?: "the phone refused") + ".") } }
+            main.post { r.onSuccess { f -> making = f; tick.run(); if (!onScreen || unwanted) stopFilm() }.onFailure { Trouble.note("no film", it); filming = false; say("The film didn't start: " + (it.message ?: "the phone refused") + ".") } }
+        }
+    }
+    /** The look and the shape of a film that came straight from the camera. */
+    private fun again(uri: Uri, look: String, strength: Float, tall: Float, hint: Int) {
+        say(if (look != "") "Your look is being put on. The film is there already." else "Its shape is being cut. The film is there already.")
+        kotlin.concurrent.thread(name = "again") {
+            val made = Again(app, look, strength, tall, hint).make(uri)
+            main.post { if (made == null) say("The look couldn't be put on. The film is there without it."); refresh() }
         }
     }
     fun stopFilm() {
-        val f = making ?: return
+        val f = making ?: run { unwanted = filming; next = -1; return }
         making = null; main.removeCallbacks(tick)
         sensor.notes { us, iso, gains, noise -> finder.noise { seen -> f.notes = Film.notes(us, iso, gains, noise, seen, if (calm) finder.calming else 0f); f.stop() } }
     }
 
     // ── What the small pictures are for ─────────────────────────────────────
+    private var lastSmall: Bitmap? = null
+    private val dressing = java.util.concurrent.atomic.AtomicBoolean()
     private fun seen(p: Bitmap) {
         val n = Finder.SMALL; val px = IntArray(n * n); p.getPixels(px, 0, n, 0, 0, n, n)
         var white = 0; for (v in px) if ((v shr 16 and 255) > 250 || (v shr 8 and 255) > 250) white++
         sensor.clipped = white / px.size.toFloat()
         val wanted = tilesWanted; val chart = counts; val l = look; val s = strength
-        if (wanted.isEmpty() && !chart) return
-        val copy = p.copy(Bitmap.Config.ARGB_8888, true)
+        val copy = p.copy(Bitmap.Config.ARGB_8888, true); lastSmall = copy
+        // One at a time: on a slow phone they would pile up, with everything else behind them.
+        if (wanted.isEmpty() && !chart || !dressing.compareAndSet(false, true)) return
         aside.execute {
-            runCatching {
+            try { runCatching {
                 if (chart) {
                     val b = copy.copy(Bitmap.Config.ARGB_8888, true); Native.dress(b, l, s); val q = IntArray(n * n); b.getPixels(q, 0, n, 0, 0, n, n)
                     val bins = FloatArray(48); for (v in q) bins[(((v shr 16 and 255) * 0.3f + (v shr 8 and 255) * 0.6f + (v and 255) * 0.1f) / 255.01f * 48).toInt()]++
@@ -304,16 +347,29 @@ class Model(private val app: App) {
                 }
                 val made = wanted.associateWith { id -> copy.copy(Bitmap.Config.ARGB_8888, true).also { runCatching { Native.dress(it, id, 1f) } } }
                 main.post { tiles.putAll(made); if (tiles.size > 60) tiles.keys.retainAll(tilesWanted.toSet()) }
-            }
+            } } finally { dressing.set(false) }
         }
     }
 
     // ── Looks ───────────────────────────────────────────────────────────────
+    /** One picture of what the camera saw as the catalogue was opened: every look in it is shown on that, so the live picture goes on untouched. */
+    @Volatile private var sight: Bitmap? = null
+    private val samples = android.util.LruCache<String, Bitmap>(240)
+    private val browsing = kotlinx.coroutines.Dispatchers.Default.limitedParallelism(2)
+    fun browse() { sight = lastSmall?.copy(Bitmap.Config.ARGB_8888, false); samples.evictAll() }
+    fun sampled(id: String): Bitmap? = samples.get(id)
+    suspend fun sample(id: String): Bitmap? = samples.get(id) ?: kotlinx.coroutines.withContext(browsing) {
+        val s = sight ?: return@withContext null
+        runCatching { s.copy(Bitmap.Config.ARGB_8888, true).also { Native.dress(it, id, 1f); samples.put(id, it) } }.getOrNull()
+    }
     fun addLooks(from: Uri) {
         if (adding) return
         adding = true; say("Reading it…")
-        aside.execute {
+        // A large collection takes a while, and the camera goes on meanwhile.
+        kotlin.concurrent.thread(name = "looks") {
+            val began = android.os.SystemClock.elapsedRealtime()
             val store = Looks(app); val r = runCatching { store.add(from) }; val a = store.all()
+            android.util.Log.i("RimeCamera", "looks: ${r.getOrNull()?.added ?: "none"} added in ${android.os.SystemClock.elapsedRealtime() - began} ms")
             main.post { adding = false; looks = a; r.onSuccess { say(it.words()); if (it.first != "") chooseLook(it.first) }.onFailure { say("Nothing was added: ${it.message}.") } }
         }
     }
