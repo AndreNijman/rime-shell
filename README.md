@@ -115,6 +115,8 @@ The standard desktop shell of Rime OS: a modular Wayland shell built with Quicks
 - **Clipboard Manager**: cliphist integration for history management
 - **Plugins**: bar widgets, launcher providers and quick-settings tiles; see
   [docs/plugins.md](docs/plugins.md)
+- **Tasks**: a small board of its own, or the tasks of another program; see
+  [docs/tasks.md](docs/tasks.md)
 - **Customizable**: a QML-based UI you can extend
 
 > **Note:** Rime Shell is at `v0.1.0`. The core architecture and theming pipeline are feature-complete, but you may still hit bugs; please report them in GitHub Issues.

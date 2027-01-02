@@ -2171,6 +2171,16 @@ jobs:
         background: true
         run: REDUCE_MOTION=true ./tests/run-dashboard-keys-test.sh
 
+      # The Tasks page with another program's tasks (docs/tasks.md), in both
+      # looks: the list asked for only while the page is open, each change one
+      # request, a refused one put back, a locked card left alone.
+      # Needs labwc, wtype, grim and python3; skips cleanly without them.
+      - name: The Tasks page shows and changes another program's tasks
+        background: true
+        run: |
+          ./tests/run-task-source-test.sh
+          BAR_STYLE=drift ./tests/run-task-source-test.sh
+
       # A surface keeps its window between opens: the Dashboard and the right
       # panel opened three times each get one window, draw on every reopen
       # (grim against the closed screen) and present nothing while parked;
