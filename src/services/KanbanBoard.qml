@@ -1543,14 +1543,8 @@ Item {
                         }
                     }
 
-                    // Only with a source: what it says about the task, and a word back.
-                    Text {
-                        visible: root.src && text !== ""
-                        width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText
-                        maximumLineCount: 30; elide: Text.ElideRight
-                        text: [card.taskData.locked || "", TaskSource.details[card.taskData.ref] || ""].filter(x => x !== "").join("\n\n")
-                        font.pixelSize: theme.typeCaption; color: Theme.textSecondary
-                    }
+                    // Only with a source: a word about the task, then what it says itself,
+                    // which can be long.
                     Rectangle {
                         visible: card.say !== ""
                         width: parent.width; height: sayInput.contentHeight + 12; radius: 8
@@ -1581,6 +1575,13 @@ Item {
                             }
                             Keys.onEscapePressed: function (ev) { ev.accepted = true; text = ""; if (card.col) card.col.flick.forceActiveFocus() }
                         }
+                    }
+                    Text {
+                        visible: root.src && text !== ""
+                        width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText
+                        maximumLineCount: 30; elide: Text.ElideRight
+                        text: [card.taskData.locked || "", TaskSource.details[card.taskData.ref] || ""].filter(x => x !== "").join("\n\n")
+                        font.pixelSize: theme.typeCaption; color: Theme.textSecondary
                     }
                 }
 
