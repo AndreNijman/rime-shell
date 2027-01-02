@@ -46,7 +46,21 @@ ShellRoot {
                 if (i.objectName === "picturePlates") pic = i
                 return false
             })
-            return JSON.stringify({ rows: rows, back: back, bar: pic ? pic.height : 0, plates: pic ? pic.group.plates.length : 0, drop: pic ? pic.s.y : -1 })
+            return JSON.stringify({ rows: rows, back: back, bar: pic ? pic.height : 0, plates: pic ? (pic.drawn.match(/M/g) || []).length : 0, height: SettingsService.barHeight, drop: pic ? pic.s.y : -1 })
+        }
+        // The keys on a row's slider, and a press on its Reset.
+        function slider(label: string): void {
+            root.walk(root.host().pageItem("appearance"), i => {
+                if (i.label !== label || i.resettable === undefined || !i.visible) return false
+                root.walk(i, c => { if (c.from !== undefined && c.moved) { c.forceActiveFocus(); return true } return false })
+                return true
+            })
+        }
+        function putBack(label: string): void {
+            root.walk(root.host().pageItem("appearance"), i => {
+                if (i.label !== label || i.resettable === undefined || !i.visible) return false
+                i.resetClicked(); return true
+            })
         }
         function set(key: string, value: string): void { SettingsService.set(key, value) }
         function sweep(): void { sweep.i = 0; sweep.miss = []; sweep.seen = 0; sweep.end = ""; sweep.start() }

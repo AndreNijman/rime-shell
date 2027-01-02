@@ -14,7 +14,7 @@ var PAGES = {
         ["Colours", "Light or dark|theme mode", "Colour scheme|matugen material palette theme", "Palette|accent colour color swatches"],
         ["Lock screen", "Background|lock screen lockscreen picture image"],
         ["Profile picture", "Picture|avatar me account photo profile"],
-        ["Shape", "Corner radius|rounding round corners", "Bar height|top bar size thickness", "@Bar corners|drift floe radius round plate", "@drift:Edge curve|drift fillet flare", "@drift:Slant|drift cut angle", "@drift:Gap beside the clock|drift spacing", "@floe:Gap between shapes|floe spacing", "@floe:Distance from the edge|floe float margin", "Reset the shape|defaults corners"]
+        ["Shape", "Corner radius|rounding round corners", "Bar height|top bar size thickness", "@drift:Bar corners|radius round plate", "@drift:Edge curve|drift fillet flare", "@drift:Slant|drift cut angle", "@drift:Gap beside the clock|drift spacing", "@floe:Bar corners|radius round plate", "@floe:Gap between shapes|floe spacing", "@floe:Distance from the edge|floe float margin", "Reset the shape|defaults corners"]
     ],
     layout: [
         ["Size of the Shell", "Scaling|zoom dpi bigger smaller interface size mode", "@Size|factor scale", "@Measure from|scale from screen monitor"],

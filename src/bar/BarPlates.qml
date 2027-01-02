@@ -71,6 +71,7 @@ Item {
     readonly property real timeUp:  root.of ? root.of.timeUp  : _timeUp.value
     readonly property real dateUp:  root.of ? root.of.dateUp  : _dateUp.value
     readonly property var group: root.of ? root.of.group : Plates.layout(root.s, root.width / 2, root._clock.value, root._left.value, root._right.value, root.k)
+    readonly property string drawn: groupPath.path     // what is on the screen (tests)
     readonly property real groupWidth: root._clock.target + root._left.target + root._right.target
     readonly property int  flare: Math.ceil(root.s.flare * root.k)
 
@@ -84,7 +85,7 @@ Item {
         ShapePath {
             strokeWidth: -1
             fillColor: Theme.background
-            PathSvg { path: root.s.solid ? Plates.group(root.s, root.group, root.k) : "" }
+            PathSvg { id: groupPath; path: root.s.solid ? Plates.group(root.s, root.group, root.k) : "" }
         }
     }
     // Thaw's, for a level.

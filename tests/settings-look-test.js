@@ -62,6 +62,7 @@ test("a row that only one bar has is found with that bar and no other", () => {
     assert(has("drift", "slant") && !has("floe", "slant") && !has("thaw", "slant"));
     assert(has("floe", "distance from the edge") && !has("drift", "distance from the edge"));
     for (const bar of ["drift", "floe", "thaw"]) assert(has(bar, "bar height"), bar);
+    assert(has("drift", "bar corners") && has("floe", "bar corners") && !has("thaw", "bar corners"));
 });
 test("Shape has nothing of the classic bar's while a new bar is in use", () => {
     const look = read("services/config_tab/pages/AppearanceLook.qml");

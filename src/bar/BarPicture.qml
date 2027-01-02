@@ -36,8 +36,9 @@ Item {
         transformOrigin: Item.TopLeft
 
         Image {
-            anchors.fill: parent
-            source: WallpaperService.currentWall !== "" ? "file://" + WallpaperService.currentWall : ""
+            // The top of the whole screen's picture, not one cut to this strip.
+            width: stage.width; height: ink.outH
+            source: ink._fallback ? ink._still : ink.wall !== "" ? "file://" + ink.wall : ""
             sourceSize.width: Math.ceil(root.width)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
@@ -45,7 +46,7 @@ Item {
 
         BarInk {
             id: ink
-            outW: stage.width; outH: stage.height
+            outW: stage.width; outH: Math.round(stage.width * Screen.height / Math.max(1, Screen.width))
             barH: root.barH
             sideW: root.theme.px(330); midW: root.theme.px(460)
         }

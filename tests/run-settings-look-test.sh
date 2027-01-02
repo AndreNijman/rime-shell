@@ -100,8 +100,11 @@ shape "Thaw has the height and the corners"  "s['rows'] == ['Corner radius', 'Ba
 call test set barStyle drift; sleep 0.5
 shape "Drift has its curve and its slant"    "'Slant' in s['rows'] and 'Edge curve' in s['rows'] and 'Distance from the edge' not in s['rows'] and not s['back']"
 shape "the picture has a cut to look at"     "s['bar'] == 36 and s['plates'] == 2"
+call test slider "Bar height"; key Right Right Right
+shape "it follows a slider, and the row can be put back" "s['height'] > 36 and s['bar'] == s['height'] and s['back'] == ['Bar height']"
+call test putBack "Bar height"
+shape "Reset puts that one back"                         "s['height'] == 36 and s['bar'] == 36 and not s['back']"
 call test set barHeight 50
-shape "it follows a slider, and the row can be put back" "s['bar'] == 50 and s['back'] == ['Bar height']"
 call test set barStyle floe; call test set floeDrop 12; sleep 0.5
 shape "Floe has its distance, and the picture too" "'Distance from the edge' in s['rows'] and 'Slant' not in s['rows'] and s['drop'] == 12 and s['bar'] == 56"
 call test set floeDrop 6; call test set barHeight 36; call test set barStyle thaw; sleep 0.5
@@ -122,4 +125,4 @@ if [ -z "$bad" ]; then echo "  PASS  no script errors"; pass=$((pass + 1))
 else echo "  FAIL  no script errors"; echo "$bad" | sed 's/^/        /'; fail=$((fail + 1)); fi
 
 echo "settings-look: passed=$pass failed=$fail"
-[ "$fail" -eq 0 ] && [ "$pass" -ge 29 ]
+[ "$fail" -eq 0 ] && [ "$pass" -ge 30 ]
