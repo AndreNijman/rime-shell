@@ -25,23 +25,28 @@ The standard desktop shell of Rime OS: a modular Wayland shell built with Quicks
 
 <h2 align="center">Features</h2>
 
-- **Fluid motion**: surfaces grow out of the bar and the screen's frame, and
+- **Drift, the default look**: there is no strip across the top. The icons
+  stand on the wallpaper, and only the clock sits on a black plate that hangs
+  from the top edge. Settings → Appearance also offers Floe and Thaw, both
+  experimental, and Classic, the older bar with the notch and a frame round the
+  screen
+- **Fluid motion**: panels grow out of the bar, and
   open and close on springs that keep their velocity when you reverse them
   mid-way. One motion system (`Motion.qml`) times everything, and Reduce Motion
   and the motion speed setting apply to all of it, Hyprland's window animations
   included
-- **Settings (Nexus)**: pages in five groups (Look & feel, Input,
-  Privacy, Devices, System). Open it with SUPER+C or the Dashboard's
-  Settings tab; the window extrudes from the centre notch
-- **Dashboard**: Home, System (CPU, RAM, battery, temperatures), Tasks, Phone
-  and Apps, plus the Settings tab
+- **Settings (Nexus)**: a window of its own, with pages for look and feel,
+  input, privacy, devices, the system and advanced things. Open it with SUPER+C
+  or the Settings button in the Dashboard
+- **Dashboard**: opens out of the clock, with tabs for Home, System (CPU, RAM,
+  battery, temperatures), Tasks, Phone and Apps
 - **Agent features (off by default)**: coding agent sessions in the Dashboard,
   Settings, search and notifications, and push to talk. Turn them on in
-  Settings → Misc → Agent features; it takes effect at once
+  Settings → Other settings → Agent features; it takes effect at once
 - **Kanban/Tasks**: To Do, Ongoing and Completed lists with Priority and
   Deadlines
 - **Notepad**: a pad that stays on screen while you work. Open it with
-  SUPER+SHIFT+N or the Notepad tile on the Dashboard's Home; drag it by its
+  SUPER+SHIFT+N or the Notepad tile in quick settings; drag it by its
   header, or by holding SUPER anywhere on it, and resize it from any edge. Paste or drop pictures and files into
   it: a picture is copied into the note, a file shows as a chip that opens it.
   The note, its pictures and the pad's place are kept across restarts
@@ -69,20 +74,20 @@ The standard desktop shell of Rime OS: a modular Wayland shell built with Quicks
   hosts and package search, plus inline answers for queries typed with a leading
   `?`. Entries that set `PrefersNonDefaultGPU` (Steam) launch on the discrete
   GPU
-- **Volume and brightness in the notch**: the level shows inside the centre
-  notch; a separate OSD appears only over a fullscreen window, in focus mode, or
-  while the Dashboard or Settings is open
-- **Lock screen**: a native Wayland session lock. It arrives as the notch
-  pouring down over a still of the desktop and leaves the same way in reverse;
-  the password field shows one Material 3 Expressive shape per character, never
-  the characters
-- **Workspaces**: the capsule shows only occupied, focused and urgent
-  workspaces, each dot numbered
-- **Background apps**: the tray folds behind one toggle that shows how many apps
-  are running in the background
-- **Frame**: screen-edge strips whose corner fillets merge into the bar; on
-  Hyprland the shell sets window rounding so window corners are concentric with
-  the frame
+- **Volume and brightness in the clock's plate**: the plate shows the level
+  while it changes. A separate OSD appears only over a fullscreen window, in
+  focus mode, or while Settings, the Dashboard or a message fills that place
+- **Lock screen**: a native Wayland session lock. A black shade pours down from
+  the middle of the top edge over a still of the desktop, and unlocking plays it
+  in reverse. The date hangs from the top edge and the password field sits in a
+  plate at the bottom; it shows one Material 3 Expressive shape per character,
+  never the characters
+- **Workspaces**: numbers in the bar for the occupied, focused and urgent
+  workspaces, with a line under the one you are on
+- **Background apps**: one chevron in the bar, there while any app runs in the
+  background, opens the list of them with their menus
+- **Window corners**: on Hyprland the shell sets window rounding from its own
+  corner radius
 - **Screenshots**: an area screenshot freezes every output while you pick the
   region
 - **Material You Integration**: dynamic colors via Matugen, updated live from
@@ -141,9 +146,9 @@ chmod +x install.sh
 The installer:
 
 - ✓ Detects your Linux distribution
-- ✓ Detects your Window Manager and Hyprland Config
-- ✓ Backs up your entire `~/.config`
-- ✓ Installs all required dependencies
+- ✓ Checks for a Hyprland config in Lua (`~/.config/hypr/hyprland.lua`) and stops without one
+- ✓ Backs up `~/.config/hypr`
+- ✓ Installs the dependencies from pacman and the AUR
 - ✓ Clones the repository to `~/.local/src/rime-shell`
 - ✓ Updates your Hyprland config to auto-start Rime Shell and required dependencies
 - ✓ Renders a portable matugen config (no hardcoded paths) into `~/.config/rime-shell/matugen.toml`
@@ -190,7 +195,7 @@ installed **disabled** (it never autostarts) with its config at
   Agent sandbox default (Always Unrestricted)
 </h2>
 
-The Agents page is there once agent features are on (Settings → Misc → Agent
+The Agents page is there once agent features are on (Settings → Other settings → Agent
 features).
 
 **Settings → Agents** carries one toggle. On, an agent session started from then
@@ -240,12 +245,9 @@ it read-only at the same path.
 <summary><b>Runtime & Rendering</b></summary>
 
 - **Hyprland** v0.55+: Wayland compositor (niri and labwc also supported)
-- **Quickshell**: QML shell framework. Needs a build **newer than the 0.3.1
-  release**: 0.3.1 publishes a single node to the accessibility bus with nothing
-  under it, so a screen reader reaches none of the shell. Upstream fixed it in
-  `916a0dd` seven commits after that tag, and no release carries it yet. Rime OS
-  installs `quickshell-git` for this reason and the image build refuses a
-  quickshell that reports no git revision.
+- **Quickshell** 0.3.2 or newer: QML shell framework. 0.3.1 publishes a single
+  node to the accessibility bus with nothing under it, so a screen reader
+  reaches none of the shell
 - **Qt6**: Qt6 libraries and QML engine
 - **qt6ct**: Qt6 theme configuration
 
@@ -295,9 +297,9 @@ it read-only at the same path.
 
 - **lm_sensors**: CPU temperature & fan monitoring
 - **rfkill**: Airplane mode control
-- **envycontrol**: GPU switching (NVIDIA/Intel)
-- **auto-cpufreq**: CPU frequency scaling
-- **nbfc-linux**: laptop fan control
+- **ddcutil**: optional; brightness of external monitors over DDC/CI
+- **envycontrol**, **auto-cpufreq**, **nbfc-linux**: installed by the Arch
+  installer, but nothing in the shell's interface needs them
 - **switcheroo-control**: optional; desktop entries that set
   `PrefersNonDefaultGPU` (Steam) launch on the discrete GPU through
   `switcherooctl launch`
@@ -311,7 +313,8 @@ it read-only at the same path.
   (`src/windows/Lockscreen.qml`); the Arch installer still installs hyprlock,
   and `src/config/hyprlock.conf` stays as a fallback
 - **hypridle**: idle management daemon
-- **hyprsunset**: blue light filter
+- **hyprsunset**: night light on Hyprland (niri and labwc use **gammastep**,
+  which the Arch installer does not install)
 - **hyprshutdown**: installed by the Arch installer; the power menu no longer
   calls it (shutdown, reboot and suspend go through `systemctl`; see
   `src/scripts/PowerControl.sh`)
@@ -322,8 +325,9 @@ it read-only at the same path.
 <details open>
 <summary><b>Fonts</b></summary>
 
-- **ttf-jetbrains-mono-nerd**: primary font (Nerd Font variant)
-- **ttf-noto-nerd**: emoji and CJK support
+- **ttf-jetbrains-mono-nerd**: icons and monospaced text. Everything else uses
+  your system's sans-serif font
+- **ttf-nerd-fonts-symbols-common**: shared files for the Nerd Font symbols
 
 </details>
 
@@ -346,7 +350,7 @@ it read-only at the same path.
 - [x] Lua config generation
 - [x] niri compatibility layer
 - [x] Professional installer (Arch)
-- [x] Auto-update mechanism
+- [x] Update notices in the bar and an Updates page in Settings (Rime OS)
 - [x] UI/UX redesign: fluid motion, Settings (Nexus), the redesigned lock screen
   and bar
 
@@ -354,9 +358,8 @@ it read-only at the same path.
 
 - [x] Scaling on Different Screen-Sizes: each surface builds its size tokens
       (`ThemeSet`) at its own output's scale factor
-- [x] Config Pages for Shell Customization: Settings pages in five
-      groups (Look & feel, Input, Privacy, Devices, System)
-- [ ] Multi-Monitor Support: *partial.* Per-screen bars, borders and dashboard
+- [x] Config Pages for Shell Customization, in Settings
+- [ ] Multi-Monitor Support: *partial.* Per-screen bars and dashboard
       focus, per-output sizing and per-monitor brightness (DDC/CI through
       `ddcutil`) work; mixed refresh rates are untested on real panels
 - [ ] Additional theme options
@@ -379,7 +382,7 @@ and how it is measured.
 Known Issues
 </h2>
 
-- **Top Bar Clipping:** The left notch stops growing at its maximum width, so
+- **Top bar clipping (Classic only):** The left notch stops growing at its maximum width, so
   its contents can be clipped when the background apps tray is unfolded and
   holds many items.
 
@@ -395,11 +398,11 @@ Known Issues
   Compositors
 </h2>
 
-Auto-detected; you can override it in Settings → Misc.
+Auto-detected; you can override it in Settings → Other settings.
 
 | | Hyprland | niri | labwc |
 |---|---|---|---|
-| Bar, notch, popups, OSD | yes | yes | yes |
+| Bar, panels, OSD | yes | yes | yes |
 | Lock screen | yes | yes | yes |
 | Workspace indicator | yes | yes | yes (`ext-workspace`) |
 | Active window / fullscreen unmap | yes | yes | yes |
@@ -407,8 +410,8 @@ Auto-detected; you can override it in Settings → Misc.
 | Screenshots, recording | yes | yes | yes |
 | Keybind editor writes live binds | yes | yes¹ | yes² |
 | Keybind capture (passthrough) | yes | no | no |
-| Layout indicator, gaps, blur tiles | yes | no | no |
-| Night light | `hyprsunset` | no | no |
+| Layout indicator, gaps, screen filters | yes | no | no |
+| Night light | `hyprsunset` | `gammastep` | `gammastep` |
 | Special/scratchpad workspace | yes | no | no |
 
 ¹ **niri.** Every save writes `~/.config/rime-shell/RimeShellKeybinds.kdl`, and
@@ -447,8 +450,8 @@ To verify shell behaviour under labwc without rebooting:
 tests/run-nested-labwc.sh shell.qml 20
 ```
 
-That runs labwc nested inside the current session with the shell inside it, and
-reports any errors or warnings.
+That runs the shell in a headless labwc of its own, with a private home
+directory, and reports any errors or warnings.
 
 <h2>
   Performance
@@ -519,7 +522,7 @@ can resolve on a live desktop; it does not claim zero. The before-signal was
 unambiguous, and the after-signal is absent.
 
 [`tests/service-tier-test.qml`](tests/service-tier-test.qml) covers the refcount
-tier's behaviour (32 assertions against real `/proc` and `/sys`); run it with
+tier's behaviour against real `/proc` and `/sys`; run it with
 `tests/run-service-tier-test.sh`.
 
 ---
