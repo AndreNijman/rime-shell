@@ -37,6 +37,7 @@ command -v python3 >/dev/null 2>&1 || { echo "SKIP: python3 not installed"; exit
 python3 -c 'import PIL' 2>/dev/null || { echo "SKIP: python3 Pillow not installed"; exit 0; }
 
 headless_begin
+headless_classic
 trap 'headless_cleanup' EXIT INT TERM
 headless_start || exit 0
 
