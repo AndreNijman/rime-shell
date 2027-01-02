@@ -95,6 +95,7 @@ QtObject {
         keyboardLayouts:     false,
         motion:               false,
         launchEvent:          false,
+        shellWindows:         false,
         // rime-os's rime-labwc-keybinds writes rc.xml from an allowlist, so an action it does not know is not delivered.
         shellKeybinds:        false
     })

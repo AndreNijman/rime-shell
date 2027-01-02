@@ -185,6 +185,7 @@ QtObject {
         keyboardLayouts:      false,   // can list the loaded keyboard layouts and switch between them
         motion:               false,   // its animations can follow the shell's Motion
         launchEvent:          false,   // something boosts an app's start-up on an event Rime posts
+        shellWindows:         false,   // it takes SUPER+drag itself, and has to be told where the shell's own windows are
         shellKeybinds:        false    // the shell writes this compositor's keybinds itself, so every bound combination is delivered
     })
 
@@ -402,6 +403,36 @@ QtObject {
     // `rime ui hypr-boost` answers with its bounded UI boost; elsewhere there
     // is no watcher to tell, and this is a capability answer of false.
     function announceLaunch()           { return root._act("launchEvent", "announceLaunch", []) }
+
+    // ── The shell's own windows ───────────────────────────────────────────────
+    // Settings and the notepad are layer surfaces, and moving one with
+    // SUPER+drag is the shell's work (components/SuperDrag). A compositor that
+    // takes SUPER+drag for itself has to leave it alone over them, so each says
+    // where it is on its screen while it is there: {x, y, w, h}, null when not.
+    property var _shellWindows: ({})
+    function placeShellWindow(name, layerNamespace, screen, rect) {
+        const all = Object.assign({}, root._shellWindows)
+        if (rect && screen)
+            all[name] = { namespace: layerNamespace, x: screen.x + rect.x, y: screen.y + rect.y, w: rect.w, h: rect.h }
+        else if (all[name]) delete all[name]
+        else return
+        root._shellWindows = all
+        // Settled, not per step: a drag or a resize passes through many.
+        root._shellWindowsSettle.restart()
+    }
+    // The modifiers of a press reach only the surface that has the keyboard. A
+    // compositor that handed SUPER+press on says so first, and the press that
+    // follows asks here, once.
+    property double superPressAt: 0
+    function takeSuperPress() {
+        const held = Date.now() - root.superPressAt < 1000
+        root.superPressAt = 0
+        return held
+    }
+    property Timer _shellWindowsSettle: Timer {
+        interval: 40
+        onTriggered: root._act("shellWindows", "setShellWindows", [Object.keys(root._shellWindows).map(k => root._shellWindows[k])])
+    }
 
     // Where windows lie, by handle, when they have no box (niri): {col, tile, w,
     // h, x, y, seen}. Filled while windowsRef is held.

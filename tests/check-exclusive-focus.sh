@@ -189,9 +189,9 @@ mutant "a notepad that keeps the keyboard while resting" src/windows/Notepad.qml
        "WlrLayershell.keyboardFocus: NotepadState.open ? WlrKeyboardFocus.Exclusive" \
        GRAB:src/windows/Notepad.qml
 mutant "a notepad that shrinks to its pad while it still holds the keys" src/windows/Notepad.qml \
-       "anchors.right: root.grabbing || !life.open" "anchors.right: root.grabbing && root.dragging" FULLSCREEN:src/windows/Notepad.qml
+       "anchors.right: root.grabbing || root.carried || !life.open" "anchors.right: root.grabbing && root.dragging" FULLSCREEN:src/windows/Notepad.qml
 mutant "a notepad holding the keys with only its pad taking input" src/windows/Notepad.qml \
-       "mask: Region { item: root.grabbing ? outside : (life.open ? card : null) }" \
+       "mask: Region { item: root.grabbing ? outside : root.carried ? superDrag.ground : (life.open ? card : null) }" \
        "mask: Region { item: card }" INPUT:src/windows/Notepad.qml
 
 echo

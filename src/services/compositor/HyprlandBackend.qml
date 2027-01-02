@@ -108,6 +108,7 @@ QtObject {
         keyboardLayouts:     true,
         motion:               true,
         launchEvent:          true,
+        shellWindows:         true,
         // The shell writes rime/shell-keybinds.lua (KeybindService._genLua).
         shellKeybinds:        true
     })
@@ -368,6 +369,7 @@ QtObject {
                 root.syncWindowCorners()
                 root._applyPreferredLayout()
                 root._pushAccent()
+                root._pushShellWindows()
                 // A reload is also the moment a broken or half-migrated
                 // config shows itself: look again.
                 root.checkHyprConfig()
@@ -381,6 +383,7 @@ QtObject {
         root._pushLayerRules()
         root.syncWindowCorners()
         root._applyPreferredLayout()
+        root._pushShellWindows()      // none yet: forget a previous shell's
 
         // One one-shot probe at startup, `hyprctl getoption`. It used to run
         // from QuickSettings.Component.onCompleted instead, so the fork
@@ -815,6 +818,32 @@ QtObject {
         root._start(root._accentProc, ["hyprctl", "eval",
             `hl.config({ general = { col = { active_border = { colors = { "rgb(${root._accentHex})" } } } } })`])
     }
+
+    // Where the shell's own windows are, for the SUPER+drag bind in rime-os
+    // rime/keybindings.lua: over one of them it hands the press to the shell.
+    // The whole list each time, kept and pushed again on configreloaded, which
+    // starts that module afresh. A config without it (an older image, a config
+    // of one's own) is left alone.
+    property var _shellWindows: []
+    function setShellWindows(list) {
+        root._shellWindows = list
+        root._pushShellWindows()
+    }
+    function _pushShellWindows() {
+        const rows = root._shellWindows
+            .filter(w => [w.x, w.y, w.w, w.h].every(n => isFinite(n)))
+            .map(w => `{ namespace = ${root._luaStr(w.namespace)}, x = ${Math.round(w.x)}, y = ${Math.round(w.y)}, w = ${Math.round(w.w)}, h = ${Math.round(w.h)} }`)
+        root._start(root._shellWindowsProc, ["hyprctl", "eval",
+            `local k = package.loaded["rime.keybindings"]; if type(k) == "table" and k.shell_windows then k.shell_windows({ ${rows.join(", ")} }) end`])
+    }
+    // That bind says so just before the press arrives.
+    property GlobalShortcut _superPress: GlobalShortcut {
+        appid: KeybindService.globalAppId
+        name: "super-press"
+        description: "Rime Shell: SUPER is held for the press that follows"
+        onPressed: CompositorService.superPressAt = Date.now()
+    }
+    property Process _shellWindowsProc: Process { command: []; running: false }
 
     function setGaps(inner, outer) {
         // Both gaps in ONE hl.config, so the two cannot be seen half-applied:

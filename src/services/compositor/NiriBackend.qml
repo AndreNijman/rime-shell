@@ -91,6 +91,7 @@ QtObject {
         keyboardLayouts:     false,
         motion:               false,
         launchEvent:          false,
+        shellWindows:         false,
         // The shell writes the binds niri reads (KeybindService._genKdl).
         shellKeybinds:        true
     })
