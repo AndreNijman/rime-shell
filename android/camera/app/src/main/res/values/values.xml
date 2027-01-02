@@ -4,6 +4,7 @@
     <string name="making">Making your photo</string>
     <string name="photos">Photos being made</string>
     <color name="page">#151515</color>
+    <color name="tile">#2B2D33</color>
     <style name="Camera" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/page</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
