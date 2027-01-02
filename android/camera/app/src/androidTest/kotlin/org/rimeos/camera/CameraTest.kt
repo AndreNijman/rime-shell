@@ -248,9 +248,9 @@ class CameraTest {
             fun up() { d.swipe(500, d.displayHeight - 300, 500, (m.card.bottom + 250).toInt(), 20); Thread.sleep(1500) }
             up(); shot("12-catalogue-packs"); up()
             tap("Grand Film, 12 looks"); named("Back to all looks"); Thread.sleep(3000)
-            assertEquals("2 comes before 10", (1..12).map { "Grand Film $it" }, m.looks.filter { it.pack == "Grand Film" }.map { it.name }); tap("Grand Film 4"); assertTrue(until(5000) { m.look != "" }); Thread.sleep(1500); shot("12-catalogue-pack")
-            tap("Back to all looks"); named("Search looks"); d.findObject(By.desc("Search looks")).text = "coast 12"; named("Coast 12"); Thread.sleep(3000); shot("12-catalogue-search")
-            tap("Coast 12"); tap("Done"); named("Take a photo"); assertTrue(m.looks.first { it.id == m.look }.pack == "Coast"); Thread.sleep(3000); shot("12-row")
+            assertEquals("2 comes before 10", (1..12).map { "Grand Film $it" }, m.looks.filter { it.pack == "Grand Film" }.map { it.name }); tap("Look Grand Film 4"); assertTrue(until(5000) { m.look != "" }); Thread.sleep(1500); shot("12-catalogue-pack")
+            tap("Back to all looks"); named("Search looks"); d.findObject(By.desc("Search looks")).text = "coast 12"; named("Look Coast 12"); Thread.sleep(3000); shot("12-catalogue-search")
+            tap("Look Coast 12"); tap("Done"); named("Take a photo"); assertTrue(m.looks.first { it.id == m.look }.pack == "Coast"); Thread.sleep(3000); shot("12-row")
         } finally { main { for (p in listOf("Grand Film", "Grand Night", "Grand Sea", "Coast")) m.removePack(p) }; until(20_000) { m.looks.none { it.own } }; f.delete() }
     }
 
