@@ -149,8 +149,14 @@ def worst(points):
             d, where = e, (x, y, p)
     return d, where
 print(f"size {w}x{h} ref {ref[0]} {ref[1]} {ref[2]} spread {spread}")
-for k, pts in (("top",    [(x, 0) for x in range(w)]),
-               ("bottom", [(x, h - 1) for x in range(w)]),
+# Not where Drift's two black plates meet the edge (Lockscreen.qml: 190 px at
+# the top, 404 at the bottom, a 10 px curve either side). Those are black.
+def beside(y, half):
+    return [(x, y) for x in range(w) if abs(x - w / 2) > half]
+plates = all(at(w // 2 + dx, y) == (0, 0, 0) for y, half in ((0, 90), (h - 1, 195)) for dx in (-half, 0, half))
+print(f"plates {'black' if plates else 'missing'}")
+for k, pts in (("top",    beside(0, 107)),
+               ("bottom", beside(h - 1, 214)),
                ("left",   [(0, y) for y in range(h)]),
                ("right",  [(w - 1, y) for y in range(h)])):
     d, (x, y, p) = worst(pts)
@@ -186,6 +192,9 @@ if near "$r" 0 && near "$g" 8 && near "$b" 38; then
 else
     bad "the backdrop is the wallpaper as the lock dims it" "($r,$g,$b), want (0,8,38) within 6"
 fi
+
+[ "$(line plates)" = black ] && ok "Drift's two plates meet the top and bottom edges in black" \
+    || bad "Drift's two plates meet the top and bottom edges in black" "$(line plates)"
 
 for e in top bottom left right; do
     read -r d xy p <<<"$(line "edge $e")"
