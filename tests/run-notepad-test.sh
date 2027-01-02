@@ -58,7 +58,10 @@ trap cleanup EXIT INT TERM
 headless_start labwc 1920x1080 || exit 0
 
 ud="$HOME/.config/rime-shell/src/user_data"; mkdir -p "$ud" "$HOME/.cache/rime-shell" "$HOME/Documents"
-printf '{"animDuration":0,"motionScale":1,"reduceMotion":true}' > "$ud/settings.json"
+# Classic's power menu, whose rows this suite counts; and a background of its
+# own, so that the pad stands out from the black desktop behind it.
+printf '{"barStyle":"classic","lookVersion":1,"animDuration":0,"motionScale":1,"reduceMotion":true}' > "$ud/settings.json"
+printf '{"background":"#1a282a"}' > "$ud/custom-colors.json"
 headless_rime_palette dark
 
 nd="$XDG_STATE_HOME/rime-shell/notepad"

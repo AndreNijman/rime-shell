@@ -47,7 +47,11 @@ const T = R.TARGETS;
 const worst = {};
 const fallbacks = [];
 function track(key, v, where) { if (!(key in worst) || v < worst[key].v) worst[key] = { v, where }; }
-for (const p of FIX.palettes) {
+// And each dark one on pure black, which is the background the shell gives them
+// unless a custom one is set (ColorLoader.qml).
+const PALETTES = FIX.palettes.concat(FIX.palettes.filter(p => p.mode === "dark")
+    .map(p => Object.assign({}, p, { background: "#000000", mode: "dark on black" })));
+for (const p of PALETTES) {
     const { roles: r, fired } = R.resolve({ background: hex(p.background), active: hex(p.active), text: hex(p.text) });
     const tag = p.wall + "/" + p.mode;
     if (fired.length) fallbacks.push(tag + ": " + fired.join("; "));
@@ -93,10 +97,11 @@ const req = { textPrimary: T.textPrimary, textSecondary: T.textSecondary, textTe
               textPrimaryOnSelectedControl: T.textPrimary };
 for (const [k, min] of Object.entries(req)) {
     const w = worst[k];
-    check(`${k}: ≥ ${min} on all ${FIX.palettes.length} palettes (worst ${w.v.toFixed(2)}, ${w.where})`, w.v >= min);
+    check(`${k}: ≥ ${min} on all ${PALETTES.length} palettes (worst ${w.v.toFixed(2)}, ${w.where})`, w.v >= min);
 }
 // Fourteen: the Rime OS default wallpaper's two (the look every harness uses)
 // and the six shipped rime-shell-default-* wallpapers' twelve.
+check("seven of them are checked on black too", PALETTES.length === 21, String(PALETTES.length));
 check("fourteen palettes were checked, the Rime default's among them",
       FIX.palettes.length === 14 && FIX.palettes.some(p => p.wall === "rime-wallpaper-default.jpg"),
       String(FIX.palettes.length));

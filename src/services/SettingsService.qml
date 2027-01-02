@@ -26,10 +26,10 @@ QtObject {
     property int  notchHeight:  40
 
     // ── The top bar (Settings → Appearance → Top bar) ────────────────────────
-    // "classic" is the bar with three notches (windows/TopBar.qml). The others
-    // are three shapes of one new bar (src/bar/), marked Experimental. The
-    // choice also picks the palette: the new bar is black (theme/Colors.qml).
-    property string barStyle:   "classic"  // "classic" | "drift" | "floe" | "thaw"
+    // "drift" is Rime's look. Drift, Floe and Thaw are three shapes of one bar
+    // (src/bar/), the last two marked Experimental; "classic" is the legacy bar
+    // with three notches (windows/TopBar.qml).
+    property string barStyle:   "drift"    // "drift" | "floe" | "thaw" | "classic"
     readonly property bool newBar: barStyle !== "classic"
     // The new bars' own shape (Settings → Appearance → Shape), as bar/plates.js
     // takes it. The height is one for all three; the rest is each style's own,
@@ -204,7 +204,7 @@ QtObject {
         "lockNotifications", "iconStyle"
     ]
     readonly property var _defaults: ({
-        cornerRadius: 17, borderWidth: 6, notchRadius: 15, notchHeight: 40, barStyle: "classic",
+        cornerRadius: 17, borderWidth: 6, notchRadius: 15, notchHeight: 40, barStyle: "drift",
         barHeight: 36, driftRadius: 12, driftCurve: 10, driftSlant: 30, driftGap: 5, floeRadius: 15, floeGap: 7, floeDrop: 6,
         barEnabled: false, spacing: 10, exclusionGap: 34,
         reduceMotion: false, motionSpeed: "balanced", motionScale: 1.0,
@@ -272,7 +272,7 @@ QtObject {
     // hand-edited typo — falls back to the default instead of reaching Motion
     // as a preset name nobody defined.
     readonly property var _choices: ({
-        barStyle: ["classic", "drift", "floe", "thaw"],
+        barStyle: ["drift", "floe", "thaw", "classic"],
         lockStyle: ["drift", "classic"],
         motionSpeed: ["snappy", "balanced", "relaxed"],
         clockFormat: ["system", "12", "24"],
@@ -284,6 +284,21 @@ QtObject {
         var c = _choices[k]
         if (!c) return v
         return c.indexOf(v) >= 0 ? v : _defaults[k]
+    }
+
+    // Which move of the look a settings.json has been through. Every save writes
+    // every key, so a file from before Drift became the look says "classic"
+    // whether or not anybody chose it. A file without this number is therefore
+    // moved to Drift once, whatever it says (the bar, and the login and lock
+    // screens), and saved with the number; from then on the choice made in
+    // Settings stands. Not in _keys: "Reset look and layout" must not forget it.
+    // The login screen's publisher (rime-os, rime-greet-wallpaper) reads this
+    // number too.
+    readonly property int _lookVersion: 1
+    function _lookMoved(o) { return !(parseInt(o.lookVersion) >= root._lookVersion) }
+    function _barStyleOf(o) {
+        return root._lookMoved(o) || o.barStyle === undefined ? root._defaults.barStyle
+                                                              : root._choice("barStyle", String(o.barStyle))
     }
 
     function _clampInt(k, v) {
@@ -348,7 +363,7 @@ QtObject {
     onDashboardHeightChanged:   _scheduleSave()
     onNotificationsWidthChanged:_scheduleSave()
     onLockBackgroundChanged:    _scheduleSave()
-    onLockStyleChanged:         _scheduleSave()
+    onLockStyleChanged:         { _scheduleSave(); _scheduleGreetPublish() }
     onScaleModeChanged:         _scheduleSave()
     onScaleManualChanged:       _scheduleSave()
     onScaleScreenChanged:       _scheduleSave()
@@ -380,11 +395,11 @@ QtObject {
 
     function _scheduleSave() { if (_loaded) _saveTimer.restart() }
 
-    // ── The login screen follows the motion settings ─────────────────────────
+    // ── The login screen follows the motion settings and the lock's style ────
     // The greeter runs before any session and cannot read this file, so the
     // same root helper that publishes the wallpaper and accent for it
     // (/usr/libexec/rime-greet-wallpaper, called by WallpaperService) also
-    // publishes these three, validated, to /var/lib/rime-greet/motion/<user>.
+    // publishes these four, validated, to /var/lib/rime-greet/motion/<user>.
     // Waited out well past the 350 ms save debounce, because the helper reads
     // the file on disk. Best-effort and silent: `sudo -n` never prompts, and
     // on a host without the helper nothing happens at all.
@@ -415,6 +430,7 @@ QtObject {
         running: false
         stdout: StdioCollector {
             onStreamFinished: {
+                var moved = false
                 try {
                     var o = JSON.parse(text.trim() || "{}")
                     // A file from before the motion system carries the old
@@ -427,6 +443,9 @@ QtObject {
                         if (!isNaN(legacy))
                             o.motionScale = Math.round(legacy / 320 * 100) / 100
                     }
+                    moved = root._lookMoved(o)
+                    o.barStyle = root._barStyleOf(o)
+                    if (moved) o.lockStyle = root._defaults.lockStyle
                     for (var i = 0; i < root._keys.length; i++) {
                         var k = root._keys[i]
                         if (o[k] === undefined) continue
@@ -441,6 +460,7 @@ QtObject {
                     console.log("SettingsService: parse failed:", e)
                 }
                 root._loaded = true
+                if (moved) root._scheduleSave()   // once: the file now says so
                 console.log("SettingsService: loaded settings.")
             }
         }
@@ -468,7 +488,7 @@ QtObject {
     }
 
     function _save() {
-        var o = {}
+        var o = { lookVersion: root._lookVersion }
         for (var i = 0; i < _keys.length; i++) o[_keys[i]] = root[_keys[i]]
         var json = JSON.stringify(o)
         // JSON and path go in as positional arguments rather than spliced into
@@ -488,9 +508,9 @@ QtObject {
     }
 
     // Everything else in the file may arrive a moment after the shell starts;
-    // which bar to build may not, or every login would show the classic bar
-    // first and then swap it. So this one key is read before anything is built,
-    // and the new bar's shape with it.
+    // which bar to build may not, or every login with another bar than Drift
+    // would show Drift first and then swap it. So this one key is read before
+    // anything is built, and the new bar's shape with it.
     property FileView _early: FileView {
         path: root._cfgPath
         blockLoading: true
@@ -498,8 +518,8 @@ QtObject {
     }
     Component.onCompleted: {
         try {
-            const saved = JSON.parse(root._early.text() || "{}"), s = saved.barStyle
-            if (s !== undefined) root.barStyle = root._choice("barStyle", String(s))
+            const saved = JSON.parse(root._early.text() || "{}")
+            root.barStyle = root._barStyleOf(saved)
             for (const k of ["barHeight"].concat(Object.keys(root.barShape)))
                 if (saved[k] !== undefined && root._defaults[k] !== undefined) root[k] = root._clampInt(k, saved[k])
         } catch (e) {}   // _initProc below reports a file that does not parse

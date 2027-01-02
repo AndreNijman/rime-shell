@@ -13,8 +13,9 @@ root="$(cd "$here/.." && pwd)"
 headless_require quickshell wtype python3
 
 staged="$root/.settings-look-test.qml"
-pid=""
+pid=""; held=""
 cleanup() {
+    [ -n "$held" ] && kill "$held" 2>/dev/null
     [ -n "$pid" ] && kill "$pid" 2>/dev/null
     rm -f "$staged"
     headless_cleanup
@@ -24,6 +25,10 @@ trap cleanup EXIT INT TERM
 headless_begin
 printf '{"barStyle":"drift","animDuration":320}' > "$HOME/.config/rime-shell/src/user_data/settings.json"
 headless_start "" 1920x1080 || exit 0
+# A keyboard that stays plugged in, as on a real machine. Each wtype below plugs
+# one in and takes it out again, and a shell that is busy drawing at that moment
+# is left without any.
+wtype -s 600000 & held=$!
 cp "$here/settings-look-test.qml" "$staged"
 cd "$root" || exit 1
 log="$HEADLESS_W/look.log"

@@ -17,7 +17,7 @@ Item {
 
     readonly property real k: root.bar.theme.scale
     // The output's size, not the window's: parked, that is one pixel.
-    readonly property real outW: root.bar.width
+    readonly property real outW: root.bar.outW
     readonly property real outH: root.bar.screen ? root.bar.screen.height : 1
     readonly property bool hung: root.bar.style.y === 0          // Drift and Thaw; Floe floats
     readonly property bool floats: root.kind === "card" || root.kind === "point"

@@ -85,8 +85,8 @@ sleep 2
 covered() { grep -o 'covered=\[.*\]' "$HEADLESS_W/probe.log" | tail -1; }
 
 # look <output> <what>: frame = "clear" if all four edges are the film's colour;
-# toast = "whole" if a column near the right edge is covered from the very top
-# down to a depth, then film; bar = "bar" if the top left corner is not film.
+# toast = "whole" if the middle column is covered from the very top down to a
+# depth, then film, and the shape is as wide as a notification about that column; bar = "bar" if the top left corner is not film.
 look() {
     grim -t ppm -o "$1" "$HEADLESS_W/shot.ppm" && python3 -I - "$HEADLESS_W/shot.ppm" "$2" <<'PY'
 import sys
@@ -99,10 +99,12 @@ if sys.argv[2] == "frame":
       + sum(not film(x, y) for y in range(0, h, 3) for x in (1, w-2))
     print("clear" if n == 0 else f"{n} samples covered")
 elif sys.argv[2] == "toast":
-    col = [film(w-60, y) for y in range(h)]
+    col = [film(w//2, y) for y in range(h)]
     depth = col.index(True) if True in col else h
-    print("whole" if 60 < depth < h // 2 and all(col[depth:]) else
-          f"covered from the top for {depth} px, {sum(not c for c in col)} px covered in all")
+    row = [x for x in range(w) if not film(x, 30)]
+    placed = bool(row) and len(row) > 250 and abs(row[0] + row[-1] + 1 - w) <= 2 and row[-1] - row[0] + 1 == len(row)
+    print("whole" if 40 < depth < h // 2 and all(col[depth:]) and placed else
+          f"{len(row)} px wide from {row[0] if row else 0}, covered from the top for {depth} px, {sum(not c for c in col)} px covered in all")
 PY
 }
 

@@ -394,12 +394,11 @@ Variants {
                 theme.scale
             )
             Item {
+                id: dock
                 anchors.fill: parent
                 visible: parent._driftLock
                 opacity: win._card
-                transform: [
-                    Scale { origin.x: parent.width / 2; origin.y: parent.height / 2; yScale: -1 }
-                ]
+                transform: Scale { origin.y: dock.height / 2; yScale: -1 }   // by id, as in Lockscreen.qml
                 Shape {
                     anchors.fill: parent
                     preferredRendererType: Shape.CurveRenderer

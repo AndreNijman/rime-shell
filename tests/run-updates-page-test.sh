@@ -43,6 +43,7 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 headless_begin
+headless_classic
 W="$HEADLESS_W"
 
 # Never clobber a real one (an installed tree carries it).

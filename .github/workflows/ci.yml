@@ -4273,7 +4273,8 @@ jobs:
       - name: Build rime-shell through rime-os's flake
         run: ./tests/ci-build-shell.sh
 
-      # The four top bars, swapped in one running Shell, and nine mutants. A SKIP fails.
+      # Drift on a new home and once on an old one, whatever it had; a choice made after that stays. Then the four
+      # top bars, swapped in one running Shell, and nine mutants. A SKIP fails.
       - name: The top bar's styles, live
         background: true
         shell: bash tests/ci-step.sh bash -e {0}
@@ -4289,7 +4290,8 @@ jobs:
             __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
             LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
-            ./tests/run-bar-style-test.sh 2>&1 | tee bar-style.log
+            bash -c './tests/run-look-default-test.sh && ./tests/run-bar-style-test.sh' 2>&1 | tee bar-style.log
+          grep -Eq '^RESULT: look-default: passed=28 failed=0$' bar-style.log
           grep -Eq '^RESULT: bar-style: passed=[0-9]+ failed=0, 9 mutants caught$' bar-style.log
 
       - name: The new top bar's panels, and its workspace numbers

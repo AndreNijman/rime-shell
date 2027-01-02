@@ -51,7 +51,7 @@ buds 's["device"].update(connected=False, address="AA:BB:CC:00:00:02")'
 
 headless_start labwc 1920x1080 || exit 0
 ud="$HOME/.config/rime-shell/src/user_data"; mkdir -p "$ud" "$HOME/.cache/rime-shell"
-printf '{"barEnabled":false,"animDuration":320,"motionScale":1}' > "$ud/settings.json"
+printf '{"barStyle":"classic","lookVersion":1,"barEnabled":false,"animDuration":320,"motionScale":1}' > "$ud/settings.json"
 headless_rime_palette dark
 log="$W/shell.log"
 quickshell -p "$root/shell.qml" > "$log" 2>&1 &

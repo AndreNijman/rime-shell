@@ -9,10 +9,10 @@
 // "@drift:" is one that only that bar has: with another it is not found.
 var PAGES = {
     appearance: [
-        ["Top bar", "Design|bar classic drift floe thaw experimental"],
+        ["Top bar", "Design|bar drift floe thaw classic legacy experimental"],
         ["Wallpaper", "Wallpaper|background picture desktop image look again rescan"],
         ["Colours", "Light or dark|theme mode", "Colour scheme|matugen material palette theme", "Palette|accent colour color swatches"],
-        ["Lock screen", "Background|lock screen lockscreen picture image"],
+        ["Login and lock screens", "Style|login screen greeter lockscreen drift classic legacy", "Background|lock screen lockscreen picture image"],
         ["Profile picture", "Picture|avatar me account photo profile"],
         ["Shape", "Corner radius|rounding round corners", "Bar height|top bar size thickness", "@drift:Bar corners|radius round plate", "@drift:Edge curve|drift fillet flare", "@drift:Slant|drift cut angle", "@drift:Gap beside the clock|drift spacing", "@floe:Bar corners|radius round plate", "@floe:Gap between shapes|floe spacing", "@floe:Distance from the edge|floe float margin", "Reset the shape|defaults corners"]
     ],

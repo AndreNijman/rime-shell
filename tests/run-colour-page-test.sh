@@ -273,6 +273,8 @@ export XDG_STATE_HOME="$W/state"
 export XDG_CACHE_HOME="$W/cache"
 mkdir -p "$HOME/.config/rime-shell/src/user_data" "$HOME/.local/share" \
          "$XDG_STATE_HOME" "$XDG_CACHE_HOME" "$HOME/Pictures/Wallpapers"
+# The Classic settings page, which this suite drives.
+printf '{"barStyle":"classic","lookVersion":1}' > "$HOME/.config/rime-shell/src/user_data/settings.json"
 ln -sfn "$real_home/.local/share/fonts" "$HOME/.local/share/fonts" 2>/dev/null
 
 # ── The compositor ───────────────────────────────────────────────────────────

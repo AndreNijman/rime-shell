@@ -1,5 +1,7 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
+import "roles.js" as Roles
 
 // ============================================================
 // ColorsLoader — watches ~/.cache/rime-shell/colors.json
@@ -13,7 +15,7 @@ QtObject {
     id: root
 
     // ── Parsed colors (with fallbacks matching original palette) ──────────────
-    property color background: "#1a282a"
+    property color background: root._phone ? "#1a282a" : Roles.BLACK.background
     property color active:     "#a6d0f7"
     property color text:       "#cdd6f4"
     property color subtext:    "#94e2d5"
@@ -61,6 +63,14 @@ QtObject {
         }
     }
 
+    // The background is pure black unless a custom one is set, whatever the
+    // wallpaper and the colour scheme. Not where the palette is a light one:
+    // its text is dark. And not on the phone, which has its own look.
+    readonly property bool _phone: Quickshell.env("RIME_PHONE") === "1"
+    function _defaultBackground(v) {
+        return !root._phone && root._validHex(v) && Roles.luminance(Roles.hex(v)) < 0.18 ? Roles.BLACK.background : v
+    }
+
     // ── Parsers ───────────────────────────────────────────────────────────────
     function _validHex(v) {
         return typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v)
@@ -71,6 +81,7 @@ QtObject {
             var k = root._keys[i]
             var c = root._validHex(root.custom[k]) ? root.custom[k]
                   : (k === "icon" && root._base.text) ? root._base.text
+                  : (k === "background") ? root._defaultBackground(root._base.background)
                   : root._base[k]
             if (c) root[k] = c
         }

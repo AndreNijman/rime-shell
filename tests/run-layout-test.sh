@@ -109,9 +109,9 @@ XML
 
 status=0
 echo "── 1366x768"
-( run_mode 1366x768 '{}' ) || status=1
+( run_mode 1366x768 '{"barStyle":"classic","lookVersion":1}' ) || status=1
 echo "── 1920x1080, from a settings file with the old switch off"
-( run_mode 1920x1080 '{"declutterShell": false}' ) || status=1
+( run_mode 1920x1080 '{"barStyle":"classic","lookVersion":1,"declutterShell": false}' ) || status=1
 
 if [ "$status" -eq 0 ]; then echo "RESULT: the Dashboard and the settings list are laid out as they should be"
 else echo "RESULT: the layout is broken somewhere"; fi

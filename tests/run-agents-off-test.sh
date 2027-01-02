@@ -38,6 +38,7 @@ cleanup() { stop_shell; rm -f "$staged"; headless_cleanup; }
 trap cleanup EXIT INT TERM
 
 headless_begin
+headless_classic
 export RIME_LOG="$HEADLESS_W/rime.log"; : > "$RIME_LOG"
 rm -f "$HEADLESS_W/bin/rime" "$HEADLESS_W/bin/parecord"
 cat > "$HEADLESS_W/bin/rime" <<'FAKE'
@@ -93,7 +94,7 @@ start_shell() {
 is_off() { case "$(ipc "$@")" in "agent features are off"*) return 0 ;; esac; return 1; }
 
 echo "── shell, no setting saved ──"
-rm -f "$settings"
+headless_classic
 if start_shell; then
     for c in "dashboard-agents toggle" "agent-help toggle" "agent-help open start" "agent-help state" \
              "voice-ptt toggle" "voice-ptt state"; do
@@ -110,7 +111,7 @@ if start_shell; then
 fi
 
 echo "── shell, saved on ──"
-printf '{"agentsEnabled":true}' > "$settings"
+printf '{"barStyle":"classic","lookVersion":1,"agentsEnabled":true}' > "$settings"
 if start_shell; then
     is_off dashboard-agents toggle && bad "dashboard-agents still answers that they are off" \
         || ok "a saved setting is read back: dashboard-agents opens the page"

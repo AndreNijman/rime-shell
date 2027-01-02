@@ -40,7 +40,7 @@ trap '[ -n "$qs" ] && kill "$qs" 2>/dev/null; [ -n "${KEEP_KEPT_OUT:-}" ] && cp 
 headless_start labwc 1920x1080 || exit 0
 
 ud="$HOME/.config/rime-shell/src/user_data"; mkdir -p "$ud"
-printf '%s' '{"barEnabled":true,"dashboardWidth":900,"dashboardHeight":520}' > "$ud/settings.json"
+printf '%s' '{"barStyle":"classic","lookVersion":1,"barEnabled":true,"dashboardWidth":900,"dashboardHeight":520}' > "$ud/settings.json"
 printf '{"currentWall":"%s","mode":"dark"}' "$HEADLESS_WALLPAPER" > "$ud/wallpaper.json"
 headless_rime_palette dark
 

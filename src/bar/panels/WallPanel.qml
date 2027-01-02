@@ -13,7 +13,7 @@ import "../../services/wallpapers.js" as Wallpapers
 // "Colours", the folder behind the folder button.
 BarPanel {
     id: root
-    panelWidth: Math.min(root.theme.px(760), (root.bar ? root.bar.width : Screen.width) - root.theme.px(40))
+    panelWidth: Math.min(root.theme.px(760), (root.bar ? root.bar.outW : Screen.width) - root.theme.px(40))
     focusItem: find.input
 
     readonly property var walls: Wallpapers.matching(WallpaperService.wallpapers, find.text)

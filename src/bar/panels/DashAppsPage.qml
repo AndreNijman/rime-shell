@@ -150,7 +150,9 @@ PanelPage {
         objectName: "appGrid"
         width: root.width
         readonly property real most: Math.min(root.theme.px(420), root.room - top.height - root.gap - hint.height - root.gap - (ask.visible ? ask.height + root.gap : 0))
-        height: Math.min(contentHeight, Math.max(root.theme.px(96), view.most))
+        // Worked out from the count: contentHeight follows the tiles that have
+        // been built, which follow the height (a binding loop).
+        height: Math.min(Math.ceil(count / columns) * cellHeight, Math.max(root.theme.px(96), view.most))
         visible: root.rows.length > 0
         readonly property int columns: Math.max(2, Math.floor(width / root.theme.px(140)))
         cellWidth: Math.floor(width / columns); cellHeight: root.theme.px(102)

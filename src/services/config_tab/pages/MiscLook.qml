@@ -120,7 +120,7 @@ Column {
         }
         CfgRow {
             label: "Reset look and layout"
-            description: "Every slider and switch goes back to its default, and the bar to the classic one. Shortcuts and wallpaper stay."
+            description: "Every slider and switch goes back to its default, and the bar to Drift. Shortcuts and wallpaper stay."
             CfgButton { variant: "danger"; label: "Reset"; confirm: "Reset it all?"; onClicked: SettingsService.resetAll() }
         }
     }

@@ -18,6 +18,10 @@ PanelWindow {
     property bool placed: false          // BarHost has given it its output
 
     readonly property int  barHeight: theme.px(root.style.bar)
+    // The output's width. Under a fullscreen window the bar is unmapped and its
+    // own width is a window's default, not the screen's, and what opens then (a
+    // notification, a panel by its keys) is placed by what follows from this.
+    readonly property real outW: root.backingWindowVisible || !root.screen ? root.width : root.screen.width
     readonly property bool shown: !ShellState.focusMode
 
     // ── What the panels need of the bar (BarPanels.qml) ──────────────────────
@@ -44,7 +48,7 @@ PanelWindow {
     function iconX(name, kind) {
         const b = name ? root._button(kind === "left" ? left : right, name) : null
         return b && b.visible && b.width > 0 ? b.mapToItem(null, b.width / 2, 0).x
-             : kind === "left" ? theme.px(31) : root.width - theme.px(32)
+             : kind === "left" ? theme.px(31) : root.outW - theme.px(32)
     }
     // A click at x, y that another window caught: true if it was on an icon.
     function press(x, y) {
@@ -111,14 +115,14 @@ PanelWindow {
 
     BarInk {
         id: ink
-        outW: root.width; outH: root.screen ? root.screen.height : 0
+        outW: root.outW; outH: root.screen ? root.screen.height : 0
         barH: root.barHeight
         sideW: root.theme.px(330); midW: root.theme.px(460)
     }
     function _ink(j) { return j.dark ? Ink.DARK : Ink.LIGHT }
 
     Item {
-        anchors.fill: parent
+        width: root.outW; height: parent.height
         opacity: root.shown ? 1 : 0
         visible: opacity > 0
         Behavior on opacity { MotionFade {} }
@@ -149,7 +153,7 @@ PanelWindow {
             screenName: root.screenName
             onLight: ink.inkLeft.dark
             ink: root._ink(ink.inkLeft)
-            room: (root.width - plates.groupWidth) / 2 - plates.flare - root.theme.px(14)
+            room: (root.outW - plates.groupWidth) / 2 - plates.flare - root.theme.px(14)
         }
         BarRight {
             id: right
