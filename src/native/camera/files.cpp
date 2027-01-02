@@ -205,8 +205,13 @@ void writeJpeg(const std::string &path, const Finished &f, const Exif &e, int qu
         big32(o, 0); big32(o, uint32_t(second.size())); big32(o, first ? first - before : 0); big32(o, 0);
         return note(2, std::string("MPF") + '\0', o);
     };
-    const uint32_t first = uint32_t(packJpeg(f.picture, 3, quality, { exif, xmp, iso, index(0) }).size());
-    std::vector<uint8_t> all = packJpeg(f.picture, 3, quality, { exif, xmp, iso, index(first) });
+    // Packed once: the index is as long whatever it says, and is put right where it stands.
+    const std::vector<uint8_t> blank = index(0);
+    std::vector<uint8_t> all = packJpeg(f.picture, 3, quality, { exif, xmp, iso, blank });
+    const std::vector<uint8_t> right = index(uint32_t(all.size()));
+    const auto stands = std::search(all.begin(), all.end(), blank.begin() + 1, blank.end());
+    if (stands == all.end()) throw std::runtime_error("the photo's map has no place");
+    std::copy(right.begin() + 1, right.end(), stands);
     all.insert(all.end(), second.begin(), second.end());
     writeWhole(path, all);
 }
