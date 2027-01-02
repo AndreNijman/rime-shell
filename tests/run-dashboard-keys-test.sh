@@ -94,7 +94,7 @@ kill -0 "$player" 2>/dev/null || { echo "RESULT: the fake media player did not s
 ud="$HOME/.config/rime-shell/src/user_data"; mkdir -p "$ud" "$HOME/.cache/rime-shell"
 # REDUCE_MOTION=true runs the same keys with Reduce Motion on: panels snap
 # shut, so a handler that reads its own focus after closing its panel is caught.
-printf '{"barEnabled":false,"animDuration":320,"motionScale":1,"reduceMotion":%s,"dashboardWidth":900,"dashboardHeight":520}' \
+printf '{"barStyle":"classic","lookVersion":1,"barEnabled":false,"animDuration":320,"motionScale":1,"reduceMotion":%s,"dashboardWidth":900,"dashboardHeight":520}' \
     "${REDUCE_MOTION:-false}" > "$ud/settings.json"
 # DASH_KEYS_COLORS=<file> runs on another palette (a light one, for the frames
 # SHOTS keeps); the keys and every assertion are the same either way.

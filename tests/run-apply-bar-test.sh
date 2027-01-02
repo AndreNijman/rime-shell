@@ -46,6 +46,7 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 headless_begin
+headless_classic
 W="$HEADLESS_W"
 cp "$here/apply-bar-test.qml" "$staged"
 mkdir -p "$HOME/.config/rime-shell/src/user_data"

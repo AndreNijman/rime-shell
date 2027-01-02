@@ -3,7 +3,7 @@
 #  run-bar-style-test.sh: the choice of top bar (Settings → Appearance → Top
 #  bar), driven on a private headless labwc (tests/bar-style-test.qml).
 #
-#  Classic → Drift → Floe → Thaw → Drift → Classic in one running Shell: the
+#  Drift → Classic → Drift → Floe → Thaw → Drift → Classic in one running Shell: the
 #  bar, the palette and the frame change with the setting and all come back;
 #  each new style at rest is centred, clear of its sides, with targets of at
 #  least 32 px and a name on each; the ink follows the wallpaper side by side;
@@ -42,7 +42,7 @@ for d in src/bar src/bar/panels src/bar/state; do
             || { echo "RESULT: bar-style: $d/qmldir does not name $(basename "$f")"; exit 1; }
     done
 done
-bar_shipped 48
+bar_shipped 50
 mutant "the palette drops internalLoader" src/theme/Colors.qml "readonly property var _p: internalLoader" "readonly property var _p: Roles.BLACK"
 mutant "the frame stays" src/windows/Border.qml " && !SettingsService.newBar" ""
 mutant "the bar is not swapped" src/windows/BarHost.qml "NotificationService.lastToast = null; root._pick() }" "NotificationService.lastToast = null }"

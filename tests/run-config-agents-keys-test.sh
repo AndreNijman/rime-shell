@@ -57,7 +57,7 @@ headless_start labwc 1920x1080 || exit 0
 ln -sf "$HEADLESS_W/bin/_stub" "$HEADLESS_W/bin/labwc"   # the apply pipeline's --reconfigure
 
 ud="$HOME/.config/rime-shell/src/user_data"; mkdir -p "$ud" "$HOME/.cache/rime-shell"
-printf '{"agentsEnabled":true,"barEnabled":false,"animDuration":320,"motionScale":1,"dashboardWidth":900,"dashboardHeight":520}' > "$ud/settings.json"
+printf '{"barStyle":"classic","lookVersion":1,"agentsEnabled":true,"barEnabled":false,"animDuration":320,"motionScale":1,"dashboardWidth":900,"dashboardHeight":520}' > "$ud/settings.json"
 headless_rime_palette dark   # the Rime OS default look (tests/lib/headless.sh)
 python3 - "$HOME/Pictures/Wallpapers" <<'PY'
 import sys

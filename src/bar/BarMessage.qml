@@ -75,7 +75,7 @@ PanelWindow {
         kind: "sheet"
         edge: root.bar.style.y === 0
         k: root.k
-        outW: root.bar.width
+        outW: root.bar.outW
         outH: root.bar.screen ? root.bar.screen.height : 1
         // With no bar on the screen (fullscreen, focus mode) or no plate (Thaw)
         // it comes out of the edge itself.

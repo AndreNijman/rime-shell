@@ -7,7 +7,7 @@ import "../controls"
 import "../../bar/plates.js" as Plates
 
 // The four top bars as small drawn screens (Settings → Appearance → Top bar).
-// The new three are drawn by the bar's own geometry (bar/plates.js), so a
+// Drift comes first and the legacy bar last. The new three are drawn by the bar's own geometry (bar/plates.js), so a
 // preview cannot say something the bar does not do. Handle `selected(value)`.
 //
 // A radio group like CfgSegmented: one Tab stop on the chosen card, the arrows
@@ -16,7 +16,7 @@ Row {
     id: root
     readonly property ThemeSet theme: ThemeSet { scale: Theme.factorForSize(Screen.width, Screen.height) }
 
-    property string value: "classic"
+    property string value: "drift"
     signal selected(string value)
     spacing: theme.px(SettingsLook.on ? 12 : 10)
     topPadding: SettingsLook.on ? theme.px(16) : 0
@@ -24,10 +24,10 @@ Row {
     readonly property int naturalWidth: theme.px(780)
 
     readonly property var options: [
-        { value: "classic", label: "Classic" },
-        { value: "drift",   label: "Drift" },
-        { value: "floe",    label: "Floe" },
-        { value: "thaw",    label: "Thaw" }
+        { value: "drift",   label: "Drift",   note: "Rime's look" },
+        { value: "floe",    label: "Floe",    note: "Experimental" },
+        { value: "thaw",    label: "Thaw",    note: "Experimental" },
+        { value: "classic", label: "Classic", note: "Legacy" }
     ]
     readonly property int _active: Math.max(0, root.options.findIndex(o => o.value === root.value))
     property int _focusIdx: -1
@@ -66,7 +66,7 @@ Row {
             Accessible.role:      Accessible.RadioButton
             Accessible.checkable: true
             Accessible.checked:   card.chosen
-            Accessible.name:      card.modelData.label + (card.fresh ? ", experimental" : "")
+            Accessible.name:      card.modelData.label + ", " + card.modelData.note
             onActivated: root.selected(card.modelData.value)
 
             // The new look: the desktop as it is, with the bar on it, and the
@@ -190,7 +190,7 @@ Row {
                     color: Theme.textPrimary
                 }
                 Text {
-                    text: card.fresh ? "Experimental" : SettingsLook.on ? "The bar you have today" : "The bar you know"
+                    text: card.modelData.note
                     font.family: Theme.fontUi
                     font.pixelSize: SettingsLook.on ? root.theme.fs(12.5) : root.theme.typeCaption
                     color: Theme.textSecondary

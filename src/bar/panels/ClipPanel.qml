@@ -12,7 +12,7 @@ import "../../services/clipboard.js" as Clipboard
 // Space or C copies, P keeps it, Delete throws it away.
 BarPanel {
     id: root
-    panelWidth: Math.min(root.theme.px(480), (root.bar ? root.bar.width : Screen.width) - root.theme.px(40))
+    panelWidth: Math.min(root.theme.px(480), (root.bar ? root.bar.outW : Screen.width) - root.theme.px(40))
     focusItem: list
     onOpened: { root.chosen = ""; list.contentY = list.originY }
 
