@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""A task source (docs/tasks.md) that keeps its tasks in $FAKE_TASKS and logs what it is asked."""
+import json, os, sys
+
+path = os.environ["FAKE_TASKS"]
+state = json.load(open(path))
+what = sys.argv[1]
+line = sys.stdin.readline().strip() if what == "do" else " ".join(sys.argv[1:])
+if what == "do":
+    line = json.dumps(json.loads(line), sort_keys=True)
+with open(path + ".log", "a") as log:
+    log.write(line + "\n")
+
+
+def answer(o):
+    print(json.dumps(o))
+    sys.exit()
+
+
+if what == "list":
+    answer(state)
+if what == "show":
+    answer({"text": f"About {sys.argv[2]}"})
+do = json.loads(line)
+task = next((t for t in state["tasks"] if t["id"] == do.get("id")), None)
+if do["do"] == "add":
+    state["tasks"].insert(0, {"id": f"NEW-{len(state['tasks'])}", "title": do["title"], "column": do["column"], "group": do["group"]})
+elif do["do"] == "set":
+    if do["value"] == "high":
+        answer({"error": "No, not that one"})
+    task[do["key"]] = do["value"]
+elif do["do"] == "move":
+    task["column"] = do["column"]
+elif do["do"] == "remove":
+    state["tasks"].remove(task)
+json.dump(state, open(path + ".new", "w"))
+os.replace(path + ".new", path)
+answer({})

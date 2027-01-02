@@ -4,7 +4,8 @@ import "../"
 import "../components/controls"
 import "../components"
 
-// KanbanBoard — three columns, JSON at $HOME/.config/rime-shell/src/user_data/tasks.json.
+// KanbanBoard — three columns, JSON at $HOME/.config/rime-shell/src/user_data/tasks.json,
+// or the tasks of a program of the user's own (TaskSource.qml, docs/tasks.md).
 //
 // Key behaviours:
 //   • Draft: task only saved when Enter pressed or focus lost with text.
@@ -25,6 +26,50 @@ Item {
     property var    _tasks:    []
     property int    _nextId:   0
     property string _filePath: ""
+
+    // ── Tasks kept somewhere else (TaskSource.qml) ────────────────────────────
+    readonly property bool src: TaskSource.active
+    property string _group: ""           // the group shown, "" for all
+    property string _addGroup: ""        // where the last new task went
+    readonly property string _newGroup: {
+        const has = g => g !== "" && TaskSource.groups.some(x => x.id === g)
+        return has(root._group) ? root._group : has(root._addGroup) ? root._addGroup : TaskSource.groups.length ? TaskSource.groups[0].id : ""
+    }
+    function _groupName(id) { const g = TaskSource.groups.find(x => x.id === id); return g ? g.name : id }
+    function _of(id) { return root._tasks.find(t => t.id === id) || null }
+    function _locked(id) { const t = root._of(id); return !!(t && t.locked) }
+
+    // A new list makes every card anew. Not under somebody's typing, dragging or picking.
+    property Item _field: null
+    property int  _drags: 0
+    readonly property bool _hold: root._field !== null || root._drags > 0 || root.pickerTaskId >= 0 || root.delConfirmId >= 0
+    on_HoldChanged: if (!root._hold) Qt.callLater(root._takeSource)
+    function _takeSource(forced) {
+        if (!root.src || !TaskSource.fresh || (root._hold && forced !== true)) return
+        if (JSON.stringify(root._tasks) !== JSON.stringify(TaskSource.tasks)) root._tasks = TaskSource.tasks
+        if (forced === true) {           // what was held may have gone
+            root._drags = 0
+            if (!root._of(root.delConfirmId)) root.delConfirmId = -1
+            if (!root._of(root.pickerTaskId)) root.pickerTaskId = -1
+        }
+        if (root._group !== "" && !TaskSource.groups.some(g => g.id === root._group)) root._group = ""
+        for (const t of root._tasks) if (root._expanded[t.id]) { TaskSource.show(t.ref); break }
+    }
+    Connections {
+        target: TaskSource
+        function onListed(forced) { root._takeSource(forced) }
+        function onActiveChanged() { root._tasks = []; root._group = ""; root._takeSource(true) }
+    }
+    readonly property bool _looking: root.visible && Popups.dashboardOpen
+    property bool _watching: false
+    function _watch(on) { if (on !== root._watching) { root._watching = on; TaskSource.watchers += on ? 1 : -1 } }
+    on_LookingChanged: {
+        root._watch(root._looking)
+        // A field keeps the focus while the page is shut; with nothing typed it holds nothing up.
+        if (!root._looking && root._field && root._field.untouched) root._field = null
+    }
+    Component.onCompleted: { root._watch(root._looking); if (!TaskSource.checked) TaskSource.check(); root._takeSource(true) }
+    Component.onDestruction: root._watch(false)
 
     // ── Animation tracking ────────────────────────────────────────────────────
     // Plain objects — mutated in-place, no signal needed, checked once per card.
@@ -55,7 +100,8 @@ Item {
     // the panel the chip sits in, under the pointer as under the keyboard.
     property var    _expanded:     ({})
     function _setExpanded(id, on) {
-        const m = Object.assign({}, root._expanded)
+        const m = root.src ? ({}) : Object.assign({}, root._expanded)   // a source is asked about one at a time
+        if (on && root.src) { const t = root._of(id); if (t) TaskSource.show(t.ref) }
         if (on) m[id] = true
         else    delete m[id]
         root._expanded = m
@@ -81,7 +127,7 @@ Item {
     // ── Boot: resolve $HOME → create file if missing → load ──────────────────
     Process {
         command: ["bash", "-c", "echo $HOME"]
-        running: true
+        running: TaskSource.checked && !root.src
         stdout: SplitParser {
             onRead: function(line) {
                 var h = line.trim()
@@ -113,6 +159,7 @@ Item {
         stdout: StdioCollector {
             id: rdBuf
             onStreamFinished: {
+                if (root.src) return
                 try {
                     var o = JSON.parse(rdBuf.text)
                     root._tasks  = o.tasks  || []
@@ -124,7 +171,7 @@ Item {
 
     // ── Save ──────────────────────────────────────────────────────────────────
     function _save() {
-        if (_filePath === "") return
+        if (root.src || _filePath === "") return
         var s = JSON.stringify({ tasks: _tasks, nextId: _nextId })
         wrProc.command = [
             "bash", "-c",
@@ -148,6 +195,14 @@ Item {
 
     // ── Mutations ─────────────────────────────────────────────────────────────
     function _addTask(col, title) {
+        if (root.src) {
+            const g = root._newGroup, ref = "new " + Date.now()
+            root._addGroup = g
+            root._tasks = [{ id: TaskSource.idOf(ref), ref: ref, title: title, column: col, urgency: "", dueDate: "", group: g,
+                             tag: "", note: "Saving…", tone: "", locked: "This task is being saved.", url: "", say: "" }].concat(root._tasks)
+            TaskSource.change({ do: "add", title: title, column: col, group: g })
+            return
+        }
         var id   = root._nextId++
         var list = root._tasks.slice()
         list.unshift({ id: id, title: title, column: col, urgency: "", dueDate: "" })
@@ -168,10 +223,13 @@ Item {
             break
         }
         root._tasks = list
+        if (root.src && root._of(id)) TaskSource.change({ do: "move", id: root._of(id).ref, column: root._of(id).column })
         _save()
     }
 
     function _removeTask(id) {
+        const gone = root._of(id)
+        if (root.src && gone) TaskSource.change({ do: "remove", id: gone.ref })
         root._tasks = root._tasks.filter(function(t) { return t.id !== id })
         if (root.delConfirmId === id) root.delConfirmId = -1
         _save()
@@ -194,12 +252,13 @@ Item {
             var t = Object.assign({}, list[i]); t[key] = val; list[i] = t; break
         }
         root._tasks = list
+        if (root.src && root._of(id)) TaskSource.change({ do: "set", id: root._of(id).ref, key: key, value: val })
         _save()
     }
 
     // ── Urgency helpers ───────────────────────────────────────────────────────
     function _urgColor(u) {
-        if (u === "high")   return Theme.danger
+        if (u === "high" || u === "urgent") return Theme.danger
         if (u === "medium") return Theme.warning
         if (u === "low")    return Theme.success
         return "transparent"
@@ -208,6 +267,7 @@ Item {
         if (u === "high")   return "High"
         if (u === "medium") return "Med"
         if (u === "low")    return "Low"
+        if (u === "urgent") return "Urgent"
         return ""
     }
 
@@ -367,10 +427,86 @@ Item {
     ]
 
     // ── Column layout ─────────────────────────────────────────────────────────
+    component GroupChip: RimePressable {
+        id: chip
+        property string label: ""
+        property bool on: false
+        width: chipT.implicitWidth + 16; height: 20; radius: 10; hitMargin: 2
+        Accessible.name: chip.label
+        Accessible.role: Accessible.RadioButton
+        Accessible.checked: chip.on
+        Rectangle {
+            anchors.fill: parent; radius: parent.radius
+            color: chip.on ? Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.18)
+                           : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, chip.hovered ? 0.10 : 0.05)
+            Behavior on color { MotionColor { role: "state" } }
+        }
+        Text {
+            id: chipT; anchors.centerIn: parent; text: chip.label; textFormat: Text.PlainText
+            font.pixelSize: theme.typeCaption; font.weight: chip.on ? Font.DemiBold : Font.Normal
+            color: chip.on ? Theme.active : Theme.textSecondary
+        }
+        RimeFocusRing { target: chip }
+    }
+
+    // Only with a source: which group is shown, what it says, and where the rest is.
+    Item {
+        id: sourceBar
+        visible: root.src
+        anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: 8 }
+        height: root.src ? 24 : 0
+
+        Flickable {
+            // 5 px round the chips, for the focus ring.
+            anchors { left: parent.left; leftMargin: -5; verticalCenter: parent.verticalCenter }
+            width: Math.min(contentWidth, sourceBar.width - sourceEnd.width - 7); height: 30
+            contentWidth: groupRow.width + 10; clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            Row {
+                id: groupRow
+                anchors.left: parent.left; anchors.leftMargin: 5
+                y: 5; spacing: 6
+                GroupChip { label: "All"; on: root._group === ""; onActivated: root._group = "" }
+                Repeater {
+                    model: TaskSource.groups
+                    delegate: GroupChip {
+                        required property var modelData
+                        label: modelData.name; on: root._group === modelData.id
+                        onActivated: root._group = modelData.id
+                    }
+                }
+            }
+        }
+        Row {
+            id: sourceEnd
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            spacing: 8
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(implicitWidth, sourceBar.width * 0.55)
+                text: TaskSource.notice || TaskSource.message || (TaskSource.loaded ? "" : "Loading…")
+                textFormat: Text.PlainText; elide: Text.ElideRight
+                font.pixelSize: theme.typeCaption
+                color: TaskSource.notice !== "" && TaskSource.failed ? Theme.danger : Theme.textSecondary
+            }
+            RimePressable {
+                id: openAll
+                visible: TaskSource.url !== ""
+                anchors.verticalCenter: parent.verticalCenter
+                width: 22; height: 22; radius: 6; hitMargin: 5
+                Accessible.name: "Open all tasks in the browser"
+                onActivated: { Qt.openUrlExternally(TaskSource.url); Popups.dashboardOpen = false }
+                Rectangle { anchors.fill: parent; radius: parent.radius; color: openAll.stateLayer(); Behavior on color { MotionColor {} } }
+                Text { anchors.centerIn: parent; text: "↗"; font.pixelSize: theme.fs(12); color: openAll.hovered ? Theme.textPrimary : Theme.textSecondary }
+                RimeFocusRing { target: openAll }
+            }
+        }
+    }
+
     Row {
         id: mainRow
         anchors.fill: parent
-        anchors.topMargin: 8
+        anchors.topMargin: root.src ? 40 : 8
         spacing: 8
 
         Repeater {
@@ -385,7 +521,7 @@ Item {
                 readonly property string cLabel: modelData.label
                 readonly property var    cTasks: {
                     var ci = cIdx
-                    return root._tasks.filter(function(t) { return t.column === ci })
+                    return root._tasks.filter(function(t) { return t.column === ci && (root._group === "" || t.group === root._group) })
                 }
 
                 property bool draftOpen: false
@@ -421,7 +557,7 @@ Item {
                 // DIFFERENT card is the column's highlighted one.
                 function _moveCardTo(id, dir) {
                     const nc = colItem.cIdx + dir
-                    if (nc < 0 || nc > 2) return
+                    if (nc < 0 || nc > 2 || root._locked(id)) return
                     root._moveTask(id, dir)
                     const target = colRepeater.itemAt(nc)
                     if (target) { target._curId = id; target.flick.forceActiveFocus() }
@@ -529,11 +665,13 @@ Item {
                                     ? Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.50)
                                     : Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.22)
                                 border.width: 1
-                                implicitHeight: draftInput.contentHeight + 24
+                                implicitHeight: draftInput.contentHeight + 24 + chipRoom
+                                // Where the new task goes, when all groups are shown.
+                                readonly property real chipRoom: root.src && root._group === "" && TaskSource.groups.length > 1 ? 26 : 0
                                 Behavior on border.color { MotionColor { role: "state" } }
 
                                 Text {
-                                    anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
+                                    anchors { left: parent.left; leftMargin: 10; verticalCenter: draftInput.verticalCenter }
                                     visible: draftInput.text === ""
                                     text: "Task title…"; color: Theme.textTertiary; font.pixelSize: theme.fs(12)
                                 }
@@ -541,7 +679,7 @@ Item {
                                 TextInput {
                                     id: draftInput
                                     activeFocusOnTab: colItem.draftOpen
-                                    anchors { left: parent.left; right: parent.right; leftMargin: 10; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                                    anchors { left: parent.left; right: parent.right; leftMargin: 10; rightMargin: 10; verticalCenter: parent.verticalCenter; verticalCenterOffset: -draftRect.chipRoom / 2 }
                                     color: Theme.text; font.pixelSize: theme.fs(12)
                                     wrapMode: TextInput.WordWrap
                                     selectionColor: Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.35)
@@ -554,8 +692,42 @@ Item {
                                     }
 
                                     Keys.onReturnPressed: function(ev) { commit(); ev.accepted = true }
+                                    // Tab goes through the groups: leaving the field would save the task.
+                                    function nextGroup(d) {
+                                        const g = TaskSource.groups, i = g.findIndex(x => x.id === root._newGroup)
+                                        root._addGroup = g[(i + d + g.length) % g.length].id
+                                        groupFlick.reveal()
+                                    }
+                                    Keys.onTabPressed:     function(ev) { ev.accepted = draftRect.chipRoom > 0; if (ev.accepted) nextGroup(1) }
+                                    Keys.onBacktabPressed: function(ev) { ev.accepted = draftRect.chipRoom > 0; if (ev.accepted) nextGroup(-1) }
                                     Keys.onEscapePressed: function(ev) { colItem.draftOpen = false; text = ""; ev.accepted = true; root.forceActiveFocus() }
                                     onActiveFocusChanged: if (!activeFocus && colItem.draftOpen) commit()
+                                }
+                                Flickable {
+                                    id: groupFlick
+                                    visible: draftRect.chipRoom > 0
+                                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 8; rightMargin: 8; bottomMargin: 7 }
+                                    height: 20; clip: true
+                                    contentWidth: draftGroups.width
+                                    boundsBehavior: Flickable.StopAtBounds
+                                    function reveal() {
+                                        const c = draftChips.itemAt(TaskSource.groups.findIndex(x => x.id === root._newGroup))
+                                        if (c) contentX = Math.max(0, Math.min(c.x + c.width / 2 - width / 2, contentWidth - width))
+                                    }
+                                    onVisibleChanged: if (visible) Qt.callLater(reveal)
+                                    Row {
+                                        id: draftGroups; spacing: 5
+                                        Repeater {
+                                            id: draftChips
+                                            model: draftRect.chipRoom > 0 ? TaskSource.groups : []
+                                            delegate: GroupChip {
+                                                required property var modelData
+                                                focusOnPress: false; activeFocusOnTab: false
+                                                label: modelData.name; on: root._newGroup === modelData.id
+                                                onActivated: root._addGroup = modelData.id
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1075,7 +1247,13 @@ Item {
         // chevron is the only existing analogue of "clicking its body".
         function primary() { root._setExpanded(card.taskData.id, !card.showExtra) }
         // What the ✕ delete button does; Delete on the column list too.
-        function startDelete() { root.delConfirmId = card.taskData.id }
+        function startDelete() { if (!card.locked) root.delConfirmId = card.taskData.id }
+        // Only with a source: somebody else has it, it has a name there, and a word on how it stands.
+        readonly property bool   locked: !!card.taskData.locked
+        readonly property string tag: [card.taskData.tag || "", root.src && root._group === "" ? root._groupName(card.taskData.group) : ""].filter(x => x !== "").join("  ·  ")
+        readonly property string note: card.taskData.note || ""
+        readonly property string removal: root.src ? TaskSource.removeLabel : ""
+        readonly property string say:  card.taskData.say || ""
         // Where a keyboard-opened date picker hands focus back.
         function focusDue() { dueBtn.forceActiveFocus() }
         function focusControl(what, arg) {
@@ -1145,9 +1323,11 @@ Item {
         DragHandler {
             id: dragHandler
             target: null
+            enabled: !card.locked
             xAxis.enabled: true; yAxis.enabled: false; dragThreshold: 12
             
             onActiveChanged: {
+                root._drags = Math.max(0, root._drags + (active ? 1 : -1))
                 if (!active) {
                     var d = card.dragX; snapAnim.start()
                     var dir = d > 0 ? 1 : -1
@@ -1208,6 +1388,12 @@ Item {
                 anchors { left: parent.left; right: parent.right; leftMargin: 10; rightMargin: 10; top: parent.top; topMargin: 9 }
                 spacing: 6
 
+                Text {
+                    visible: card.tag !== ""
+                    width: parent.width; text: card.tag; textFormat: Text.PlainText; elide: Text.ElideRight
+                    font.pixelSize: theme.typeCaption; color: Theme.textTertiary
+                }
+
                 // Title (inline edit). Not an unconditional Tab stop (rule of thumb
                 // elsewhere in this pass is "raw TextInputs get activeFocusOnTab:
                 // true") — it is always rendered, so that would make every card in
@@ -1218,6 +1404,9 @@ Item {
                     width: parent.width
                     activeFocusOnTab: card.keyed || card.open
                     text:           card.taskData.title
+                    readOnly:       card.locked
+                    readonly property bool untouched: text === card.taskData.title
+                    onActiveFocusChanged: if (activeFocus && !readOnly) root._field = titleInput; else if (root._field === titleInput) root._field = null
                     color:          Theme.text; font.pixelSize: theme.fs(12); font.weight: Font.Medium
                     wrapMode:       TextInput.WordWrap
                     selectionColor: Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.35)
@@ -1249,6 +1438,14 @@ Item {
                     }
                 }
 
+                Text {
+                    visible: card.note !== ""
+                    width: parent.width; text: card.note; textFormat: Text.PlainText
+                    wrapMode: Text.Wrap; maximumLineCount: card.showExtra ? 12 : 2; elide: Text.ElideRight
+                    font.pixelSize: theme.typeCaption
+                    color: card.taskData.tone === "warning" ? Theme.warning : Theme.textSecondary
+                }
+
                 // Expandable extra fields
                 Column {
                     visible: card.showExtra; width: parent.width; spacing: 6
@@ -1256,10 +1453,11 @@ Item {
                     // Urgency picker
                     Row {
                         spacing: 5
-                        Text { anchors.verticalCenter: parent.verticalCenter; text: "Urgency"; font.pixelSize: theme.typeCaption; color: Theme.textSecondary }
+                        visible: !card.locked
+                        Text { visible: urgRepeater.count < 5; anchors.verticalCenter: parent.verticalCenter; text: "Urgency"; font.pixelSize: theme.typeCaption; color: Theme.textSecondary }
                         Repeater {
                             id: urgRepeater
-                            model: ["", "low", "medium", "high"]
+                            model: root.src ? [""].concat(TaskSource.urgencies) : ["", "low", "medium", "high"]
                             delegate: RimePressable {
                                 id: urgBtn
                                 required property string modelData
@@ -1296,6 +1494,7 @@ Item {
                     // Due date button row
                     Row {
                         spacing: 6
+                        visible: !card.locked
                         Text { anchors.verticalCenter: parent.verticalCenter; text: "Due"; font.pixelSize: theme.typeCaption; color: Theme.textSecondary }
 
                         RimePressable {
@@ -1344,6 +1543,47 @@ Item {
                             RimeFocusRing { target: clrDueBtn }
                         }
                     }
+
+                    // Only with a source: a word about the task, then what it says itself,
+                    // which can be long.
+                    Rectangle {
+                        visible: card.say !== ""
+                        width: parent.width; height: sayInput.contentHeight + 12; radius: 8
+                        color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.05)
+                        border.width: 1
+                        border.color: sayInput.activeFocus ? Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.50) : Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.12)
+                        Text {
+                            anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
+                            visible: sayInput.text === ""; text: card.say + "…"; textFormat: Text.PlainText
+                            font.pixelSize: theme.fs(11); color: Theme.textTertiary
+                        }
+                        TextInput {
+                            id: sayInput
+                            readonly property bool untouched: text === ""
+                            anchors { left: parent.left; right: parent.right; leftMargin: 8; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                            activeFocusOnTab: card.keyed || card.open
+                            Accessible.name: card.say
+                            color: Theme.text; font.pixelSize: theme.fs(11); wrapMode: TextInput.Wrap
+                            selectionColor: Qt.rgba(Theme.active.r, Theme.active.g, Theme.active.b, 0.35)
+                            onActiveFocusChanged: if (activeFocus) root._field = sayInput; else if (root._field === sayInput) root._field = null
+                            Keys.onReturnPressed: function (ev) {
+                                ev.accepted = true
+                                const words = text.trim()
+                                if (words === "") return
+                                text = ""
+                                TaskSource.change({ do: "say", id: card.taskData.ref, text: words })
+                                if (card.col) card.col.flick.forceActiveFocus()
+                            }
+                            Keys.onEscapePressed: function (ev) { ev.accepted = true; text = ""; if (card.col) card.col.flick.forceActiveFocus() }
+                        }
+                    }
+                    Text {
+                        visible: root.src && text !== ""
+                        width: parent.width; wrapMode: Text.Wrap; textFormat: Text.PlainText
+                        maximumLineCount: 30; elide: Text.ElideRight
+                        text: [card.taskData.locked || "", TaskSource.details[card.taskData.ref] || ""].filter(x => x !== "").join("\n\n")
+                        font.pixelSize: theme.typeCaption; color: Theme.textSecondary
+                    }
                 }
 
                 // Action bar
@@ -1374,10 +1614,22 @@ Item {
                         // (UI/UX Phase 21; they were 4 apart and 24 px).
                         spacing: 12
 
+                        // ↗ the task where it is kept
+                        RimePressable {
+                            id: webBtn
+                            visible: (card.taskData.url || "") !== ""
+                            width: 20; height: 20; radius: 5; hitMargin: 6
+                            activeFocusOnTab: card.keyed || card.open
+                            Accessible.name: "Open task in the browser"
+                            onActivated: { Qt.openUrlExternally(card.taskData.url); Popups.dashboardOpen = false }
+                            Rectangle { anchors.fill: parent; radius: parent.radius; color: webBtn.stateLayer(); Behavior on color { MotionColor {} } }
+                            Text { anchors.centerIn: parent; text: "↗"; font.pixelSize: theme.fs(10); color: webBtn.hovered ? Theme.textPrimary : Theme.textSecondary }
+                            RimeFocusRing { target: webBtn }
+                        }
                         // ← left
                         RimePressable {
                             id: leftBtn
-                            visible: card.colIdx > 0
+                            visible: card.colIdx > 0 && !card.locked
                             width: 20; height: 20; radius: 5; hitMargin: 6
                             activeFocusOnTab: card.keyed || card.open
                             Accessible.name: "Move task left"
@@ -1394,7 +1646,7 @@ Item {
                         // → right
                         RimePressable {
                             id: rightBtn
-                            visible: card.colIdx < 2
+                            visible: card.colIdx < 2 && !card.locked
                             width: 20; height: 20; radius: 5; hitMargin: 6
                             activeFocusOnTab: card.keyed || card.open
                             Accessible.name: "Move task right"
@@ -1411,9 +1663,10 @@ Item {
                         // ✕ delete — opens the confirmation overlay below.
                         RimePressable {
                             id: delBtn
+                            visible: !card.locked
                             width: 20; height: 20; radius: 5; hitMargin: 6
                             activeFocusOnTab: card.keyed || card.open
-                            Accessible.name: "Delete task"
+                            Accessible.name: card.removal || "Delete task"
                             onActivated: card.startDelete()
                             Rectangle {
                                 anchors.fill: parent; radius: parent.radius
@@ -1444,7 +1697,7 @@ Item {
                     anchors.centerIn: parent; spacing: 10
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: "Delete task?"; color: Theme.text; font.pixelSize: theme.fs(12); font.weight: Font.Medium
+                        text: card.removal !== "" ? card.removal + "?" : "Delete task?"; color: Theme.text; font.pixelSize: theme.fs(12); font.weight: Font.Medium
                     }
                     Row {
                         anchors.horizontalCenter: parent.horizontalCenter; spacing: 8
@@ -1464,13 +1717,13 @@ Item {
                                 border.color: Qt.rgba(Theme.text.r, Theme.text.g, Theme.text.b, 0.10); border.width: 1
                                 Behavior on color { MotionColor {} }
                             }
-                            Text { anchors.centerIn: parent; text: "Cancel"; font.pixelSize: theme.fs(11); color: Theme.textSecondary }
+                            Text { anchors.centerIn: parent; text: card.removal !== "" ? "Keep" : "Cancel"; font.pixelSize: theme.fs(11); color: Theme.textSecondary }
                             RimeFocusRing { target: cancelDelBtn }
                         }
                         RimePressable {
                             id: confirmDelBtn
-                            width: 64; height: 24; radius: 6; hitMargin: 4
-                            Accessible.name: "Delete task permanently"
+                            width: Math.max(64, delT.implicitWidth + 20); height: 24; radius: 6; hitMargin: 4
+                            Accessible.name: card.removal || "Delete task permanently"
                             // Removes the card that owns this very button — hands
                             // focus back to the column list, per rule 6.
                             onActivated: card.col._removeCard(card.taskData.id)
@@ -1479,7 +1732,7 @@ Item {
                                 color: confirmDelBtn.hovered ? Theme.dangerFillHover : Theme.dangerFill
                                 Behavior on color { MotionColor {} }
                             }
-                            Text { anchors.centerIn: parent; text: "Delete"; font.pixelSize: theme.fs(11); font.weight: Font.Bold; color: Theme.fixedLight }
+                            Text { id: delT; anchors.centerIn: parent; text: card.removal || "Delete"; font.pixelSize: theme.fs(11); font.weight: Font.Bold; color: Theme.fixedLight }
                             RimeFocusRing { target: confirmDelBtn }
                         }
                     }

@@ -48,6 +48,7 @@ singleton UpdateStateService 1.0 UpdateStateService.qml
 singleton UpdateRunService 1.0 UpdateRunService.qml
 singleton SettingsService 1.0 SettingsService.qml
 KanbanBoard KanbanBoard.qml
+singleton TaskSource 1.0 TaskSource.qml
 AppLauncher AppLauncher.qml
 singleton LauncherState 1.0 LauncherState.qml
 # How a desktop entry gets launched, for every caller. Both the launcher
