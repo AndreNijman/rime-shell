@@ -28,8 +28,8 @@ class Looks(private val c: Context) {
     private val own = Native.looks().toList().chunked(2).map { (id, name) -> Look(id, name, "", false) }
 
     fun all(): List<Look> {
-        fun cubes(d: File, pack: String, mine: Boolean) = d.listFiles { f -> f.extension == "cube" }.orEmpty().sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }).map { Look(it.path, it.nameWithoutExtension, pack, mine) }
-        val packs = folder.listFiles { f -> f.isDirectory }.orEmpty().sortedBy { it.name.lowercase() }.flatMap { cubes(it, it.name, true) }
+        fun cubes(d: File, pack: String, mine: Boolean) = d.listFiles { f -> f.extension == "cube" }.orEmpty().sortedBy { counted(it.nameWithoutExtension) }.map { Look(it.path, it.nameWithoutExtension, pack, mine) }
+        val packs = folder.listFiles { f -> f.isDirectory }.orEmpty().sortedBy { counted(it.name) }.flatMap { cubes(it, it.name, true) }
         return listOf(Look("", "Natural", "", false)) + own + cubes(folder, "", true) + packs + cubes(dark, DARKROOM, false)
     }
 

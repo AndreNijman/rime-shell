@@ -64,6 +64,9 @@ fun time(seconds: Double): String {
 }
 fun zoom(z: Float): String { val s = "%.1f".format(java.util.Locale.ROOT, z); return if (z < 0.995f) s.removePrefix("0") else s.removeSuffix(".0") }
 
+/** A name to sort by, in which 2 comes before 10. */
+fun counted(name: String): String = Regex("\\d+").replace(name.lowercase()) { it.value.trimStart('0').padStart(12, '0') }
+
 /** The zooms that have a button: each camera at the back, and what the main one gives without making pixels up. */
 fun stops(zooms: List<Float>): List<Float> = (zooms + listOf(2f, 5f).filter { z -> zooms.isNotEmpty() && zooms.none { abs(it - z) < 0.3f } }).distinct().sorted()
 fun stop(list: List<Float>, z: Float) = max(0, list.indexOfLast { z >= it - 0.01f })

@@ -79,4 +79,8 @@ class WordsTest {
         assertEquals(listOf("One", "Five"), p[2].looks.map { it.name }); assertEquals(listOf("Two"), p[1].looks.map { it.name })
         assertEquals(listOf("Three"), found(all, " night THR").map { it.name }); assertEquals(0, found(all, "natural").size)
     }
+
+    @Test fun namesAreSortedAsPeopleCount() {
+        assertEquals(listOf("Film 1", "film 02", "Film 10", "Night"), listOf("Night", "Film 10", "film 02", "Film 1").sortedBy { counted(it) })
+    }
 }
