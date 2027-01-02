@@ -182,7 +182,7 @@ class Film(private val c: Context, private val finder: Finder, private val s: Fi
                 val i = video.dequeueOutputBuffer(info, 20_000)
                 if (i == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) synchronized(lock) { videoTrack = muxer.addTrack(video.outputFormat); if (!(s.sound && s.lapse == 1 && s.slow == 1)) audioTrack = NONE; begin() }
                 if (i < 0) continue
-                if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) { write(true, video.getOutputBuffer(i)!!, info); out++; if (started) lastUs = maxOf(lastUs, info.presentationTimeUs) }
+                if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) { write(true, video.getOutputBuffer(i)!!, info); if (out++ == 0) Log.i("RimeCamera", "film: the first picture came out of the encoder, ${info.size} bytes"); if (started) lastUs = maxOf(lastUs, info.presentationTimeUs) }
                 video.releaseOutputBuffer(i, false)
                 if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
             }
@@ -192,7 +192,7 @@ class Film(private val c: Context, private val finder: Finder, private val s: Fi
 
     private fun begin() {
         if (started || videoTrack < 0 || audioTrack == -1) return
-        muxer.start(); started = true
+        muxer.start(); started = true; Log.i("RimeCamera", "film: the file is begun, sound ${audioTrack != NONE}")
         waiting.forEach { (v, p) -> muxer.writeSampleData(if (v) videoTrack else audioTrack, p.data, p.info) }; waiting.clear()
     }
     private fun write(v: Boolean, data: ByteBuffer, info: MediaCodec.BufferInfo) = synchronized(lock) {
@@ -302,6 +302,7 @@ class Film(private val c: Context, private val finder: Finder, private val s: Fi
                 drained.await(if (out == 0) 1 else 8, TimeUnit.SECONDS)
                 if (audioTrack != NONE) soundDone.await(8, TimeUnit.SECONDS)
                 val good = started && out > 0
+                Log.i("RimeCamera", "film: the end, $frames pictures in, $out out, ${WAYS[way].name}")
                 runCatching { if (started) muxer.stop() }.onFailure { wrong = "The film couldn't be finished." }
                 runCatching { muxer.release() }; runCatching { video.stop() }; video.release()
                 if (good && wrong?.contains("finished") != true) runCatching { Tags.add(file, "com.rime.noise", notes.toString()) }.onFailure { Trouble.note("the film's notes weren't kept", it) }

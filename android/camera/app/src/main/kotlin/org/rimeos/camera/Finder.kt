@@ -108,7 +108,7 @@ class Finder(private val told: Told) {
     fun film(to: Into?, done: (String?) -> Unit = {}) {
         handler.post {
             if (film != EGL14.EGL_NO_SURFACE) { use(nothing); EGL14.eglDestroySurface(display, film); film = EGL14.EGL_NO_SURFACE }
-            into = null; lostFrames = 0
+            into = null; lostFrames = 0; drawn = false
             val wrong = if (to == null) null else runCatching {
                 val c = if (to.deep) checkNotNull(config(true)) { "no ten bits" } else usual
                 film = EGL14.eglCreateWindowSurface(display, c, to.surface, intArrayOf(EGL14.EGL_NONE), 0)
@@ -117,6 +117,7 @@ class Finder(private val told: Told) {
                 check(use(film)) { "the surface can't be drawn on, EGL error ${EGL14.eglGetError()}" }
                 use(nothing)
                 into = to
+                Log.i("RimeCamera", "film: a surface to draw on, ${to.w}x${to.h}, ten bits ${to.deep}, EGL config ${IntArray(1).also { EGL14.eglGetConfigAttrib(display, c, EGL14.EGL_CONFIG_ID, it, 0) }[0]}")
             }.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
             if (wrong != null && film != EGL14.EGL_NO_SURFACE) { use(nothing); EGL14.eglDestroySurface(display, film); film = EGL14.EGL_NO_SURFACE }
             done(wrong)
@@ -189,7 +190,7 @@ class Finder(private val told: Told) {
             else if (at >= 0) {
                 Native.show(glass, 0, how(0, 0, f.w, f.h, part(w, h, f.w.toFloat() / f.h), turn = 270, mirror = f.mirror))
                 EGLExt.eglPresentationTimeANDROID(display, film, at)
-                if (!EGL14.eglSwapBuffers(display, film)) lostOne("doesn't take it")
+                if (!EGL14.eglSwapBuffers(display, film)) lostOne("doesn't take it") else if (!drawn) { drawn = true; Log.i("RimeCamera", "film: the first picture is drawn and taken, GL error ${GLES30.glGetError()}") }
             }
         }
         draw()
@@ -204,6 +205,7 @@ class Finder(private val told: Told) {
     }
     private var frames = 0
     private var lostFrames = 0
+    private var drawn = false
     private fun lostOne(how: String) { val e = EGL14.eglGetError(); if (lostFrames++ % 100 == 0) Trouble.note("a film's picture was lost: the surface $how, EGL error $e") }
     private fun measured(ms: Float) {
         took = if (took == 0f) ms else took + 0.3f * (ms - took)
