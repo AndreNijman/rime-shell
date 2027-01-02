@@ -57,6 +57,24 @@ test("every row of the list is written on its page", () => {
     }
     assert.deepStrictEqual(missing, []);
 });
+test("a row that only one bar has is found with that bar and no other", () => {
+    const has = (bar, q) => index.find(q, pages, bar).some(r => r.title.toLowerCase() === q);
+    assert(has("drift", "slant") && !has("floe", "slant") && !has("thaw", "slant"));
+    assert(has("floe", "distance from the edge") && !has("drift", "distance from the edge"));
+    for (const bar of ["drift", "floe", "thaw"]) assert(has(bar, "bar height"), bar);
+});
+test("Shape has nothing of the classic bar's while a new bar is in use", () => {
+    const look = read("services/config_tab/pages/AppearanceLook.qml");
+    for (const key of ["borderWidth", "notchRadius", "notchHeight"]) assert(!look.includes(key), key);
+    assert(!/classic bar only/i.test(look));
+});
+test("no property hides a function of the same name in SettingsService", () => {
+    const text = read("services/SettingsService.qml");
+    const own = re => [...text.matchAll(re)].map(m => m[1]);
+    const functions = own(/^ {4}function (\w+)/gm);
+    assert(functions.includes("isDefault"));
+    assert.deepStrictEqual(own(/^ {4}(?:readonly )?property \w+\s+(\w+)/gm).filter(p => functions.includes(p)), []);
+});
 test("a search finds a row by its name, by its other words, and nothing for nonsense", () => {
     const top = q => index.find(q, pages)[0];
     assert.strictEqual(top("night").title, "Night light");

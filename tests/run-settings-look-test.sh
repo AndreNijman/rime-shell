@@ -83,6 +83,29 @@ call nexus open sound; sleep 0.5; call test set barStyle classic
 want "a page the classic look does not have gives way to one it has"           "not s['look'] and s['page'] not in ('sound', 'about')"
 call test set barStyle thaw; sleep 0.5
 
+# Shape: each bar its own settings, and a picture that is the bar itself.
+shape() {   # shape NAME PYTHON, about `test shape`
+    local s="" _
+    for _ in $(seq 1 16); do
+        s="$(call test shape)"
+        if python3 -c 'import json,sys; s=json.loads(sys.argv[1]); sys.exit(0 if eval(sys.argv[2]) else 1)' "$s" "$2" 2>/dev/null; then
+            echo "  PASS  $1"; pass=$((pass + 1)); return 0
+        fi
+        sleep 0.25
+    done
+    echo "  FAIL  $1"; echo "        wanted $2"; echo "        got    $s"; fail=$((fail + 1))
+}
+call nexus open appearance; sleep 0.8
+shape "Thaw has the height and the corners"  "s['rows'] == ['Corner radius', 'Bar height', 'Reset the shape']"
+call test set barStyle drift; sleep 0.5
+shape "Drift has its curve and its slant"    "'Slant' in s['rows'] and 'Edge curve' in s['rows'] and 'Distance from the edge' not in s['rows'] and not s['back']"
+shape "the picture has a cut to look at"     "s['bar'] == 36 and s['plates'] == 2"
+call test set barHeight 50
+shape "it follows a slider, and the row can be put back" "s['bar'] == 50 and s['back'] == ['Bar height']"
+call test set barStyle floe; call test set floeDrop 12; sleep 0.5
+shape "Floe has its distance, and the picture too" "'Distance from the edge' in s['rows'] and 'Slant' not in s['rows'] and s['drop'] == 12 and s['bar'] == 56"
+call test set floeDrop 6; call test set barHeight 36; call test set barStyle thaw; sleep 0.5
+
 call test sweep
 swept=""; for _ in $(seq 1 120); do swept="$(call test swept)"; [ -n "$swept" ] && break; sleep 0.5; done
 if python3 -c 'import json,sys; s=json.loads(sys.argv[1]); sys.exit(0 if s["pages"] >= 20 and s["rows"] >= 80 and not s["missing"] else 1)' "$swept" 2>/dev/null; then
@@ -99,4 +122,4 @@ if [ -z "$bad" ]; then echo "  PASS  no script errors"; pass=$((pass + 1))
 else echo "  FAIL  no script errors"; echo "$bad" | sed 's/^/        /'; fail=$((fail + 1)); fi
 
 echo "settings-look: passed=$pass failed=$fail"
-[ "$fail" -eq 0 ] && [ "$pass" -ge 24 ]
+[ "$fail" -eq 0 ] && [ "$pass" -ge 29 ]

@@ -17,7 +17,7 @@ PanelWindow {
     property string screenName: screen ? screen.name : ""
     property bool placed: false          // BarHost has given it its output
 
-    readonly property int  barHeight: theme.px(36)
+    readonly property int  barHeight: theme.px(root.style.bar)
     readonly property bool shown: !ShellState.focusMode
 
     // ── What the panels need of the bar (BarPanels.qml) ──────────────────────
@@ -87,7 +87,7 @@ PanelWindow {
     color: "transparent"
     anchors { top: true; left: true; right: true }
     // The shade runs on a little below the bar; windows start under the bar.
-    implicitHeight: theme.px(56)
+    implicitHeight: theme.px(root.style.bar + 20)
     exclusiveZone: root.shown ? Math.max(root.barHeight, root.theme.exclusionGap) : 0
 
     // Unmapped under a fullscreen window, as the classic bar is.

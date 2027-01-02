@@ -25,7 +25,8 @@ Item {
     property var _known: ({})
     property bool _fallback: false
 
-    onKeyChanged: Qt.callLater(root._read)
+    onKeyChanged: later.restart()
+    Timer { id: later; interval: 0; onTriggered: root._read() }     // goes with this item; a callLater would not
     Component.onCompleted: root._read()
     // A video or a live wallpaper has no picture of its own; the still made of
     // it is written while it is being applied.

@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import "src"
 import "src/nexus"
+import "src/modules/Left"   // the Shape picture's bar has the dock, as the shell does
 import "src/components/config"
 import "src/components/controls"
 import "src/services/settings-index.js" as Index
@@ -34,6 +35,18 @@ ShellRoot {
                 ring: InputModality.keyboard, query: n ? n.query : "", found: n ? n.found.length : 0,
                 w: win.contentItem ? win.contentItem.width : 0
             })
+        }
+        // The Shape section: its rows, which can be put back, and the picture's bar.
+        function shape(): string {
+            const p = root.host().pageItem("appearance"), rows = [], back = []
+            let pic = null, on = false
+            root.walk(p, i => {
+                if (i.title !== undefined && i.visible && i.title === "Shape") on = true
+                if (on && i.visible && i.label !== undefined && i.resettable !== undefined) { rows.push(i.label); if (i.resettable) back.push(i.label) }
+                if (i.objectName === "picturePlates") pic = i
+                return false
+            })
+            return JSON.stringify({ rows: rows, back: back, bar: pic ? pic.height : 0, plates: pic ? pic.group.plates.length : 0, drop: pic ? pic.s.y : -1 })
         }
         function set(key: string, value: string): void { SettingsService.set(key, value) }
         function sweep(): void { sweep.i = 0; sweep.miss = []; sweep.seen = 0; sweep.end = ""; sweep.start() }

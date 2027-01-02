@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import "../../"
 import "../../services"
+import "../plates.js" as Plates
 import "../panels/right.js" as Right
 import "../panels/left.js" as Left
 import "../panels/centre.js" as Centre
@@ -13,6 +14,9 @@ import "../panels/cards.js" as Cards
 // only reads them. Loaded with the new bar and never with the classic one.
 Singleton {
     id: root
+
+    // The style in use, shaped as the person has it (Settings → Appearance → Shape).
+    readonly property var style: Plates.style(SettingsService.barStyle, SettingsService.barShape)
 
     // Every panel there is: {kind, file, button, title}, by key.
     readonly property var panels: Object.assign({}, Right.PANELS, Left.PANELS, Centre.PANELS, Cards.PANELS)

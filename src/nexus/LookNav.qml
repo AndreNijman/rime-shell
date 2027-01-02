@@ -29,7 +29,7 @@ Rectangle {
     property string query: ""
     property int    hit: 0
     readonly property bool searching: root.query.trim() !== ""
-    readonly property var  found: root.searching ? Index.find(root.query, PageRegistry.pages) : []
+    readonly property var  found: root.searching ? Index.find(root.query, PageRegistry.pages, SettingsService.barStyle) : []
 
     function focusSearch() { InputModality.keyboard = true; input.forceActiveFocus(); input.selectAll() }
     function takeFocus()   { list.forceActiveFocus() }

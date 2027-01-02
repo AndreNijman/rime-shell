@@ -21,17 +21,20 @@ Item {
     required property color  ink          // for a style whose clock stands on the wallpaper
 
     readonly property real k: root.theme.scale
-    readonly property var  s: Plates.style(SettingsService.barStyle)
+    readonly property var  s: BarState.style
 
     // Volume, brightness and the microphone (OsdState), on the output in use.
     // The contents once more, white and without plates, on the black of what
     // grows out of them (BarMessage).
+    // A picture of the bar (BarPicture): the sound's bars are asked for by the real
+    // one, and there is always a plate beside the clock, so that its cut can be seen.
+    property bool picture: false
     property var of: null                // …of these plates, moving exactly with them
     readonly property bool copy: root.of !== null
     readonly property bool black: root.s.solid || root.copy
     readonly property bool levelHere: !root.copy && OsdState.showing && OsdState.inNotch && root.visible
                                       && (CompositorService.focusedOutput === "" || CompositorService.focusedOutput === root.screenName)
-    readonly property bool leftHere:  BarActivity.music
+    readonly property bool leftHere:  BarActivity.music || root.picture
     readonly property bool rightHere: BarActivity.first !== ""
     readonly property SpringFollower _clock: SpringFollower { role: "plate"; target: root.levelHere || !_levelUp.gone ? level.implicitWidth + 2 * root._aside : clock.want }
     readonly property SpringFollower _left:  SpringFollower { role: "plate"; target: root.leftHere || !_leftUp.gone ? root._leftRoom : 0 }
@@ -71,7 +74,7 @@ Item {
     readonly property real groupWidth: root._clock.target + root._left.target + root._right.target
     readonly property int  flare: Math.ceil(root.s.flare * root.k)
 
-    height: root.theme.px(36)
+    height: root.theme.px(root.s.bar)
 
     Shape {
         objectName: "barPlates"
@@ -94,7 +97,7 @@ Item {
         ShapePath {
             strokeWidth: -1
             fillColor: Theme.background
-            PathSvg { path: root.s.solid || _plateUp.value <= 0 ? "" : Plates.path({ l: root.group.x1 + root._shoulder, r: root.group.x2 - root._shoulder, cutL: 0, cutR: 0, flareL: root.flare, flareR: root.flare }, 0, root.s.h * root.k, 36 * root.k, root.s.r * root.k) }
+            PathSvg { path: root.s.solid || _plateUp.value <= 0 ? "" : Plates.path({ l: root.group.x1 + root._shoulder, r: root.group.x2 - root._shoulder, cutL: 0, cutR: 0, flareL: root.flare, flareR: root.flare }, 0, root.s.h * root.k, root.s.bar * root.k, root.s.r * root.k, 0, root.k) }
         }
     }
     // What is beside the clock.
@@ -112,7 +115,8 @@ Item {
         atLeft: true
         BarMusic {
             id: music
-            copy: root.copy
+            title: root.picture ? "Music" : ""      // until there is some
+            copy: root.copy || root.picture
             up: root.leftUp
             anchors.verticalCenter: parent.verticalCenter
             anchors.verticalCenterOffset: root._middle
@@ -143,7 +147,7 @@ Item {
             onDashboard: root.openCalendar()
         }
     }
-    readonly property real _middle: root.theme.px(root.s.y + root.s.h / 2 - 18)
+    readonly property real _middle: root.theme.px(root.s.y + root.s.h / 2 - root.s.bar / 2)
     Item {
         objectName: "barLevelClip"
         x: root.group.x1 + root._shoulder

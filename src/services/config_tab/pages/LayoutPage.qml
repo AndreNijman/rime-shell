@@ -4,6 +4,7 @@ import "../../../"
 import "../../../theme"
 import "../../"
 import "../../../components/config"
+import "../../../bar/plates.js" as Plates
 
 // Config → Layout & Behavior
 //   • Bar & frame visibility
@@ -19,6 +20,10 @@ CfgScroll {
 
     lifecycle: "live"
     lifecycleError: SettingsService.lastError
+
+    // What the new bar takes for itself: less than that cannot be kept free.
+    readonly property int barTakes: SettingsLook.on ? Plates.style(SettingsService.barStyle, SettingsService.barShape).bar : 0
+    readonly property int edgeGap:  Math.max(root.barTakes, SettingsService.exclusionGap)
 
     // ── Display scaling ───────────────────────────────────────────────────────
     CfgSection {
@@ -235,7 +240,7 @@ CfgScroll {
                     id: desk
                     y: theme.px(16)
                     readonly property real gap: theme.px(SettingsService.spacing)
-                    readonly property real above: theme.px(SettingsService.exclusionGap + 8)
+                    readonly property real above: theme.px(root.edgeGap + 8)
                     Repeater {
                         model: 2
                         delegate: Rectangle {
@@ -266,10 +271,10 @@ CfgScroll {
             resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("exclusionGap")
             onResetClicked: SettingsService.reset("exclusionGap")
             label:       SettingsLook.pick("Space at the screen edge", "Screen edge gap")
-            description: SettingsLook.pick("Kept free for the bar.", "Reserved space at the screen edges")
+            description: SettingsLook.pick("Kept free for the bar, which takes " + root.barTakes + " px itself.", "Reserved space at the screen edges")
             CfgSlider {
-                from: 0; to: 80; step: 1; suffix: SettingsLook.pick(" px", "px")
-                value:   SettingsService.exclusionGap
+                from: root.barTakes; to: 80; step: 1; suffix: SettingsLook.pick(" px", "px")
+                value:   root.edgeGap
                 onMoved: function(v) { SettingsService.set("exclusionGap", v) }
             }
         }

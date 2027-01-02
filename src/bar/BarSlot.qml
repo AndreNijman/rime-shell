@@ -65,8 +65,8 @@ Item {
                 next.pad = root.kind === "card" ? { top: 18 * root.k, side: 18 * root.k, bottom: 18 * root.k }
                  : root.kind === "point" ? { top: 6 * root.k, side: 6 * root.k, bottom: 6 * root.k }
                  : root.kind === "sheet" ? { top: 14 * root.k, side: 18 * root.k, bottom: 18 * root.k }
-                 : { top: (root.hung ? 46 : 16) * root.k, side: 16 * root.k, bottom: 16 * root.k }
-        next.maxHeight = Qt.binding(() => root.outH - (root.side && root.hung ? 24 : 68) * root.k)
+                 : { top: (root.hung ? root.bar.style.bar + 10 : 16) * root.k, side: 16 * root.k, bottom: 16 * root.k }
+        next.maxHeight = Qt.binding(() => root.outH - (root.side && root.hung ? 24 : root.bar.style.bar + 32) * root.k)
         next.width = Qt.binding(() => Math.max(next.panelWidth, root.side && root.hung ? root.bar.sideWidth(root.kind) : 0))
         body.fromY = BarState.centred ? (root.outH - next.fullHeight) / 2 : BarState.pointer.y
         body.from = root.side ? icon : root.kind !== "point" ? root.outW / 2 : BarState.centred ? (root.outW - next.width) / 2 : BarState.pointer.x

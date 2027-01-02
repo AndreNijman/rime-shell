@@ -6,6 +6,7 @@
 // the search lands (CfgScroll.jumpTo); a row whose label is on its page twice
 // is reached through its section. "@" in front of a row marks one that is there
 // only on some computers: tests/settings-look-test.qml lets those be missing.
+// "@drift:" is one that only that bar has: with another it is not found.
 var PAGES = {
     appearance: [
         ["Top bar", "Design|bar classic drift floe thaw experimental"],
@@ -13,7 +14,7 @@ var PAGES = {
         ["Colours", "Light or dark|theme mode", "Colour scheme|matugen material palette theme", "Palette|accent colour color swatches"],
         ["Lock screen", "Background|lock screen lockscreen picture image"],
         ["Profile picture", "Picture|avatar me account photo profile"],
-        ["Shape", "Corner radius|rounding round corners", "Frame thickness|border width", "Notch radius|classic bar", "Notch height|classic bar", "Reset the shape|defaults corners"]
+        ["Shape", "Corner radius|rounding round corners", "Bar height|top bar size thickness", "@Bar corners|drift floe radius round plate", "@drift:Edge curve|drift fillet flare", "@drift:Slant|drift cut angle", "@drift:Gap beside the clock|drift spacing", "@floe:Gap between shapes|floe spacing", "@floe:Distance from the edge|floe float margin", "Reset the shape|defaults corners"]
     ],
     layout: [
         ["Size of the Shell", "Scaling|zoom dpi bigger smaller interface size mode", "@Size|factor scale", "@Measure from|scale from screen monitor"],
@@ -75,16 +76,17 @@ var PAGES = {
     ]
 };
 
-// The list as rows: { page, section, name, jump, keywords, sometimes }.
+// The list as rows: { page, section, name, jump, keywords, sometimes, bar }.
 var ROWS = (function () {
     var out = [];
     for (var page in PAGES)
         PAGES[page].forEach(function (sec) {
             sec.slice(1).forEach(function (line) {
                 var some = line.charAt(0) === "@", cut = line.indexOf("|");
-                var jump = line.slice(some ? 1 : 0, cut), at = jump.indexOf(" > ");
+                var own = /^@(drift|floe|thaw):/.exec(line);
+                var jump = line.slice(own ? own[0].length : some ? 1 : 0, cut), at = jump.indexOf(" > ");
                 out.push({ page: page, section: sec[0], name: at < 0 ? jump : jump.slice(at + 3), jump: jump,
-                           keywords: line.slice(cut + 1), sometimes: some });
+                           keywords: line.slice(cut + 1), sometimes: some, bar: own ? own[1] : "" });
             });
         });
     return out;
@@ -106,8 +108,10 @@ function rate(label, other, words) {
     }
     return s;
 }
+// Whether the bar in use (SettingsService.barStyle) has this row.
+function has(row, bar) { return row.bar === "" || bar === undefined || row.bar === bar; }
 // The best thirty, pages and rows together. `pages` is PageRegistry.pages.
-function find(query, pages) {
+function find(query, pages, bar) {
     var words = String(query).trim().toLowerCase().split(/\s+/).filter(function (w) { return w !== ""; });
     if (words.length === 0) return [];
     var out = [], n = 0;
@@ -115,7 +119,7 @@ function find(query, pages) {
         var s = rate(p.title, p.subtitle, words);
         if (s > 0) out.push({ s: s + 1.5, n: n++, page: p.id, title: p.title, where: p.group, art: p.art, jump: "" });
         ROWS.forEach(function (r) {
-            if (r.page !== p.id || r.name === p.title) return;
+            if (r.page !== p.id || r.name === p.title || !has(r, bar)) return;
             var t = rate(r.name, r.keywords + " " + r.section, words);
             if (t > 0) out.push({ s: t, n: n++, page: p.id, title: r.name, art: p.art, jump: r.jump,
                                   where: p.title + (r.section !== "" && r.section !== p.title && r.section !== r.name ? ", " + r.section : "") });
@@ -125,4 +129,4 @@ function find(query, pages) {
     return out.slice(0, 30);
 }
 
-if (typeof module !== "undefined") module.exports = { PAGES: PAGES, ROWS: ROWS, rate: rate, find: find };
+if (typeof module !== "undefined") module.exports = { PAGES: PAGES, ROWS: ROWS, rate: rate, has: has, find: find };

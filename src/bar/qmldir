@@ -19,6 +19,7 @@ BarLeft 1.0 BarLeft.qml
 BarPanel 1.0 BarPanel.qml
 BarPanels 1.0 BarPanels.qml
 BarPart 1.0 BarPart.qml
+BarPicture 1.0 BarPicture.qml
 BarPlates 1.0 BarPlates.qml
 BarRight 1.0 BarRight.qml
 BarShade 1.0 BarShade.qml
