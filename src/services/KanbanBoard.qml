@@ -464,7 +464,8 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             Row {
                 id: groupRow
-                x: 5; y: 5; spacing: 6
+                anchors.left: parent.left; anchors.leftMargin: 5
+                y: 5; spacing: 6
                 GroupChip { label: "All"; on: root._group === ""; onActivated: root._group = "" }
                 Repeater {
                     model: TaskSource.groups
