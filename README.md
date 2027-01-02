@@ -42,7 +42,7 @@ The standard desktop shell of Rime OS: a modular Wayland shell built with Quicks
   Deadlines
 - **Notepad**: a pad that stays on screen while you work. Open it with
   SUPER+SHIFT+N or the Notepad tile on the Dashboard's Home; drag it by its
-  header and resize it from any edge. Paste or drop pictures and files into
+  header, or by holding SUPER anywhere on it, and resize it from any edge. Paste or drop pictures and files into
   it: a picture is copied into the note, a file shows as a chip that opens it.
   The note, its pictures and the pad's place are kept across restarts
   (`~/.local/state/rime-shell/notepad/`, the note 0600), written within

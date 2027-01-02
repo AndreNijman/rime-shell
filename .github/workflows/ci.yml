@@ -3954,6 +3954,9 @@ jobs:
             "tests/settings-look-test.qml"
             "tests/settings-look-test.js"
             "tests/run-settings-look-test.sh"
+            "src/components/SuperDrag.qml"
+            "tests/super-drag-test.qml"
+            "tests/run-super-drag-test.sh"
             "tests/settings-pages-test.qml"
             "tests/run-settings-pages-test.sh"
             "tests/settings-staged-test.qml"
@@ -4115,6 +4118,25 @@ jobs:
           # was pinned. Raise it with the suite; never lower it to go green.
           passed=$(sed -n 's/^run-notepad-test: passed=\([0-9]*\) failed=0$/\1/p' notepad.log)
           [ "${passed:-0}" -ge 93 ] || { echo "only ${passed:-0} headless checks passed; at least 93 must"; exit 1; }
+
+      # SUPER+drag on the notepad and Settings, with a real pointer and a real
+      # SUPER under labwc. The Arch job has no quickshell; here a SKIP fails.
+      - name: SUPER+drag moves the shell's own windows (labwc, nixpkgs quickshell)
+        background: true
+        shell: bash tests/ci-step.sh bash -e {0}
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          out=$(readlink -f result)
+          pkgs="quickshell labwc wlr-randr wtype dbus gawk coreutils findutils python3 mesa"
+          args=(); for p in $pkgs; do args+=("nixpkgs#$p"); done
+          mesa=$(nix build --no-link --print-out-paths --inputs-from "$RIME_OS_FLAKE" nixpkgs#mesa | sed -n 1p)
+          nix shell --inputs-from "$RIME_OS_FLAKE" "${args[@]}" --command env \
+            QML_IMPORT_PATH="$out/lib/qt-6/qml" \
+            __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
+            LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
+            ./tests/run-super-drag-test.sh 2>&1 | tee super-drag.log
+          grep -Eq '^super-drag: passed=9 failed=0$' super-drag.log
 
       # The agent features' switch on the real shell: off by default, on, and
       # off again, and the services behind it. The Arch job has no quickshell

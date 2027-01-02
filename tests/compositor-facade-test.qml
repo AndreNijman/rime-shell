@@ -88,7 +88,7 @@ ShellRoot {
         "windowFocus", "windowMove", "windowClose", "windowPreview", "windowPlaces",
         "overview", "accentBorder", "gaps", "tilingLayout",
         "keyboardInterception", "screenShader", "nightLight", "keyboardLayouts", "motion",
-        "launchEvent", "shellKeybinds"
+        "launchEvent", "shellKeybinds", "shellWindows"
     ]
 
     // The product names, duplicated on purpose for the same reason as the

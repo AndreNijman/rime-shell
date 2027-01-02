@@ -427,6 +427,7 @@ if m="$(mutate foreground-wl-copy drop_setsid)"; then
     mutants=$((mutants + 1))
     run_mutant "$m" grim slurp wl-copy notify-send \
         -- XDG_CURRENT_DESKTOP=labwc:wlroots STUB_WLCOPY_SLEEP=2 -- output
+    for _ in {1..50}; do called wl-copy && break; sleep 0.1; done   # in the background: it may not have started yet
     if [ -n "$(pgid_of wl-copy)" ] && [ "$(pgid_of wl-copy)" = "$(pgid_of grim)" ]; then
         ok "self-test wl-copy left in the script's process group: caught"
     else
