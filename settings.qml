@@ -2,7 +2,9 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "./src"
+import "./src/components"
 import "./src/nexus"
+import "./src/services"
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Rime Settings — the settings app for sessions that run no Rime Shell (GNOME,
@@ -87,6 +89,28 @@ ShellRoot {
 
             // For the IPC handler below: the page item SettingsHost built.
             function pageItem(id) { return host.pageItem(id) }
+        }
+    }
+
+    // "What's in this update", an ordinary window here as well.
+    LazyLoader {
+        active: ReleaseNotesService.open
+
+        FloatingWindow {
+            title: "What's new in Rime"
+            implicitWidth: 760
+            implicitHeight: 680
+            minimumSize: Qt.size(480, 360)
+            color: Theme.background
+            onVisibleChanged: if (!visible) ReleaseNotesService.close()
+
+            ReleaseNotesView {
+                id: notes
+                anchors.fill: parent
+                focus: true
+                onCloseRequested: ReleaseNotesService.close()
+                Component.onCompleted: notes.takeFocus()
+            }
         }
     }
 

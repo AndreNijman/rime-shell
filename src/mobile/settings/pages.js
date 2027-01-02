@@ -28,6 +28,7 @@ var PAGES = [
       items: ["Touch test|screen digitiser", "Colour test|dead pixel display", "Speaker test|sound tone", "Sensors|camera fingerprint gps nfc vibration torch"] },
     { id: "update", title: "System update", also: "upgrade new", sign: "info", group: 2, file: "UpdatePage.qml",
       items: ["Version|about release kernel"] },
+    { id: "notes", title: "What's in this update", also: "release notes changelog new", sign: "info", under: "update", file: "NotesPage.qml", items: [] },
     { id: "earbuds", title: "Earbuds", also: "headphones sony", sign: "buds", under: "devices", file: "EarbudsPage.qml",
       items: ["Noise cancelling|earbuds ambient quiet", "Equaliser|earbuds sound bass treble"] },
     { id: "watch", title: "Watch", also: "galaxy wear", sign: "watch", under: "devices", file: "WatchPage.qml",

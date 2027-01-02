@@ -1,28 +1,27 @@
 #!/usr/bin/env bash
 # ─────────────────────────────────────────────────────────────────────────────
-#  check-release-service.sh — after an update the Shell opens that release's
-#  rimeos.com page once, and only once it exists (src/services/ReleaseService.qml).
+#  check-release-service.sh — after an update the Shell shows what that
+#  release changed once, and only once its notes are here (src/services/ReleaseService.qml).
 #
-#  Andre, 2026-09-29: "every update from now on after updating opens a page in
-#  your default browser on the website that has the update and what this update
-#  has". rimeos.com master spec §7. The decisions are release.js (node
+#  In a window of the shell's own (ReleaseNotesService), never the browser.
+#  rimeos.com master spec §7. The decisions are release.js (node
 #  tests/release-test.js); the service end to end is run-release-service-test.
 #  These are the properties a later edit would break without either noticing:
 #
 #   ONCE      it is started once, from shell.qml's start-up scope, never inside
-#             the per-screen Variants (one per monitor = one tab per monitor)
-#   PROBE     the browser is only ever launched from the probe's 200 branch: a
-#             page that does not answer yet stays pending instead of opening a
-#             404 (the site publishes on its own schedule)
-#   DETACHED  the opener is detached (setsid -f), so the browser does not die
+#             the per-screen Variants (one per monitor = asked once per monitor)
+#   HELD      the window is only ever opened with the release's notes here; until
+#             then it stays pending, and nothing opens the browser by itself
+#   DETACHED  "On the web" opens the user's default browser: the opener is detached (setsid -f), so the browser does not die
 #             with a shell restart, and it is the user's default browser
 #   SETTLED   it decides only after SettingsService has read settings.json:
 #             before that, a user who turned it off reads as on (measured)
 #   SETTING   "Open what's new after an update" is a saved setting, default on,
 #             with its switch on the Misc page's Updates section
-#   ROLLBACK  booting an older release shows a notice and never probes/opens
-#   PRIVATE   the only network use is the probe of the public page: no data is
-#             sent (no POST, no upload flags) — spec §7.5 "No state is uploaded"
+#   ROLLBACK  booting an older release shows a notice and never the window
+#   PRIVATE   the only network use is plain https GETs of rimeos.com's public
+#             files by ReleaseNotesService: no data is sent (no POST, no upload
+#             flags) — spec §7.5 "No state is uploaded"
 #
 #  Each rule is mutated on a copy to prove it can fail.
 # ─────────────────────────────────────────────────────────────────────────────
@@ -39,6 +38,8 @@ import re, sys, pathlib
 root = pathlib.Path(sys.argv[1])
 def code(p):
     return "\n".join(l.split("//", 1)[0] for l in (root / p).read_text().split("\n"))
+def code_all(p):   # with what follows // in an address
+    return "\n".join(l for l in (root / p).read_text().split("\n") if not l.strip().startswith("//"))
 def verdict(rule, good, detail=""):
     print(rule, "PASS" if good else "FAIL", detail)
 
@@ -49,12 +50,12 @@ verdict("ONCE", bool(ref) and var > 0 and ref.start() < var and sh.count("Releas
         "referenced %d time(s), before the Variants: %s" % (sh.count("ReleaseService"), bool(ref) and ref.start() < var))
 
 rs = code("src/services/ReleaseService.qml")
-probe = re.search(r'property Process _probeProc\s*:\s*Process\s*\{(.*?)\n    \}', rs, re.S)
-p = probe.group(1) if probe else ""
-starts = len(re.findall(r'_openProc\.running\s*=\s*true', rs))
-verdict("PROBE", bool(probe) and re.search(r'code === "200"\)\s*\{[^}]*_openProc\.running\s*=\s*true', p, re.S) is not None
-        and starts == 1 and re.search(r'"curl"', rs) is not None,
-        "_openProc started %d time(s)" % starts)
+show = re.search(r'function _show\([^)]*\)\s*\{(.*?)\n    \}', rs, re.S)
+p = show.group(1) if show else ""
+autos = len(re.findall(r'ReleaseNotesService\.show\([^)]*true\)', rs))
+verdict("HELD", re.search(r'if \(ReleaseNotesService\.has\(root\.booted\.id\)[^{]*&& ReleaseNotesService\.show\(url, "", true\)\)', p, re.S) is not None
+        and autos == 1 and len(re.findall(r'_openArgv\(', rs)) == 2,
+        "opened by itself in %d place(s)" % autos)
 
 verdict("DETACHED", 'setsid -f' in rs and '/usr/libexec/rime-open-browser' in rs, "opener launch")
 
@@ -73,24 +74,25 @@ verdict("SETTING", re.search(r'property bool\s+openReleaseNotes\s*:\s*true', st)
 dec = re.search(r'function _decide\(\)\s*\{(.*?)\n    \}', rs, re.S)
 d = dec.group(1) if dec else ""
 rb = re.search(r'if \(d\.action === "rollback"\)\s*\{(.*?)\}', d, re.S)
-verdict("ROLLBACK", bool(rb) and "_probe" not in rb.group(1) and "_openProc" not in rb.group(1)
+verdict("ROLLBACK", bool(rb) and "_show" not in rb.group(1) and "ReleaseNotesService" not in rb.group(1)
         and "_notify(" in rb.group(1), "rollback branch")
 
-net = re.findall(r'"(curl|wget|http[^"]*)"', rs)
-verdict("PRIVATE", "curl" in net and "wget" not in net
-        and not re.search(r'"(-d|--data[^"]*|-F|--form|-T|--upload-file|-X)"', rs), "network use: %s" % sorted(set(net)))
+ns = code_all("src/services/ReleaseNotesService.qml")
+verdict("PRIVATE", not re.search(r'"(curl|wget|http)', rs) and ns.count('"curl"') == 1 and '"--proto", "=https"' in ns
+        and 'site: "https://rimeos.com/updates"' in ns and not re.search(r'"(wget|-d|--data[^"]*|-F|--form|-T|--upload-file|-X)"', ns),
+        "network use")
 PY
 }
 
 label() {
     case "$1" in
         ONCE)     echo "started once, outside the per-screen Variants" ;;
-        PROBE)    echo "the browser is launched only after the page answers 200" ;;
+        HELD)     echo "the window opens by itself only with the notes here" ;;
         DETACHED) echo "the default browser, detached from the shell" ;;
         SETTLED)  echo "it decides only once the settings file has been read" ;;
         SETTING)  echo "\"Open what's new after an update\" is a saved setting, default on, with its switch" ;;
-        ROLLBACK) echo "a rollback gets a notice, never the page" ;;
-        PRIVATE)  echo "the only network use is the probe; nothing is sent" ;;
+        ROLLBACK) echo "a rollback gets a notice, never the window" ;;
+        PRIVATE)  echo "the only network use is GETs of public files; nothing is sent" ;;
     esac
 }
 
@@ -119,19 +121,18 @@ PY
 }
 mutant "a second reference inside the per-screen Variants" shell.qml \
     'Variants {' $'Variants {\n                property var _again: ReleaseService' ONCE
-mutant "opening without the probe" src/services/ReleaseService.qml \
-    $'            if (d.state) root._save(d.state)      // pending until it has opened\n            root._probe(d.url)' \
-    $'            if (d.state) root._save(d.state)\n            root._openProc.running = true' PROBE
+mutant "opening without the notes" src/services/ReleaseService.qml \
+    'ReleaseNotesService.has(root.booted.id) && ' '' HELD
 mutant "a launch the shell owns" src/services/ReleaseService.qml \
     'setsid -f \"$h\" \"$2\"' '\"$h\" \"$2\"' DETACHED
 mutant "deciding before the settings are read" src/services/ReleaseService.qml \
     'if (!SettingsService._loaded) { root._wantCheck = true; return }' '' SETTLED
 mutant "the setting off by default" src/services/SettingsService.qml \
     'property bool   openReleaseNotes:   true' 'property bool   openReleaseNotes:   false' SETTING
-mutant "a rollback that opens the page" src/services/ReleaseService.qml \
-    $'        if (d.action === "rollback") {\n' $'        if (d.action === "rollback") {\n            root._probe(d.url)\n' ROLLBACK
-mutant "a probe that posts" src/services/ReleaseService.qml \
-    '"--max-time", "10", canonical]' '"--max-time", "10", "--data", "x", canonical]' PRIVATE
+mutant "a rollback that opens the window" src/services/ReleaseService.qml \
+    $'        if (d.action === "rollback") {\n' $'        if (d.action === "rollback") {\n            root._show(d.url, d.state)\n' ROLLBACK
+mutant "a fetch that posts" src/services/ReleaseNotesService.qml \
+    '"--compressed",' '"--compressed", "--data", "x",' PRIVATE
 
 echo
 echo "check-release-service: passed=$pass failed=$fail"

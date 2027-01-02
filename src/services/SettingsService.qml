@@ -112,9 +112,9 @@ QtObject {
     property string avatarPath:         ""         // empty → a still of the wallpaper
 
     // ── What's new after an update (2026-09-29) ─────────────────────────────
-    // ReleaseService opens the booted release's page on rimeos.com once after
-    // an update (rimeos.com spec §7.4, "Open what's new after an update",
-    // default on). Off: a notification offers the page instead.
+    // ReleaseService shows what the booted release changed once after an
+    // update (rimeos.com spec §7.4, "Open what's new after an update",
+    // default on). Off: a notification offers it instead.
     property bool   openReleaseNotes:   true
 
     // ── Window layout (2026-09-29) ───────────────────────────────────────────

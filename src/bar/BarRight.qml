@@ -84,7 +84,7 @@ Row {
                 target: update
                 view: update.view
                 whatsNew: update.notes
-                onOpenNotes: if (update.notes) ReleaseService.openUrl(update.notes.url)
+                onOpenNotes: if (update.notes) ReleaseNotesService.show(update.notes.url, root.screenName)
                 onOpenSettings: update.settings()
                 onDismissed: Qt.callLater(function () { menu.active = false })
             }

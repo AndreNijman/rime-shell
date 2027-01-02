@@ -422,7 +422,7 @@ function indicator(status, checker, run) {
 }
 
 // whatsNew(status, checker, bootedId) → { url, release, from } or null
-// The "What's in this update" link: the release page on rimeos.com for the
+// The "What's in this update" notes, named by their page on rimeos.com: the
 // release this update brings, with ?from= the release this machine runs, so
 // the page also lists every release in between. Offered only where the bar's
 // icon is about an update still to come:

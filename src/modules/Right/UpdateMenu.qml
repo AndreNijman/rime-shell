@@ -5,13 +5,13 @@ import "../../"
 // ============================================================
 // UpdateMenu — what a click on the bar's update icon offers.
 //
-//   What's in this update     the release's page on rimeos.com, with
-//                             ?from= the release this machine runs, so
-//                             the page lists every release in between
+//   What's in this update     what the release changes, and every
+//                             release since the one this machine runs,
+//                             in a window (ReleaseNotesService)
 //   Open Updates settings     Settings → Updates on this screen
 //
-// The icon used to open Settings straight away; the page on the
-// site is the one thing it could not say ("what will this update
+// The icon used to open Settings straight away; the notes are
+// the one thing it could not say ("what will this update
 // actually include"), so a click now opens this menu with both.
 // A header names the release when the checker said which one.
 //
@@ -160,7 +160,6 @@ PopupWindow {
                 objectName: "whatsNewRow"
                 glyph: "󰖟"
                 label: qsTr("What's in this update")
-                hint: "rimeos.com"
                 onActivated: { root.close(); root.openNotes() }
             }
             MenuRow {
@@ -177,12 +176,11 @@ PopupWindow {
         id: row
         property string glyph: ""
         property string label: ""
-        property string hint: ""
         signal activated()
 
         readonly property bool lit: hov.hovered || root.curItem === row
         Accessible.role: Accessible.MenuItem
-        Accessible.name: row.hint !== "" ? row.label + ", opens " + row.hint : row.label
+        Accessible.name: row.label
         Accessible.onPressAction: row.activated()
 
         width: parent ? parent.width : 0
@@ -209,15 +207,6 @@ PopupWindow {
                 color: Theme.textPrimary
                 font.pixelSize: root.theme.fs(13)
             }
-        }
-        Text {
-            visible: row.hint !== ""
-            anchors.right: parent.right
-            anchors.rightMargin: root.theme.px(10)
-            anchors.verticalCenter: parent.verticalCenter
-            text: row.hint
-            color: Theme.subtext
-            font.pixelSize: root.theme.fs(11)
         }
 
         HoverHandler {

@@ -230,27 +230,26 @@ ShellRoot {
                          function () { root.eq("checker only: update available", root.heroTitle(), "Update available"); root.next() })
         })
     }
-    // "What's in this update": the release page on rimeos.com (liveupdate.js
-    // whatsNew()), opened through ReleaseService's browser (a stand-in here).
-    readonly property string openedLog: Quickshell.env("RIME_UP_OPENED") || ""
+    // "What's in this update": the release's notes (liveupdate.js whatsNew()),
+    // in their own window (ReleaseNotesService).
     function writeChecker(text, then) {
         root.run(["sh", "-c", "mkdir -p \"${2%/*}\" && printf '%s' \"$1\" > \"$2\"", "sh", text, root.checkerPath], then)
     }
     function whatsNewLink() {
-        root.check("checker without release=: a link to every release",
-                   root.showing("Every Rime release and what it changed, on rimeos.com.") !== null)
+        root.check("checker without release=: the latest releases",
+                   root.showing("The latest Rime releases and what they changed.") !== null)
         root.writeChecker("state=available\ndigest=sha256:" + "4".repeat(64) + "\nrelease=2026.11.04.4\nrunning=2026.11.01\n", function () {
-            const want = "What Rime 2026.11.04.4 changes, and every release since 2026.10.09, on rimeos.com."
+            const want = "What Rime 2026.11.04.4 changes, and every release since 2026.10.09."
             root.waitFor("the checker's release on the page", function () { return root.showing(want) !== null }, function () {
                 root.check("the row names the release on offer and the one running (release.json)", root.showing(want) !== null)
-                const b = root.button("Open")
-                root.check("an Open button", b !== null)
+                const b = root.button("Read")
+                root.check("a Read button", b !== null)
                 if (b) b.press()
-                root.run(["sh", "-c", "for i in $(seq 1 50); do [ -s \"$1\" ] && exec cat \"$1\"; sleep 0.1; done; exit 1", "sh",
-                          root.openedLog], function (code) {
-                    root.eq("Open handed the browser something", code, 0)
-                    root.place("checker-available", root.checkerPath, function () { root.next() })
-                })
+                root.eq("Read opens the release's notes, from the running release",
+                        [ReleaseNotesService.open, ReleaseNotesService.id, ReleaseNotesService.from].join(" "),
+                        "true 2026.11.04.4 2026.10.09")
+                ReleaseNotesService.close()
+                root.place("checker-available", root.checkerPath, function () { root.next() })
             }, 40)
         })
     }

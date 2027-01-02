@@ -20,8 +20,8 @@ import "../../"
 //
 // A click (or Return/Space on the focused icon) opens a small menu when there
 // is an update to come — available, or installed and waiting for a restart:
-// "What's in this update" opens that release's page on rimeos.com in the
-// default browser (liveupdate.js whatsNew(), ReleaseService.openUrl), and
+// "What's in this update" shows that release's notes in their own window
+// (liveupdate.js whatsNew(), ReleaseNotesService.show), and
 // "Open Updates settings" opens Settings → Updates on this screen, which says
 // the rest and has the Update now button. A failure with nothing queued has
 // no release to show, so there the click opens Settings → Updates directly.
@@ -51,7 +51,7 @@ Item {
         NexusState.openAt("updates", root.screenName)
     }
     function openNotes() {
-        if (root.whatsNew) ReleaseService.openUrl(root.whatsNew.url)
+        if (root.whatsNew) ReleaseNotesService.show(root.whatsNew.url, root.screenName)
     }
     function toggleMenu() {
         if (menuLoader.active) { menuLoader.active = false; return }

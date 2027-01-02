@@ -403,13 +403,13 @@ CfgScroll {
                 CfgSection {
                     title: "Updates"
 
-                    // rimeos.com spec §7.4. ReleaseService opens the page once, when it
-                    // is published; off, a notification offers it instead.
+                    // rimeos.com spec §7.4. ReleaseService shows the notes once, when they
+                    // are here; off, a notification offers them instead.
                     CfgRow {
                         resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("openReleaseNotes")
                         onResetClicked: SettingsService.reset("openReleaseNotes")
                         label:       "Open what's new after an update"
-                        description: "After Rime updates, open that release's page on rimeos.com once"
+                        description: "After Rime updates, show what that release changed once"
                         CfgSwitch {
                             checked: SettingsService.openReleaseNotes
                             onToggled: function(v) { SettingsService.set("openReleaseNotes", v) }

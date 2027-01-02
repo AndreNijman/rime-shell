@@ -5,7 +5,8 @@ import "./src/services"
 // Staged into the repo root by tests/run-release-service-test.sh. Instantiates
 // the REAL ReleaseService (the shell's own singleton, its release.js, its
 // Processes) and reports what it decided once it has settled: the runner's
-// stubbed curl, rpm-ostree, notify-send and opener record what it did.
+// stubbed rpm-ostree and notify-send record what it did, and the notes' window
+// (ReleaseNotesService) says what it was opened on.
 ShellRoot {
     property var _r: ReleaseService
     Timer {
@@ -18,6 +19,8 @@ ShellRoot {
             if (settled || n > 100) {
                 console.warn("RESULT " + (ReleaseService.lastAction || "(none)") + " " + (ReleaseService.lastUrl || "-")
                              + " rollback=" + ReleaseService.hasRollback)
+                const n = ReleaseNotesService
+                console.warn("WINDOW " + (n.open ? n.url + (n.quiet ? " quiet" : "") : "-"))
                 Qt.quit()
             }
         }
