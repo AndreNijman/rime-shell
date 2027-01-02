@@ -638,7 +638,7 @@ void RimeCamera::run()
                 if (!planned) {
                     planned = true;
                     plan(*t, w, lens, l, r, light, toneEv, restless < 0.0015);
-                    if (t->lit) { t->wanted = std::min(t->wanted, std::max(2, int(200000 / std::max(r.taken.us, 33000.0)))); t->extra = 0; t->longer.reset(); }
+                    if (t->lit) { t->wanted = std::min(t->wanted, std::max(1, int(200000 / std::max(r.taken.us, 33000.0)))); t->extra = 0; t->longer.reset(); }
                     if (t->with) { asked = *t->with; source->expose(asked); }
                     else if (!t->lit) {
                         // The moment was before the finger came down: frames from then count, if nothing was changing.

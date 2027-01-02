@@ -26,10 +26,10 @@ Item {
     function _take() { if (root._step !== "settling") return; _most.stop(); root._step = "taking"; root.camera.shoot(true); _end.restart() }
     onHelpsChanged: { root.light = false; root._step = "" }
     Connections { target: root.camera; function onChanged() { if (root._step === "settling" && !_least.running && root.camera.now.settled) root._take() } }
-    Connections { target: root.camera; function onCaught() { if (root._step === "taking") root._step = "" } }
+    Connections { target: root.camera; function onCaught() { _end.stop(); if (root._step === "taking") root._step = "" } }
     Timer { id: _least; interval: 350 }
     Timer { id: _most; interval: 900; onTriggered: root._take() }
-    Timer { id: _end; interval: 1500; onTriggered: root._step = "" }      // no picture came
+    Timer { id: _end; interval: 1500 + 3 * root.camera.now.shutter / 1000; onTriggered: root._step = "" }      // no picture came
 
     // A light that is put back when its input ends, which it does with the app too, however that ends. So it is never
     // stopped, which would leave it lit: only its input is closed.
