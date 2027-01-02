@@ -104,16 +104,22 @@ class Finder(private val told: Told) {
         if (surface == null) done.await(1, java.util.concurrent.TimeUnit.SECONDS)
     }
 
-    fun film(to: Into?, done: () -> Unit = {}) {
+    /** `done` is told why it can't be drawn, or nothing. */
+    fun film(to: Into?, done: (String?) -> Unit = {}) {
         handler.post {
             if (film != EGL14.EGL_NO_SURFACE) { use(nothing); EGL14.eglDestroySurface(display, film); film = EGL14.EGL_NO_SURFACE }
-            into = null
-            if (to != null) {
-                val c = config(to.deep) ?: usual
+            into = null; lostFrames = 0
+            val wrong = if (to == null) null else runCatching {
+                val c = if (to.deep) checkNotNull(config(true)) { "no ten bits" } else usual
                 film = EGL14.eglCreateWindowSurface(display, c, to.surface, intArrayOf(EGL14.EGL_NONE), 0)
-                if (film == EGL14.EGL_NO_SURFACE) { Trouble.note("the film can't be drawn, EGL error ${EGL14.eglGetError()}"); told.failed("The film can't be drawn.") } else into = to
-            }
-            done()
+                val made = EGL14.eglGetError()
+                check(film != EGL14.EGL_NO_SURFACE) { "no surface, EGL error $made" }
+                check(use(film)) { "the surface can't be drawn on, EGL error ${EGL14.eglGetError()}" }
+                use(nothing)
+                into = to
+            }.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
+            if (wrong != null && film != EGL14.EGL_NO_SURFACE) { use(nothing); EGL14.eglDestroySurface(display, film); film = EGL14.EGL_NO_SURFACE }
+            done(wrong)
         }
     }
 
@@ -132,8 +138,12 @@ class Finder(private val told: Told) {
             EGL14.EGL_RED_SIZE, n, EGL14.EGL_GREEN_SIZE, n, EGL14.EGL_BLUE_SIZE, n, EGL14.EGL_RENDERABLE_TYPE, EGLExt.EGL_OPENGL_ES3_BIT_KHR,
             EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT or if (deep) 0 else EGL14.EGL_PBUFFER_BIT, if (films) RECORDABLE else EGL14.EGL_NONE, 1, EGL14.EGL_NONE,
         )
-        val out = arrayOfNulls<EGLConfig>(1)
-        return if (EGL14.eglChooseConfig(display, want, 0, out, 0, 1, IntArray(1), 0)) out[0] else null
+        val out = arrayOfNulls<EGLConfig>(64); val many = IntArray(1)
+        if (!EGL14.eglChooseConfig(display, want, 0, out, 0, out.size, many, 0)) return null
+        if (!deep) return out[0]
+        // "At least ten" can be more than an encoder takes: exactly ten, ten, ten and two.
+        fun of(c: EGLConfig?, what: Int) = IntArray(1).also { EGL14.eglGetConfigAttrib(display, c, what, it, 0) }[0]
+        return out.take(many[0]).firstOrNull { of(it, EGL14.EGL_RED_SIZE) == 10 && of(it, EGL14.EGL_BLUE_SIZE) == 10 && of(it, EGL14.EGL_ALPHA_SIZE) == 2 }
     }
 
     private fun begin() {
@@ -175,10 +185,11 @@ class Finder(private val told: Told) {
         val first = fresh; fresh = false
         into?.let { f ->
             val at = f.time(now)
-            if (at >= 0 && use(film)) {
+            if (at >= 0 && !use(film)) lostOne("can't be drawn on")
+            else if (at >= 0) {
                 Native.show(glass, 0, how(0, 0, f.w, f.h, part(w, h, f.w.toFloat() / f.h), turn = 270, mirror = f.mirror))
                 EGLExt.eglPresentationTimeANDROID(display, film, at)
-                if (!EGL14.eglSwapBuffers(display, film)) Trouble.note("a film's picture was lost")
+                if (!EGL14.eglSwapBuffers(display, film)) lostOne("doesn't take it")
             }
         }
         draw()
@@ -192,6 +203,8 @@ class Finder(private val told: Told) {
         if (first) { Log.i("RimeCamera", "pictures: $size, turned by ${place.slice(listOf(0, 4, 12, 1, 5, 13))}"); told.sees() }
     }
     private var frames = 0
+    private var lostFrames = 0
+    private fun lostOne(how: String) { val e = EGL14.eglGetError(); if (lostFrames++ % 100 == 0) Trouble.note("a film's picture was lost: the surface $how, EGL error $e") }
     private fun measured(ms: Float) {
         took = if (took == 0f) ms else took + 0.3f * (ms - took)
         busy = if (ms > every * 20) 4f else if (ms > every * 4) busy + 2 else if (ms > every * 0.9f) busy + 1 else maxOf(0f, busy - 0.5f)

@@ -141,7 +141,7 @@ class Model(private val app: App) {
     private val fast = Fast(kept)
     private val finder = Finder(object : Finder.Told {
         override fun small(picture: Bitmap) { seen(picture) }
-        override fun failed(why: String) { main.post { error = why } }
+        override fun failed(why: String) { main.post { if (this@Model.now.ready) say(why) else error = why } }
         override fun tooBig(points: Int) { kept.edit { putInt(heavy, points) } }
         override fun sees() { main.post { error = "" } }
     })
@@ -156,7 +156,7 @@ class Model(private val app: App) {
         override fun finished(name: String, jpeg: ByteArray, wish: Wish) { aside.execute { val r = runCatching { Maker.dress(app, name, jpeg, wish) }; main.post { r.onSuccess { done(it) }.onFailure { Trouble.note("no photo", it); say("The photo couldn't be saved.") } } } }
     })
     val lenses get() = sensor.lenses
-    fun report() = Trouble.report(app, lenses, "$mode, $now, ${"%.1f".format(java.util.Locale.ROOT, finder.took)} ms a picture, ${"%.1f".format(java.util.Locale.ROOT, finder.rate)} a second, noise out ${finder.calming}${finder.cost}, ${shownError()}" + fast.report().joinToString("") { "\n$it" })
+    fun report() = Trouble.report(app, lenses, "$mode, $now, ${"%.1f".format(java.util.Locale.ROOT, finder.took)} ms a picture, ${"%.1f".format(java.util.Locale.ROOT, finder.rate)} a second, noise out ${finder.calming}${finder.cost}, the last flash ${sensor.flashed.ifEmpty { "none" }}, ${shownError()}" + fast.report().joinToString("") { "\n$it" })
     private fun shownError() = if (error == "") "no error shown" else "shows \"$error\""
     val lens get() = lenses.of(zoom, front)
     val stops = stops(lenses.back.map { it.zoom }).filter { it <= lenses.most }
@@ -258,8 +258,12 @@ class Model(private val app: App) {
     // ── Films ───────────────────────────────────────────────────────────────
     private var making: Film? = null
     private val tick = object : Runnable { override fun run() { making?.let { filmed = it.seconds; main.postDelayed(this, 200) } } }
-    fun startFilm() {
+    private val wayKey = "film_way.${app.packageManager.getPackageInfo(app.packageName, 0).longVersionCode}.${android.os.Build.DISPLAY}"      // the way of filming that works here, until this app or the phone's system changes
+    private var unwanted = false                                     // stopped before it had begun
+    private var next = -1                                            // the way to go on with, where one gave no pictures
+    fun startFilm(way: Int = kept.getInt(wayKey, 0)) {
         if (making != null || filming) return
+        unwanted = false; next = -1
         val slower = if (slow) (lens!!.quick!!.upper / 30) else 1
         val long = ratio(filmShape); val fineNow = lines > 1080 && fine && !slow
         // The long side of the picture lies along the encoder's.
@@ -271,17 +275,27 @@ class Model(private val app: App) {
         filming = true; filmed = 0.0
         aside.execute {
             val r = runCatching {
-                Film(app, finder, Filming(w, h, if (slow || lapse > 1) 30 else if (fineNow && !fineFast) 30 else rate, hint, front, lapse, slower, sound, m, m?.let { lates[it.key]?.toLong() }, matching, 0, if (calm) 1f else 0f), object : Film.Told {
+                Film(app, finder, Filming(w, h, if (slow || lapse > 1) 30 else if (fineNow && !fineFast) 30 else rate, hint, front, lapse, slower, sound, m, m?.let { lates[it.key]?.toLong() }, matching, 0, if (calm) 1f else 0f, way), object : Film.Told {
                     override fun loud(v: List<Float>) { main.post { this@Model.loud = v } }
                     override fun late(mic: Mic, ms: Int) { main.post { if (lates[mic.key] != ms) { lates[mic.key] = ms; keep("late.${mic.key}", ms) } } }
-                    override fun ended(uri: Uri?, why: String?) { main.post { filming = false; loud = emptyList(); why?.let(::say); done(uri) } }
+                    override fun ended(uri: Uri?, why: String?) { main.post {
+                        filming = false; loud = emptyList(); val on = next; next = -1
+                        if (uri == null && on >= 0 && onScreen && film) { startFilm(on); return@post }
+                        why?.let(::say); done(uri)
+                    } }
+                    override fun runs(way: Int) { main.post { if (way != kept.getInt(wayKey, 0)) kept.edit { putInt(wayKey, way) } } }
+                    override fun stuck(way: Int) { main.post {
+                        if (making == null) return@post
+                        if (way + 1 < Film.WAYS.size) { next = way + 1; say("No pictures came. Filming starts again in a simpler way.") }
+                        stopFilm()
+                    } }
                 })
             }
-            main.post { r.onSuccess { f -> making = f; tick.run(); if (!onScreen) stopFilm() }.onFailure { Trouble.note("no film", it); filming = false; say("The film didn't start: " + (it.message ?: "the phone refused") + ".") } }
+            main.post { r.onSuccess { f -> making = f; tick.run(); if (!onScreen || unwanted) stopFilm() }.onFailure { Trouble.note("no film", it); filming = false; say("The film didn't start: " + (it.message ?: "the phone refused") + ".") } }
         }
     }
     fun stopFilm() {
-        val f = making ?: return
+        val f = making ?: run { unwanted = filming; next = -1; return }
         making = null; main.removeCallbacks(tick)
         sensor.notes { us, iso, gains, noise -> finder.noise { seen -> f.notes = Film.notes(us, iso, gains, noise, seen, if (calm) finder.calming else 0f); f.stop() } }
     }

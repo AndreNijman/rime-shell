@@ -21,6 +21,7 @@ import androidx.test.uiautomator.Until
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.FixMethodOrder
 import org.junit.Rule
@@ -106,6 +107,17 @@ class CameraTest {
         return u.indices.sumOf { (u[it] - mu) * (v[it] - mv) } / kotlin.math.sqrt(u.sumOf { (it - mu) * (it - mu) } * v.sumOf { (it - mv) * (it - mv) })
     }
 
+    @Test fun b_theLampComesAndGoes() {
+        assumeTrue("there is a lamp", m.flash())
+        tap("Flash, off"); tap("Flash, auto"); named("Flash, on")
+        val before = m.taken.size; tap("Take a photo")
+        assertTrue("a photo is there: ${m.notice}", until(60_000) { m.taken.size > before })
+        val how = m.sensor.flashed; File(pictures, "flash.txt").writeText(how)
+        assertTrue("it was the lamp: $how", how.startsWith("the lamp"))
+        assertTrue("the camera goes on", until(10_000) { m.now.ready })
+        tap("Flash, on"); named("Flash, off")
+    }
+
     @Test fun c_aSquareIsSquare() {
         main { m.chooseShape("1:1") }; val before = m.taken.size; tap("Take a photo")
         assertTrue(until(60_000) { m.taken.size > before }); val t = m.taken.first(); assertEquals(t.w, t.h)
@@ -137,6 +149,24 @@ class CameraTest {
     }
 
     /** What a phone that gives raw does, with a burst worked out here: a lit ball and stripes behind it, a little further each frame. */
+    @Test fun d_aFilmThatGetsNoPicturesStartsAgain() {
+        tap("Video"); assertTrue(until(20_000) { m.now.ready }); Thread.sleep(1500)
+        val before = m.taken.size
+        // As on a phone whose graphics won't draw for one encoder, and whose next one gets nothing.
+        Film.refuse = 2; Film.mute = 3
+        try {
+            tap("Start filming"); Thread.sleep(2000); assertEquals("nothing is kept, so the clock stands still", 0.0, m.filmed, 0.0)
+            assertTrue("it says so: ${m.notice}", until(15_000) { m.notice.startsWith("No pictures came") })
+            assertTrue("and films after all: ${m.notice}", until(30_000) { m.filmed > 2 }); tap("Stop filming")
+            assertTrue("it is saved: ${m.notice}", until(30_000) { m.taken.size > before && !m.filming })
+            MediaMetadataRetriever().use { r -> r.setDataSource(app, m.taken.first().uri); assertTrue(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong() > 1000) }
+            assertEquals("one film, and no empty one", before + 1, m.taken.size)
+            // No way at all: it ends, and says so.
+            Film.mute = Film.WAYS.size
+            tap("Start filming"); assertTrue("it ends: ${m.notice}", until(25_000) { !m.filming && m.notice.startsWith("This phone's encoder") }); assertEquals(before + 1, m.taken.size)
+        } finally { Film.refuse = 0; Film.mute = 0 }
+    }
+
     @Test fun e_rawFramesBecomeAPhoto() {
         val w = 2048; val h = 1536; val name = "test"; val dir = File(Jobs.folder(app), name).apply { mkdirs() }; val rnd = java.util.Random(3)
         for (f in 0 until 6) {

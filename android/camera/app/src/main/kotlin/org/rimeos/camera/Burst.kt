@@ -23,7 +23,10 @@ data class Wish(
 )
 
 /** So many frames of so long, at so much gain. */
-data class Plan(val us: Double, val iso: Int, val frames: Int, val everyMs: Long, val kind: String, val extraUs: Double = 0.0, val extraIso: Int = 0)
+data class Plan(val us: Double, val iso: Int, val frames: Int, val everyMs: Long, val kind: String, val extraUs: Double = 0.0, val extraIso: Int = 0) {
+    /** While the screen is the flash: a fifth of a second of it, not more. */
+    fun brief() = copy(frames = min(frames, (200_000 / max(us, 33_000.0)).toInt().coerceAtLeast(2)), extraUs = 0.0, extraIso = 0)
+}
 
 /** Short times first, for hands shake and lights burn out; `clipped` is how much of the live picture is white already. */
 fun plan(w: Wish, us: Double, iso: Int, baseIso: Int, mostIso: Int, longestUs: Double, clipped: Float, still: Boolean): Plan {
