@@ -47,17 +47,23 @@ mutant "the date stands out of the plate" src/bar/BarPlates.qml "clock.full || !
 mutant "a plate that leaves changes what it says" src/bar/BarDoing.qml '    function _follow() {
         const id = BarActivity.first
         if (id === "") return
-        const ticks = id === root.what && root.bold && BarActivity.others === root.dots
+        // A clock, and a percentage with as many digits as before: as wide as it was.
+        const ticks = id === root.what && BarActivity.others === root.dots
+                      && (root.bold || root.what === "update" && root._shape(root._text(id)) === root._shape(root.text))
         if (root.up < 0.02 || ticks) root._put()
         else if (id !== root.what || BarActivity.others !== root.dots || root._text(id) !== root.text) root.changing = true
     }
+    function _shape(text) { return text.replace(/[0-9]/g, "0") }
     function _put() {
         if (BarActivity.first === "") return' '    function _follow() {
         const id = BarActivity.first
-        const ticks = id === root.what && root.bold && BarActivity.others === root.dots
+        // A clock, and a percentage with as many digits as before: as wide as it was.
+        const ticks = id === root.what && BarActivity.others === root.dots
+                      && (root.bold || root.what === "update" && root._shape(root._text(id)) === root._shape(root.text))
         if (root.up < 0.02 || ticks) root._put()
         else if (id !== root.what || BarActivity.others !== root.dots || root._text(id) !== root.text) root.changing = true
     }
+    function _shape(text) { return text.replace(/[0-9]/g, "0") }
     function _put() {'
 mutant "a new one starts with the last one's time" src/bar/BarDoing.qml "root.up < 0.02 || ticks" "ticks"
 BAR_QUICK=thaw mutant "what still moves is left on the bare wallpaper" src/bar/BarWindow.qml "Ink.middle(plates.group.x3 - plates.group.x0," "Ink.middle(plates.groupWidth,"
