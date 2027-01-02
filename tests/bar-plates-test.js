@@ -119,6 +119,33 @@ for (const name of ["drift", "floe", "thaw"]) {
     check("a plate with nothing in it takes no room and is not drawn", P.room(d, 0, 1) === 0 && P.layout(d, 960, 80, 0, 0, 1).plates.length === 1);
     check("an unknown style is drift", P.style("nope") === P.STYLES.drift);
 }
+// Shaped by the person (Settings → Appearance → Shape).
+{
+    const text = fs.readFileSync(path.join(__dirname, "..", "src", "services", "SettingsService.qml"), "utf8");
+    const KEYS = ["barHeight", "driftRadius", "driftCurve", "driftSlant", "driftGap", "floeRadius", "floeGap", "floeDrop"];
+    const dflt = k => +new RegExp("\\b" + k + ": (\\d+)[,\\s]").exec(text.slice(text.indexOf("_defaults: ({")))[1];
+    const ends = k => new RegExp("\\b" + k + ": \\[(\\d+), (\\d+)\\]").exec(text).slice(1).map(Number);
+    const own = f => Object.assign({}, ...KEYS.map(k => ({ [k === "barHeight" ? "height" : k]: f(k) })));
+    const same = (a, b) => Object.keys(a).every(k => typeof a[k] === "number" ? Math.abs(a[k] - b[k]) < 1e-9 : a[k] === b[k]);
+    for (const n of ["drift", "floe", "thaw"]) check(`${n}: the settings' defaults are the style as it ships`, same(P.style(n), P.style(n, own(dflt))), JSON.stringify(P.style(n, own(dflt))));
+    check("a shape leaves the shipped style alone", P.STYLES.drift.h === 36 && P.STYLES.floe.y === 6);
+    // Every corner of what the sliders reach.
+    let n = 0, bad = "";
+    for (let m = 0; m < 1 << KEYS.length; m++) {
+        const o = own(k => ends(k)[m >> KEYS.indexOf(k) & 1]);
+        for (const name of ["drift", "floe", "thaw"]) for (const k of [1, 1.8]) {
+            const s = P.style(name, o), g = P.layout(s, 960, (34 + 2 * s.clockPad) * k, P.room(s, 90 * k, k), P.room(s, 20 * k, k), k), d = P.group(s, g, k), e = extent(d);
+            n++;
+            if (/NaN|undefined|Infinity/.test(d) || Math.abs((e[0] + e[1]) / 2 - (g.x0 + g.x3) / 2) > 0.5
+                || Math.abs(Math.max(...ys(d)) - s.bar * k) > 0.02 || Math.abs(Math.min(...ys(d)) - s.y * k) > 0.02
+                || s.r > s.h / 2 || g.plates.some(p => p.r - p.l < 2 * s.r * k - 0.01)) bad = bad || name + " " + k + " " + JSON.stringify(o);
+        }
+    }
+    check(`every end of every slider draws whole plates, as tall as the bar (${n} shapes)`, bad === "", bad);
+    // A panel that floats hangs 8 px under the bar, however tall that is.
+    const tall = P.style("floe", Object.assign(own(dflt), { height: 50, floeDrop: 12 }));
+    check("floe: a panel stays under a taller bar", P.rest("right", false, 300, 300, 1920, 1080, { l: 900, r: 1000, y: tall.y, h: tall.h }, 1, 0, 0).y === tall.bar + 8);
+}
 // The outline itself, at rest and swollen by speed, small and large.
 {
     let worst = 0, where = "", bad = 0, still = 0;

@@ -31,6 +31,22 @@ QtObject {
     // with three notches (windows/TopBar.qml).
     property string barStyle:   "drift"    // "drift" | "floe" | "thaw" | "classic"
     readonly property bool newBar: barStyle !== "classic"
+    // The new bars' own shape (Settings → Appearance → Shape), as bar/plates.js
+    // takes it. The height is one for all three; the rest is each style's own,
+    // because a good corner on Drift is not one on Floe. Classic's are above.
+    property int  barHeight:    36
+    property int  driftRadius:  12   // the plates' lower corners
+    property int  driftCurve:   10   // where they flow into the screen's edge
+    property int  driftSlant:   30   // degrees, the cut between two plates
+    property int  driftGap:     5
+    property int  floeRadius:   15
+    property int  floeGap:      7
+    property int  floeDrop:     6    // from the screen's edge
+    readonly property var barShape: ({
+        height: barHeight,
+        driftRadius: driftRadius, driftCurve: driftCurve, driftSlant: driftSlant, driftGap: driftGap,
+        floeRadius: floeRadius, floeGap: floeGap, floeDrop: floeDrop
+    })
 
     // Layout & behavior
     // Read by nothing that draws: the top bar is always shown (outside a
@@ -174,6 +190,7 @@ QtObject {
     // ── Ordered schema — drives (de)serialization & reset ─────────────────────
     readonly property var _keys: [
         "cornerRadius", "borderWidth", "notchRadius", "notchHeight", "barStyle",
+        "barHeight", "driftRadius", "driftCurve", "driftSlant", "driftGap", "floeRadius", "floeGap", "floeDrop",
         "barEnabled", "spacing", "exclusionGap", "reduceMotion",
         "motionSpeed", "motionScale",
         "dashboardWidth", "dashboardHeight", "notificationsWidth",
@@ -188,6 +205,7 @@ QtObject {
     ]
     readonly property var _defaults: ({
         cornerRadius: 17, borderWidth: 6, notchRadius: 15, notchHeight: 40, barStyle: "drift",
+        barHeight: 36, driftRadius: 12, driftCurve: 10, driftSlant: 30, driftGap: 5, floeRadius: 15, floeGap: 7, floeDrop: 6,
         barEnabled: false, spacing: 10, exclusionGap: 34,
         reduceMotion: false, motionSpeed: "balanced", motionScale: 1.0,
         dashboardWidth: 900, dashboardHeight: 520,
@@ -215,6 +233,7 @@ QtObject {
     readonly property var _bounds: ({
         cornerRadius:      [0, 40], borderWidth:  [0, 24],
         notchRadius:       [0, 30], notchHeight:  [24, 72],
+        barHeight: [28, 56], driftRadius: [0, 24], driftCurve: [0, 20], driftSlant: [0, 45], driftGap: [2, 16], floeRadius: [0, 28], floeGap: [2, 20], floeDrop: [2, 20],
         spacing:           [0, 40], exclusionGap: [0, 80],
         motionScale:       [0, 2.5],
         dashboardWidth:    [700, 1400], dashboardHeight: [360, 900],
@@ -235,7 +254,9 @@ QtObject {
         pillHoldMs:        [0, 700]
     })
 
-    readonly property bool isDefault: {
+    // Not named isDefault: a property of that name hides the function below,
+    // and every row's own "Reset" asks the function.
+    readonly property bool allDefault: {
         for (var i = 0; i < _keys.length; i++) {
             var k = _keys[i]
             if (root[k] !== _defaults[k]) return false
@@ -324,6 +345,14 @@ QtObject {
     onNotchRadiusChanged:       _scheduleSave()
     onNotchHeightChanged:       _scheduleSave()
     onBarStyleChanged:          _scheduleSave()
+    onBarHeightChanged:           _scheduleSave()
+    onDriftRadiusChanged:         _scheduleSave()
+    onDriftCurveChanged:          _scheduleSave()
+    onDriftSlantChanged:          _scheduleSave()
+    onDriftGapChanged:            _scheduleSave()
+    onFloeRadiusChanged:          _scheduleSave()
+    onFloeGapChanged:             _scheduleSave()
+    onFloeDropChanged:            _scheduleSave()
     onBarEnabledChanged:        _scheduleSave()
     onSpacingChanged:           _scheduleSave()
     onExclusionGapChanged:      _scheduleSave()
@@ -480,7 +509,8 @@ QtObject {
 
     // Everything else in the file may arrive a moment after the shell starts;
     // which bar to build may not, or every login with another bar than Drift
-    // would show Drift first and then swap it. So this one key is read before anything is built.
+    // would show Drift first and then swap it. So this one key is read before
+    // anything is built, and the new bar's shape with it.
     property FileView _early: FileView {
         path: root._cfgPath
         blockLoading: true
@@ -488,7 +518,10 @@ QtObject {
     }
     Component.onCompleted: {
         try {
-            root.barStyle = root._barStyleOf(JSON.parse(root._early.text() || "{}"))
+            const saved = JSON.parse(root._early.text() || "{}")
+            root.barStyle = root._barStyleOf(saved)
+            for (const k of ["barHeight"].concat(Object.keys(root.barShape)))
+                if (saved[k] !== undefined && root._defaults[k] !== undefined) root[k] = root._clampInt(k, saved[k])
         } catch (e) {}   // _initProc below reports a file that does not parse
         _initProc.running = true
     }

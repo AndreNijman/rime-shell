@@ -124,7 +124,7 @@ Row {
                 }
 
                 readonly property real k: 0.4 * root.theme.scale
-                readonly property var  s: Plates.style(card.modelData.value)
+                readonly property var  s: Plates.style(card.modelData.value, SettingsService.barShape)
                 readonly property real clockW: (34 + 2 * s.clockPad) * k
                 readonly property var  g: Plates.layout(s, width / 2, clockW, Plates.room(s, 24 * k, k), Plates.room(s, 14 * k, k), k)
 

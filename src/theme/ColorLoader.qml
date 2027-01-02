@@ -15,7 +15,7 @@ QtObject {
     id: root
 
     // ── Parsed colors (with fallbacks matching original palette) ──────────────
-    property color background: Roles.BLACK.background
+    property color background: root._phone ? "#1a282a" : Roles.BLACK.background
     property color active:     "#a6d0f7"
     property color text:       "#cdd6f4"
     property color subtext:    "#94e2d5"

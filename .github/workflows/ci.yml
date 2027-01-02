@@ -4313,7 +4313,7 @@ jobs:
             LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
             bash -c './tests/run-look-default-test.sh && ./tests/run-bar-style-test.sh' 2>&1 | tee bar-style.log
-          grep -Eq '^RESULT: look-default: passed=27 failed=0$' bar-style.log
+          grep -Eq '^RESULT: look-default: passed=28 failed=0$' bar-style.log
           grep -Eq '^RESULT: bar-style: passed=[0-9]+ failed=0, 9 mutants caught$' bar-style.log
 
       - name: The new top bar's panels, and its workspace numbers

@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import "src"
 import "src/nexus"
+import "src/modules/Left"   // the Shape picture's bar has the dock, as the shell does
 import "src/components/config"
 import "src/components/controls"
 import "src/services/settings-index.js" as Index
@@ -33,6 +34,32 @@ ShellRoot {
                 where: !f ? "" : n && root.inside(f, n) ? "sidebar" : p && root.inside(f, p) ? "page" : "window",
                 ring: InputModality.keyboard, query: n ? n.query : "", found: n ? n.found.length : 0,
                 w: win.contentItem ? win.contentItem.width : 0
+            })
+        }
+        // The Shape section: its rows, which can be put back, and the picture's bar.
+        function shape(): string {
+            const p = root.host().pageItem("appearance"), rows = [], back = []
+            let pic = null, on = false
+            root.walk(p, i => {
+                if (i.title !== undefined && i.visible && i.title === "Shape") on = true
+                if (on && i.visible && i.label !== undefined && i.resettable !== undefined) { rows.push(i.label); if (i.resettable) back.push(i.label) }
+                if (i.objectName === "picturePlates") pic = i
+                return false
+            })
+            return JSON.stringify({ rows: rows, back: back, bar: pic ? pic.height : 0, plates: pic ? (pic.drawn.match(/M/g) || []).length : 0, height: SettingsService.barHeight, drop: pic ? pic.s.y : -1 })
+        }
+        // The keys on a row's slider, and a press on its Reset.
+        function slider(label: string): void {
+            root.walk(root.host().pageItem("appearance"), i => {
+                if (i.label !== label || i.resettable === undefined || !i.visible) return false
+                root.walk(i, c => { if (c.from !== undefined && c.moved) { c.forceActiveFocus(); return true } return false })
+                return true
+            })
+        }
+        function putBack(label: string): void {
+            root.walk(root.host().pageItem("appearance"), i => {
+                if (i.label !== label || i.resettable === undefined || !i.visible) return false
+                i.resetClicked(); return true
             })
         }
         function set(key: string, value: string): void { SettingsService.set(key, value) }

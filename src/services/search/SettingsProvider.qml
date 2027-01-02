@@ -42,7 +42,7 @@ QtObject {
         if (SettingsLook.on) {
             for (const r of Index.ROWS) {
                 const page = PageRegistry.pageFor(r.page)
-                if (!page || r.name === page.title) continue
+                if (!page || r.name === page.title || !Index.has(r, SettingsService.barStyle)) continue
                 const sc = Search.scoreFields(r.name, r.keywords + " " + r.section + " " + page.title, term)
                 if (sc > 0)
                     out.push({ "name": r.name, "detail": "Settings · " + page.title,

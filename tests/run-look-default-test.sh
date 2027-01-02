@@ -72,6 +72,7 @@ background() { env "$@" timeout 40 quickshell -p "$staged" 2>&1 | sed -n 's/.*BA
 palette() { printf '{"background":"%s","active":"#fab898","text":"%s","subtext":"#c0b0a8","border":"#50443c","iconFont":"#d8c2b8"}' "$1" "$2" > "$colors"; }
 rm -f "$colors"
 is "no palette yet: black" "$(background A=1)" "#000000"
+is "no palette yet on the phone: its own" "$(background RIME_PHONE=1)" "#1a282a"
 palette "#171210" "#ece0dc"
 is "a wallpaper's dark palette: black" "$(background A=1)" "#000000"
 is "the phone keeps the palette's own" "$(background RIME_PHONE=1)" "#171210"

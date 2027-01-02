@@ -2,6 +2,7 @@ import QtQuick
 import "../"
 import "../components"
 import "../components/controls"
+import "state"
 
 // One target in the bar's sides: at least 32 wide and as tall as the bar, so
 // the pointer can be thrown at the screen's edge. It draws nothing at rest;
@@ -21,7 +22,7 @@ RimePressable {
     default property alias content: row.data
 
     implicitWidth:  Math.max(root.minWidth, row.implicitWidth + 2 * root.pad)
-    implicitHeight: root.theme.px(36)
+    implicitHeight: root.theme.px(BarState.style.bar)
     height: implicitHeight
     radius: Math.max(0, Math.round(root.theme.cornerRadius * 0.47))
     pressedScale: Motion.reduced ? 1 : 0.94

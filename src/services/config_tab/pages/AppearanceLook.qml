@@ -1,9 +1,9 @@
 import QtQuick
-import QtQuick.Shapes
 import Quickshell
 import Quickshell.Widgets
 import "../../../"
 import "../../"
+import "../../../nexus"
 import "../../../components"
 import "../../../components/config"
 import "../../../components/controls"
@@ -446,89 +446,79 @@ Column {
         }
     }
 
+    // Each bar shows the settings that shape it, and no others. Classic's own
+    // (its frame and its notch) are on AppearancePage, where Classic is used.
     CfgSection {
+        id: shape
         title: "Shape"
+        readonly property string bar: SettingsService.barStyle
+        readonly property var keys: ["cornerRadius", "barHeight"].concat(
+            shape.bar === "drift" ? ["driftRadius", "driftCurve", "driftSlant", "driftGap"]
+          : shape.bar === "floe"  ? ["floeRadius", "floeGap", "floeDrop"] : [])
 
-        // The top of a screen with the classic bar at its real size, redrawn
-        // while the sliders move.
+        // The bar and a panel themselves, as they are now (bar/BarPicture.qml).
+        // By file: nothing outside the bar's folder imports it.
         Item {
             width: parent.width
-            height: theme.px(132 + 32)
-            LookPicture {
-                id: shot
+            height: theme.px(184 + 32)
+            ClippingRectangle {
                 y: theme.px(16)
-                Shape {
+                width: parent.width
+                height: theme.px(184)
+                radius: theme.px(10)
+                color: SettingsLook.chip
+                Loader {
+                    id: picture
+                    objectName: "shapePicture"
                     anchors.fill: parent
-                    preferredRendererType: Shape.CurveRenderer
-                    ShapePath {
-                        strokeWidth: -1
-                        fillColor: SettingsLook.chip
-                        PathSvg {
-                            path: {
-                                const w = shot.width, b = theme.px(SettingsService.borderWidth), r = theme.px(SettingsService.cornerRadius)
-                                const H = theme.px(SettingsService.notchHeight), n = Math.min(theme.px(SettingsService.notchRadius), H / 2)
-                                const l = w / 2 - theme.px(120), q = w / 2 + theme.px(120), foot = Math.max(H, b + n), side = Math.max(b + n, H - n)
-                                const end = shot.height + theme.px(60)
-                                // One outline, round the outside and back along the inner edge.
-                                return "M0 " + end + "V0H" + w + "V" + end + "H" + (w - b) + "V" + (b + r)
-                                    + "Q" + (w - b) + " " + b + " " + (w - b - r) + " " + b
-                                    + "H" + (q + n) + "Q" + q + " " + b + " " + q + " " + (b + n)
-                                    + "V" + side + "Q" + q + " " + foot + " " + (q - n) + " " + foot
-                                    + "H" + (l + n) + "Q" + l + " " + foot + " " + l + " " + side
-                                    + "V" + (b + n) + "Q" + l + " " + b + " " + (l - n) + " " + b
-                                    + "H" + (b + r) + "Q" + b + " " + b + " " + b + " " + (b + r) + "V" + end + "Z"
-                            }
-                        }
+                    // Once Settings has come to rest: its first frame costs as
+                    // much as the rest of the page's.
+                    active: false
+                    asynchronous: true
+                    opacity: picture.status === Loader.Ready ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: Motion.fadeIn } }
+                    Timer {
+                        interval: 500
+                        running: NexusState.open && !picture.active
+                        onTriggered: picture.active = true
                     }
+                    source: "../../../bar/BarPicture.qml"
                 }
             }
         }
-        CfgRow {
-            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("cornerRadius")
-            onResetClicked: SettingsService.reset("cornerRadius")
-            label: "Corner radius"
-            description: "How round panels and cards are."
-            CfgSlider { from: 0; to: 40; suffix: " px"; value: SettingsService.cornerRadius
-                onMoved: function (v) { SettingsService.set("cornerRadius", v) } }
+
+        component ShapeRow: CfgRow {
+            id: row
+            required property string key
+            property real   from: 0
+            property real   to: 40
+            property string suffix: " px"
+            shown: shape.keys.indexOf(row.key) >= 0
+            resettable: !SettingsService.isDefault(row.key)
+            onResetClicked: SettingsService.reset(row.key)
+            CfgSlider { from: row.from; to: row.to; suffix: row.suffix; value: SettingsService[row.key]
+                onMoved: function (v) { SettingsService.set(row.key, v) } }
         }
-        CfgRow {
-            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("borderWidth")
-            onResetClicked: SettingsService.reset("borderWidth")
-            label: "Frame thickness"
-            description: "The frame around the screen. Classic bar only."
-            CfgSlider { from: 0; to: 24; suffix: " px"; value: SettingsService.borderWidth
-                onMoved: function (v) { SettingsService.set("borderWidth", v) } }
-        }
-        CfgRow {
-            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("notchRadius")
-            onResetClicked: SettingsService.reset("notchRadius")
-            label: "Notch radius"
-            description: "Classic bar only."
-            CfgSlider { from: 0; to: 30; suffix: " px"; value: SettingsService.notchRadius
-                onMoved: function (v) { SettingsService.set("notchRadius", v) } }
-        }
-        CfgRow {
-            resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("notchHeight")
-            onResetClicked: SettingsService.reset("notchHeight")
-            label: "Notch height"
-            description: "Classic bar only."
-            CfgSlider { from: 24; to: 72; suffix: " px"; value: SettingsService.notchHeight
-                onMoved: function (v) { SettingsService.set("notchHeight", v) } }
-        }
+        ShapeRow { key: "cornerRadius"; to: 40; label: "Corner radius"; description: "How round panels and cards are." }
+        ShapeRow { key: "barHeight"; from: 28; to: 56; label: "Bar height"; description: "Windows start below it." }
+
+        ShapeRow { key: "driftRadius"; to: 24; label: "Bar corners"; description: "The lower corners of the black shape in the middle." }
+        ShapeRow { key: "driftCurve"; to: 20; label: "Edge curve"; description: "How softly it flows into the top of the screen." }
+        ShapeRow { key: "driftSlant"; to: 45; suffix: "\u00b0"; label: "Slant"; description: "The cut beside the clock while music or something else is shown." }
+        ShapeRow { key: "driftGap"; from: 2; to: 16; label: "Gap beside the clock"; description: "How wide that cut is." }
+
+        ShapeRow { key: "floeRadius"; to: 28; label: "Bar corners"; description: "How round the floating shapes are." }
+        ShapeRow { key: "floeGap"; from: 2; to: 20; label: "Gap between shapes"; description: "Beside the clock, while music or something else is shown." }
+        ShapeRow { key: "floeDrop"; from: 2; to: 20; label: "Distance from the edge"; description: "How far below the top of the screen it floats." }
+
         CfgRow {
             label: "Reset the shape"
-            description: "Corners, frame and notch go back to how Rime ships them."
+            description: "Everything in this section goes back to how Rime ships it."
             CfgButton {
                 art: "undo"
                 label: "Reset"
-                enabled: SettingsService.cornerRadius !== 17 || SettingsService.borderWidth !== 6
-                      || SettingsService.notchRadius !== 15 || SettingsService.notchHeight !== 40
-                onClicked: {
-                    SettingsService.set("cornerRadius", 17)
-                    SettingsService.set("borderWidth", 6)
-                    SettingsService.set("notchRadius", 15)
-                    SettingsService.set("notchHeight", 40)
-                }
+                enabled: shape.keys.some(k => !SettingsService.isDefault(k))
+                onClicked: shape.keys.forEach(k => SettingsService.reset(k))
             }
         }
     }

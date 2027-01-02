@@ -27,12 +27,31 @@ var CUT = Math.tan(Math.PI / 6);
 // h, y: the plates' height and distance from the edge. gap: between two plates.
 // pad: beside an activity's content; clockPad: beside the clock. flare: the
 // concave corner where a plate meets the screen's edge. r: its bottom corners.
+// bar: the whole bar, from the screen's edge to the plates' lower side.
 var STYLES = {
-    drift: { h: 36, y: 0, gap: 5, pad: 22, clockPad: 22, cut: CUT, flare: 10, r: 12, solid: true },
-    floe:  { h: 30, y: 6, gap: 7, pad: 14, clockPad: 18, cut: 0, flare: 0, r: 15, solid: true },
-    thaw:  { h: 36, y: 0, gap: 0, pad: 9, clockPad: 9, cut: 0, flare: 10, r: 12, solid: false }
+    drift: { bar: 36, h: 36, y: 0, gap: 5, pad: 22, clockPad: 22, cut: CUT, flare: 10, r: 12, solid: true },
+    floe:  { bar: 36, h: 30, y: 6, gap: 7, pad: 14, clockPad: 18, cut: 0, flare: 0, r: 15, solid: true },
+    thaw:  { bar: 36, h: 36, y: 0, gap: 0, pad: 9, clockPad: 9, cut: 0, flare: 10, r: 12, solid: false }
 };
-function style(name) { return STYLES.hasOwnProperty(name) ? STYLES[name] : STYLES.drift; }
+// A style as it ships, or, given `own` (SettingsService.barShape), as the person
+// has shaped it. Each style takes only what it has: Drift its curve and its
+// slant, Floe its distance from the edge, Thaw no more than the height.
+function style(name, own) {
+    var known = STYLES.hasOwnProperty(name) ? name : "drift", s = STYLES[known];
+    if (!own) return s;
+    var o = {};
+    for (var key in s) o[key] = s[key];
+    o.h = s.h + own.height - s.bar;
+    if (known === "drift") {
+        o.r = own.driftRadius; o.flare = own.driftCurve; o.gap = own.driftGap;
+        o.cut = Math.tan(own.driftSlant * Math.PI / 180);
+    } else if (known === "floe") {
+        o.r = own.floeRadius; o.gap = own.floeGap; o.y = own.floeDrop;
+    }
+    o.r = Math.min(o.r, o.h / 2);
+    o.bar = o.y + o.h;
+    return o;
+}
 
 // The room a side plate takes from the group, its gap included: what its spring
 // travels to. 0 when it holds nothing.
@@ -118,14 +137,15 @@ function bulge(v, k, lo, hi) {
 }
 
 // One plate as an SVG path. `h` its height, `y` its top, `bar` the bar's own
-// height, `r` the bottom corners, `vh` how fast its height is changing.
-function path(p, y, h, bar, r, vh) {
-    var w = p.r - p.l, k = bar / 36;
+// height, `r` the bottom corners, `vh` how fast its height is changing, `scale`
+// the output's factor (without it, the one that makes `bar` 36).
+function path(p, y, h, bar, r, vh, scale) {
+    var w = p.r - p.l, k = scale || bar / 36;
     if (h < 1 || w < 0.5) return "";
     // The slanted cut belongs to the low bar; it straightens as a plate grows.
-    var low = Math.max(0, Math.min(1, (62 * k - h) / (22 * k)));
+    var low = Math.max(0, Math.min(1, (bar + 26 * k - h) / (22 * k)));
     var a = p.cutL * low, b = p.cutR * low, m = Math.min(h, bar) / 2, speed = Math.abs(vh || 0);
-    var R = Math.min(r + (h > 40 * k ? 20 * k * Math.min(1, speed / (2400 * k)) : 0), h / 2, w / 2);
+    var R = Math.min(r + (h > bar + 4 * k ? 20 * k * Math.min(1, speed / (2400 * k)) : 0), h / 2, w / 2);
     // The corner at a cut is tighter: a wide one would leave a notch in the gap.
     function corner(c) { return R + (Math.min(R, 6 * k) - R) * Math.min(1, c / CUT); }
     var jl = p.joinL === undefined ? 1 : p.joinL, jr = p.joinR === undefined ? 1 : p.joinR;
@@ -138,7 +158,7 @@ function path(p, y, h, bar, r, vh) {
 // Every plate of a group as one path.
 function group(s, g, k) {
     var d = "";
-    for (var i = 0; i < g.plates.length; i++) d += path(g.plates[i], s.y * k, s.h * k, 36 * k, s.r * k);
+    for (var i = 0; i < g.plates.length; i++) d += path(g.plates[i], s.y * k, s.h * k, s.bar * k, s.r * k, 0, k);
     return d;
 }
 
@@ -161,7 +181,7 @@ function start(kind, edge, o, plate, k, py) {
         return { l: o - q, r: o + q, y: plate.y + 2 * k, h: 24 * k, dy: 520 * k };
     }
     if (kind === "point") return { l: o - 4 * k, r: o + 4 * k, y: py, h: 0, dy: 0 };
-    return { l: o - 19 * k, r: o + 19 * k, y: edge ? 0 : 38 * k, h: 0, dy: 0 };
+    return { l: o - 19 * k, r: o + 19 * k, y: edge ? 0 : plate.y + plate.h + 2 * k, h: 0, dy: 0 };
 }
 function home(kind, edge, o, plate, k, py) {
     var s = start(kind, edge, o, plate, k, py);
@@ -175,8 +195,8 @@ function home(kind, edge, o, plate, k, py) {
 // Where it rests. `W` × `H` is the output, `w` × `h` the panel.
 function rest(kind, edge, w, h, W, H, plate, k, px, py) {
     var l, y;
-    if (kind === "right")      { l = (edge ? W : W - 8 * k) - w; y = edge ? 0 : 44 * k; }
-    else if (kind === "left")  { l = edge ? 0 : 8 * k; y = edge ? 0 : 44 * k; }
+    if (kind === "right")      { l = (edge ? W : W - 8 * k) - w; y = edge ? 0 : plate.y + plate.h + 8 * k; }
+    else if (kind === "left")  { l = edge ? 0 : 8 * k; y = edge ? 0 : plate.y + plate.h + 8 * k; }
     else if (kind === "point") { l = Math.max(12 * k, Math.min(px, W - 12 * k - w)); y = Math.max(12 * k, Math.min(py, H - 12 * k - h)); }
     else if (kind === "sheet") { l = (W - w) / 2; y = plate.y; }
     else                       { l = (W - w) / 2; y = (H - h) / 2; }
@@ -216,7 +236,7 @@ function parted(b, s, g, plate, k) {
                     cutL: p.cutL * t, cutR: p.cutR * t,
                     joinL: p.l > g.x0 ? p.joinL * t : 1, joinR: p.r < g.x3 ? p.joinR * t : 1,
                     flareL: p.flareL * (1 + 0.4 * big), flareR: p.flareR * (1 + 0.4 * big) },
-                  b.y, b.h, 36 * k, (s.r + (s.y > 0 ? 9 : 12) * big) * k, b.dh);
+                  b.y, b.h, s.bar * k, (s.r + (s.y > 0 ? 9 : 12) * big) * k, b.dh, k);
     }
     return d;
 }
@@ -232,9 +252,10 @@ function outline(b, kind, edge, W, plate, k, s, g, far) {
     if (kind === "sheet") {
         if (g && s.solid && g.plates.length > 1 && b.h < plate.h + PARTS * k) return [parted(b, s, g, plate, k), ""];
         // The plates' own shape, taller: hung (or floating) as they are.
+        var f0 = s ? s.flare : 10, r0 = s ? s.r : edge ? 12 : 15;
         var big = clamp((h - plate.h) / (40 * k), 0, 1);
-        return [path({ l: l, r: r, cutL: 0, cutR: 0, flareL: edge ? (10 + 4 * big) * k : 0, flareR: edge ? (10 + 4 * big) * k : 0 },
-                           y, h, 36 * k, (edge ? 12 + 12 * big : 15 + 9 * big) * k, b.dh), ""];
+        return [path({ l: l, r: r, cutL: 0, cutR: 0, flareL: edge ? (f0 + (14 - f0) * big) * k : 0, flareR: edge ? (f0 + (14 - f0) * big) * k : 0 },
+                           y, h, (s ? s.bar : 36) * k, (r0 + (24 - r0) * big) * k, b.dh, k), ""];
     }
     var speed = Math.min(1, (Math.abs(b.dh) + Math.abs(b.dy) * 0.6) / (2400 * k));
     var R = Math.min((24 + 26 * speed) * k, h / 2, w / 2), mb = w * 0.12, ms = h * 0.09;

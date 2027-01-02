@@ -82,7 +82,7 @@ Row {
         anchors.verticalCenter: parent.verticalCenter
         screenName: root.screenName
         ink: root.ink
-        itemWidth: root.theme.px(32); itemHeight: root.theme.px(36)
+        itemWidth: root.theme.px(32); itemHeight: root.theme.px(BarState.style.bar)
         availableWidth: Math.max(0, root._left - (rest.visible ? rest.width : 0))
     }
     // The apps the dock has no room for: every window, in a list.

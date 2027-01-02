@@ -78,7 +78,7 @@ CfgScroll {
     // line (empty when hidden). Rime Settings' IPC (`settings powerState`)
     // returns it, so a test reads the page, not the service behind it.
     function tierState() {
-        return JSON.stringify({ tier: tierControl.value, reason: tierReason.visible ? tierReason.status : "" })
+        return JSON.stringify({ tier: tierControl.value, reason: tierReason.visible ? tierReason.status || tierReason.description : "" })
     }
 
     // ── rimed reads (busctl --system; one shot each) ─────────────────────────
