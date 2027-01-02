@@ -69,10 +69,16 @@ class Model(private val app: App) {
     val seconds by seconds_
     val strength by strength_
     val liked by liked_
+    private val recent_ = mutableStateOf((kept.getString("recent", "") ?: "").split('\n').filter { it != "" })
+    val recent by recent_
+    private val from_ = words("from", "")
+    /** The place in the catalogue it was chosen from: the row of looks shows the others there. */
+    val from by from_
+    fun chooseFrom(place: String) { from_.value = place; keep("from", place) }
     private fun keep(key: String, v: Any) = kept.edit { when (v) { is String -> putString(key, v); is Boolean -> putBoolean(key, v); is Int -> putInt(key, v); is Float -> putFloat(key, v) } }
     fun chooseShape(v: String) { if (film) { filmShape = v; keep("film_shape", v) } else { shape = v; keep("shape", v) }; changed() }
     fun chooseRaw(v: String) { raw_.value = v; keep("raw", v) }
-    fun chooseLook(v: String) { look_.value = v; strength_.floatValue = 1f; keep("look", v); keep("strength", 1f); changed() }
+    fun chooseLook(v: String) { if (v != "") { recent_.value = (listOf(v) + recent_.value.filter { it != v }).take(18); keep("recent", recent_.value.joinToString("\n")) }; look_.value = v; strength_.floatValue = 1f; keep("look", v); keep("strength", 1f); changed() }
     fun chooseStrength(v: Float) { strength_.floatValue = v; keep("strength", v); changed() }
     fun chooseMic(v: String) { mic_.value = v; keep("mic", v) }
     fun chooseGrid(v: Boolean) { grid_.value = v; keep("grid", v) }
@@ -127,7 +133,13 @@ class Model(private val app: App) {
     val tiles = mutableStateMapOf<String, Bitmap>()
     var tilesWanted: List<String> = emptyList()
     var taken by mutableStateOf(listOf<Taken>()); private set
-    var looks by mutableStateOf(listOf<Look>()); private set
+    private val looks_ = mutableStateOf(listOf<Look>())
+    /** All that can be chosen. Their kinds follow, worked out beside everything else. */
+    var looks: List<Look>
+        get() = looks_.value
+        private set(v) { looks_.value = v; sorter.execute { if (v === looks_.value) Looks(app).kinds(v) { k -> main.post { if (v === looks) kinds = k } } } }
+    var kinds by mutableStateOf(mapOf<String, Int>()); private set
+    private val sorter = Executors.newSingleThreadExecutor { r -> Thread(r, "kinds").apply { priority = Thread.MIN_PRIORITY } }
     var adding by mutableStateOf(false); private set
     var mics by mutableStateOf(listOf<Mic>()); private set
     val lates = mutableStateMapOf<String, Int>()
@@ -315,13 +327,14 @@ class Model(private val app: App) {
     }
 
     // ── What the small pictures are for ─────────────────────────────────────
+    private var lastSmall: Bitmap? = null
     private fun seen(p: Bitmap) {
         val n = Finder.SMALL; val px = IntArray(n * n); p.getPixels(px, 0, n, 0, 0, n, n)
         var white = 0; for (v in px) if ((v shr 16 and 255) > 250 || (v shr 8 and 255) > 250) white++
         sensor.clipped = white / px.size.toFloat()
         val wanted = tilesWanted; val chart = counts; val l = look; val s = strength
+        val copy = p.copy(Bitmap.Config.ARGB_8888, true); lastSmall = copy
         if (wanted.isEmpty() && !chart) return
-        val copy = p.copy(Bitmap.Config.ARGB_8888, true)
         aside.execute {
             runCatching {
                 if (chart) {
@@ -337,6 +350,16 @@ class Model(private val app: App) {
     }
 
     // ── Looks ───────────────────────────────────────────────────────────────
+    /** One picture of what the camera saw as the catalogue was opened: every look in it is shown on that, so the live picture goes on untouched. */
+    @Volatile private var sight: Bitmap? = null
+    private val samples = android.util.LruCache<String, Bitmap>(240)
+    private val browsing = kotlinx.coroutines.Dispatchers.Default.limitedParallelism(2)
+    fun browse() { sight = lastSmall?.copy(Bitmap.Config.ARGB_8888, false); samples.evictAll() }
+    fun sampled(id: String): Bitmap? = samples.get(id)
+    suspend fun sample(id: String): Bitmap? = samples.get(id) ?: kotlinx.coroutines.withContext(browsing) {
+        val s = sight ?: return@withContext null
+        runCatching { s.copy(Bitmap.Config.ARGB_8888, true).also { Native.dress(it, id, 1f); samples.put(id, it) } }.getOrNull()
+    }
     fun addLooks(from: Uri) {
         if (adding) return
         adding = true; say("Reading it…")

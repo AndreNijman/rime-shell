@@ -69,4 +69,14 @@ class WordsTest {
         assertEquals(once.size, ByteBuffer.wrap(once).int); val s = String(twice, Charsets.ISO_8859_1)
         assertTrue(s.contains("com.rime.noise") && s.contains("com.rime.more") && s.contains("{\"live\":1}")); assertEquals(1, Regex("meta").findAll(s).count { s.substring(it.range.last + 5).startsWith("hdlr") })
     }
+
+    @Test fun looksAreFoundByPlaceAndByName() {
+        fun l(pack: String, name: String) = Look("$pack/$name", name, pack, pack != "")
+        val all = listOf(Look("", "Natural", "", false), l("", "Ember"), l("Grand Film", "One"), l("Grand Film", "Two"), l("Grand Night", "Three"), l("Grand Sea", "Four"), l("Coast Road", "Five"))
+        val p = places(all, setOf("/Ember"), listOf("Grand Film/Two", "gone"), mapOf("Grand Film/One" to 1, "/Ember" to 2, "Coast Road/Five" to 3))
+        assertEquals(listOf("Liked", "Recent", "Black and white", "Warm", "Rime", "Coast Road", "Film", "Night", "Sea"), p.map { it.name })
+        assertEquals(listOf("", "", "Kinds", "Kinds", "Packs", "Packs", "Grand", "Grand", "Grand"), p.map { it.group })
+        assertEquals(listOf("One", "Five"), p[2].looks.map { it.name }); assertEquals(listOf("Two"), p[1].looks.map { it.name })
+        assertEquals(listOf("Three"), found(all, " night THR").map { it.name }); assertEquals(0, found(all, "natural").size)
+    }
 }

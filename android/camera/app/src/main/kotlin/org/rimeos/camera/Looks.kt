@@ -37,7 +37,9 @@ class Looks(private val c: Context) {
     fun removePack(pack: String) { val f = File(folder, pack); if (pack != "" && f.parentFile == folder) f.deleteRecursively() }
 
     // ── From a file ─────────────────────────────────────────────────────────
-    private class Found(val place: String, val name: String, val text: ByteArray)
+    // On the disk meanwhile: hundreds of them are more than an app may have in its head.
+    private class Found(val place: String, val name: String, val file: File, val mark: String)
+    private val desk = File(c.cacheDir, "looks")
     private inner class Bag { val looks = mutableListOf<Found>(); var bad = 0; var presets = 0; var why = ""; var size = 0L }
 
     private fun take(b: Bag, path: String, read: () -> ByteArray?) {
@@ -49,10 +51,12 @@ class Looks(private val c: Context) {
                 if (b.looks.size >= 3000) throw java.io.IOException("there are too many looks in it")
                 val text = read(); if (text == null) { b.bad++; return }
                 val log = forLog(path + " " + String(text, 0, minOf(400, text.size), Charsets.UTF_8).substringBefore("LUT_3D_SIZE"))
-                try { b.looks += Found(path.substringBeforeLast('/', ""), titled(cleaned(file.substringBeforeLast('.')), log), Native.tidy(text, log)) } catch (e: Exception) { b.bad++; if (b.why == "") b.why = e.message.orEmpty() }
+                try { val f = put(Native.tidy(text, log), b.looks.size); b.looks += Found(path.substringBeforeLast('/', ""), titled(cleaned(file.substringBeforeLast('.')), log), f, mark(f)) } catch (e: Exception) { b.bad++; if (b.why == "") b.why = e.message.orEmpty() }
             }
         }
     }
+    private fun put(cube: ByteArray, n: Int): File { desk.mkdirs(); return File(desk, "$n.cube").also { it.writeBytes(cube) } }
+    private fun mark(f: File) = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
     private fun unzip(b: Bag, from: InputStream, under: String, deep: Int) {
         val z = ZipInputStream(from); var any = false
         while (true) {
@@ -76,7 +80,8 @@ class Looks(private val c: Context) {
         val s = c.contentResolver.openInputStream(from) ?: throw java.io.IOException("the file isn't there")
         return s.use { add(name, it.buffered()) }
     }
-    fun add(name: String, s: InputStream): Added {
+    fun add(name: String, s: InputStream): Added { desk.deleteRecursively(); try { return sorted(name, s) } finally { desk.deleteRecursively() } }
+    private fun sorted(name: String, s: InputStream): Added {
         val b = Bag()
         s.mark(4); val zip = s.read() == 'P'.code && s.read() == 'K'.code; s.reset()
         if (zip) unzip(b, s, "", 0) else take(b, if (name.endsWith(".cube", true)) name else "$name.cube") { limited(s, LARGEST) }
@@ -90,19 +95,36 @@ class Looks(private val c: Context) {
             val pack = if (!zip) "" else if (places.size == 1 || last == "") whole else last
             val to = if (pack == "") folder else File(folder, pack).apply { mkdirs() }
             for ((i, f) in of.withIndex()) {
-                if (!known.add(MessageDigest.getInstance("SHA-256").digest(f.text).joinToString("") { "%02x".format(it) })) { same++; continue }
+                if (!known.add(f.mark)) { same++; continue }
                 val word = names[i].ifEmpty { "Look" }
                 // The same look again takes its own place. Another one of that name gets a number.
                 var file = File(to, "$word.cube"); var n = 2; var there = false
-                while (file.exists()) { if (file.length() == f.text.size.toLong() && file.readBytes().contentEquals(f.text)) { there = true; break }; if (!zip) break; file = File(to, "$word ${n++}.cube") }
+                while (file.exists()) { if (file.length() == f.file.length() && mark(file) == f.mark) { there = true; break }; if (!zip) break; file = File(to, "$word ${n++}.cube") }
                 if (first == "") first = file.path
                 if (there) { same++; continue }
-                val part = File(to, ".part"); part.writeBytes(f.text); part.renameTo(file)
+                if (!f.file.renameTo(file)) { f.file.copyTo(file, true); f.file.delete() }
                 added++
             }
             if (pack != "") packs += pack
         }
         return Added(added, same, b.bad, b.presets, packs, first)
+    }
+
+    // ── What they are like ──────────────────────────────────────────────────
+    private val known = File(c.filesDir, "kinds")
+    /** Each look's kinds, worked out once: some milliseconds each. `some` is told now and then how far it is. */
+    fun kinds(looks: List<Look>, some: (Map<String, Int>) -> Unit) {
+        val before = runCatching { known.readLines().map { it.split('\t') }.filter { it.size == 3 }.associate { (id, stamp, k) -> id to (stamp to k.toInt()) } }.getOrDefault(emptyMap())
+        fun stamp(id: String) = if (id.startsWith("/")) File(id).let { "$RULE ${it.length()} ${it.lastModified()}" } else "$RULE"
+        val out = LinkedHashMap<String, Pair<String, Int>>(); var fresh = 0
+        for (l in looks) if (l.id != "") {
+            val s = stamp(l.id); val old = before[l.id]
+            if (old != null && old.first == s) { out[l.id] = old; continue }
+            out[l.id] = s to runCatching { Native.kinds(l.id) }.getOrDefault(0)
+            if (++fresh % 100 == 0) some(out.mapValues { it.value.second })
+        }
+        if (fresh > 0 || out.size != before.size) runCatching { known.writeText(out.entries.joinToString("\n") { "${it.key}\t${it.value.first}\t${it.value.second}" }) }
+        some(out.mapValues { it.value.second })
     }
 
     /** Looks made in Darkroom, where it is installed: fetched when they changed. True if anything did. */
@@ -111,9 +133,14 @@ class Looks(private val c: Context) {
         val there = mutableMapOf<String, String>()
         try {
             c.contentResolver.query(base, null, null, null, null)?.use { q ->
-                val id = q.getColumnIndex("id"); val name = q.getColumnIndex("name"); val pack = q.getColumnIndex("pack")
+                val id = q.getColumnIndex("id"); val name = q.getColumnIndex("name"); val pack = q.getColumnIndex("pack"); val ships = q.getColumnIndex("own")
+                val mine = folder.list().orEmpty().map { it.lowercase() }.toSet()
                 if (id < 0 || name < 0) return false
-                while (q.moveToNext()) { val p = if (pack >= 0) q.getString(pack).orEmpty() else ""; there[q.getString(id)] = cleaned(if (p == "") q.getString(name) else "$p ${q.getString(name)}") }
+                while (q.moveToNext()) { val p = if (pack >= 0) q.getString(pack).orEmpty() else ""
+                    // Packs that were added there and are here as well are not shown twice.
+                    val added = if (ships >= 0) q.getInt(ships) == 0 else p != "" && p != "Rime"
+                    if (added && cleaned(p).lowercase() in mine) continue
+                    there[q.getString(id)] = cleaned(if (p == "") q.getString(name) else "$p ${q.getString(name)}") }
             } ?: return false
         } catch (e: Exception) { return false }
         var changed = false
@@ -129,5 +156,5 @@ class Looks(private val c: Context) {
         }
         return changed
     }
-    companion object { private const val LARGEST = 64 shl 20 }
+    companion object { private const val LARGEST = 64 shl 20; private const val RULE = 1 }
 }

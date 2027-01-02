@@ -5,6 +5,7 @@
 //     rime-photo formats                  the kinds of photo it can write, as JSON
 //     rime-photo show <photo> <jpeg> <n>  one of them as a JPEG of at most n pixels a side
 //     rime-photo looks                    the built-in looks, as JSON
+//     rime-photo kinds <look>...          what they are like: black and white, warm, cool, faded, vivid, muted
 //     rime-photo check <file.cube>        is this a look it can use?
 //     rime-photo add <file> <folder>      a .cube, a folder of them or a .zip, into the folder of looks
 //
@@ -63,6 +64,20 @@ int main(int argc, char **argv)
             bool first = true;
             for (const Look &l : builtinLooks()) { std::printf("%s{\"id\":%s,\"name\":%s}", first ? "" : ",", inJson(l.id).c_str(), inJson(l.name).c_str()); first = false; }
             std::printf("]\n");
+            return 0;
+        }
+        if (what == "kinds") {
+            limits();
+            static constexpr std::pair<uint32_t, const char *> names[] = { { kMono, "mono" }, { kWarm, "warm" }, { kCool, "cool" }, { kFaded, "faded" }, { kVividKind, "vivid" }, { kMuted, "muted" } };
+            for (int i = 2; i < argc; i++) {
+                // As it is, and as it comes back from our own way of keeping it.
+                const Look l = findLook(argv[i]);
+                const uint32_t k = kindsOf(l.cube);
+                if (l.cube.n && kindsOf(readCube(packed(l.cube))) != k) throw std::runtime_error("a look changed when it was kept");
+                std::string all;
+                for (const auto &[bit, name] : names) if (k & bit) all += std::string(" ") + name;
+                std::printf("%s%s\n", l.name.empty() ? "look" : l.name.c_str(), all.c_str());
+            }
             return 0;
         }
         if (what == "formats") {

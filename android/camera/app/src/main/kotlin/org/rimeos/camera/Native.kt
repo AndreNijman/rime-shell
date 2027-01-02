@@ -8,6 +8,8 @@ object Native {
 
     external fun develop(args: Array<String>): String
     external fun looks(): Array<String>
+    /** What a look is like: bits, as Kind has them. */
+    external fun kinds(look: String): Int
     external fun tidy(text: ByteArray, log: Boolean): ByteArray
     external fun dress(bitmap: Bitmap, look: String, strength: Float)
 
