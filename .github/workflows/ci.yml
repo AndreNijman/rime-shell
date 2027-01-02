@@ -2248,17 +2248,20 @@ jobs:
 
       # After an update, the Shell opens that release's rimeos.com page once
       # (ReleaseService, rimeos.com spec §7): every decision (first install,
-      # update, ?from= across skipped releases, pending until the page exists,
+      # update, ?from= across skipped releases, pending until the notes are here,
       # rollback, the setting off), the properties that keep it once-only and
-      # private, and the real service end to end with curl, rpm-ostree,
-      # notify-send and the browser opener stubbed. The last SKIPS without
-      # labwc and quickshell, as the other headless suites do here.
+      # private, and the real service end to end with rpm-ostree and
+      # notify-send stubbed. Then the window itself, in the whole shell: full
+      # with no network, fetched before anybody asks, kept over a restart. The
+      # runners SKIP without labwc and quickshell, as the others do here.
       - name: What's new after an update
         background: true
         run: |
           node tests/release-test.js
+          node tests/releasenotes-test.js
           ./tests/check-release-service.sh
           ./tests/run-release-service-test.sh
+          ./tests/run-release-notes-test.sh
 
       # The Dashboard's Power profile pills (PowerProfileService + PowerPanel):
       # a refused or failed `rime tier` is said in words on the panel instead

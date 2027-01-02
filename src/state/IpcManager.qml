@@ -649,6 +649,22 @@ QtObject {
         function discardKept(): void { NotepadState.discardKept() }
     }
 
+    // The "What's in this update" window. open("") is the update on offer, or
+    // the latest releases; otherwise a release's page on rimeos.com.
+    property var releaseNotes: IpcHandler {
+        target: "release-notes"
+        function open(url: string): string {
+            Popups.closeAll()
+            const to = url || (UpdateStateService.whatsNew ? UpdateStateService.whatsNew.url : ReleaseNotesService.site)
+            return ReleaseNotesService.show(to, root.focusedScreenName()) ? "release notes open" : "not a Rime release's page: " + url
+        }
+        function close(): string { ReleaseNotesService.close(); return "release notes closed" }
+        function state(): string {
+            if (!ReleaseNotesService.open) return "closed"
+            return (ReleaseNotesService.ready ? "open" : "waiting") + " " + (ReleaseNotesService.id || "latest") + " rows=" + ReleaseNotesService.rows.length
+        }
+    }
+
     property var wallpaper: IpcHandler {
         target: "wallpaper-toggle"
         function toggle() {

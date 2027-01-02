@@ -101,15 +101,15 @@ Column {
             shown: root.notes !== null
             label: "What's in this update"
             plainText: true
-            description: root.notes && root.notes.from !== "" ? "The release notes since " + root.notes.from + ", on rimeos.com."
-                                                              : "The release notes, on rimeos.com."
-            CfgButton { art: "link"; label: "Read"; onClicked: if (root.notes) ReleaseService.openUrl(root.notes.url) }
+            description: root.notes && root.notes.from !== "" ? "What changed since " + root.notes.from + "."
+                                                              : "What the new release changes."
+            CfgButton { label: "Read"; onClicked: if (root.notes) ReleaseNotesService.show(root.notes.url) }
         }
         CfgRow {
             resettable: typeof SettingsService.isDefault === "function" && !SettingsService.isDefault("openReleaseNotes")
             onResetClicked: SettingsService.reset("openReleaseNotes")
             label: "Read the notes after each update"
-            description: "Opens the page of the new release once."
+            description: "Shows what the new release changed, once."
             CfgSwitch {
                 checked: SettingsService.openReleaseNotes
                 onToggled: function (v) { SettingsService.set("openReleaseNotes", v) }
