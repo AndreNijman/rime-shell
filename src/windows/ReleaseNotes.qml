@@ -48,7 +48,6 @@ PanelWindow {
     anchors.bottom: true
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.namespace: "rime-release-notes"
 
     // Beside other windows: it has the keys until somebody presses next to it,
     // and from then on takes only what is pressed on it.
@@ -84,8 +83,8 @@ PanelWindow {
     }
     // For SUPER+drag on Hyprland (`on`: said again when its monitor moves).
     readonly property var place: root.live && root.visible ? ({ x: root.cardX, y: root.cardY, w: root.cardW, h: root.cardH, on: [root.screen?.x, root.screen?.y] }) : null
-    onPlaceChanged: CompositorService.placeShellWindow("release-notes", "rime-release-notes", root.screen, root.place)
-    Component.onDestruction: CompositorService.placeShellWindow("release-notes", "rime-release-notes", null, null)
+    onPlaceChanged: CompositorService.placeShellWindow("release-notes", "quickshell", root.screen, root.place)
+    Component.onDestruction: CompositorService.placeShellWindow("release-notes", "quickshell", null, null)
 
     Item {
         id: content
