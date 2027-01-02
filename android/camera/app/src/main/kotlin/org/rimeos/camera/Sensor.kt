@@ -195,7 +195,7 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
     }
 
     private fun start(d: CameraDevice, s: Setup) {
-        finder.surface(s.size) { surface -> handler.post {
+        finder.surface(s.size, s.kind == "slow") { surface -> handler.post {
             if (setup != s || device !== d) { surface.release(); return@post }
             target?.release(); target = surface
             stills?.close(); stills = null
@@ -414,6 +414,11 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
         runCatching { x.capture(request(d, s).apply { addTarget(t); set(CaptureRequest.CONTROL_AF_TRIGGER, CONTROL_AF_TRIGGER_CANCEL) }.build(), watch, handler) }
     }
     private val dim = Runnable { unlit() }
+    /** What the camera says of its flash, for the details. */
+    private fun popped(r: TotalCaptureResult) {
+        val how = when (r[CaptureResult.FLASH_STATE]) { FLASH_STATE_FIRED -> "fired"; FLASH_STATE_PARTIAL -> "fired in part"; FLASH_STATE_READY -> "did not fire"; else -> "says nothing (${r[CaptureResult.FLASH_STATE]})" }
+        handler.post { handler.postDelayed({ flashed += ", it $how, %.1f ms at ISO %d".format(java.util.Locale.ROOT, (r[CaptureResult.SENSOR_EXPOSURE_TIME] ?: 0) / 1e6, r[CaptureResult.SENSOR_SENSITIVITY] ?: 0); Log.i("RimeCamera", "flash: $flashed") }, 300) }
+    }
     /** The screen goes back as soon as the last frame has its light, not when all of them are saved. */
     private fun dimAfter(us: Double) { if (lit) handler.postDelayed(dim, (us / 1000).toLong() + 50) }
     private fun now(wish: Wish) { runCatching { take(wish) }.onFailure { Trouble.note("no photo", it); taking = false; unlit(); told.progress(-1f); told.failed("The photo didn't work.") } }
@@ -450,7 +455,7 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
         var started = 0
         val heard = object : CameraCaptureSession.CaptureCallback() {
             override fun onCaptureStarted(x: CameraCaptureSession, q: CaptureRequest, at: Long, n: Long) { if (++started == total) dimAfter(p.us) }
-            override fun onCaptureCompleted(x: CameraCaptureSession, q: CaptureRequest, r: TotalCaptureResult) { burst.say(own(r)); results++; end() }
+            override fun onCaptureCompleted(x: CameraCaptureSession, q: CaptureRequest, r: TotalCaptureResult) { if (pop) popped(r); burst.say(own(r)); results++; end() }
             override fun onCaptureFailed(x: CameraCaptureSession, q: CaptureRequest, f: CaptureFailure) { lost++; results++; end() }
         }
         val frames = List(total) { i ->
@@ -498,7 +503,9 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
             if (has(CameraCharacteristics.EDGE_AVAILABLE_EDGE_MODES, EDGE_MODE_HIGH_QUALITY)) set(CaptureRequest.EDGE_MODE, EDGE_MODE_HIGH_QUALITY)
         }
         x.capture(b.build(), object : CameraCaptureSession.CaptureCallback() {
+            val pop = lit && lamp(lens!!)
             override fun onCaptureStarted(x: CameraCaptureSession, q: CaptureRequest, at: Long, n: Long) { dimAfter(now.us) }
+            override fun onCaptureCompleted(x: CameraCaptureSession, q: CaptureRequest, r: TotalCaptureResult) { if (pop) popped(r) }
             override fun onCaptureFailed(x: CameraCaptureSession, q: CaptureRequest, f: CaptureFailure) { told.failed("The photo didn't work."); end() }
         }, handler)
         handler.postDelayed({ if (!done) { told.failed("The photo didn't work."); end() } }, 10_000)

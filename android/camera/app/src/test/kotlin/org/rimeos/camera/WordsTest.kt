@@ -43,7 +43,7 @@ class WordsTest {
     }
     @Test fun theScreenIsAShortFlash() {
         val p = plan(wish(Mode.Photo), 33000.0, 1600, 50, 3200, 1e6, 0.02f, false).brief(); assertTrue("$p", p.frames in 2..6 && p.frames * p.us <= 200_000 && p.extraUs == 0.0)
-        assertEquals(2, plan(wish(Mode.Pro, true), 500_000.0, 50, 50, 3200, 1e6, 0f, false).brief().frames)
+        assertEquals(1, plan(wish(Mode.Pro, true), 500_000.0, 50, 50, 3200, 1e6, 0f, false).brief().frames)
     }
     @Test fun byHandIsByHand() { val p = plan(wish(Mode.Pro, true), 4000.0, 200, 50, 800, 1e6, 0.5f, false); assertEquals(4000.0, p.us, 0.0); assertEquals(200, p.iso) }
     @Test fun longOnesLastAsLongAsAsked() { val p = plan(wish(Mode.Long, seconds = 8), 20000.0, 400, 50, 800, 1e6, 0f, true); assertEquals("silk", p.kind); assertTrue(p.frames * p.everyMs in 7000..8000) }

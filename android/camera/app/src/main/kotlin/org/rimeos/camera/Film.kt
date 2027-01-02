@@ -38,8 +38,8 @@ class Film(private val c: Context, private val finder: Finder, private val s: Fi
     private class Packet(val data: ByteBuffer, val info: MediaCodec.BufferInfo)
 
     private val uri: Uri
-    private val file: ParcelFileDescriptor
-    private val muxer: MediaMuxer
+    private lateinit var file: ParcelFileDescriptor
+    private lateinit var muxer: MediaMuxer
     private lateinit var video: MediaCodec
     private var way = s.way
     private var audio: MediaCodec? = null
@@ -60,6 +60,7 @@ class Film(private val c: Context, private val finder: Finder, private val s: Fi
     private var frames = 0L
     @Volatile var lastNs = 0L; private set
     private var wrong: String? = null
+    @Volatile private var given = false                // up: a picture that comes now is too late
     var notes = JSONObject()
     val name = freshName(c)
     /** What is in the film, not what the camera has seen: the clock stands still where nothing is being kept. */
@@ -79,7 +80,11 @@ class Film(private val c: Context, private val finder: Finder, private val s: Fi
             thread(name = "film") { pictures() }
             if (s.sound && s.lapse == 1 && s.slow == 1) startSound()
             thread(name = "film watch") { watch() }
-        } catch (e: Exception) { resolver.delete(uri, null, null); throw e }
+        } catch (e: Exception) {
+            if (::muxer.isInitialized) runCatching { muxer.release() }
+            if (::file.isInitialized) runCatching { file.close() }
+            resolver.delete(uri, null, null); throw e
+        }
     }
 
     /** The best way this phone has of filming, from `way` on: what an encoder says it can take and what the graphics can draw are two things. */
@@ -111,7 +116,7 @@ class Film(private val c: Context, private val finder: Finder, private val s: Fi
         val until = SystemClock.elapsedRealtime() + 4000 + s.lapse * 200L
         while (out == 0 && !ending && SystemClock.elapsedRealtime() < until) Thread.sleep(50)
         if (ending) return
-        if (out == 0) { Trouble.note("no pictures came out of the film's encoder, ${WAYS[way].name}: $frames went in"); if (way == WAYS.size - 1) wrong = "This phone's encoder gives no pictures. Copy the details in Settings."; told.stuck(way); return }
+        if (out == 0) { given = true; Trouble.note("no pictures came out of the film's encoder, ${WAYS[way].name}: $frames went in"); if (way == WAYS.size - 1) wrong = "This phone's encoder gives no pictures. Copy the details in Settings."; told.stuck(way); return }
         told.runs(way)
         // The file is begun when the sound is there as well. Pictures alone are better than nothing.
         val sound = SystemClock.elapsedRealtime() + 4000
@@ -143,6 +148,8 @@ class Film(private val c: Context, private val finder: Finder, private val s: Fi
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
             setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT709); setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO); setInteger(MediaFormat.KEY_COLOR_RANGE, MediaFormat.COLOR_RANGE_LIMITED)
             setInteger(MediaFormat.KEY_PRIORITY, 0)
+            // How fast they really come: an encoder told of 30 takes its time, and slow motion waits for it.
+            if (s.lapse == 1) setInteger(MediaFormat.KEY_OPERATING_RATE, fps * s.slow)
             if (ten) setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10)
             else if (mime == MediaFormat.MIMETYPE_VIDEO_AVC) setInteger(MediaFormat.KEY_PROFILE, MediaCodecInfo.CodecProfileLevel.AVCProfileHigh)
         }
@@ -157,7 +164,7 @@ class Film(private val c: Context, private val finder: Finder, private val s: Fi
             val good = runCatching { codec.configure(format(mime, d), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE) }.recoverCatching { e ->
                 // Some take no profile, as long as they are not told of one.
                 if (d) throw e
-                codec.reset(); codec.configure(format(mime, false).apply { removeKey(MediaFormat.KEY_PROFILE); removeKey(MediaFormat.KEY_BITRATE_MODE) }, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                codec.reset(); codec.configure(format(mime, false).apply { removeKey(MediaFormat.KEY_PROFILE); removeKey(MediaFormat.KEY_BITRATE_MODE); removeKey(MediaFormat.KEY_OPERATING_RATE) }, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             }
             if (good.isSuccess) yield(codec) else { Trouble.note("$n can't, ${to.name}", good.exceptionOrNull()); codec.release() }
         }
@@ -301,8 +308,8 @@ class Film(private val c: Context, private val finder: Finder, private val s: Fi
                 // One that was given nothing may never say that it is done.
                 drained.await(if (out == 0) 1 else 8, TimeUnit.SECONDS)
                 if (audioTrack != NONE) soundDone.await(8, TimeUnit.SECONDS)
-                val good = started && out > 0
-                Log.i("RimeCamera", "film: the end, $frames pictures in, $out out, ${WAYS[way].name}")
+                val good = started && out > 0 && !given
+                Log.i("RimeCamera", "film: the end, $frames pictures in, $out out, ${WAYS[way].name}, " + "%.1f a second".format(java.util.Locale.ROOT, (frames - 1) * 1e9 / (lastNs - zero).coerceAtLeast(1)))
                 runCatching { if (started) muxer.stop() }.onFailure { wrong = "The film couldn't be finished." }
                 runCatching { muxer.release() }; runCatching { video.stop() }; video.release()
                 if (good && wrong?.contains("finished") != true) runCatching { Tags.add(file, "com.rime.noise", notes.toString()) }.onFailure { Trouble.note("the film's notes weren't kept", it) }

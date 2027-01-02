@@ -152,7 +152,7 @@ class Model(private val app: App) {
         override fun failed(why: String) { Trouble.note(why); main.post { if (this@Model.now.ready) say(why) else error = why } }
         override fun progress(p: Float) { main.post { if (p == 0f) { blinks++ }; progress = p } }
         override fun glow(on: Boolean) { main.post { glow = on } }
-        override fun taken(name: String) { main.post { count(); Maker.start(app) } }
+        override fun taken(name: String) { main.post { Maker.hurry(app, onScreen); count(); Maker.start(app) } }
         override fun finished(name: String, jpeg: ByteArray, wish: Wish) { aside.execute { val r = runCatching { Maker.dress(app, name, jpeg, wish) }; main.post { r.onSuccess { done(it) }.onFailure { Trouble.note("no photo", it); say("The photo couldn't be saved.") } } } }
     })
     val lenses get() = sensor.lenses
@@ -180,7 +180,7 @@ class Model(private val app: App) {
         aside.execute { val l = Looks(app).all(); main.post { looks = l; if (l.none { it.id == look }) chooseLook("") } }
         refresh(); count()
     }
-    private fun count() { aside.execute { val n = Jobs.waiting(app).size; main.post { developing = n } } }
+    private fun count() { aside.execute { val n = Jobs.waiting(app).size; main.post { developing = n; Maker.hurry(app, n > 0 && onScreen) } } }
     private fun done(uri: Uri?) { count(); refresh(); if (uri != null) asked?.invoke(uri) }
     fun refresh() { aside.execute { val a = runCatching { Album.all(app) }.getOrDefault(emptyList()); main.post { taken = a } } }
 
@@ -208,7 +208,7 @@ class Model(private val app: App) {
         if (developing > 0 || Jobs.waiting(app).isNotEmpty()) Maker.start(app)
         aside.execute { val l = Looks(app); if (l.fetch()) { val a = l.all(); main.post { looks = a; if (a.none { it.id == look }) chooseLook("") } } }
     }
-    fun leave(by: Any) { if (window !== by) return; window = null; onScreen = false; stopFilm(); held.disable(); app.getSystemService(SensorManager::class.java).unregisterListener(mover); torch = false; changed() }
+    fun leave(by: Any) { if (window !== by) return; window = null; onScreen = false; Maker.hurry(app, false); stopFilm(); held.disable(); app.getSystemService(SensorManager::class.java).unregisterListener(mover); torch = false; changed() }
     /** Something lies over the camera: it rests. */
     fun cover(v: Boolean) { if (hidden != v) { hidden = v; changed() } }
 
@@ -258,10 +258,11 @@ class Model(private val app: App) {
     // ── Films ───────────────────────────────────────────────────────────────
     private var making: Film? = null
     private val tick = object : Runnable { override fun run() { making?.let { filmed = it.seconds; main.postDelayed(this, 200) } } }
-    private val wayKey = "film_way.${app.packageManager.getPackageInfo(app.packageName, 0).longVersionCode}.${android.os.Build.DISPLAY}"      // the way of filming that works here, until this app or the phone's system changes
+    // The way of filming that works here, for each size, until this app or the phone's system changes.
+    private fun wayKey() = "film_way.$lines.$rate.${app.packageManager.getPackageInfo(app.packageName, 0).longVersionCode}.${android.os.Build.DISPLAY}"
     private var unwanted = false                                     // stopped before it had begun
     private var next = -1                                            // the way to go on with, where one gave no pictures
-    fun startFilm(way: Int = kept.getInt(wayKey, 0)) {
+    fun startFilm(way: Int = kept.getInt(wayKey(), 0)) {
         if (making != null || filming) return
         unwanted = false; next = -1
         val slower = if (slow) (lens!!.quick!!.upper / 30) else 1
@@ -272,7 +273,7 @@ class Model(private val app: App) {
         val sound = mic != "off" && allowed(Manifest.permission.RECORD_AUDIO)
         // Made lying on its side; the player turns it back, and by how the phone is held.
         val hint = if (front) (90 - turn + 360) % 360 else (90 + turn) % 360
-        filming = true; filmed = 0.0
+        filming = true; filmed = 0.0; val key = wayKey()
         aside.execute {
             val r = runCatching {
                 Film(app, finder, Filming(w, h, if (slow || lapse > 1) 30 else if (fineNow && !fineFast) 30 else rate, hint, front, lapse, slower, sound, m, m?.let { lates[it.key]?.toLong() }, matching, 0, if (calm) 1f else 0f, way), object : Film.Told {
@@ -283,7 +284,7 @@ class Model(private val app: App) {
                         if (uri == null && on >= 0 && onScreen && film) { startFilm(on); return@post }
                         why?.let(::say); done(uri)
                     } }
-                    override fun runs(way: Int) { main.post { if (way != kept.getInt(wayKey, 0)) kept.edit { putInt(wayKey, way) } } }
+                    override fun runs(way: Int) { main.post { if (way != kept.getInt(key, 0)) kept.edit { putInt(key, way) } } }
                     override fun stuck(way: Int) { main.post {
                         if (making == null) return@post
                         if (way + 1 < Film.WAYS.size) { next = way + 1; say("No pictures came. Filming starts again in a simpler way.") }
