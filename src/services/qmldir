@@ -40,6 +40,8 @@ singleton WindowSwitcherService 1.0 WindowSwitcherService.qml
 # What the desktop's right-click menu offers and does.
 singleton DesktopMenuService 1.0 DesktopMenuService.qml
 singleton ReleaseService 1.0 ReleaseService.qml
+# What each release changed, and the "What's in this update" window.
+singleton ReleaseNotesService 1.0 ReleaseNotesService.qml
 # What the top bar's update icon shows, read once for every screen's bar.
 singleton UpdateStateService 1.0 UpdateStateService.qml
 # Updates Rime in the background and says how far it is.

@@ -111,7 +111,7 @@ echo connected > "$hw/sys/class/drm/card0-DSI-1/status"; echo 1080x2400 > "$hw/s
 echo test_touch > "$hw/sys/class/input/event0/device/name"
 for c in "abs 60000000000000" "key 400 0 0 0 0 0" "ff 0"; do echo "${c#* }" > "$hw/sys/class/input/event0/device/capabilities/${c%% *}"; done
 echo Battery > "$hw/sys/class/power_supply/battery/type"; echo 83 > "$hw/sys/class/power_supply/battery/capacity"; echo Discharging > "$hw/sys/class/power_supply/battery/status"
-export RIME_HW_ROOT="$hw"
+export RIME_HW_ROOT="$hw" RIME_RELEASE_NOTES="$here/fixtures/release-notes.json"
 # The motor: it writes down what would be felt.
 printf '#!/bin/sh\necho ready\nexec cat >> "%s/felt.log"\n' "$W" > "$W/bin/motor"; chmod +x "$W/bin/motor"; : > "$W/felt.log"
 export RIME_HAPTICS="$W/bin/motor"
@@ -361,6 +361,9 @@ call phonesettings open storage >/dev/null; page "storage" storage; sleep 0.6; s
 
 echo "── update, search, closing ──"
 call phonesettings open update >/dev/null; page "update" update; shot update
+call phonesettings open notes >/dev/null; page "what the update changes" notes; sleep 0.4; shot notes
+if [ -n "$(call phonesettings where "The notes aren't here yet. They show up by themselves as soon as they can be fetched.")" ]; then bad "the notes are not on the page"; else ok "with the notes that are on the phone"; fi
+press "Back"; page "back to the update" update
 press "Back"; page "back" list
 press "Search settings"; want "search brings the keyboard" "s['keyboard']"; sleep 0.3
 type_ "dark"; sleep 0.3; shot search

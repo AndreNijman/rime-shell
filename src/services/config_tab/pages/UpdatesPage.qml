@@ -223,15 +223,14 @@ CfgScroll {
                         description: {
                             const w = root.whatsNew
                             if (!w) return ""
-                            if (w.release === "") return "Every Rime release and what it changed, on rimeos.com."
+                            if (w.release === "") return "The latest Rime releases and what they changed."
                             return "What Rime " + w.release + " changes"
-                                   + (w.from !== "" ? ", and every release since " + w.from : "") + ", on rimeos.com."
+                                   + (w.from !== "" ? ", and every release since " + w.from : "") + "."
                         }
                         CfgButton {
                             id: whatsNewButton
-                            label: "Open"
-                            icon:  "󰖟"
-                            onClicked: if (root.whatsNew) ReleaseService.openUrl(root.whatsNew.url)
+                            label: "Read"
+                            onClicked: if (root.whatsNew) ReleaseNotesService.show(root.whatsNew.url)
                         }
                     }
                 }

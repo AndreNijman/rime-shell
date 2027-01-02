@@ -208,6 +208,8 @@ FAKE
     # command, which wins over these.
     export RIME_RELEASE_JSON=/nonexistent
     export RIME_RELEASE_OPENER=/bin/false
+    export RIME_RELEASE_NOTES=/nonexistent
+    export RIME_RELEASE_NOTES_FETCH=0
 
     # A private session bus. A private XDG_RUNTIME_DIR does not move the bus:
     # DBUS_SESSION_BUS_ADDRESS still named the desktop's, so every shell under

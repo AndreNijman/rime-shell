@@ -83,8 +83,8 @@ BarPanel {
                 PanelItem {
                     width: parent.width
                     visible: root.notes !== null
-                    label: "What's in this update"; keys: "rimeos.com"
-                    onActivated: { const n = root.notes; Popups.closeAll(); if (n) ReleaseService.openUrl(n.url) }
+                    label: "What's in this update"
+                    onActivated: { const n = root.notes; Popups.closeAll(); if (n) ReleaseNotesService.show(n.url, root.screenName) }
                 }
                 PanelItem {
                     width: parent.width

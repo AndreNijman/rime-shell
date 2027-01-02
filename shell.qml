@@ -112,11 +112,14 @@ ShellRoot {
             property var _compositor: Compositor
             property var _niri:       NiriService
             property var _keybinds:   KeybindService
-            // Opens the booted release's page on rimeos.com once after an update
-            // (it decides on its own timer whether there is anything to open).
-            // Here, not in the Variants below: one per screen would open one tab
+            // Shows what the booted release changed once after an update (it
+            // decides on its own timer whether there is anything to show).
+            // Here, not in the Variants below: one per screen would ask once
             // per monitor.
             property var _release:    ReleaseService
+            // Fetches an update's notes as soon as it is known, where the
+            // update did not bring them, so they are here when asked for.
+            property var _notes:      ReleaseNotesService
             property var _ipc:        IpcManager
 
             // Must exist without anything referencing it: it is what raises the
@@ -228,6 +231,13 @@ ShellRoot {
             LazyLoader {
                 active: NotepadState.built
                 Notepad {}
+            }
+
+            // "What's in this update": one window for the session, built the
+            // first time it is asked for.
+            LazyLoader {
+                active: ReleaseNotesService.built
+                ReleaseNotes {}
             }
 
             // ── Native session lock ──────────────────────────────────

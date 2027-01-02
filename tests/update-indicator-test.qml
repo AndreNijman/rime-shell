@@ -26,7 +26,6 @@ ShellRoot {
     readonly property string checkerPath: Quickshell.env("RIME_UPDATE_STATE") || ""
     readonly property bool wantReduced: (Quickshell.env("REDUCE_MOTION") || "false") === "true"
     // The browser stand-in (RIME_RELEASE_OPENER) appends each URL it is handed here.
-    readonly property string openedPath: Quickshell.env("RIME_TEST_OPENED") || ""
     // Where to save a picture of the open menu ("" = none).
     readonly property string shotPath: Quickshell.env("RIME_TEST_SHOT") || ""
 
@@ -57,14 +56,6 @@ ShellRoot {
         const l = ic ? root.collect(ic, "sourceComponent", []) : []
         return l.length === 1 && l[0].item ? l[0].item : null
     }
-    // What the browser stand-in was handed, one URL per line.
-    property string opened: ""
-    Process {
-        id: readOpened
-        command: ["cat", root.openedPath]
-        stdout: StdioCollector { onStreamFinished: root.opened = String(this.text) }
-    }
-    function lastOpened() { const l = root.opened.trim().split("\n"); return l[l.length - 1] }
     // Opens bar `bar`'s menu the way a click does, and waits for it.
     function openMenu(bar, then) {
         const ic = root.icon(bar)
@@ -73,14 +64,6 @@ ShellRoot {
         root.waitFor(bar.objectName + "'s menu opened", function () {
             const m = root.menuOf(ic); return m !== null && m.visible
         }, function () { then(root.menuOf(ic)) }, 30)
-    }
-    // Chooses `row` in an open menu and waits for the browser stand-in to be
-    // handed a URL (n lines in its log).
-    function waitOpened(n, then) {
-        root.waitFor("the browser was handed " + n + " URL(s)", function () {
-            if (!readOpened.running) readOpened.running = true
-            return root.opened.trim() !== "" && root.opened.trim().split("\n").length >= n
-        }, then, 50)
     }
     readonly property var bars: [barA, barB]
     function kindOf(bar) { const i = root.icon(bar); return i ? (i.shown ? i.view.kind : "") : "(no icon)" }
@@ -292,18 +275,22 @@ ShellRoot {
                     root.eq("two choices", m ? m.rows.length : 0, 2)
                     root.eq("the first is what's in this update", m ? m.rows[0].label : "", "What's in this update")
                     root.eq("the second opens Settings", m ? m.rows[1].label : "", "Open Updates settings")
-                    root.eq("the first row's screen reader name says where it goes",
-                            m ? m.rows[0].Accessible.name : "", "What's in this update, opens rimeos.com")
+                    root.eq("the first row's screen reader name",
+                            m ? m.rows[0].Accessible.name : "", "What's in this update")
                     root.eq("rows are menu items", m ? m.rows[0].Accessible.role : -1, Accessible.MenuItem)
                     root.eq("the highlight starts on the first row", m ? m.curItem : null, m ? m.rows[0] : undefined)
                     m.rows[0].activated()
-                    root.waitOpened(1, function () {
-                        root.eq("release unknown: the list of updates, never a guessed page",
-                                root.lastOpened(), "https://rimeos.com/updates")
+                    Qt.callLater(function () {
+                        root.check("the notes' window opened", ReleaseNotesService.open)
+                        root.eq("on the screen whose bar was clicked", ReleaseNotesService.screenName, "TEST-B")
+                        root.eq("release unknown: the latest releases, never a guessed one", ReleaseNotesService.id, "")
                         root.check("choosing closed the menu", root.menuOf(root.icon(barB)) === null
                                    || !root.menuOf(root.icon(barB)).visible)
                         root.check("looking at the notes is not 'seen' (releases.json untouched)",
-                                   ReleaseService.lastUserUrl === "https://rimeos.com/updates" && ReleaseService.state === null)
+                                   ReleaseService.state === null)
+                        root.eq("and no browser was asked for", ReleaseService.lastUserUrl, "")
+                        ReleaseNotesService.close()
+                        root.check("closing it leaves Settings as it was", !NexusState.open)
                         root.next()
                     })
                 })
@@ -345,9 +332,10 @@ ShellRoot {
                             root.eq("Up comes back to What's in this update", m.curItem, m.rows[0])
                             shotWait.then = function () {
                                 m.curItem.activated()
-                                root.waitOpened(2, function () {
-                                    root.eq("the release's page, from the release this computer runs",
-                                            root.lastOpened(), "https://rimeos.com/updates/2026.11.04.4?from=2026.10.10")
+                                Qt.callLater(function () {
+                                    root.eq("the release's notes, from the release this computer runs",
+                                            [ReleaseNotesService.open, ReleaseNotesService.id, ReleaseNotesService.from].join(" "),
+                                            "true 2026.11.04.4 2026.10.10")
                                     root.next()
                                 })
                             }
@@ -369,7 +357,7 @@ ShellRoot {
             },
             function () {
                 // Only rimeos.com's update pages reach the browser: the runner
-                // fails the run if this one is in its log.
+                // fails the run if anything is in its log.
                 root.eq("openUrl refuses anything but a rimeos.com update page",
                         [ReleaseService.openUrl("https://evil.example/updates/2026.11.04"),
                          ReleaseService.openUrl("https://rimeos.com/updates/2026.11.04?from=x;rm"),
@@ -377,9 +365,9 @@ ShellRoot {
                 root.openMenu(barB, function (m) {
                     root.eq("restart owed: headed by the restart", m.headline, "Restart to finish the update")
                     m.rows[0].activated()
-                    root.waitOpened(3, function () {
-                        root.eq("restart owed: the browser got the installed release's page",
-                                root.lastOpened(), "https://rimeos.com/updates/2026.10.11?from=2026.10.10")
+                    Qt.callLater(function () {
+                        root.eq("restart owed: the installed release's notes", ReleaseNotesService.url,
+                                "https://rimeos.com/updates/2026.10.11?from=2026.10.10")
                         root.next()
                     })
                 })

@@ -71,7 +71,6 @@ fi
     RIME_RELEASE_JSON="$W/release.json" \
     RIME_RELEASE_OPENER="$W/opener" \
     RIME_RELEASE_DELAY_MS=600000 \
-    RIME_TEST_OPENED="$W/opened" \
     RIME_TEST_SHOT="$shot" \
     REDUCE_MOTION="${REDUCE_MOTION:-false}" \
     QT_LOGGING_RULES="qml=true" \
@@ -98,11 +97,11 @@ if grep -E "WARN|ERROR" "$log" | grep -E "run-live|run-update|status\.json" >/de
 else
     ok "an absent file or directory logs nothing"
 fi
-# Only rimeos.com's update pages ever reach the browser.
-if [ -f "$W/opened" ] && grep -Ev '^https://rimeos\.com/updates(/[0-9.]+(\?from=[0-9.]+)?)?$' "$W/opened" >/dev/null; then
-    bad "the browser was only handed rimeos.com update pages"; sed 's/^/          /' "$W/opened"
+# The notes have their own window: nothing here is the browser's.
+if [ -s "$W/opened" ]; then
+    bad "the browser was never opened"; sed 's/^/          /' "$W/opened"
 else
-    ok "the browser was only handed rimeos.com update pages"
+    ok "the browser was never opened"
 fi
 if [ -n "$shot" ]; then
     if [ -s "$shot" ]; then ok "a picture of the open menu: $shot"; else bad "a picture of the open menu"; fi

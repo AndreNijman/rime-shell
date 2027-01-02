@@ -34,7 +34,7 @@ Column {
         SetRow {
             visible: UpdateStateService.whatsNew !== null
             label: "What's in this update"; arrow: true
-            onTapped: ReleaseService.openUrl(UpdateStateService.whatsNew.url)
+            onTapped: PhoneSettings.page = "notes"
         }
         SetNote { visible: root.asked && !root.hasRime; text: "The rime command is not on this system, so it can't update itself yet." }
         SetNote { visible: root.hasRime; text: "It asks for your PIN or password. Keep the phone on a charger." }

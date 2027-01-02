@@ -1,0 +1,221 @@
+{
+ "schema": 1,
+ "releases": [
+  {
+   "id": "2027.01.02.4",
+   "title": "Turn the automatic move back on for every machine",
+   "date": "2027-01-02T10:57:17.000Z",
+   "maintenance": false,
+   "summary": "From rime-os pull request #349.",
+   "changes": [
+    {
+     "area": "system",
+     "kind": "new",
+     "title": "Turn the automatic move back on for every machine",
+     "summary": "From rime-os pull request #349."
+    }
+   ]
+  },
+  {
+   "id": "2027.01.02.3",
+   "title": "A bird at dusk on the desktop",
+   "date": "2027-01-02T09:18:40.000Z",
+   "maintenance": false,
+   "summary": "Rime has a new default wallpaper. The login screen matches Drift, and the new bars can be shaped in Settings with a live picture of the real one.",
+   "changes": [
+    {
+     "area": "system",
+     "kind": "new",
+     "title": "Hand SUPER+drag over Settings and the notepad to the shell",
+     "summary": "SUPER+drag now moves Settings and the notepad instead of the window behind them."
+    },
+    {
+     "area": "system",
+     "kind": "new",
+     "title": "Drift login screen by default, Classic as legacy",
+     "summary": "The login screen now matches Drift: the date at the top and your login in a dock at the bottom. Classic is still in Settings, Appearance as a legacy look. Hyprland also no longer risks starting without Rime Shell right after you log in."
+    },
+    {
+     "area": "agents",
+     "kind": "new",
+     "title": "Ship gpg with its agent, killall, fuser, pstree and zip",
+     "summary": "GPG is back on machines that moved to Nix, so signed Git commits work again. killall, fuser, pstree and zip are back too."
+    },
+    {
+     "area": "system",
+     "kind": "new",
+     "title": "A new default wallpaper: a bird at dusk",
+     "summary": "A photograph of a bird on a street light is the new default wallpaper. The city photo still comes with Rime. If your desktop still shows the city, it changes to the bird once, the next time you log in; any other wallpaper you have chosen stays."
+    },
+    {
+     "area": "system",
+     "kind": "fixed",
+     "title": "Put Hyprland's modules in place before its config",
+     "summary": "Fixed a rare first login on Hyprland where the bar and the rest of Rime Shell never appeared."
+    },
+    {
+     "area": "shell",
+     "kind": "new",
+     "title": "Shape the new bars, with a live picture of the real one",
+     "summary": "Drift, Floe and Thaw can be shaped in Settings, Appearance, Shape, with a live picture of the real bar. Settings shows only what the bar in use has, and a changed setting can be put back on its own again."
+    }
+   ]
+  },
+  {
+   "id": "2027.01.02",
+   "title": "Drift is Rime's look",
+   "date": "2027-01-02T07:39:53.000Z",
+   "maintenance": false,
+   "summary": "The bar, the login screen and the lock screen have a new look, Drift, on a black background. SUPER+drag moves Settings and the notepad, and encrypted computers can finish the move to NixOS.",
+   "changes": [
+    {
+     "area": "system",
+     "kind": "fixed",
+     "title": "Write /boot when bootc mounts it read-only",
+     "summary": "Encrypted computers can finish the move to Rime OS on NixOS: it no longer stops on a read-only boot partition."
+    },
+    {
+     "area": "system",
+     "kind": "new",
+     "title": "Hand SUPER+drag over Settings and the notepad to the shell",
+     "summary": "SUPER+drag now moves Settings and the notepad instead of the window behind them."
+    },
+    {
+     "area": "system",
+     "kind": "new",
+     "title": "Drift login screen by default, Classic as legacy",
+     "summary": "The login screen matches Drift: the date at the top and your login in a dock at the bottom. Classic is still in Settings, Appearance as a legacy look."
+    },
+    {
+     "area": "shell",
+     "kind": "new",
+     "title": "Keep the phone awake while a film or photo is saved",
+     "summary": "Camera keeps the phone awake until a film or photo is saved."
+    },
+    {
+     "area": "shell",
+     "kind": "new",
+     "title": "An Android app with the same photo maker and live denoising",
+     "summary": "Rime Camera can be built for Android phones."
+    },
+    {
+     "area": "shell",
+     "kind": "new",
+     "title": "Flash for photos, 4K at 60, and denoising each phone can keep up with",
+     "summary": "Rime Camera for Android has a flash, and offers 4K at 60 on phones that manage it."
+    },
+    {
+     "area": "shell",
+     "kind": "fixed",
+     "title": "Light and heat on the Pixel 7a's real sensor",
+     "summary": "Camera: better photos in the dark, and less heat while they are made."
+    },
+    {
+     "area": "shell",
+     "kind": "fixed",
+     "title": "Films that record on real phones, and a short flash",
+     "summary": "Camera for Android records films on phones with a 10 bit encoder, films slow motion straight from the camera, has a catalogue for large collections of looks, makes photos sooner, and its flash is a short one."
+    },
+    {
+     "area": "shell",
+     "kind": "improved",
+     "title": "Drift is Rime's look, with a black background",
+     "summary": "Drift is now Rime's look on every machine, for the bar, the login screen and the lock screen, with a pure black background. Your machine switches to it once; Classic is still in Settings, Appearance as a legacy look, and so are Floe and Thaw."
+    },
+    {
+     "area": "shell",
+     "kind": "new",
+     "title": "SUPER+drag moves Settings and the notepad",
+     "summary": "SUPER+drag now moves Settings and the notepad, from anywhere on them, instead of the window behind."
+    },
+    {
+     "area": "shell",
+     "kind": "new",
+     "title": "Shape the new bars, with a live picture of the real one",
+     "summary": "Drift, Floe and Thaw can be shaped in Settings, Appearance, Shape, with a live picture of the real bar. Settings shows only what the bar in use has, and a changed setting can be put back on its own again."
+    }
+   ]
+  },
+  {
+   "id": "2027.01.01.4",
+   "title": "Fix Hyprland shortcuts/workspaces and add custom palette editor",
+   "date": "2027-01-01T08:48:37.000Z",
+   "maintenance": false,
+   "summary": "Fixes a Hyprland startup bug that broke shortcuts (including Alt+Space), the workspace indicator and open windows, fixes the \"On accent\" palette swatch, and lets you click any swatch in Settings → Appearance → Colours to set custom colours.",
+   "changes": [
+    {
+     "area": "shell",
+     "kind": "fixed",
+     "title": "Fix Hyprland shortcuts/workspaces and add custom palette editor",
+     "summary": "Fixes a Hyprland startup bug that broke shortcuts (including Alt+Space), the workspace indicator and open windows, fixes the \"On accent\" palette swatch, and lets you click any swatch in Settings → Appearance → Colours to set custom colours."
+    }
+   ]
+  },
+  {
+   "id": "2027.01.01.3",
+   "title": "Match the lock screen to the Drift look",
+   "date": "2027-01-01T07:53:40.000Z",
+   "maintenance": false,
+   "summary": "The lock screen and unlock animation now match the Drift top bar with a hanging top date plate, a larger editorial clock, and a bottom Drift auth dock while keeping the animated password shape indicators.",
+   "changes": [
+    {
+     "area": "shell",
+     "kind": "new",
+     "title": "Match the lock screen to the Drift look",
+     "summary": "The lock screen and unlock animation now match the Drift top bar with a hanging top date plate, a larger editorial clock, and a bottom Drift auth dock while keeping the animated password shape indicators."
+    }
+   ]
+  },
+  {
+   "id": "2027.01.01.2",
+   "title": "Apply appearance settings, fix focus and lag, show agent status, and refresh lock screen",
+   "date": "2027-01-01T06:02:32.000Z",
+   "maintenance": false,
+   "summary": "The new bar now follows your Appearance colour scheme, light/dark mode and panel/bar settings (including hiding battery and volume percentages until hovered, putting the date in front of the time, and applying window/edge spacing), Settings gains a subtle reset-to-default button on modified settings, panels open…",
+   "changes": [
+    {
+     "area": "shell",
+     "kind": "fixed",
+     "title": "Apply appearance settings, fix focus and lag, show agent status, and refresh lock screen",
+     "summary": "The new bar now follows your Appearance colour scheme, light/dark mode and panel/bar settings (including hiding battery and volume percentages until hovered, putting the date in front of the time, and applying window/edge spacing), Settings gains a subtle reset-to-default button on modified settings, panels open…"
+    }
+   ]
+  },
+  {
+   "id": "2027.01.01",
+   "title": "Detect NixOS paths in Gaming Mode readiness checks",
+   "date": "2027-01-01T05:17:57.000Z",
+   "maintenance": false,
+   "summary": "Settings → Gaming and rime gaming now detect Gaming Mode's session entry, launcher, switch helper, sudoers rule and realtime limits on NixOS Rime installs instead of reporting them as missing.",
+   "changes": [
+    {
+     "area": "gaming",
+     "kind": "fixed",
+     "title": "Detect NixOS paths in Gaming Mode readiness checks",
+     "summary": "Settings → Gaming and rime gaming now detect Gaming Mode's session entry, launcher, switch helper, sudoers rule and realtime limits on NixOS Rime installs instead of reporting them as missing."
+    }
+   ]
+  },
+  {
+   "id": "2026.12.31.6",
+   "title": "Experimental new top bar, panels and Settings look, with agent features off by default",
+   "date": "2026-12-31T15:28:17.000Z",
+   "maintenance": false,
+   "summary": "2 changes, to the system and Rime Shell.",
+   "changes": [
+    {
+     "area": "system",
+     "kind": "fixed",
+     "title": "The installer says how long the Secure Boot screen stays",
+     "summary": "The installer now says that the blue Secure Boot screen may restart the computer by itself after about five minutes, and which boot menu entry to choose if you missed it."
+    },
+    {
+     "area": "shell",
+     "kind": "new",
+     "title": "Experimental new top bar, panels and Settings look, with agent features off by default",
+     "summary": "Three experimental top bar styles (Drift, Floe and Thaw) with matching panels and a refreshed Settings look are now available to try under Settings → Appearance, while Classic stays the default. Agent features are now off by default and can be enabled in Settings → Misc."
+    }
+   ]
+  }
+ ]
+}
