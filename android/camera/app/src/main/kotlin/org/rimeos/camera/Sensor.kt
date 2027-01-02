@@ -154,6 +154,7 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
 
     private fun close() {
         setup = null; last = null; taking = false; counting = null; unlit()
+        extra = null; extraSays("the camera was closed")
         runCatching { session?.close() }; session = null
         runCatching { device?.close() }; device = null
         stills?.close(); stills = null
@@ -194,8 +195,22 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
         if (want.active && tries++ < 20) handler.postDelayed({ if (want.active && device == null && !opening) settle(want) }, 1000)
     }
 
+    private var extra: Surface? = null               // an encoder that gets the camera's pictures itself
+    private var extraTold: ((String?) -> Unit)? = null
+    private fun extraSays(why: String?) { extraTold?.also { extraTold = null }?.invoke(why) }
+    /** A film straight into an encoder, or no more of it. */
+    fun straight(to: Surface?, told: (String?) -> Unit) { handler.post {
+        val d = device; val s = setup
+        if (to == null && extra == null) { told(null); return@post }
+        extra = to
+        if (d == null || s == null || s.kind == "photo") { told(if (to == null) null else "the camera isn't ready"); if (to != null) extra = null; return@post }
+        extraTold = told
+        session?.let { runCatching { it.stopRepeating() } }; session = null
+        start(d, s)
+    } }
+
     private fun start(d: CameraDevice, s: Setup) {
-        finder.surface(s.size) { surface -> handler.post {
+        finder.surface(s.size, s.kind == "slow") { surface -> handler.post {
             if (setup != s || device !== d) { surface.release(); return@post }
             target?.release(); target = surface
             stills?.close(); stills = null
@@ -208,11 +223,13 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
                 stills = r
                 outs += OutputConfiguration(r.surface).apply { if (raw && l.physical != null && l.zoom != 1f) setPhysicalCameraId(l.physical) }
             }
+            val to = if (s.kind != "photo") extra else null
+            to?.let { outs += OutputConfiguration(it) }
             val config = SessionConfiguration(if (s.kind == "slow") SessionConfiguration.SESSION_HIGH_SPEED else SessionConfiguration.SESSION_REGULAR, outs, executor, object : CameraCaptureSession.StateCallback() {
                 override fun onConfigured(x: CameraCaptureSession) {
                     if (setup != s || device !== d) { runCatching { x.close() }; return }
                     session = x
-                    repeat(x)
+                    repeat(x); extraSays(null)
                 }
                 override fun onConfigureFailed(x: CameraCaptureSession) { Trouble.note("the camera won't do $s"); refused(l, s) }
             })
@@ -222,6 +239,7 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
     }
     private fun refused(l: Lens, s: Setup) {
         if (setup != s) return
+        if (extra != null) { extra = null; extraSays("the camera refuses it"); device?.let { start(it, s) }; return }
         counting?.let { if (it.s == s) { counted(it, "refused", false); return } }
         if (s.still?.startsWith("raw") == true) { noRaw += key(l); setup = null; settle(want) } else told.failed("This camera can't be used that way.")
     }
@@ -267,7 +285,7 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
             b[CaptureRequest.SENSOR_EXPOSURE_TIME] = (us * 1000).toLong(); b[CaptureRequest.SENSOR_SENSITIVITY] = iso.toInt()
             b[CaptureRequest.SENSOR_FRAME_DURATION] = max((us * 1000).toLong(), 1_000_000_000L / if (film) s.rate else 30)
         } else {
-            b[CaptureRequest.CONTROL_AE_MODE] = CONTROL_AE_MODE_ON
+            b[CaptureRequest.CONTROL_AE_MODE] = if (lit && lamp(l)) CONTROL_AE_MODE_ON_ALWAYS_FLASH else CONTROL_AE_MODE_ON
             b[CaptureRequest.CONTROL_AE_LOCK] = w.locked && !lit
             val step = l.whole[CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP]?.toDouble() ?: 0.0
             val range = l.whole[CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE] ?: Range(0, 0)
@@ -288,10 +306,7 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
             if (has(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES, mode)) b[CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE] = mode
         }
         if (has(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION, LENS_OPTICAL_STABILIZATION_MODE_ON)) b[CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE] = LENS_OPTICAL_STABILIZATION_MODE_ON
-        if ((w.torch || lit) && lamp(l)) {
-            b[CaptureRequest.FLASH_MODE] = FLASH_MODE_TORCH
-            if (lit && android.os.Build.VERSION.SDK_INT >= 35) l.whole[CameraCharacteristics.FLASH_TORCH_STRENGTH_MAX_LEVEL]?.let { if (it > 1) b[CaptureRequest.FLASH_STRENGTH_LEVEL] = it }
-        }
+        if (w.torch && lamp(l)) b[CaptureRequest.FLASH_MODE] = FLASH_MODE_TORCH
     }
 
     /** A place on the upright picture (0 to 1 over all the camera sees) on the sensor. */
@@ -308,7 +323,7 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
     private fun repeat(x: CameraCaptureSession) {
         val d = device ?: return; val s = setup ?: return; val t = target ?: return
         try {
-            val b = request(d, s).apply { addTarget(t) }
+            val b = request(d, s).apply { addTarget(t); if (s.kind != "photo") extra?.let { addTarget(it) } }
             if (x is CameraConstrainedHighSpeedCaptureSession) x.setRepeatingBurst(x.createHighSpeedRequestList(b.build()), watch, handler) else x.setRepeatingRequest(b.build(), watch, handler)
         } catch (e: Exception) { Trouble.note("the camera doesn't go on", e) }
     }
@@ -335,7 +350,7 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
             val auto = r[CaptureResult.CONTROL_AE_MODE] != CONTROL_AE_MODE_OFF
             if (auto) autoLight = us * iso
             val t = android.os.SystemClock.elapsedRealtime()
-            if (then != null && t - litFrom > 600 && r[CaptureResult.CONTROL_AF_STATE].let { it != CONTROL_AF_STATE_PASSIVE_SCAN && it != CONTROL_AF_STATE_ACTIVE_SCAN } && r[CaptureResult.CONTROL_AE_STATE].let { it == CONTROL_AE_STATE_CONVERGED || it == CONTROL_AE_STATE_FLASH_REQUIRED }) { handler.removeCallbacks(settled); settled.run(); return }
+            if (then != null && measured(q, r, t - litFrom)) { handler.removeCallbacks(settled); settled.run(); return }
             if (now.ready && t - toldAt < 200) return
             toldAt = t
             val g = r[CaptureResult.COLOR_CORRECTION_GAINS]
@@ -352,29 +367,78 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
 
     // ── A photo ─────────────────────────────────────────────────────────────
     /**
-     * The flash: "off", "auto" or "on". A photo is made of several frames, so the lamp, or the screen in front, stays lit for all of
-     * them, and light, colour and focus settle under it first.
+     * The flash: "off", "auto" or "on". Behind, the phone's own: a short one to measure by, then one with the photo, which is a
+     * single frame because the lamp is only that bright for a moment. Where there is no lamp the screen lights the face, for as long
+     * as a few frames take.
      */
     private var lit = false
     private var litFrom = 0L
     private var then: Wish? = null
+    private var asks = 0               // pictures since the camera was told to measure, or 0
+    private var measures = false       // it is measuring, with the short flash
+    private var holds = false          // the focus is held for the photo
+    /** How the last flash went, for the details. */
+    @Volatile var flashed = ""; private set
     fun shoot(wish: Wish, flash: String) {
         handler.post {
             val l = lens ?: return@post
             if (taking || lit) return@post
             val dark = now.us * now.iso > DARK && autoLight > 0
-            if (session == null || !(flash == "on" || flash == "auto" && dark)) return@post now(wish)
-            lit = true; then = wish; litFrom = android.os.SystemClock.elapsedRealtime()
+            val x = session
+            if (x == null || !(flash == "on" || flash == "auto" && dark)) return@post now(wish)
+            lit = true; litFrom = android.os.SystemClock.elapsedRealtime(); asks = 0; measures = false; flashed = ""
+            // With a time set by hand there is nothing to measure.
+            if (lamp(l) && wish.own && l.manual) { now(wish); if (!taking) unlit(); return@post }
+            then = wish
             if (!lamp(l)) told.glow(true)
-            session?.let { repeat(it) }
-            handler.postDelayed(settled, 1600)
+            repeat(x)
+            if (lamp(l)) measure(x)
+            handler.postDelayed(settled, if (lamp(l)) 2500 else 800)
         }
+    }
+    private fun measure(x: CameraCaptureSession) {
+        val d = device ?: return; val s = setup ?: return; val t = target ?: return
+        runCatching {
+            x.capture(request(d, s).apply {
+                addTarget(t); set(CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER, CONTROL_AE_PRECAPTURE_TRIGGER_START)
+                if (get(CaptureRequest.CONTROL_AF_MODE) == CONTROL_AF_MODE_CONTINUOUS_PICTURE) { holds = true; set(CaptureRequest.CONTROL_AF_TRIGGER, CONTROL_AF_TRIGGER_START) }
+            }.build(), watch, handler)
+        }.onFailure { Trouble.note("the flash can't measure", it) }
+    }
+    /** Whether light and focus are ready for the photo. */
+    private fun measured(q: CaptureRequest, r: TotalCaptureResult, ms: Long): Boolean {
+        val ae = r[CaptureResult.CONTROL_AE_STATE]; val af = r[CaptureResult.CONTROL_AF_STATE]
+        val good = ae == null || ae == CONTROL_AE_STATE_CONVERGED || ae == CONTROL_AE_STATE_FLASH_REQUIRED || ae == CONTROL_AE_STATE_LOCKED
+        if (lens?.let { lamp(it) } != true) return ms > 250 && good && af != CONTROL_AF_STATE_PASSIVE_SCAN && af != CONTROL_AF_STATE_ACTIVE_SCAN
+        // What was on its way before the camera was told says nothing yet.
+        if (asks == 0 && q[CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER] != CONTROL_AE_PRECAPTURE_TRIGGER_START) return false
+        asks++
+        if (ae == CONTROL_AE_STATE_PRECAPTURE) { measures = true; return false }
+        if (holds && af != CONTROL_AF_STATE_FOCUSED_LOCKED && af != CONTROL_AF_STATE_NOT_FOCUSED_LOCKED) return false
+        return good && (measures || asks > 8)
     }
     private val settled = Runnable { then?.let { then = null; now(it); if (!taking) unlit() } }
     /** For tests: a phone in an emulator has a lamp in front as well, which hides that the screen has to do there. */
     @Volatile internal var lampless = false
     private fun lamp(l: Lens) = !lampless && l.whole[CameraCharacteristics.FLASH_INFO_AVAILABLE] == true
-    private fun unlit() { handler.removeCallbacks(settled); then = null; if (lit) { lit = false; told.glow(false) } }
+    private fun unlit() {
+        handler.removeCallbacks(settled); handler.removeCallbacks(dim); then = null
+        if (!lit) return
+        lit = false; told.glow(false)
+        flashed = "%s, %d ms after the press".format(if (lens?.let { lamp(it) } == true) (if (measures) "the lamp, measured" else "the lamp, not measured") else "the screen", android.os.SystemClock.elapsedRealtime() - litFrom)
+        if (!holds) return
+        holds = false
+        val x = session ?: return; val d = device ?: return; val s = setup ?: return; val t = target ?: return
+        runCatching { x.capture(request(d, s).apply { addTarget(t); set(CaptureRequest.CONTROL_AF_TRIGGER, CONTROL_AF_TRIGGER_CANCEL) }.build(), watch, handler) }
+    }
+    private val dim = Runnable { unlit() }
+    /** What the camera says of its flash, for the details. */
+    private fun popped(r: TotalCaptureResult) {
+        val how = when (r[CaptureResult.FLASH_STATE]) { FLASH_STATE_FIRED -> "fired"; FLASH_STATE_PARTIAL -> "fired in part"; FLASH_STATE_READY -> "did not fire"; else -> "says nothing (${r[CaptureResult.FLASH_STATE]})" }
+        handler.post { handler.postDelayed({ flashed += ", it $how, %.1f ms at ISO %d".format(java.util.Locale.ROOT, (r[CaptureResult.SENSOR_EXPOSURE_TIME] ?: 0) / 1e6, r[CaptureResult.SENSOR_SENSITIVITY] ?: 0); Log.i("RimeCamera", "flash: $flashed") }, 300) }
+    }
+    /** The screen goes back as soon as the last frame has its light, not when all of them are saved. */
+    private fun dimAfter(us: Double) { if (lit) handler.postDelayed(dim, (us / 1000).toLong() + 50) }
     private fun now(wish: Wish) { runCatching { take(wish) }.onFailure { Trouble.note("no photo", it); taking = false; unlit(); told.progress(-1f); told.failed("The photo didn't work.") } }
 
     private fun take(wish: Wish) {
@@ -388,7 +452,8 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
         val raise = (known?.get(CaptureResult.CONTROL_POST_RAW_SENSITIVITY_BOOST) ?: 100) / 100.0
         val us = (known?.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: 10_000_000L) / 1000.0
         val iso = ((known?.get(CaptureResult.SENSOR_SENSITIVITY) ?: l.baseIso) * raise).toInt()
-        val p = plan(wish, us, iso, l.baseIso, l.mostIso, l.times.upper / 1000.0, clipped, still)
+        val pop = lit && lamp(l)
+        val p = plan(wish, us, iso, l.baseIso, l.mostIso, l.times.upper / 1000.0, clipped, still).let { if (pop) Plan(us, iso, 1, 0, "photo") else if (lit) it.brief() else it }
         val burst = Burst(c, name, l, wish, p)
         val total = p.frames + if (p.extraUs > 0) 2 else 0
         var images = 0; var results = 0; var lost = 0; var done = false
@@ -405,8 +470,10 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
             val wrong = image.use { runCatching { burst.add(it) }.exceptionOrNull() }
             handler.post { images++; told.progress(images / total.toFloat()); if (wrong != null) { Trouble.note("a frame was lost", wrong); told.failed("There isn't enough room for the photo.") }; end() }
         }, saving)
+        var started = 0
         val heard = object : CameraCaptureSession.CaptureCallback() {
-            override fun onCaptureCompleted(x: CameraCaptureSession, q: CaptureRequest, r: TotalCaptureResult) { burst.say(own(r)); results++; end() }
+            override fun onCaptureStarted(x: CameraCaptureSession, q: CaptureRequest, at: Long, n: Long) { if (++started == total) dimAfter(p.us) }
+            override fun onCaptureCompleted(x: CameraCaptureSession, q: CaptureRequest, r: TotalCaptureResult) { if (pop) popped(r); burst.say(own(r)); results++; end() }
             override fun onCaptureFailed(x: CameraCaptureSession, q: CaptureRequest, f: CaptureFailure) { lost++; results++; end() }
         }
         val frames = List(total) { i ->
@@ -415,6 +482,12 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
                 common(this, s)
                 addTarget(reader.surface)
                 if (p.us < 60_000) addTarget(t)
+                if (pop) {
+                    // The camera knows from the short flash how much light its own will give.
+                    if (wish.own && l.manual) set(CaptureRequest.FLASH_MODE, FLASH_MODE_SINGLE)
+                    set(CaptureRequest.STATISTICS_LENS_SHADING_MAP_MODE, STATISTICS_LENS_SHADING_MAP_MODE_ON); set(CaptureRequest.CONTROL_ENABLE_ZSL, false)
+                    return@apply
+                }
                 // All of them alike, and the lens where it is.
                 set(CaptureRequest.CONTROL_AE_MODE, CONTROL_AE_MODE_OFF)
                 set(CaptureRequest.SENSOR_EXPOSURE_TIME, ((if (extra) p.extraUs else p.us) * 1000).toLong().coerceIn(l.times.lower, l.times.upper))
@@ -441,12 +514,16 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
         }, saving)
         val b = d.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
             common(this, s); addTarget(reader.surface); addTarget(t)
+            if (lit && lamp(lens!!) && wish.own && lens!!.manual) set(CaptureRequest.FLASH_MODE, FLASH_MODE_SINGLE)
             set(CaptureRequest.JPEG_QUALITY, 98.toByte())
             set(CaptureRequest.JPEG_ORIENTATION, lens!!.let { l -> if (l.front) (l.turn - wish.turn + 360) % 360 else (l.turn + wish.turn) % 360 })
             if (has(CameraCharacteristics.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES, NOISE_REDUCTION_MODE_HIGH_QUALITY)) set(CaptureRequest.NOISE_REDUCTION_MODE, NOISE_REDUCTION_MODE_HIGH_QUALITY)
             if (has(CameraCharacteristics.EDGE_AVAILABLE_EDGE_MODES, EDGE_MODE_HIGH_QUALITY)) set(CaptureRequest.EDGE_MODE, EDGE_MODE_HIGH_QUALITY)
         }
         x.capture(b.build(), object : CameraCaptureSession.CaptureCallback() {
+            val pop = lit && lamp(lens!!)
+            override fun onCaptureStarted(x: CameraCaptureSession, q: CaptureRequest, at: Long, n: Long) { dimAfter(now.us) }
+            override fun onCaptureCompleted(x: CameraCaptureSession, q: CaptureRequest, r: TotalCaptureResult) { if (pop) popped(r) }
             override fun onCaptureFailed(x: CameraCaptureSession, q: CaptureRequest, f: CaptureFailure) { told.failed("The photo didn't work."); end() }
         }, handler)
         handler.postDelayed({ if (!done) { told.failed("The photo didn't work."); end() } }, 10_000)

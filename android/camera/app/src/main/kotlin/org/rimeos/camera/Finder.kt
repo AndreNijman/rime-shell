@@ -45,7 +45,7 @@ class Finder(private val told: Told) {
     /** Where a film's pictures go. `time` says when in the film one belongs, or -1 to leave it out. */
     class Into(val surface: Surface, val w: Int, val h: Int, val deep: Boolean, val mirror: Boolean, val time: (Long) -> Long)
 
-    private val thread = HandlerThread("finder", android.os.Process.THREAD_PRIORITY_DISPLAY).apply { start() }
+    private val thread = HandlerThread("finder", android.os.Process.THREAD_PRIORITY_URGENT_DISPLAY).apply { start() }
     private val handler = Handler(thread.looper)
     private var display: EGLDisplay = EGL14.EGL_NO_DISPLAY
     private var context: EGLContext = EGL14.EGL_NO_CONTEXT
@@ -58,6 +58,8 @@ class Finder(private val told: Told) {
     private var texture = 0
     private var source: SurfaceTexture? = null
     private var size = Size(1440, 1080)
+    private var hurry = false                   // slow motion: a picture every few milliseconds, and each that isn't fetched in time is gone
+    private var drawnAt = 0L
     private val place = FloatArray(16)
     private var look = ""
     private var fresh = true
@@ -80,10 +82,11 @@ class Finder(private val told: Told) {
     init { handler.post { runCatching { begin() }.onFailure { Trouble.note("no graphics, ${runCatching { EGL14.eglQueryString(display, EGL14.EGL_VERSION) }.getOrNull()}, EGL error ${EGL14.eglGetError()}, GL error ${if (context != EGL14.EGL_NO_CONTEXT) GLES30.glGetError() else 0}", it); told.failed("This phone's graphics can't show the camera.") } } }
 
     /** The surface the camera draws into, for pictures of this size. */
-    fun surface(s: Size, got: (Surface) -> Unit) {
+    fun surface(s: Size, hurried: Boolean, got: (Surface) -> Unit) {
         handler.post {
             val t = source ?: return@post
-            size = s; fresh = true; busy = 0f; calming = if (s.width * s.height >= tooBig) 0f else 1f
+            hurry = hurried
+            size = s; fresh = true; busy = 0f; calming = if (hurried || s.width * s.height >= tooBig) 0f else 1f
             t.setDefaultBufferSize(s.width, s.height)
             if (glass != 0L) Native.forget(glass)
             got(Surface(t))
@@ -104,16 +107,24 @@ class Finder(private val told: Told) {
         if (surface == null) done.await(1, java.util.concurrent.TimeUnit.SECONDS)
     }
 
-    fun film(to: Into?, done: () -> Unit = {}) {
+    /** `done` is told why it can't be drawn, or nothing. */
+    fun film(to: Into?, done: (String?) -> Unit = {}) {
         handler.post {
             if (film != EGL14.EGL_NO_SURFACE) { use(nothing); EGL14.eglDestroySurface(display, film); film = EGL14.EGL_NO_SURFACE }
-            into = null
-            if (to != null) {
-                val c = config(to.deep) ?: usual
+            if (into != null) timed = timing()
+            into = null; lostFrames = 0; drawn = false; spent.fill(0); most.fill(0); laps = 0
+            val wrong = if (to == null) null else runCatching {
+                val c = if (to.deep) checkNotNull(config(true)) { "no ten bits" } else usual
                 film = EGL14.eglCreateWindowSurface(display, c, to.surface, intArrayOf(EGL14.EGL_NONE), 0)
-                if (film == EGL14.EGL_NO_SURFACE) { Trouble.note("the film can't be drawn, EGL error ${EGL14.eglGetError()}"); told.failed("The film can't be drawn.") } else into = to
-            }
-            done()
+                val made = EGL14.eglGetError()
+                check(film != EGL14.EGL_NO_SURFACE) { "no surface, EGL error $made" }
+                check(use(film)) { "the surface can't be drawn on, EGL error ${EGL14.eglGetError()}" }
+                use(nothing)
+                into = to
+                Log.i("RimeCamera", "film: a surface to draw on, ${to.w}x${to.h}, ten bits ${to.deep}, EGL config ${IntArray(1).also { EGL14.eglGetConfigAttrib(display, c, EGL14.EGL_CONFIG_ID, it, 0) }[0]}")
+            }.exceptionOrNull()?.let { it.message ?: it.javaClass.simpleName }
+            if (wrong != null && film != EGL14.EGL_NO_SURFACE) { use(nothing); EGL14.eglDestroySurface(display, film); film = EGL14.EGL_NO_SURFACE }
+            done(wrong)
         }
     }
 
@@ -125,15 +136,30 @@ class Finder(private val told: Told) {
     private fun use(s: EGLSurface) = EGL14.eglMakeCurrent(display, s, s, context)
 
     // One for films if there is one; if not, one that can at least show the picture.
-    private fun config(deep: Boolean): EGLConfig? = config(deep, true) ?: if (deep) null else config(false, false)
+    // Some have ten bits and don't call them fit for films; whether an encoder takes them is seen by trying.
+    private fun config(deep: Boolean): EGLConfig? = config(deep, true) ?: config(deep, false)
     private fun config(deep: Boolean, films: Boolean): EGLConfig? {
         val n = if (deep) 10 else 8
         val want = intArrayOf(
             EGL14.EGL_RED_SIZE, n, EGL14.EGL_GREEN_SIZE, n, EGL14.EGL_BLUE_SIZE, n, EGL14.EGL_RENDERABLE_TYPE, EGLExt.EGL_OPENGL_ES3_BIT_KHR,
             EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT or if (deep) 0 else EGL14.EGL_PBUFFER_BIT, if (films) RECORDABLE else EGL14.EGL_NONE, 1, EGL14.EGL_NONE,
         )
-        val out = arrayOfNulls<EGLConfig>(1)
-        return if (EGL14.eglChooseConfig(display, want, 0, out, 0, 1, IntArray(1), 0)) out[0] else null
+        val out = arrayOfNulls<EGLConfig>(64); val many = IntArray(1)
+        if (!EGL14.eglChooseConfig(display, want, 0, out, 0, out.size, many, 0)) return null
+        if (!deep) return out[0]
+        // "At least ten" can be more than an encoder takes: exactly ten, ten, ten and two.
+        fun of(c: EGLConfig?, what: Int) = IntArray(1).also { EGL14.eglGetConfigAttrib(display, c, what, it, 0) }[0]
+        return out.take(many[0]).firstOrNull { of(it, EGL14.EGL_RED_SIZE) == 10 && of(it, EGL14.EGL_BLUE_SIZE) == 10 && of(it, EGL14.EGL_ALPHA_SIZE) == 2 }
+    }
+
+    /** Which ways of drawing with ten bits there are, for the details. */
+    private fun depths(): String {
+        val all = arrayOfNulls<EGLConfig>(256); val many = IntArray(1)
+        EGL14.eglGetConfigs(display, all, 0, all.size, many, 0)
+        fun of(c: EGLConfig?, what: Int) = IntArray(1).also { EGL14.eglGetConfigAttrib(display, c, what, it, 0) }[0]
+        val chosen = config(true)?.let { of(it, EGL14.EGL_CONFIG_ID) }
+        return all.take(many[0]).filter { of(it, EGL14.EGL_RED_SIZE) == 10 && of(it, EGL14.EGL_ALPHA_SIZE) == 2 && of(it, EGL14.EGL_SAMPLES) == 0 && of(it, EGL14.EGL_DEPTH_SIZE) == 0 }
+            .joinToString(" ") { val id = of(it, EGL14.EGL_CONFIG_ID); "$id${if (of(it, RECORDABLE) == 1) "f" else ""}${if (id == chosen) "*" else ""}" }.ifEmpty { "none" } + if (chosen == null) ", none chosen" else ""
     }
 
     private fun begin() {
@@ -147,7 +173,7 @@ class Finder(private val told: Told) {
         context = if (mixes) EGL14.eglGetCurrentContext() else EGL14.eglCreateContext(display, usual, EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0)
         check(context != EGL14.EGL_NO_CONTEXT) { "the graphics chip is too old for this camera" }
         check(use(nothing)) { "the graphics chip can't draw" }
-        Trouble.graphics = "${GLES30.glGetString(GLES30.GL_RENDERER)}, ${GLES30.glGetString(GLES30.GL_VERSION)}, ${if (mixes) "any depth" else "one depth"}, ten bits ${config(true) != null}"
+        Trouble.graphics = "${GLES30.glGetString(GLES30.GL_RENDERER)}, ${GLES30.glGetString(GLES30.GL_VERSION)}, ${if (mixes) "any depth" else "one depth"}, ten bits ${depths()}"
         glass = Native.glass()
         Native.lacks(glass).let { if (it != "") { Trouble.graphics += ", noise stays in"; Trouble.note("the noise can't be taken out: $it") } }
         val t = IntArray(1); GLES30.glGenTextures(1, t, 0); texture = t[0]
@@ -160,38 +186,54 @@ class Finder(private val told: Told) {
 
     private fun came() {
         val t = source ?: return
-        use(if (screen != EGL14.EGL_NO_SURFACE) screen else nothing)
+        // Going from one surface to another costs time, which slow motion doesn't have.
+        use(if (hurry && into != null) film else if (screen != EGL14.EGL_NO_SURFACE) screen else nothing)
         t.updateTexImage(); t.getTransformMatrix(place)
         val now = t.timestamp
         val gap = (now - last) / 1e6f
         if (last != 0L && gap in 1f..200f) every += 0.1f * (gap - every)
         last = now
-        val start = SystemClock.elapsedRealtimeNanos()
+        val start = SystemClock.elapsedRealtimeNanos(); var mark = start
+        fun lap(i: Int) { val n = SystemClock.elapsedRealtimeNanos(); spent[i] += n - mark; most[i] = maxOf(most[i], n - mark); mark = n }
         // Upright already: the matrix turns it.
         val turned = abs(place[0]) < 0.5f
         val w = if (turned) size.height else size.width; val h = if (turned) size.width else size.height
         Native.picture(glass, texture, place, w, h, shown.calm * calming)
         if (shown.look != look) { look = shown.look; runCatching { Native.look(glass, look) }.onFailure { Trouble.note("a look can't be read", it); told.failed("This look can't be read.") } }
-        val first = fresh; fresh = false
+        val first = fresh; fresh = false; laps++; lap(0)
         into?.let { f ->
             val at = f.time(now)
-            if (at >= 0 && use(film)) {
+            if (at >= 0 && !use(film)) lostOne("can't be drawn on")
+            else if (at >= 0) {
                 Native.show(glass, 0, how(0, 0, f.w, f.h, part(w, h, f.w.toFloat() / f.h), turn = 270, mirror = f.mirror))
-                EGLExt.eglPresentationTimeANDROID(display, film, at)
-                if (!EGL14.eglSwapBuffers(display, film)) Trouble.note("a film's picture was lost")
+                EGLExt.eglPresentationTimeANDROID(display, film, at); lap(1)
+                if (!EGL14.eglSwapBuffers(display, film)) lostOne("doesn't take it") else if (!drawn) { drawn = true; Log.i("RimeCamera", "film: the first picture is drawn and taken, GL error ${GLES30.glGetError()}") }
+                lap(2)
             }
         }
-        draw()
+        // The eye is content with fewer, and waiting for the screen costs pictures.
+        val filming = into != null
+        if (!hurry && !(filming && every < 25)) draw() else { val t0 = SystemClock.elapsedRealtime(); if (t0 - drawnAt >= 30) { drawnAt = t0; draw() } }
+        lap(3)
+        if (hurry && filming) { if (first) told.sees(); return }
         if (shown.small && SystemClock.elapsedRealtime() - smallAt > if (into != null) 1000 else 250) {
             smallAt = SystemClock.elapsedRealtime(); which = which xor 1
             Native.read(glass, how(0, 0, SMALL, SMALL, part(w, h, 1f), plain = true), little[which])
             told.small(little[which])
         }
         // The chip's own time, now and then: waiting for it costs some.
-        if (frames++ % 8 == 4) { GLES30.glFinish(); measured((SystemClock.elapsedRealtimeNanos() - start) / 1e6f) }
+        if (!hurry && frames++ % 8 == 4) { GLES30.glFinish(); measured((SystemClock.elapsedRealtimeNanos() - start) / 1e6f) }
         if (first) { Log.i("RimeCamera", "pictures: $size, turned by ${place.slice(listOf(0, 4, 12, 1, 5, 13))}"); told.sees() }
     }
+    private val spent = LongArray(4); private val most = LongArray(4); private var laps = 0
+    /** Where a picture's time went since the film began, in milliseconds: on average and at most. */
+    private fun timing() = "a picture took " + listOf("taking", "drawing", "giving to the encoder", "screen").withIndex().joinToString(", ") { (i, w) -> "$w %.1f/%.1f".format(java.util.Locale.ROOT, spent[i] / 1e6 / laps.coerceAtLeast(1), most[i] / 1e6) }
+    @Volatile private var timed = ""
+    fun times() = timed
     private var frames = 0
+    private var lostFrames = 0
+    private var drawn = false
+    private fun lostOne(how: String) { val e = EGL14.eglGetError(); if (lostFrames++ % 100 == 0) Trouble.note("a film's picture was lost: the surface $how, EGL error $e") }
     private fun measured(ms: Float) {
         took = if (took == 0f) ms else took + 0.3f * (ms - took)
         busy = if (ms > every * 20) 4f else if (ms > every * 4) busy + 2 else if (ms > every * 0.9f) busy + 1 else maxOf(0f, busy - 0.5f)

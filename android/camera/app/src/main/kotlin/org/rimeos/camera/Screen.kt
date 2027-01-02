@@ -60,7 +60,10 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 /** What lies open beside the camera itself. */
-class Open { var sheet by mutableStateOf(""); var viewer by mutableStateOf(false); var tray by mutableStateOf("usual"); var count by mutableIntStateOf(0) }
+class Open { var sheet by mutableStateOf(""); var viewer by mutableStateOf(false); var tray by mutableStateOf("usual"); var count by mutableIntStateOf(0)
+    /** The catalogue of looks, where in it, and what is searched for. */
+    var all by mutableStateOf(false); var place by mutableStateOf(""); var typed by mutableStateOf("")
+}
 
 /**
  * The live picture on a card and under it, where a thumb is, the looks or the settings of the way of taking pictures that is
@@ -73,7 +76,7 @@ fun Screen(m: Model, open: Open, ask: (String) -> Unit) {
     LaunchedEffect(open.count) { if (open.count > 0) { delay(1000); if (open.count > 0) { open.count--; if (open.count == 0) { view.click(); m.shoot() } else view.tick() } } }
     LaunchedEffect(open.viewer) { m.cover(open.viewer) }
     Box(Modifier.fillMaxSize().background(Paint.page)) {
-        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).widthIn(max = 480.dp).align(Alignment.Center)) {
+        BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)).widthIn(max = 480.dp).align(Alignment.Center)) {
             val tall = ratio(m.aspect)
             // Such a picture takes the room of the looks too, and they come over it when they are asked for.
             val big = tall > 1.51f
@@ -81,7 +84,8 @@ fun Screen(m: Model, open: Open, ask: (String) -> Unit) {
                 "shape", "strength", "looks" -> open.tray
                 else -> if (m.mode == Mode.Pro) "pro" else if (m.mode == Mode.Long) "long" else if (big) "" else "looks"
             }
-            val packs = packs(m.looks, m.liked); val trayHigh = if (what == "looks" && packs.size > 1) 166.dp else 118.dp
+            if (open.all) { Browser(m, open, maxWidth, maxHeight); return@BoxWithConstraints }
+            val trayHigh = if (what == "looks") 162.dp else 118.dp
             val over = big && what != "shape"
             val foot = 108.dp; val modes = 48.dp; val top = 56.dp
             val room = maxHeight - top - foot - modes - GAP - if (over) 0.dp else trayHigh
@@ -94,7 +98,7 @@ fun Screen(m: Model, open: Open, ask: (String) -> Unit) {
             Top(m, open)
             if (what != "") Box(
                 Modifier.align(Alignment.BottomCenter).padding(bottom = foot + modes + if (over) GAP else 0.dp).fillMaxWidth().height(trayHigh).background(if (over) Paint.page else Color.Transparent).pointerInput(Unit) { awaitEachGesture { awaitFirstDown() } }, Alignment.Center,
-            ) { Tray(m, open, what, big, packs) }
+            ) { Tray(m, open, what, big) }
             val quiet by animateFloatAsState(if (m.filming || open.count > 0) 0f else 1f, tween(160), label = "modes")
             if (quiet > 0) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = foot).fillMaxWidth().alpha(quiet), Alignment.Center) { Words(Mode.entries.map { Choice(it, it.title) }, m.mode) { turnTo(m, open, it); if (it == Mode.Video) ask("sound") } }
             Foot(m, open, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(foot), press)
@@ -127,7 +131,7 @@ fun pressed(m: Model, open: Open, view: android.view.View) {
 
 /** The screen's own surface behind everything: the card in it is drawn with the picture, corners and all. */
 @Composable
-private fun Glass(m: Model, x: Dp, y: Dp, w: Dp, h: Dp) {
+internal fun Glass(m: Model, x: Dp, y: Dp, w: Dp, h: Dp) {
     with(LocalDensity.current) { val r = RectF(x.toPx(), y.toPx(), (x + w).toPx(), (y + h).toPx()); val c = 34.dp.toPx(); SideEffect { m.card(r, c) } }
     AndroidView({ c ->
         SurfaceView(c).apply {
@@ -254,10 +258,10 @@ private fun Zooms(m: Model, stops: List<Float>, modifier: Modifier) {
 }
 
 @Composable
-private fun Tray(m: Model, open: Open, what: String, big: Boolean, packs: List<String>) {
+private fun Tray(m: Model, open: Open, what: String, big: Boolean) {
     val view = LocalView.current
     when (what) {
-        "looks" -> LooksRow(m, open, packs)
+        "looks" -> LooksRow(m, open)
         "shape" -> Column(horizontalAlignment = Alignment.CenterHorizontally) { Line(if (m.film) "Shape of films" else "Shape of photos", size = 15.sp, color = Paint.second); Words(if (m.film) FILM_SHAPES else PHOTO_SHAPES, m.aspect) { m.chooseShape(it) } }
         "pro" -> Manual(m)
         "long" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -280,22 +284,23 @@ private fun Tray(m: Model, open: Open, what: String, big: Boolean, packs: List<S
     }
 }
 
-fun packs(looks: List<Look>, liked: Set<String>) = (if (looks.any { it.id in liked }) listOf(LIKED) else emptyList()) + (listOf("") + looks.map { it.pack }).distinct()
-fun row(looks: List<Look>, liked: Set<String>, pack: String) = looks.filter { it.id == "" || if (pack == LIKED) it.id in liked else it.pack == pack }
-
 /** Every look on what the camera sees now. A tap on the one that is on opens how strong it is. */
 @Composable
-private fun LooksRow(m: Model, open: Open, packs: List<String>) {
+private fun LooksRow(m: Model, open: Open) {
     val view = LocalView.current
-    var pack by remember { mutableStateOf<String?>(null) }
-    val now = pack?.takeIf { it in packs } ?: m.looks.firstOrNull { it.id == m.look }?.pack ?: ""
-    val row = remember(m.looks, m.liked, now) { row(m.looks, m.liked, now) }
+    // The place it was last chosen from in the catalogue, or the pack of the one that is on.
+    val places = remember(m.looks, m.liked, m.recent, m.kinds) { places(m.looks, m.liked, m.recent, m.kinds) }
+    val place = places.firstOrNull { it.key == m.from && it.key != "recent" && (m.look == "" || it.looks.any { l -> l.id == m.look }) } ?: places.firstOrNull { it.key == "pack " + (m.looks.firstOrNull { l -> l.id == m.look }?.pack ?: "") } ?: return
+    val now = place.key; val row = remember(m.looks, place) { m.looks.take(1) + place.looks }
     val list = rememberLazyListState()
-    LaunchedEffect(now, m.looks) { val i = row.indexOfFirst { it.id == m.look }; list.scrollToItem(maxOf(0, i - 1)) }
+    LaunchedEffect(now, m.looks, m.look) { val i = row.indexOfFirst { it.id == m.look }; list.scrollToItem(maxOf(0, i - 1)) }
     LaunchedEffect(row) { snapshotFlow { list.layoutInfo.visibleItemsInfo.mapNotNull { row.getOrNull(it.index)?.id } }.collect { m.tilesWanted = it } }
     DisposableEffect(Unit) { onDispose { m.tilesWanted = emptyList() } }
     Column {
-        if (packs.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 2.dp)) { Words(packs.map { Choice(it, if (it == "") "Rime" else if (it == LIKED) "Liked" else it) }, now, size = 15.sp) { pack = it } }
+        Row(Modifier.fillMaxWidth().padding(start = INSET, end = EDGE, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Line((if (place.group == "" || place.group == "Kinds" || place.group == "Packs") "" else place.group + " ") + place.name, Modifier.weight(1f), 15.sp, Paint.second, FontWeight.SemiBold, 1)
+            Pill("All looks") { view.tick(); m.browse(); open.place = ""; open.typed = ""; open.tray = "usual"; open.all = true }
+        }
         LazyRow(Modifier.fillMaxWidth().height(96.dp), list, PaddingValues(horizontal = EDGE), horizontalArrangement = Arrangement.spacedBy(GAP)) {
             items(row, { it.id }) { l ->
                 val on = l.id == m.look

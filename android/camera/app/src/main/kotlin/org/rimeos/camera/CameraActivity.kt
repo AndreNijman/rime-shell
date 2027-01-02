@@ -48,8 +48,8 @@ class CameraActivity : ComponentActivity() {
         if (state == null) wanted(intent)
         setContent {
             if (may) Screen(m, open) { what -> if (what == "sound" && !m.allowed(Manifest.permission.RECORD_AUDIO)) asks.launch(arrayOf(Manifest.permission.RECORD_AUDIO)) } else Ask()
-            BackHandler(m.filming || open.sheet != "" || open.viewer || open.count > 0 || open.tray != "usual") {
-                when { open.sheet != "" -> open.sheet = ""; open.viewer -> open.viewer = false; open.count > 0 -> open.count = 0; m.filming -> m.stopFilm(); else -> open.tray = "usual" }
+            BackHandler(m.filming || open.sheet != "" || open.viewer || open.count > 0 || open.tray != "usual" || open.all) {
+                when { open.sheet != "" -> open.sheet = ""; open.viewer -> open.viewer = false; open.all -> if (open.place != "" || open.typed != "") { open.place = ""; open.typed = "" } else open.all = false; open.count > 0 -> open.count = 0; m.filming -> m.stopFilm(); else -> open.tray = "usual" }
             }
         }
     }

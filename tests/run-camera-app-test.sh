@@ -53,7 +53,7 @@ phone_app_start
 printf '#!/bin/sh\n[ "$1 $2" = "--what=sleep:idle --mode=block" ] || exit 1\nshift 4; touch "%s/held"; "$@"; rm -f "%s/held"\n' "$W" "$W" > "$W/bin/systemd-inhibit"; chmod +x "$W/bin/systemd-inhibit"
 # The torch the kernel lists, and what is asked of it and of the screen's light.
 mkdir -p "$W/leds/white:torch"; echo 0 > "$W/leds/white:torch/brightness"; echo 255 > "$W/leds/white:torch/max_brightness"; export RIME_LEDS_DIR="$W/leds"; : > "$W/light.log"
-printf '#!/bin/sh\n[ "$*" = "-c backlight get" ] && echo 40\necho "$*" >> "%s/light.log"\n' "$W" > "$W/bin/brightnessctl"; chmod +x "$W/bin/brightnessctl"
+printf '#!/bin/sh\n[ "$*" = "-c backlight get" ] && echo 40\necho "$*" >> "%s/light.log"; date +%%s%%N >> "%s/light.times"\n' "$W" "$W" > "$W/bin/brightnessctl"; chmod +x "$W/bin/brightnessctl"
 # A pair of earbuds that sends left and right by themselves, and a phone's one
 # microphone: a different tone in each ear.
 sound=""
@@ -89,11 +89,12 @@ swipe 216 690 300 690 900; want "a finger on the scale makes it weaker" "0.2 < s
 press "Take a photo"; until_ 20 has jpg 2; b="$(newest jpg)"
 differ() { ffmpeg -v error -i "$folder/$1" -i "$folder/$2" -filter_complex "[0][1]scale2ref[a][b];[a][b]blend=all_mode=difference,scale=64:64,signalstats,metadata=print:key=lavfi.signalstats.SATAVG:file=-" -f null - | sed -n 's/.*SATAVG=//p' | awk '{exit !($1 > 0.5)}'; }
 [ "$a" != "$b" ] && differ "$a" "$b" && ok "the look is in the photo" || bad "the photo has no look on it"
-press "Flash, off"; press "Flash, auto"; shot flash; : > "$W/light.log"
+press "Flash, off"; press "Flash, auto"; shot flash; : > "$W/light.log"; : > "$W/light.times"
 "$root/bin/rime-camera-app" ipc call camera press; "$root/bin/rime-camera-app" ipc call camera press
 until_ 20 has jpg 3 && sleep 1.5; [ "$(count jpg)" = 3 ] && ok "a key takes one, and a held key no more" || bad "$(count jpg) photos after a key"
 
 lights="$(tr '\n' ' ' < "$W/light.log")"; [ "$lights" = "-q -c leds -d white:torch set 100% -q -c leds -d white:torch set 0 " ] && ok "the flash is lit for it, and goes out" || bad "the flash did: $lights"
+awk '{ t[NR] = $1 } END { s = (t[2] - t[1]) / 1e9; printf "  lit for %.2f s\n", s; exit !(NR == 2 && s < 2) }' "$W/light.times" && ok "and not for long" || bad "the flash stays lit"
 
 echo "── a finger on the picture ──"
 t tap 150 300; want "it looks there" "s['now']['held']"; shot spot

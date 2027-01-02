@@ -27,6 +27,7 @@ struct RimeCamera::Take {
     double every = 0, last = 0; int64_t from = 0;   // long ones: seconds between frames
     bool slow = false;                              // the person is told how far it is
     int patience = 0;
+    bool lit = false;                               // by a light that only comes for it
     bool failed = false;
 };
 
@@ -369,10 +370,11 @@ void RimeCamera::lookAround()
     after();
 }
 
-void RimeCamera::shoot()
+void RimeCamera::shoot(bool lit)
 {
     if (!m_said.ready) return;
     auto t = std::make_shared<Take>();
+    t->lit = lit;
     const QString name = freshName("");
     // One that is not there any more, or never was on this phone.
     t->photo = name + QLatin1Char('.') + (m_formats.contains(m_want.format) ? m_want.format : QStringLiteral("jpg"));
@@ -636,8 +638,9 @@ void RimeCamera::run()
                 if (!planned) {
                     planned = true;
                     plan(*t, w, lens, l, r, light, toneEv, restless < 0.0015);
+                    if (t->lit) { t->wanted = std::min(t->wanted, std::max(1, int(200000 / std::max(r.taken.us, 33000.0)))); t->extra = 0; t->longer.reset(); }
                     if (t->with) { asked = *t->with; source->expose(asked); }
-                    else {
+                    else if (!t->lit) {
                         // The moment was before the finger came down: frames from then count, if nothing was changing.
                         for (const Raw &o : ring) if (t->got < t->wanted - 1 && about(o.taken.light(), r.taken.light(), 0.02) && about(o.taken.us, r.taken.us, 0.02) && o.focus == r.focus && r.ns - o.ns < 400000000) { keep(t, o, false); t->got++; }
                     }
@@ -653,10 +656,11 @@ void RimeCamera::run()
                     keep(t, r, last);
                     if (!last && t->got == t->wanted) { asked = *t->longer; source->expose(asked); }
                     progress = t->slow ? double(t->got) / (t->wanted + t->extra) : -1;
-                    if (last) { takes.pop_front(); planned = false; progress = -1; }
+                    if (last) { takes.pop_front(); planned = false; progress = -1; QMetaObject::invokeMethod(this, &RimeCamera::caught, Qt::QueuedConnection); }
                 } else if (!fits && ++t->patience > 20) {
                     // The sensor won't take that exposure: with what there is.
                     keep(t, r, true); takes.pop_front(); planned = false; progress = -1;
+                    QMetaObject::invokeMethod(this, &RimeCamera::caught, Qt::QueuedConnection);
                 }
             } else {
                 const size_t most = slow && filming ? 0 : std::min<size_t>(source->spare() / 2, 6);
