@@ -153,7 +153,8 @@ PanelWindow {
         root.padX = Math.round(Math.max(0, Math.min(root.areaW - root.padW, x)))
         root.padY = Math.round(Math.max(0, Math.min(root.areaH - root.padH, y)))
     }
-    readonly property var placed: life.open && root.visible ? ({ x: root.padX, y: root.padY, w: root.padW, h: root.padH }) : null
+    // (`on`: said again when its monitor moves in the layout)
+    readonly property var placed: life.open && root.visible ? ({ x: root.padX, y: root.padY, w: root.padW, h: root.padH, on: [root.screen?.x, root.screen?.y] }) : null
     onPlacedChanged: CompositorService.placeShellWindow("notepad", "rime-notepad", root.screen, root.placed)
     // A monitor change (a different resolution, a different output) puts it
     // back on screen.
@@ -941,13 +942,14 @@ PanelWindow {
                     held = true; grown = false; carrying = true; growing.restart()
                 }
             }
-            function putDown() {
+            // Put down, it takes the keys, unless something else took them on
+            // the way. Cut short (a fullscreen window covered it), it rests.
+            onReleased: {
                 growing.stop()
-                if (carrying) NotepadState.hold()
+                if (carrying && !Popups.anyOpen && !NexusState.open) NotepadState.hold()
                 carrying = false
             }
-            onReleased: putDown()
-            onCanceled: putDown()
+            onCanceled: { growing.stop(); carrying = false }
             onMoved: (x, y) => root.moveTo(x, y)
             onDropped: root.remember()
         }

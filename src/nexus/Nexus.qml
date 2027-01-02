@@ -236,7 +236,8 @@ PanelWindow {
     }
     readonly property real cardX: Math.round((root.width - root.cardW) / 2) + root.dragX
     readonly property real cardY: Math.round((root.height - root.cardH) / 2) + root.dragY
-    readonly property var place: root.live ? ({ x: root.cardX, y: root.cardY, w: root.cardW, h: root.cardH }) : null
+    // (`on`: said again when its monitor moves in the layout)
+    readonly property var place: root.live ? ({ x: root.cardX, y: root.cardY, w: root.cardW, h: root.cardH, on: [root.screen?.x, root.screen?.y] }) : null
     onPlaceChanged: CompositorService.placeShellWindow("settings-" + root.screenName, "quickshell", root.screen, root.place)
     Component.onDestruction: CompositorService.placeShellWindow("settings-" + root.screenName, "quickshell", null, null)
 
