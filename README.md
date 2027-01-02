@@ -298,9 +298,8 @@ it read-only at the same path.
 - **lm_sensors**: CPU temperature & fan monitoring
 - **rfkill**: Airplane mode control
 - **ddcutil**: optional; brightness of external monitors over DDC/CI
-- **auto-cpufreq**: optional; the shell shows whether its daemon is running
-- **envycontrol**, **nbfc-linux**: installed by the Arch installer, but nothing
-  in the shell's interface uses them
+- **envycontrol**, **auto-cpufreq**, **nbfc-linux**: installed by the Arch
+  installer, but nothing in the shell's interface needs them
 - **switcheroo-control**: optional; desktop entries that set
   `PrefersNonDefaultGPU` (Steam) launch on the discrete GPU through
   `switcherooctl launch`
