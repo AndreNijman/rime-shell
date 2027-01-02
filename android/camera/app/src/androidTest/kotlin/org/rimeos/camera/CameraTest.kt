@@ -167,6 +167,28 @@ class CameraTest {
         } finally { Film.refuse = 0; Film.mute = 0 }
     }
 
+    @Test fun d_aFilmStraightFromTheCameraGetsItsLook() {
+        tap("Video"); assertTrue(until(20_000) { m.now.ready }); Thread.sleep(1500)
+        val before = m.taken.size
+        main { m.chooseShape("1:1"); m.chooseLook(m.looks.first { it.name == "Ink" }.id) }
+        Film.through = true
+        try {
+            tap("Start filming"); assertTrue("it films: ${m.notice}", until(20_000) { m.filmed > 3 }); tap("Stop filming")
+            assertTrue("it is saved: ${m.notice}", until(30_000) { m.taken.size > before && !m.filming })
+            val first = m.taken.first()
+            assertTrue("the look goes on: ${m.notice}", until(60_000) { m.taken.first().let { it.film && it.uri != first.uri && it.w == it.h } })
+            assertEquals("one film and not two", before + 1, m.taken.size); assertEquals("under its own name", first.name, m.taken.first().name)
+            MediaMetadataRetriever().use { r ->
+                r.setDataSource(app, m.taken.first().uri)
+                assertEquals("90", r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION))
+                val b = r.getFrameAtTime(1_000_000)!!; File(pictures, "09-straight.png").outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                val s = Bitmap.createScaledBitmap(b, 32, 32, true); var colour = 0; var light = 0
+                for (y in 0 until 32) for (x in 0 until 32) { val v = s.getPixel(x, y); val k = intArrayOf(v shr 16 and 255, v shr 8 and 255, v and 255); colour += k.max() - k.min(); light += k[1] }
+                assertTrue("it is black and white: ${colour / 1024}", colour / 1024 < 8); assertTrue("and not all black", light / 1024 > 15)
+            }
+        } finally { Film.through = false; main { m.chooseLook(""); m.chooseShape("16:9") } }
+    }
+
     @Test fun e_rawFramesBecomeAPhoto() {
         val w = 2048; val h = 1536; val name = "test"; val dir = File(Jobs.folder(app), name).apply { mkdirs() }; val rnd = java.util.Random(3)
         for (f in 0 until 6) {

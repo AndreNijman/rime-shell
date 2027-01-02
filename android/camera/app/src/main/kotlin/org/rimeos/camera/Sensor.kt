@@ -154,6 +154,7 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
 
     private fun close() {
         setup = null; last = null; taking = false; counting = null; unlit()
+        extra = null; extraSays("the camera was closed")
         runCatching { session?.close() }; session = null
         runCatching { device?.close() }; device = null
         stills?.close(); stills = null
@@ -194,6 +195,20 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
         if (want.active && tries++ < 20) handler.postDelayed({ if (want.active && device == null && !opening) settle(want) }, 1000)
     }
 
+    private var extra: Surface? = null               // an encoder that gets the camera's pictures itself
+    private var extraTold: ((String?) -> Unit)? = null
+    private fun extraSays(why: String?) { extraTold?.also { extraTold = null }?.invoke(why) }
+    /** A film straight into an encoder, or no more of it. */
+    fun straight(to: Surface?, told: (String?) -> Unit) { handler.post {
+        val d = device; val s = setup
+        if (to == null && extra == null) { told(null); return@post }
+        extra = to
+        if (d == null || s == null || s.kind == "photo") { told(if (to == null) null else "the camera isn't ready"); if (to != null) extra = null; return@post }
+        extraTold = told
+        session?.let { runCatching { it.stopRepeating() } }; session = null
+        start(d, s)
+    } }
+
     private fun start(d: CameraDevice, s: Setup) {
         finder.surface(s.size, s.kind == "slow") { surface -> handler.post {
             if (setup != s || device !== d) { surface.release(); return@post }
@@ -208,11 +223,13 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
                 stills = r
                 outs += OutputConfiguration(r.surface).apply { if (raw && l.physical != null && l.zoom != 1f) setPhysicalCameraId(l.physical) }
             }
+            val to = if (s.kind != "photo") extra else null
+            to?.let { outs += OutputConfiguration(it) }
             val config = SessionConfiguration(if (s.kind == "slow") SessionConfiguration.SESSION_HIGH_SPEED else SessionConfiguration.SESSION_REGULAR, outs, executor, object : CameraCaptureSession.StateCallback() {
                 override fun onConfigured(x: CameraCaptureSession) {
                     if (setup != s || device !== d) { runCatching { x.close() }; return }
                     session = x
-                    repeat(x)
+                    repeat(x); extraSays(null)
                 }
                 override fun onConfigureFailed(x: CameraCaptureSession) { Trouble.note("the camera won't do $s"); refused(l, s) }
             })
@@ -222,6 +239,7 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
     }
     private fun refused(l: Lens, s: Setup) {
         if (setup != s) return
+        if (extra != null) { extra = null; extraSays("the camera refuses it"); device?.let { start(it, s) }; return }
         counting?.let { if (it.s == s) { counted(it, "refused", false); return } }
         if (s.still?.startsWith("raw") == true) { noRaw += key(l); setup = null; settle(want) } else told.failed("This camera can't be used that way.")
     }
@@ -305,7 +323,7 @@ class Sensor(private val c: Context, private val finder: Finder, private val fas
     private fun repeat(x: CameraCaptureSession) {
         val d = device ?: return; val s = setup ?: return; val t = target ?: return
         try {
-            val b = request(d, s).apply { addTarget(t) }
+            val b = request(d, s).apply { addTarget(t); if (s.kind != "photo") extra?.let { addTarget(it) } }
             if (x is CameraConstrainedHighSpeedCaptureSession) x.setRepeatingBurst(x.createHighSpeedRequestList(b.build()), watch, handler) else x.setRepeatingRequest(b.build(), watch, handler)
         } catch (e: Exception) { Trouble.note("the camera doesn't go on", e) }
     }

@@ -259,10 +259,12 @@ class Model(private val app: App) {
     private var making: Film? = null
     private val tick = object : Runnable { override fun run() { making?.let { filmed = it.seconds; main.postDelayed(this, 200) } } }
     // The way of filming that works here, for each size, until this app or the phone's system changes.
+    // In 4K at 60 ten bits cost the graphics more than there is between two pictures: 39 of 60 on a Pixel 10a, and 59 with eight.
+    private fun firstWay() = if (lines > 1080 && fine && !slow && rate == 60 && lapse == 1) 1 else 0
     private fun wayKey() = "film_way.$lines.$rate.${app.packageManager.getPackageInfo(app.packageName, 0).longVersionCode}.${android.os.Build.DISPLAY}"
     private var unwanted = false                                     // stopped before it had begun
     private var next = -1                                            // the way to go on with, where one gave no pictures
-    fun startFilm(way: Int = kept.getInt(wayKey(), 0)) {
+    fun startFilm(way: Int = kept.getInt(wayKey(), firstWay())) {
         if (making != null || filming) return
         unwanted = false; next = -1
         val slower = if (slow) (lens!!.quick!!.upper / 30) else 1
@@ -274,17 +276,20 @@ class Model(private val app: App) {
         // Made lying on its side; the player turns it back, and by how the phone is held.
         val hint = if (front) (90 - turn + 360) % 360 else (90 + turn) % 360
         filming = true; filmed = 0.0; val key = wayKey()
+        val through = (slow || Film.through) && !front; val l = look; val much = strength; val film169 = kotlin.math.abs(long - 16 / 9f) < 0.01f
         aside.execute {
             val r = runCatching {
-                Film(app, finder, Filming(w, h, if (slow || lapse > 1) 30 else if (fineNow && !fineFast) 30 else rate, hint, front, lapse, slower, sound, m, m?.let { lates[it.key]?.toLong() }, matching, 0, if (calm) 1f else 0f, way), object : Film.Told {
+                Film(app, finder, Filming(w, h, if (slow || lapse > 1) 30 else if (fineNow && !fineFast) 30 else rate, hint, front, lapse, slower, sound, m, m?.let { lates[it.key]?.toLong() }, matching, 0, if (calm) 1f else 0f, way, if (through) sensor::straight else null), object : Film.Told {
                     override fun loud(v: List<Float>) { main.post { this@Model.loud = v } }
                     override fun late(mic: Mic, ms: Int) { main.post { if (lates[mic.key] != ms) { lates[mic.key] = ms; keep("late.${mic.key}", ms) } } }
-                    override fun ended(uri: Uri?, why: String?) { main.post {
+                    override fun ended(uri: Uri?, why: String?, bare: Boolean) { main.post {
                         filming = false; loud = emptyList(); val on = next; next = -1
                         if (uri == null && on >= 0 && onScreen && film) { startFilm(on); return@post }
                         why?.let(::say); done(uri)
+                        if (uri != null && bare && (l != "" || !film169)) again(uri, l, much, 1 / long, hint)
                     } }
                     override fun runs(way: Int) { main.post { if (way != kept.getInt(key, 0)) kept.edit { putInt(key, way) } } }
+                    override fun slowed(way: Int) { main.post { kept.edit { putInt(key, way + 1) }; say("Some pictures were lost in 10 bit. The next film of this size is made in 8 bit.") } }
                     override fun stuck(way: Int) { main.post {
                         if (making == null) return@post
                         if (way + 1 < Film.WAYS.size) { next = way + 1; say("No pictures came. Filming starts again in a simpler way.") }
@@ -293,6 +298,14 @@ class Model(private val app: App) {
                 })
             }
             main.post { r.onSuccess { f -> making = f; tick.run(); if (!onScreen || unwanted) stopFilm() }.onFailure { Trouble.note("no film", it); filming = false; say("The film didn't start: " + (it.message ?: "the phone refused") + ".") } }
+        }
+    }
+    /** The look and the shape of a film that came straight from the camera. */
+    private fun again(uri: Uri, look: String, strength: Float, tall: Float, hint: Int) {
+        say(if (look != "") "Your look is being put on. The film is there already." else "Its shape is being cut. The film is there already.")
+        kotlin.concurrent.thread(name = "again") {
+            val made = Again(app, look, strength, tall, hint).make(uri)
+            main.post { if (made == null) say("The look couldn't be put on. The film is there without it."); refresh() }
         }
     }
     fun stopFilm() {

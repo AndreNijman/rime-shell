@@ -111,7 +111,8 @@ class Finder(private val told: Told) {
     fun film(to: Into?, done: (String?) -> Unit = {}) {
         handler.post {
             if (film != EGL14.EGL_NO_SURFACE) { use(nothing); EGL14.eglDestroySurface(display, film); film = EGL14.EGL_NO_SURFACE }
-            into = null; lostFrames = 0; drawn = false
+            if (into != null) timed = timing()
+            into = null; lostFrames = 0; drawn = false; spent.fill(0); most.fill(0); laps = 0
             val wrong = if (to == null) null else runCatching {
                 val c = if (to.deep) checkNotNull(config(true)) { "no ten bits" } else usual
                 film = EGL14.eglCreateWindowSurface(display, c, to.surface, intArrayOf(EGL14.EGL_NONE), 0)
@@ -192,25 +193,29 @@ class Finder(private val told: Told) {
         val gap = (now - last) / 1e6f
         if (last != 0L && gap in 1f..200f) every += 0.1f * (gap - every)
         last = now
-        val start = SystemClock.elapsedRealtimeNanos()
+        val start = SystemClock.elapsedRealtimeNanos(); var mark = start
+        fun lap(i: Int) { val n = SystemClock.elapsedRealtimeNanos(); spent[i] += n - mark; most[i] = maxOf(most[i], n - mark); mark = n }
         // Upright already: the matrix turns it.
         val turned = abs(place[0]) < 0.5f
         val w = if (turned) size.height else size.width; val h = if (turned) size.width else size.height
         Native.picture(glass, texture, place, w, h, shown.calm * calming)
         if (shown.look != look) { look = shown.look; runCatching { Native.look(glass, look) }.onFailure { Trouble.note("a look can't be read", it); told.failed("This look can't be read.") } }
-        val first = fresh; fresh = false
+        val first = fresh; fresh = false; laps++; lap(0)
         into?.let { f ->
             val at = f.time(now)
             if (at >= 0 && !use(film)) lostOne("can't be drawn on")
             else if (at >= 0) {
                 Native.show(glass, 0, how(0, 0, f.w, f.h, part(w, h, f.w.toFloat() / f.h), turn = 270, mirror = f.mirror))
-                EGLExt.eglPresentationTimeANDROID(display, film, at)
+                EGLExt.eglPresentationTimeANDROID(display, film, at); lap(1)
                 if (!EGL14.eglSwapBuffers(display, film)) lostOne("doesn't take it") else if (!drawn) { drawn = true; Log.i("RimeCamera", "film: the first picture is drawn and taken, GL error ${GLES30.glGetError()}") }
+                lap(2)
             }
         }
         // The eye is content with fewer, and waiting for the screen costs pictures.
-        if (hurry) { val t0 = SystemClock.elapsedRealtime(); if (t0 - drawnAt >= 32) { drawnAt = t0; draw() }; if (into != null) { if (first) told.sees(); return } }
-        else draw()
+        val filming = into != null
+        if (!hurry && !(filming && every < 25)) draw() else { val t0 = SystemClock.elapsedRealtime(); if (t0 - drawnAt >= 30) { drawnAt = t0; draw() } }
+        lap(3)
+        if (hurry && filming) { if (first) told.sees(); return }
         if (shown.small && SystemClock.elapsedRealtime() - smallAt > if (into != null) 1000 else 250) {
             smallAt = SystemClock.elapsedRealtime(); which = which xor 1
             Native.read(glass, how(0, 0, SMALL, SMALL, part(w, h, 1f), plain = true), little[which])
@@ -220,6 +225,11 @@ class Finder(private val told: Told) {
         if (!hurry && frames++ % 8 == 4) { GLES30.glFinish(); measured((SystemClock.elapsedRealtimeNanos() - start) / 1e6f) }
         if (first) { Log.i("RimeCamera", "pictures: $size, turned by ${place.slice(listOf(0, 4, 12, 1, 5, 13))}"); told.sees() }
     }
+    private val spent = LongArray(4); private val most = LongArray(4); private var laps = 0
+    /** Where a picture's time went since the film began, in milliseconds: on average and at most. */
+    private fun timing() = "a picture took " + listOf("taking", "drawing", "giving to the encoder", "screen").withIndex().joinToString(", ") { (i, w) -> "$w %.1f/%.1f".format(java.util.Locale.ROOT, spent[i] / 1e6 / laps.coerceAtLeast(1), most[i] / 1e6) }
+    @Volatile private var timed = ""
+    fun times() = timed
     private var frames = 0
     private var lostFrames = 0
     private var drawn = false
