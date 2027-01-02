@@ -53,7 +53,7 @@ import androidx.compose.ui.unit.sp
 fun Browser(m: Model, open: Open, across: Dp, down: Dp) {
     val view = LocalView.current; val focus = LocalFocusManager.current
     val tall = ratio(m.aspect)
-    val high = min(down * 0.36f, (across - EDGE * 2) * tall); val wide = high / tall
+    val high = min(down * 0.3f, (across - EDGE * 2) * tall); val wide = high / tall
     val x = (across - wide) / 2
     Glass(m, x, 6.dp, wide, high)
     val places = remember(m.looks, m.liked, m.recent, m.kinds) { places(m.looks, m.liked, m.recent, m.kinds) }

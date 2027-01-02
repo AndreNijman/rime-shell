@@ -137,7 +137,7 @@ class Model(private val app: App) {
     /** All that can be chosen. Their kinds follow, worked out beside everything else. */
     var looks: List<Look>
         get() = looks_.value
-        private set(v) { looks_.value = v; sorter.execute { if (v === looks_.value) Looks(app).kinds(v) { k -> main.post { if (v === looks) kinds = k } } } }
+        private set(v) { looks_.value = v; sorter.execute { if (v === looks_.value) Looks(app).kinds(v) { k -> main.post { if (v === looks) kinds = k } }; android.util.Log.i("RimeCamera", "looks: ${v.size} sorted") } }
     var kinds by mutableStateOf(mapOf<String, Int>()); private set
     private val sorter = Executors.newSingleThreadExecutor { r -> Thread(r, "kinds").apply { priority = Thread.MIN_PRIORITY } }
     var adding by mutableStateOf(false); private set
@@ -328,15 +328,17 @@ class Model(private val app: App) {
 
     // ── What the small pictures are for ─────────────────────────────────────
     private var lastSmall: Bitmap? = null
+    private val dressing = java.util.concurrent.atomic.AtomicBoolean()
     private fun seen(p: Bitmap) {
         val n = Finder.SMALL; val px = IntArray(n * n); p.getPixels(px, 0, n, 0, 0, n, n)
         var white = 0; for (v in px) if ((v shr 16 and 255) > 250 || (v shr 8 and 255) > 250) white++
         sensor.clipped = white / px.size.toFloat()
         val wanted = tilesWanted; val chart = counts; val l = look; val s = strength
         val copy = p.copy(Bitmap.Config.ARGB_8888, true); lastSmall = copy
-        if (wanted.isEmpty() && !chart) return
+        // One at a time: on a slow phone they would pile up, with everything else behind them.
+        if (wanted.isEmpty() && !chart || !dressing.compareAndSet(false, true)) return
         aside.execute {
-            runCatching {
+            try { runCatching {
                 if (chart) {
                     val b = copy.copy(Bitmap.Config.ARGB_8888, true); Native.dress(b, l, s); val q = IntArray(n * n); b.getPixels(q, 0, n, 0, 0, n, n)
                     val bins = FloatArray(48); for (v in q) bins[(((v shr 16 and 255) * 0.3f + (v shr 8 and 255) * 0.6f + (v and 255) * 0.1f) / 255.01f * 48).toInt()]++
@@ -345,7 +347,7 @@ class Model(private val app: App) {
                 }
                 val made = wanted.associateWith { id -> copy.copy(Bitmap.Config.ARGB_8888, true).also { runCatching { Native.dress(it, id, 1f) } } }
                 main.post { tiles.putAll(made); if (tiles.size > 60) tiles.keys.retainAll(tilesWanted.toSet()) }
-            }
+            } } finally { dressing.set(false) }
         }
     }
 
@@ -364,8 +366,10 @@ class Model(private val app: App) {
         if (adding) return
         adding = true; say("Reading it…")
         // A large collection takes a while, and the camera goes on meanwhile.
-        sorter.execute {
+        kotlin.concurrent.thread(name = "looks") {
+            val began = android.os.SystemClock.elapsedRealtime()
             val store = Looks(app); val r = runCatching { store.add(from) }; val a = store.all()
+            android.util.Log.i("RimeCamera", "looks: ${r.getOrNull()?.added ?: "none"} added in ${android.os.SystemClock.elapsedRealtime() - began} ms")
             main.post { adding = false; looks = a; r.onSuccess { say(it.words()); if (it.first != "") chooseLook(it.first) }.onFailure { say("Nothing was added: ${it.message}.") } }
         }
     }

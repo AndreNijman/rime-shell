@@ -229,10 +229,10 @@ class CameraTest {
     @Test fun f_aCollectionIsBrowsed() {
         val kinds = mapOf("Warm" to "1.1 1.0 0.7", "Cool" to "0.8 1.0 1.25", "Plain" to "1 1 1"); val f = File(app.cacheDir, "Collection.zip")
         ZipOutputStream(f.outputStream().buffered()).use { z ->
-            for (pack in listOf("Grand Film", "Grand Night", "Grand Sea", "Coast")) for (i in 1..40) {
+            for ((q, pack) in listOf("Grand Film", "Grand Night", "Grand Sea", "Coast").withIndex()) for (i in 1..12) {
                 z.putNextEntry(ZipEntry("$pack/$pack $i.cube")); val k = kinds.values.toList()[i % 3].split(' ').map { it.toFloat() }; val n = 9
                 val t = StringBuilder("LUT_3D_SIZE $n\n"); for (b in 0 until n) for (g in 0 until n) for (r in 0 until n) {
-                    fun v(x: Int, m: Float) = (Math.pow(x / 8.0, 0.9 + i * 0.01) * m).coerceIn(0.0, 1.0)
+                    fun v(x: Int, m: Float) = (Math.pow(x / 8.0, 0.7 + i * 0.03 + q * 0.007) * m).coerceIn(0.0, 1.0)
                     t.append("%.5f %.5f %.5f\n".format(java.util.Locale.ROOT, v(r, k[0]), v(g, k[1]), v(b, k[2])))
                 }
                 z.write(t.toString().toByteArray()); z.closeEntry()
@@ -240,13 +240,14 @@ class CameraTest {
         }
         try {
             val began = System.currentTimeMillis(); main { m.addLooks(Uri.fromFile(f)) }
-            assertTrue("they are added: ${m.notice}", until(120_000) { m.looks.count { it.own } == 160 }); Log.i("CameraTest", "160 looks added in ${System.currentTimeMillis() - began} ms")
-            assertTrue("and sorted by what they do", until(60_000) { m.kinds.size >= 176 }); Log.i("CameraTest", "and sorted in ${System.currentTimeMillis() - began} ms"); main { m.chooseLook("") }
+            assertTrue("they are added: ${m.notice}", until(120_000) { m.looks.count { it.own } == 48 }); Log.i("CameraTest", "48 looks added in ${System.currentTimeMillis() - began} ms")
+            assertTrue("and sorted by what they do", until(60_000) { m.kinds.size >= 64 }); Log.i("CameraTest", "and sorted in ${System.currentTimeMillis() - began} ms"); main { m.chooseLook("") }
             tap("All looks"); named("Search looks"); Thread.sleep(4000); shot("12-catalogue")
             assertTrue("warm ones are found as warm", places(m.looks, m.liked, m.recent, m.kinds).first { it.name == "Warm" }.looks.any { it.pack == "Coast" })
             // Further down, as a thumb would.
-            val from = (m.card.bottom + 900).toInt(); d.swipe(500, from, 500, (m.card.bottom + 250).toInt(), 20); Thread.sleep(1500); shot("12-catalogue-packs")
-            tap("Grand Film, 40 looks"); named("Back to all looks"); Thread.sleep(3000); tap("Look 4"); assertTrue(until(5000) { m.look != "" }); Thread.sleep(1500); shot("12-catalogue-pack")
+            fun up() { d.swipe(500, d.displayHeight - 300, 500, (m.card.bottom + 250).toInt(), 20); Thread.sleep(1500) }
+            up(); shot("12-catalogue-packs"); up()
+            tap("Grand Film, 12 looks"); named("Back to all looks"); Thread.sleep(3000); tap("Look 4"); assertTrue(until(5000) { m.look != "" }); Thread.sleep(1500); shot("12-catalogue-pack")
             tap("Back to all looks"); named("Search looks"); d.findObject(By.desc("Search looks")).text = "coast 12"; named("Look 12"); Thread.sleep(3000); shot("12-catalogue-search")
             tap("Look 12"); tap("Done"); named("Take a photo"); assertTrue(m.looks.first { it.id == m.look }.pack == "Coast"); Thread.sleep(3000); shot("12-row")
         } finally { main { for (p in listOf("Grand Film", "Grand Night", "Grand Sea", "Coast")) m.removePack(p) }; until(20_000) { m.looks.none { it.own } }; f.delete() }

@@ -51,12 +51,12 @@ class Looks(private val c: Context) {
                 if (b.looks.size >= 3000) throw java.io.IOException("there are too many looks in it")
                 val text = read(); if (text == null) { b.bad++; return }
                 val log = forLog(path + " " + String(text, 0, minOf(400, text.size), Charsets.UTF_8).substringBefore("LUT_3D_SIZE"))
-                try { val f = put(Native.tidy(text, log), b.looks.size); b.looks += Found(path.substringBeforeLast('/', ""), titled(cleaned(file.substringBeforeLast('.')), log), f, mark(f)) } catch (e: Exception) { b.bad++; if (b.why == "") b.why = e.message.orEmpty() }
+                try { val cube = Native.tidy(text, log); b.looks += Found(path.substringBeforeLast('/', ""), titled(cleaned(file.substringBeforeLast('.')), log), put(cube, b.looks.size), mark(cube)) } catch (e: Exception) { b.bad++; if (b.why == "") b.why = e.message.orEmpty() }
             }
         }
     }
     private fun put(cube: ByteArray, n: Int): File { desk.mkdirs(); return File(desk, "$n.cube").also { it.writeBytes(cube) } }
-    private fun mark(f: File) = MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) }
+    private fun mark(cube: ByteArray) = MessageDigest.getInstance("SHA-256").digest(cube).joinToString("") { "%02x".format(it) }
     private fun unzip(b: Bag, from: InputStream, under: String, deep: Int) {
         val z = ZipInputStream(from); var any = false
         while (true) {
@@ -99,7 +99,7 @@ class Looks(private val c: Context) {
                 val word = names[i].ifEmpty { "Look" }
                 // The same look again takes its own place. Another one of that name gets a number.
                 var file = File(to, "$word.cube"); var n = 2; var there = false
-                while (file.exists()) { if (file.length() == f.file.length() && mark(file) == f.mark) { there = true; break }; if (!zip) break; file = File(to, "$word ${n++}.cube") }
+                while (file.exists()) { if (file.length() == f.file.length() && mark(file.readBytes()) == f.mark) { there = true; break }; if (!zip) break; file = File(to, "$word ${n++}.cube") }
                 if (first == "") first = file.path
                 if (there) { same++; continue }
                 if (!f.file.renameTo(file)) { f.file.copyTo(file, true); f.file.delete() }
