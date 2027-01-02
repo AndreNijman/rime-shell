@@ -48,7 +48,7 @@ CfgScroll {
         CfgRow {
             visible: SettingsLook.on
             label: "Design"
-            description: "Drift, Floe and Thaw are black, and leave the rest of the top of the screen clear."
+            description: "Drift, Floe and Thaw are black, and leave the rest of the top of the screen clear. Classic is the legacy bar."
         }
         CfgBarStyles {
             width: parent.width
@@ -61,7 +61,7 @@ CfgScroll {
         Text {
             visible:        !SettingsLook.on
             width:          parent.width
-            text:           "The experimental bars are black and leave the rest of the top of the screen clear. "
+            text:           "Drift, Floe and Thaw are black and leave the rest of the top of the screen clear. "
                           + "They bring black panels with them, and drop the frame round the screen."
             font.pixelSize: theme.typeCaption
             color:          Theme.textSecondary

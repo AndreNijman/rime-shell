@@ -43,7 +43,7 @@ headless_start labwc "${W}x${H}" || { echo "FAIL: the headless compositor did no
 
 ud="$HOME/.config/rime-shell/src/user_data"; mkdir -p "$ud" "$HOME/.cache/rime-shell"
 settings="$ud/settings.json"
-printf '{"animDuration":0,"motionScale":1,"reduceMotion":true}' > "$settings"
+printf '{"barStyle":"classic","lookVersion":1,"animDuration":0,"motionScale":1,"reduceMotion":true}' > "$settings"
 headless_rime_palette dark
 log="$HEADLESS_W/shell.log"
 

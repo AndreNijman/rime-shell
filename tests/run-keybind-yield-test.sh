@@ -34,6 +34,7 @@ cleanup() { rm -f "$staged"; headless_cleanup; }
 trap cleanup EXIT INT TERM
 
 headless_begin
+headless_classic
 headless_start || { echo "FAIL  the headless compositor did not start"; echo "passed=0 failed=1"; exit 1; }
 sed 's#"\./src#"src#' "$here/keybind-yield-test.qml" > "$staged"
 

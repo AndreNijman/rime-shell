@@ -742,12 +742,13 @@ WlSessionLock {
                 theme.scale
             )
             Item {
+                id: dock
                 anchors.fill: parent
                 visible: parent._driftLock
                 opacity: surface._card
-                transform: [
-                    Scale { origin.x: parent.width / 2; origin.y: parent.height / 2; yScale: -1 }
-                ]
+                // By id: in here `parent` is not this item's, and the dock was
+                // turned over off the screen.
+                transform: Scale { origin.y: dock.height / 2; yScale: -1 }
                 Shape {
                     anchors.fill: parent
                     preferredRendererType: Shape.CurveRenderer

@@ -81,7 +81,7 @@ grep -q "Configuration Loaded" "$log" || { echo "RESULT: the shell did not load"
 sleep 3
 
 ipc() { quickshell -p "$root/shell.qml" ipc call "$@" >/dev/null 2>&1; }
-dash_open() { [ "$(grep -c 'pacing: dashboard mapped=true' "$log")" -gt "$(grep -c 'pacing: dashboard mapped=false' "$log")" ]; }
+dash_open() { [ "$(grep -c -E 'pacing: (dashboard|bar-panels) mapped=true' "$log")" -gt "$(grep -c -E 'pacing: (dashboard|bar-panels) mapped=false' "$log")" ]; }
 settle_closed() { local _; for _ in $(seq 1 20); do dash_open || return 0; sleep 0.1; done; ipc dashboard-launcher toggle; sleep 1.2; }
 launched() {   # launched <name> — the log's newest line, within 4 s
     local _

@@ -8,10 +8,10 @@
 // only on some computers: tests/settings-look-test.qml lets those be missing.
 var PAGES = {
     appearance: [
-        ["Top bar", "Design|bar classic drift floe thaw experimental"],
+        ["Top bar", "Design|bar drift floe thaw classic legacy experimental"],
         ["Wallpaper", "Wallpaper|background picture desktop image look again rescan"],
         ["Colours", "Light or dark|theme mode", "Colour scheme|matugen material palette theme", "Palette|accent colour color swatches"],
-        ["Lock screen", "Background|lock screen lockscreen picture image"],
+        ["Login and lock screens", "Style|login screen greeter lockscreen drift classic legacy", "Background|lock screen lockscreen picture image"],
         ["Profile picture", "Picture|avatar me account photo profile"],
         ["Shape", "Corner radius|rounding round corners", "Frame thickness|border width", "Notch radius|classic bar", "Notch height|classic bar", "Reset the shape|defaults corners"]
     ],

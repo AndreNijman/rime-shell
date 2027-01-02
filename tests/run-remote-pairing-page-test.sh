@@ -66,6 +66,7 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 headless_begin
+headless_classic
 W="$(mktemp -d)"
 CALLS="$W/calls.log"
 

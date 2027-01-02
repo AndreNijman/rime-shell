@@ -121,7 +121,7 @@ ShellRoot {
     }
 
     Component.onCompleted: {
-        const list = [() => {
+        const list = [() => { SettingsService.set("barStyle", "classic"); t.then(900) }, () => {
             t.check("with Classic there are no panels of the new bar", Object.keys(Popups.barPanels).length === 0)
             SettingsService.set("barStyle", "drift"); t.then(1200)
         }]
