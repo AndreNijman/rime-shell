@@ -66,6 +66,7 @@ fi
     RIME_UI_FIXTURES="$here/fixtures/live-update" \
     RIME_LIVE_STATUS="$W/run-live/status.json" \
     RIME_UPDATE_STATE="$W/run-update/state" \
+    RIME_UPDATE_PROGRESS="$W/none/progress.json" \
     RIME_UPDATE_REARM_MS=300 \
     RIME_RELEASE_JSON="$W/release.json" \
     RIME_RELEASE_OPENER="$W/opener" \

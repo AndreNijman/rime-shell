@@ -449,6 +449,14 @@ Item {
             Popups.dashboardOpen = false
             return
         }
+        if (row.action === "os.update") {
+            // In the background, and Settings shows it (UpdateRunService).
+            const screen = Popups.dashboardScreen
+            root.closePreview()
+            Popups.dashboardOpen = false
+            UpdateRunService.start(screen)
+            return
+        }
         if (SearchService.runAction(row)) {
             root.closePreview()
             Popups.dashboardOpen = false

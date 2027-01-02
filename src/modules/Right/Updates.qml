@@ -11,10 +11,12 @@ import "../../"
 //   󰕍  a live update was undone
 //   󰅙  an update could not be applied
 //
-// Nothing to do (up to date, never checked, an update running in a terminal)
-// draws nothing and takes no width, so the notch does not grow for it. The
-// decision is liveupdate.js's indicator(); the files are read once for every
-// screen by UpdateStateService.
+//   󰑐  an update is running: what it is doing and how far it is, when pointed at
+//
+// Nothing to do (up to date, never checked) draws nothing and takes no width,
+// so the notch does not grow for it. The decision is liveupdate.js's
+// indicator(); the files are read once for every screen by UpdateStateService
+// and UpdateRunService.
 //
 // A click (or Return/Space on the focused icon) opens a small menu when there
 // is an update to come — available, or installed and waiting for a restart:
@@ -29,12 +31,14 @@ Item {
     // This bar's output, for the Settings window to open on (TopBar → RightContent).
     property string screenName: ""
 
-    readonly property var view: UpdateStateService.indicator
+    readonly property var view: UpdateRunService.active
+        ? { kind: "updating", glyph: "󰑐", tone: "neutral", tooltip: UpdateRunService.line }
+        : UpdateStateService.indicator
     readonly property bool shown: root.view.kind !== ""
     // The "What's in this update" link, or null: then a click goes straight
     // to Settings.
     readonly property var whatsNew: UpdateStateService.whatsNew
-    readonly property bool hasMenu: root.whatsNew !== null
+    readonly property bool hasMenu: root.whatsNew !== null && root.view.kind !== "updating"
     readonly property bool menuOpen: menuLoader.item !== null && menuLoader.item.visible
     // The menu grabs the pointer and keyboard, so a click anywhere else closes
     // it. Off only in tests/update-indicator-test.qml: a grab opened without a

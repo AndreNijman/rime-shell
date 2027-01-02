@@ -4335,7 +4335,7 @@ jobs:
           grep -Eq '^RESULT: bar-panel: passed=[0-9]+ failed=0, 12 mutants caught$' bar-panel.log
           grep -Eq '^RESULT: bar-workspaces: passed=[0-9]+ failed=0, 2 mutants caught$' bar-panel.log
 
-      - name: The new top bar's activities and notifications
+      - name: The new top bar's activities and notifications, and updating without a terminal
         background: true
         shell: bash tests/ci-step.sh bash -e {0}
         timeout-minutes: 35
@@ -4350,8 +4350,9 @@ jobs:
             __EGL_VENDOR_LIBRARY_FILENAMES="$mesa/share/glvnd/egl_vendor.d/50_mesa.json" \
             LIBGL_DRIVERS_PATH="$mesa/lib/dri" \
             dbus-run-session --config-file="$dbus/share/dbus-1/session.conf" -- \
-            ./tests/run-bar-activity-test.sh 2>&1 | tee bar-activity.log
+            bash -c './tests/run-bar-activity-test.sh && ./tests/run-update-run-test.sh' 2>&1 | tee bar-activity.log
           grep -Eq '^RESULT: bar-activity: passed=[0-9]+ failed=0, 17 mutants caught$' bar-activity.log
+          grep -Eq '^RESULT: update-run: passed=[0-9]+ failed=0, 7 mutants caught$' bar-activity.log
 
       - name: The new top bar's panels on the right
         background: true

@@ -13,7 +13,8 @@
 #                the paths it reads (tests/updates-page-test.qml)
 #    buttons     pressed; the terminal helper is a stub that records its argv
 #                and runs NOTHING, and the record must equal liveupdate.js's
-#                three constants exactly — nothing more, nothing else
+#                two constants exactly — nothing more, nothing else. Update now
+#                is pressed in tests/run-update-run-test.sh
 #    ipc         `quickshell ipc show` lists the shell target with revision
 #                and state and nothing else, and `call shell state` from
 #                outside reports locked=true while the real lock is held
@@ -96,6 +97,7 @@ log="$W/page.log"
     RIME_UP_FIXTURES="$here/fixtures/live-update" \
     RIME_LIVE_STATUS="$STATUS" \
     RIME_UPDATE_STATE="$CHECKER" \
+    RIME_UPDATE_PROGRESS="$W/none/progress.json" \
     RIME_UP_READY="$READY" \
     RIME_UP_DONE="$DONE" \
     RIME_UP_REVISION="$REVISION" \
@@ -195,10 +197,10 @@ echo
 echo "── what the buttons started ──────────────────────────────"
 expected="$(node -e '
     const L = require(process.argv[1]);
-    for (const a of [L.UPDATE_ARGV, L.PLAN_ARGV, L.EXPLAIN_ARGV]) { console.log("---"); for (const x of a) console.log(x) }
+    for (const a of [L.PLAN_ARGV, L.EXPLAIN_ARGV]) { console.log("---"); for (const x of a) console.log(x) }
 ' "$root/src/services/liveupdate.js")"
 if [ "$(cat "$TERMLOG")" = "$expected" ]; then
-    ok "the terminal was asked for exactly Update, Plan and Explain's constant argv, in that order"
+    ok "the terminal was asked for exactly Plan and Explain's constant argv, in that order"
 else
     bad "the terminal was asked for exactly the constant argv"
     diff <(printf '%s\n' "$expected") "$TERMLOG" | head -20 | sed 's/^/          /'
@@ -209,9 +211,9 @@ fi
 tails="$(awk '/^---$/ { if (n) print s; s = ""; n = 1; i = 0; next }
               { i++; if (i > 4) s = s (s == "" ? "" : " ") $0 }
               END { if (n) print s }' "$TERMLOG")"
-want_tails=$'sudo rime update\nsudo rime update --plan\nrime live explain'
-[ "$tails" = "$want_tails" ] && ok "the three commands are sudo rime update, sudo rime update --plan, rime live explain" \
-    || bad "the three commands are sudo rime update, sudo rime update --plan, rime live explain (got: ${tails//$'\n'/ | })"
+want_tails=$'sudo rime update --plan\nrime live explain'
+[ "$tails" = "$want_tails" ] && ok "the two commands are sudo rime update --plan, rime live explain" \
+    || bad "the two commands are sudo rime update --plan, rime live explain (got: ${tails//$'\n'/ | })"
 [ ! -s "$W/sudo-calls.log" ] && ok "nothing ran sudo" || bad "nothing ran sudo ($(cat "$W/sudo-calls.log"))"
 
 opened="$(cat "$W/opened" 2>/dev/null)"

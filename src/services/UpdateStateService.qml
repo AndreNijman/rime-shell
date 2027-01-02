@@ -43,7 +43,7 @@ Singleton {
 
     readonly property var status: L.parseStatus(root._statusText)
     readonly property var checker: L.parseChecker(root._checkerText)
-    readonly property var indicator: L.indicator(root.status, root.checker)
+    readonly property var indicator: L.indicator(root.status, root.checker, UpdateRunService.run)
     // "What's in this update" (the bar's update menu, Settings → Updates):
     // { url, release, from } or null. liveupdate.js whatsNew().
     readonly property var whatsNew: L.whatsNew(root.status, root.checker, root.bootedRelease)

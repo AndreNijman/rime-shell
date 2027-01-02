@@ -1,6 +1,8 @@
 import QtQuick
+import QtQuick.Shapes
 import Quickshell
 import "../"
+import "../nexus"
 import "../services"
 import "../components/controls"
 import "state"
@@ -19,7 +21,7 @@ BarButton {
     property bool changing: false
     function _text(id) {
         return ({
-            record: ScreenRecService.elapsedDisplay, update: "Updating",
+            record: ScreenRecService.elapsedDisplay, update: UpdateRunService.doing.brief || "Updating",
             install: LiveActivityService.installLabel,
             download: LiveActivityService.downloadLabel,
             timer: ClockState.timerDisplay, stopwatch: ClockState.swDisplay,
@@ -35,10 +37,13 @@ BarButton {
     function _follow() {
         const id = BarActivity.first
         if (id === "") return
-        const ticks = id === root.what && root.bold && BarActivity.others === root.dots
+        // A clock, and a percentage with as many digits as before: as wide as it was.
+        const ticks = id === root.what && BarActivity.others === root.dots
+                      && (root.bold || root.what === "update" && root._shape(root._text(id)) === root._shape(root.text))
         if (root.up < 0.02 || ticks) root._put()
         else if (id !== root.what || BarActivity.others !== root.dots || root._text(id) !== root.text) root.changing = true
     }
+    function _shape(text) { return text.replace(/[0-9]/g, "0") }
     function _put() {
         if (BarActivity.first === "") return
         root.what = BarActivity.first
@@ -57,7 +62,7 @@ BarButton {
     pad: 0
     label: ({
         record: "Recording the screen" + (BarState.panels.record ? ". Open the recorder" : ". Stop"),
-        update: "Rime is being updated",
+        update: (UpdateRunService.line || "Rime is being updated") + ". Open Updates",
         install: LiveActivityService.installLabel + ". Open settings",
         download: LiveActivityService.downloadLabel + ". Open Downloads",
         timer: "Timer" + (root.paused ? ", paused" : ""),
@@ -67,12 +72,12 @@ BarButton {
         touchpad: "The phone " + root.text + " is this computer's touchpad. Stop"
     })[root.what] || ""
     tip: root.label + (root.dots > 0 ? ". " + root.dots + " more" : "")
-    interactive: root.what !== "update"
     onActivated: {
         if (root.what === "voice") PushToTalkService.toggle()
         else if (root.what === "touchpad") TouchpadService.stop()
         else if (root.what === "record" && !BarState.panels.record) ScreenRecService.stopRecording()
         else if (root.what === "record") { const up = Popups.barPanel === "record"; Popups.closeAll(); BarState.asked = root.screenName; if (!up) Popups.barPanel = "record" }
+        else if (root.what === "update") { Popups.closeAll(); NexusState.openAt("updates", root.screenName) }
         else if (root.what === "install") { Popups.closeAll(); Quickshell.execDetached(["rime-settings", LiveActivityService.installVerb === "update" ? "updates" : "desktops"]) }
         else if (root.what === "download") LiveActivityService.openDownloads()
         else if (root.what === "agent") { Popups.dashboardPage = "agents"; root.dashboard() }
@@ -88,7 +93,7 @@ BarButton {
         color: Theme.danger
     }
     BarIcon {
-        visible: root.what !== "record"
+        visible: root.what !== "record" && !ring.visible
         anchors.verticalCenter: parent.verticalCenter
         size: root.theme.px(17)
         name: ({ update: "update", install: "download", download: "download", timer: "timer", stopwatch: "stopwatch", agent: "agent", voice: "mic", touchpad: "phone" })[root.what] || ""
@@ -96,6 +101,30 @@ BarButton {
              : root.agentAttention && root.plain ? Theme.attention
              : root.what === "agent" && root.plain ? Theme.info
              : root.paused ? Theme.textSecondary : root.ink
+    }
+    // How much of the update is here.
+    Shape {
+        id: ring
+        objectName: "barDoingRing"
+        readonly property real part: UpdateRunService.doing.percent / 100
+        visible: root.what === "update" && UpdateRunService.doing.fetch === "now" && ring.part >= 0
+        anchors.verticalCenter: parent.verticalCenter
+        width: root.theme.px(17); height: width
+        preferredRendererType: Shape.CurveRenderer
+        component Arc: ShapePath {
+            property alias sweep: arc.sweepAngle
+            fillColor: "transparent"
+            strokeWidth: root.theme.px(2.25)
+            capStyle: ShapePath.RoundCap
+            PathAngleArc {
+                id: arc
+                centerX: ring.width / 2; centerY: centerX
+                radiusX: (ring.width - root.theme.px(2.25)) / 2; radiusY: radiusX
+                startAngle: -90
+            }
+        }
+        Arc { strokeColor: Qt.alpha(root.ink, root.ink.a * 0.28); sweep: 360 }
+        Arc { strokeColor: root.ink; sweep: 360 * Math.max(0.01, ring.part) }
     }
     BarText {
         k: root.theme.scale

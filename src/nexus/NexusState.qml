@@ -39,6 +39,11 @@ QtObject {
         return live.length > 0 ? live[0].name : want
     }
 
+    // Out of the way while a password is asked for: that window is an ordinary
+    // one, and this is above all of those and holds the keyboard. It is still
+    // open, on its page, and comes back.
+    property bool aside: false
+
     property string page: "appearance"
     // The page shown went away (Agents, when agent features are turned off,
     // or a page only the other look has: Sound, About).
@@ -52,6 +57,7 @@ QtObject {
             root.page = pageId
         if (screen && screen !== "")
             root.screenName = screen
+        root.aside = false
         root.open = true
     }
 

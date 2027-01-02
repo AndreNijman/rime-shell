@@ -282,6 +282,65 @@ check("every URL is on rimeos.com/updates",
       [W(missing, offer("2026.11.04.4", "2026.11.03"), ""), W(missing, AVAILABLE, ""), W(reboot, NONE, "")]
           .every(v => v && /^https:\/\/rimeos\.com\/updates(\/\d{4}\.\d{2}\.\d{2}(\.\d+)?(\?from=\d{4}\.\d{2}\.\d{2}(\.\d+)?)?)?$/.test(v.url)));
 
+console.log("── an update under way ──");
+const prog = (o) => JSON.stringify(Object.assign({ schema: 1, state: "running", step: "downloading", from: "2027.01.01", release: "2027.01.02",
+    bytes: 1204000000, total: 2815000000, rate: 14200000, message: "", started: 1798880000, updated: 1798880085 }, o));
+const run = (phase, o, message) => ({ phase, progress: o === null ? null : L.parseProgress(prog(o || {})), message: message || "" });
+for (const [what, text] of [["nothing", ""], ["half a file", "{\"schema\": 1, \"sta"], ["another schema", prog({ schema: 2 })],
+                            ["an unknown state", prog({ state: "rm -rf /" })], ["an unknown step", prog({ step: "<b>" })], ["a list", "[1]"], ["null", "null"]])
+    eq("progress: " + what + " is no progress", L.parseProgress(text).ok, false);
+{
+    const h = L.parseProgress(prog({ bytes: 9e99, total: -5, rate: "fast", release: "../../x", from: 7, message: "a\nb\u0007" + "x".repeat(999), started: null }));
+    eq("progress: numbers that are none are 0, and no more than all of it can be here", [h.bytes, h.total, h.rate, h.started], [0, 0, 0, 0]);
+    eq("progress: a release that is none is not shown", [h.release, h.from], ["", ""]);
+    check("progress: the message is one capped line", h.message.length === 300 && !/[\u0000-\u001f]/.test(h.message));
+}
+const D = (o) => L.doing(run("running", o));
+eq("downloading: how far, in words for the bar", D().brief, "Downloading 42%");
+eq("downloading: how much", D().amount, "1.2 of 2.8 GB");
+eq("downloading: how fast, and how long", D().more, "14.2 MB/s, about 2 min left");
+eq("downloading: the parts", [D().fetch, D().install, D().extras], ["now", "waiting", "waiting"]);
+eq("downloading: a small one", [D({ bytes: 41e6, total: 812e6, rate: 0 }).amount, D({ bytes: 41e6, total: 812e6, rate: 0 }).more], ["41 of 812 MB", ""]);
+eq("downloading: never 100% with bytes to come", D({ bytes: 2814999999 }).percent, 99);
+eq("downloading: nothing known yet, no number", [D({ bytes: 0, total: 0 }).percent, D({ bytes: 0, total: 0 }).brief], [-1, "Downloading"]);
+eq("checking: no number", [D({ step: "checking", total: 0, bytes: 0 }).percent, D({ step: "checking" }).fetch], [-1, "waiting"]);
+eq("installing: the download is done and the install is on", [D({ step: "installing" }).fetch, D({ step: "installing" }).install, D({ step: "installing" }).extras], ["done", "now", "waiting"]);
+eq("installing: no number in the bar, it is not the whole of it", D({ step: "installing" }).brief, "Installing update");
+eq("apps and firmware are one part", [D({ step: "apps" }).extras, D({ step: "firmware" }).extras, D({ step: "apps" }).install], ["now", "now", "done"]);
+eq("how long is left", [0, 59, 61, 5399, 7200, NaN, -1].map(L.timeLeft),
+   ["less than a minute left", "less than a minute left", "about 2 min left", "about 2 h left", "about 2 h left", "", ""]);
+eq("nothing is under way otherwise", ["", "asking", "failed", "done"].map(p => L.doing(run(p)).on), [false, false, false, false]);
+eq("no run at all", L.doing(undefined).on, false);
+
+const H = (s, c, r) => { const h = L.hero(s, c, r); return [h.kind, h.title, h.detail]; };
+const activating = L.parseStatus(read("active.json").replace('"state": "active",\n  "booted"', '"state": "activating",\n  "booted"'));
+eq("hero: an update that runs comes before all else", H(activating, AVAILABLE, run("running"))[0], "updating");
+eq("hero: it names the release", H(L.parseStatus(""), AVAILABLE, run("running"))[2], "Rime 2027.01.02. You can keep working, and close this window.");
+eq("hero: while the password is asked for", H(L.parseStatus(""), AVAILABLE, run("asking", null))[0], "asking");
+eq("hero: one that failed says why", H(L.parseStatus(""), AVAILABLE, run("failed", { state: "failed" }, "The release server could not be reached.")),
+   ["failed", "The update did not go in", "The release server could not be reached."]);
+const later = (state) => L.parseStatus(JSON.stringify({ schema: 1, updated: 1798880500, state, staged_for_boot: true, summary: "Put back.", remaining: "reboot" }));
+eq("hero: what it did to the running system says more", H(later("rolled-back"), AVAILABLE, run("failed", { state: "failed" }, "x"))[0], "rolled-back");
+eq("hero: an older word does not", H(L.parseStatus(read("active.json")), AVAILABLE, run("failed", { state: "failed" }, "x"))[0], "failed");
+eq("hero: nothing to install, and why", H(L.parseStatus(""), NONE, run("done", { state: "done" }, "Updates are held at 2027.01.01")), ["nothing", "Nothing to install", "Updates are held at 2027.01.01"]);
+eq("hero: an update installed is told by its status", H(later("active"), AVAILABLE, run("done", { state: "done" }))[0], "restart");
+eq("hero: without a run it says what it said", L.hero(L.parseStatus(""), AVAILABLE), L.hero(L.parseStatus(""), AVAILABLE, run("")));
+eq("the apps that failed are mentioned", L.afterword(run("done", { state: "done", partial: true })), "Some apps or device firmware could not be updated.");
+eq("icon: none while the bar says how far it is", L.indicator(L.parseStatus(""), AVAILABLE, run("running")).kind, "");
+eq("icon: a failed one", L.indicator(L.parseStatus(""), AVAILABLE, run("failed", { state: "failed" }, "x")).kind, "failed");
+
+console.log("── starting one ──");
+const A = (code, text, ms) => L.applied(code, text, ms).kind;
+eq("the system's updater, and nothing else", L.APPLY_ARGV, ["busctl", "--system", "--timeout=600", "call", "org.rimeos.Rimed1", "/org/rimeos/Rimed1", "org.rimeos.Rimed1.Updates", "Apply"]);
+eq("started", A(0, "", 5), "ok");
+eq("the password window was closed", A(1, "Call failed: not authorized for org.rimeos.rimed.apply-update\n", 4000), "declined");
+eq("refused before anybody could answer: nobody can be asked here", A(1, "Call failed: not authorized for org.rimeos.rimed.apply-update\n", 40), "terminal");
+for (const t of ["Call failed: Apply installs updates on Rime on NixOS only (rime-update.service); on this system run `sudo rime update`",
+                 "Call failed: The name org.rimeos.Rimed1 was not provided by any .service files", "Call failed: Unknown interface 'org.rimeos.Rimed1.Updates'",
+                 "Failed to connect to bus: No such file or directory", ""])
+    eq("no updater to start: " + (t || "no busctl"), A(1, t, 9000), "terminal");
+eq("anything else is said", L.applied(1, "Call failed: Transport endpoint is not connected", 9000), { kind: "failed", message: "Transport endpoint is not connected" });
+
 console.log("── the only commands ──");
 const HOLD = "\"$@\"; printf '\\nPress Enter to close this window. '; read -r _";
 eq("Update now", L.UPDATE_ARGV, ["sh", "-c", HOLD, "sh", "sudo", "rime", "update"]);

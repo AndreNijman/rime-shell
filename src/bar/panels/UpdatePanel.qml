@@ -13,7 +13,7 @@ BarPanel {
     panelWidth: root.theme.px(360)
     readonly property var view: UpdateStateService.indicator
     readonly property var notes: UpdateStateService.whatsNew
-    readonly property var state_: Live.hero(UpdateStateService.status, UpdateStateService.checker)
+    readonly property var state_: Live.hero(UpdateStateService.status, UpdateStateService.checker, UpdateRunService.run)
     // What finishes it: a restart, or logging out where that is enough.
     readonly property string ends: UpdateStateService.status.remaining === "session-restart" ? "logout" : "reboot"
     readonly property var words: Power.words(root.ends)
@@ -58,12 +58,13 @@ BarPanel {
             }
             BarPart {
                 width: what.width; height: root.theme.px(38)
-                visible: root.view.kind === "available"
+                // (one that could not be installed can be tried again)
+                visible: root.view.kind === "available" || root.view.kind === "failed" && UpdateRunService.run.phase === "failed"
                 PanelButton {
                     objectName: "updateNow"
                     width: parent.width; implicitHeight: root.theme.px(38)
-                    text: "Update now"; label: "Update now, in a terminal"; tone: "go"
-                    onActivated: { Popups.closeAll(); DesktopExec.runInTerminal(Live.UPDATE_ARGV) }
+                    text: root.view.kind === "failed" ? "Try again" : "Update now"; label: text; tone: "go"
+                    onActivated: { Popups.closeAll(); UpdateRunService.start(root.screenName) }
                 }
             }
             BarPart {

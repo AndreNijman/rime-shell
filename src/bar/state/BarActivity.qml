@@ -16,7 +16,7 @@ Singleton {
     readonly property bool playing: root.player !== null && root.player.playbackState === MprisPlaybackState.Playing
     readonly property bool music: root.player !== null
 
-    readonly property bool updating: UpdateStateService.status.ok === true
+    readonly property bool updating: UpdateRunService.active || UpdateStateService.status.ok === true
                                      && ["staged", "activating", "verifying"].includes(UpdateStateService.status.state)
     readonly property bool timerUrgent: ClockState.timerRunning && ClockState.timerLeft <= 30 && ClockState.timerLeft > 0
     readonly property bool agentAttention: SettingsService.agentsEnabled && AgentService.daemonUp && AgentService.attentionCount > 0
@@ -27,7 +27,8 @@ Singleton {
         const out = []
         if (ScreenRecService.recording) out.push("record")
         if (root.updating) out.push("update")
-        if (LiveActivityService.installing) out.push("install")
+        // (the updater is also one of these: said once)
+        if (LiveActivityService.installing && !(root.updating && LiveActivityService.installVerb === "update")) out.push("install")
         if (root.agentAttention) out.push("agent")
         if (ClockState.timerStarted) out.push("timer")
         if (ClockState.swStarted) out.push("stopwatch")
