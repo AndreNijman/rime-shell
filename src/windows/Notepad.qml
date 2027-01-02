@@ -14,8 +14,8 @@ import "../services/notepad.js" as Note
 // Notepad — a pad of text that stays on screen while you work.
 //
 // Opened with SUPER+SHIFT+N (`notepad-toggle`, KeybindService) or the Notepad
-// tile on the Dashboard's Home. Dragged by its header, resized from any edge
-// or corner; its place, its size and its text survive closing it, a shell
+// tile on the Dashboard's Home. Dragged by its header, or with SUPER held
+// anywhere on it, resized from any edge or corner; its place, its size and its text survive closing it, a shell
 // restart and a reboot (NotepadState).
 //
 // ── Two states while open ───────────────────────────────────────────────────
@@ -35,7 +35,9 @@ import "../services/notepad.js" as Note
 // back; that press only does that (the window grows back to the output under
 // it, and a drag or a click begun across the change would land somewhere
 // else). This is also the state files can be dragged into it in: while the
-// pad holds the pointer, no drag from another window can start. A resting
+// pad holds the pointer, no drag from another window can start. SUPER+drag does
+// move a resting pad: it follows once the window has grown, and takes the keys
+// back as it is put down (`superDrag`). A resting
 // pad unmaps while a fullscreen window covers its output, as the bar does
 // (TopBar.qml): it is on the overlay layer, which is above a fullscreen game.
 //
@@ -69,9 +71,9 @@ PanelWindow {
     // surface that was shrunk as it unmapped came back at the small size.
     anchors.top: true
     anchors.left: true
-    anchors.right: root.grabbing || !life.open
-    anchors.bottom: root.grabbing || !life.open
-    readonly property bool full: root.grabbing || !life.open
+    anchors.right: root.grabbing || root.carried || !life.open
+    anchors.bottom: root.grabbing || root.carried || !life.open
+    readonly property bool full: root.grabbing || root.carried || !life.open
     margins.left: root.full ? 0 : root.restX
     margins.top: root.full ? 0 : root.restY
     implicitWidth: root.padW + 2 * root.shade
@@ -83,6 +85,8 @@ PanelWindow {
     // Holding the keyboard (see the header). One condition for the grab, the
     // input region and the catcher, so they cannot disagree.
     readonly property bool grabbing: NotepadState.open && NotepadState.holding
+    // A resting pad on the move (`superDrag`): the whole output, without keys.
+    readonly property bool carried: NotepadState.open && superDrag.carrying
     WlrLayershell.keyboardFocus: root.grabbing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     MouseArea {
@@ -95,7 +99,7 @@ PanelWindow {
 
     // Holding: the whole window. Resting: the pad. Closing: nothing, so a pad
     // fading out does not eat the click that follows it.
-    mask: Region { item: root.grabbing ? outside : (life.open ? card : null) }
+    mask: Region { item: root.grabbing ? outside : root.carried ? superDrag.ground : (life.open ? card : null) }
 
     // Another surface that takes the keyboard gets it: the pad lets go.
     Connections {
@@ -145,6 +149,12 @@ PanelWindow {
     function remember() {
         NotepadState.setView({ x: root.padX, y: root.padY, w: root.padW, h: root.padH })
     }
+    function moveTo(x, y) {
+        root.padX = Math.round(Math.max(0, Math.min(root.areaW - root.padW, x)))
+        root.padY = Math.round(Math.max(0, Math.min(root.areaH - root.padH, y)))
+    }
+    readonly property var placed: life.open && root.visible ? ({ x: root.padX, y: root.padY, w: root.padW, h: root.padH }) : null
+    onPlacedChanged: CompositorService.placeShellWindow("notepad", "rime-notepad", root.screen, root.placed)
     // A monitor change (a different resolution, a different output) puts it
     // back on screen.
     onAreaWChanged: if (life.open) root.place()
@@ -174,6 +184,7 @@ PanelWindow {
     // disk yet (an edit inside its 100 ms, a write waiting or running) goes
     // now. Nothing is written when nothing changed.
     Component.onDestruction: {
+        CompositorService.placeShellWindow("notepad", "rime-notepad", null, null)
         NotepadState.flushNow(root.takePending())
         if (NotepadState.pendingOwner === root) NotepadState.pendingOwner = null
     }
@@ -540,8 +551,7 @@ PanelWindow {
                 }
                 onPositionChanged: function (m) {
                     const p = mapToItem(root.contentItem, m.x, m.y)
-                    root.padX = Math.round(Math.max(0, Math.min(root.areaW - root.padW, origin.x + p.x - start.x)))
-                    root.padY = Math.round(Math.max(0, Math.min(root.areaH - root.padH, origin.y + p.y - start.y)))
+                    root.moveTo(origin.x + p.x - start.x, origin.y + p.y - start.y)
                 }
                 onReleased: root.remember()
             }
@@ -902,12 +912,53 @@ PanelWindow {
         // Resting, a press anywhere on the pad gives it the keyboard back, and
         // does only that: the window grows to the whole output under the
         // pointer, so a click or a drag begun now would land elsewhere.
-        MouseArea {
+        //
+        // With SUPER held the pad is carried instead. The window grows first,
+        // and where the pointer is counts from the output's corner only once
+        // that is on screen (`grown`). The keys come back at the end: Hyprland
+        // ends a press when its surface takes the keyboard.
+        SuperDrag {
+            id: superDrag
             anchors.fill: parent
             z: 20
-            enabled: NotepadState.open && !NotepadState.holding
+            ground: root.contentItem
+            enabled: NotepadState.open
             acceptedButtons: Qt.AllButtons
-            onPressed: function (m) { NotepadState.hold(); m.accepted = true }
+            property bool carrying: false
+            property bool grown: false
+            ready: !carrying || grown
+            onPressed: function (m) {
+                if (NotepadState.holding) return
+                if (held) { grown = false; carrying = true; growing.restart() }
+                else NotepadState.hold()
+                m.accepted = true
+            }
+            // Where nobody said that SUPER was down (takeSuperPress is
+            // Hyprland's), the press gave a resting pad the keys, and with them
+            // it hears of SUPER now.
+            onPositionChanged: function (m) {
+                if (!held && (m.modifiers & Qt.MetaModifier) && (m.buttons & Qt.LeftButton)) {
+                    held = true; grown = false; carrying = true; growing.restart()
+                }
+            }
+            function putDown() {
+                growing.stop()
+                if (carrying) NotepadState.hold()
+                carrying = false
+            }
+            onReleased: putDown()
+            onCanceled: putDown()
+            onMoved: (x, y) => root.moveTo(x, y)
+            onDropped: root.remember()
+        }
+        Connections {
+            target: root
+            function onWidthChanged() { if (superDrag.carrying && !superDrag.grown) growing.restart() }
+        }
+        Timer {
+            id: growing
+            interval: 50
+            onTriggered: superDrag.grown = root.width >= root.areaW
         }
     }
 }

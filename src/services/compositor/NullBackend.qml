@@ -50,6 +50,7 @@ QtObject {
         keyboardLayouts:     false,
         motion:               false,
         launchEvent:          false,
+        shellWindows:         false,
         // Nothing writes this compositor's keybinds.
         shellKeybinds:        false
     })

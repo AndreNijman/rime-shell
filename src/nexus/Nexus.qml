@@ -224,8 +224,9 @@ PanelWindow {
     // ── The window's finished place, and what the extrusion connects to ─────
     readonly property real cardW: Math.min(root.width - theme.px(SettingsLook.on ? 32 : 80), theme.px(SettingsLook.on ? 1120 : 920))
     readonly property real cardH: Math.min(root.height - theme.px(SettingsLook.on ? 72 : 80), theme.px(SettingsLook.on ? 740 : 620))
-    // Where it was dragged to, from the middle. The new look only: it can be
-    // put aside, and always keeps its header on the screen.
+    // Where it was dragged to, from the middle: by its header or sidebar in the
+    // new look, with SUPER held anywhere on it in both. It always keeps its
+    // header on the screen.
     property real dragX: 0
     property real dragY: 0
     function dragTo(x, y) {
@@ -233,8 +234,12 @@ PanelWindow {
         root.dragX = Math.max(keep - root.cardW, Math.min(root.width - keep, x)) - Math.round((root.width - root.cardW) / 2)
         root.dragY = Math.max(0, Math.min(root.height - theme.px(70), y)) - Math.round((root.height - root.cardH) / 2)
     }
-    readonly property real cardX: Math.round((root.width - root.cardW) / 2) + (SettingsLook.on ? root.dragX : 0)
-    readonly property real cardY: Math.round((root.height - root.cardH) / 2) + (SettingsLook.on ? root.dragY : 0)
+    readonly property real cardX: Math.round((root.width - root.cardW) / 2) + root.dragX
+    readonly property real cardY: Math.round((root.height - root.cardH) / 2) + root.dragY
+    readonly property var place: root.live ? ({ x: root.cardX, y: root.cardY, w: root.cardW, h: root.cardH }) : null
+    onPlaceChanged: CompositorService.placeShellWindow("settings-" + root.screenName, "quickshell", root.screen, root.place)
+    Component.onDestruction: CompositorService.placeShellWindow("settings-" + root.screenName, "quickshell", null, null)
+
     readonly property var dropGeometry: ({
         cx:          root.width / 2,
         notchW:      root.topBar ? root.topBar.cWidth : theme.cNotchMinWidth,
@@ -378,6 +383,16 @@ PanelWindow {
                 Item {
                     anchors.fill: parent
                     PointHandler { acceptedButtons: Qt.AllButtons; onActiveChanged: if (active) root.away = false }
+                }
+                SuperDrag {
+                    anchors.fill: parent
+                    ground: content
+                    // Not while it is still pouring out of the notch.
+                    enabled: root.live && (SettingsLook.on || life.body > 0.98)
+                    onMoved: (x, y) => root.dragTo(x, y)
+                    // The keys on the way out, not in: Hyprland ends a press
+                    // when its surface takes them.
+                    onReleased: root.away = false
                 }
             }
         }
